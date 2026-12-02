@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-03
+
 - PDF.js and Mermaid ship once (under `_django/static/live_paper/`) instead of twice; the static
   renderer and the evidence pages copy or serve that single copy (`scitex_live_paper._vendor`).
   Exported sites keep the same `assets/pdfjs/` and `assets/mermaid/` paths. The wheel shrinks by ~5 MB.
