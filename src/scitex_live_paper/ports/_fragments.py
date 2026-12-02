@@ -9,16 +9,24 @@ for it instead of emitting a dead-end popup.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 
 @dataclass(frozen=True)
 class ProvenanceLink:
-    """One figure-to-data/code trace entry."""
+    """One figure-to-data/code trace entry.
+
+    ``href`` is a ready URL (``""`` for a label-only entry). ``path`` names
+    a project-relative file instead: the core resolves it to the host's file
+    page for the request (``api/port`` handler) and drops it from the
+    response, so an adapter never builds host URLs or relative links.
+    """
 
     label: str
-    href: str
+    href: str = ""
+    path: str | None = None
 
 
 def popup_fragment(
@@ -37,7 +45,12 @@ def popup_fragment(
         "title": title,
         "html": html,
         "provenance": [
-            {"label": link.label, "href": link.href} for link in links
+            {
+                "label": link.label,
+                "href": link.href,
+                **({"path": link.path} if link.path else {}),
+            }
+            for link in links
         ],
     }
 

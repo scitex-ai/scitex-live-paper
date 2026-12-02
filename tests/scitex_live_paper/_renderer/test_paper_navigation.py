@@ -76,7 +76,9 @@ def test_embedded_graph_is_the_graph_pages_mermaid_source(ref_site):
     _out, result, packet = ref_site
     expected = {
         e["claim_id"]: (
-            graph_to_mermaid(e["graph"], state=e["state"])[0] if e["graph"] else None
+            graph_to_mermaid(e["graph"], state=e["state"], claim_type=e.get("claim_type"))[0]
+            if e["graph"]
+            else None
         )
         for e in iter_entries(packet)
     }

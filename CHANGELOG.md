@@ -16,6 +16,25 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-03
+
+- The PDF reader line joins the release: Rich PDF 0.1.4 page and bookmark navigation, a
+  docked evidence drawer, the PDF context menu (scoped notes, evidence), a Comments tab,
+  shared claim links, claim type tabs and search, dark PDF reading, typed evidence graph
+  nodes with zoom/pan and image export, PDF/HTML in one pane, native Stats evidence
+  previews, citation verdict highlights, and split PDF downloads (#146).
+- A claim's source and location link to the host's file page in a new tab when the host
+  supplies `live_paper_evidence_links`; `api/claims` carries `links` for files inside the
+  authorized root (#154).
+- Figures the bundle ships in `figz/` appear as clickable thumbnails in the HTML manuscript
+  and open with their provenance; `\ref{fig:...}` reads "Figure N"; figure provenance links
+  go through the host link function, and a `figure_id` must be a plain file name (#155).
+- The Selected claim pane shows the provider's assessment (state, reading-order position,
+  Previous / Next / Next needing inspection, reason, stated vs source value, locator,
+  provider verdict and checks, the minimal graph's runs and files); the claims list shows
+  each claim's evidence state with needing inspection first; state counters in the banner;
+  `#claim-<id>` deep links (#156).
+
 ## [0.5.5] - 2026-12-03
 
 - PDF.js and Mermaid ship once (under `_django/static/live_paper/`) instead of twice; the static

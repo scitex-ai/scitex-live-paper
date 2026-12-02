@@ -16,9 +16,12 @@ schema.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Callable, Mapping
+from typing import Any
 
+from .._host_links import host_file_links
 from ..services import get_request_bundle_state
+from ._citation_verification import read_citation_verification
 from ._pdf_anchors import read_pdf_anchors
 
 __all__ = ["handle_claims"]
@@ -47,7 +50,11 @@ def handle_claims(request) -> Mapping[str, Any]:
               "source_hash":   "..." | null,
               "registered_at": "..." | null,
               "verified_at":   "..." | null,
-              "extras":        {...}          # forward-compat passthrough
+              "extras":        {...},         # forward-compat passthrough
+              "links": {                      # only when the host links files
+                "source_file": {"file": "<url>", "folder": "<url>"},
+                "file_path":   {"file": "<url>", "folder": "<url>"}
+              }
             },
             ...
           ]
@@ -56,13 +63,21 @@ def handle_claims(request) -> Mapping[str, Any]:
     Forward-compatible: ``extras`` is the same passthrough slot
     ``bundle.Claim`` uses for unknown fields. The SPA shows what it
     understands and ignores the rest.
+
+    ``links`` appears only when the host app supplies
+    ``request.live_paper_evidence_links`` (a callable returning
+    ``{"file", "folder"}`` URLs for a project-relative path) and the named
+    file is a regular file inside the authorized root. Without a host, the
+    SPA shows the paths as plain text.
     """
     state = get_request_bundle_state(request)
     bundle = state.bundle
     anchors = read_pdf_anchors(bundle)
+    links = _claim_links(request, bundle)
 
     return {
         "claim_count": len(bundle.claims),
+        "citation_verification": read_citation_verification(bundle),
         "re_verify_enabled": bundle.paper_state.re_verify_enabled,
         "pinned_commit": bundle.paper_state.pinned_commit,
         "claims": [
@@ -79,8 +94,32 @@ def handle_claims(request) -> Mapping[str, Any]:
                 "registered_at": c.registered_at,
                 "verified_at": c.verified_at,
                 "extras": {**c.extras, "anchor": anchors[c.claim_id]}
-                if c.claim_id in anchors else c.extras,
+                if c.claim_id in anchors
+                else c.extras,
+                **links(c),
             }
             for c in bundle.claims
         ],
     }
+
+
+#: Claim fields naming a project file the host can open.
+_LINKED_FIELDS = ("source_file", "file_path")
+
+
+def _claim_links(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
+    """Per-claim ``{"links": {field: {file, folder}}}``, or ``{}`` per claim.
+
+    See :func:`~scitex_live_paper._django._host_links.host_file_links` for
+    when a path is linked.
+    """
+    link = host_file_links(request, bundle)
+    if link is None:
+        return lambda _claim: {}
+
+    def for_claim(claim) -> Mapping[str, Any]:
+        found = {field: link(getattr(claim, field)) for field in _LINKED_FIELDS}
+        found = {field: urls for field, urls in found.items() if urls}
+        return {"links": found} if found else {}
+
+    return for_claim

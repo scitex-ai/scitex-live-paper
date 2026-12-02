@@ -435,20 +435,14 @@ def test_archive_status_is_live_region():
 # ---------------------------------------------------------------------------
 
 
-def test_viewer_imports_archive_module():
+def test_reader_toolbar_omits_archive_action():
     # Arrange
+    # The simplified reader toolbar offers the split PDF downloads instead
+    # of the Archive event-log action (archive.js stays a reusable module).
     # Act
     text = _module_file("viewer.js").read_text(encoding="utf-8")
     # Assert
-    assert 'from "./archive.js"' in text
-
-
-def test_viewer_calls_render_archive_button():
-    # Arrange
-    # Act
-    text = _module_file("viewer.js").read_text(encoding="utf-8")
-    # Assert
-    assert "renderArchiveButton" in text
+    assert "renderArchiveButton" not in text
 
 
 def test_viewer_stashes_bundle_for_archive():

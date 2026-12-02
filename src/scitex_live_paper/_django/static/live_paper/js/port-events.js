@@ -1,4 +1,5 @@
 import { withBundleContext } from "./_utils.js";
+import { provenanceUrl } from "./host-links.js";
 
 // Port-events bus — DOM side of the contract §3 envelope.
 // Vanilla ES module.
@@ -78,10 +79,17 @@ export function renderEvidencePopup(rootEl, fragment) {
     list.className = "lp-evidence-provenance";
     for (const link of provenance) {
       const item = document.createElement("li");
-      const anchor = document.createElement("a");
-      anchor.href = link.href || "#";
-      anchor.textContent = link.label || link.href || "(link)";
-      item.appendChild(anchor);
+      const url = provenanceUrl(link.href);
+      // Linked entries open the host's file page (or an adapter's web
+      // source) in a new tab; the rest are recorded facts shown as text.
+      const entry = document.createElement(url ? "a" : "span");
+      if (url) {
+        entry.href = url;
+        entry.target = "_blank";
+        entry.rel = "noopener";
+      }
+      entry.textContent = link.label || link.href || "(provenance)";
+      item.appendChild(entry);
       list.appendChild(item);
     }
     popup.appendChild(list);

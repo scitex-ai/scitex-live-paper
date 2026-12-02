@@ -153,7 +153,7 @@ def test_viewer_js_still_renders_claims_sidebar_when_payload_present():
     # Act
     text = _module("viewer.js")
     # Assert
-    assert "renderClaimsSidebar(rootEl, claimsPayload, apiBase)" in text
+    assert "renderClaimsSidebar(rootEl, claimsPayload, apiBase" in text
 
 
 def test_viewer_js_still_mounts_pdf_viewer():
