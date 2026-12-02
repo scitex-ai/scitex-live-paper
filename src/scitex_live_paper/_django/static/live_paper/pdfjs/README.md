@@ -3,6 +3,8 @@
 Files in this directory are an **unmodified copy** of the official
 [`pdfjs-dist`](https://www.npmjs.com/package/pdfjs-dist) v4.7.76 build,
 fetched from `cdn.jsdelivr.net/npm/pdfjs-dist@4.7.76/build/`.
+This is the only copy in the package: Django serves it as static files and
+the static renderer copies it into exported sites (`scitex_live_paper._vendor`).
 
 Licence: Apache-2.0 (see [Mozilla PDF.js](https://github.com/mozilla/pdf.js)).
 
@@ -16,7 +18,7 @@ To refresh:
 
 ```bash
 VER=4.7.76  # bump as needed
-cd src/scitex_live_paper/_renderer/assets/pdfjs/
+cd src/scitex_live_paper/_django/static/live_paper/pdfjs/
 for f in pdf.min.mjs pdf.worker.min.mjs; do
   curl -fsSL "https://cdn.jsdelivr.net/npm/pdfjs-dist@${VER}/build/${f}" -o "${f}"
 done

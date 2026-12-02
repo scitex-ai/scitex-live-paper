@@ -13,6 +13,7 @@ except ImportError as exc:
     raise ImportError("Evidence pages require scitex-live-paper[server]") from exc
 
 from scitex_live_paper._renderer.dag import render_claim_graph
+from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper._renderer.paper import manuscript_text_entries, render_paper
 from scitex_live_paper.bundle import BundleMissingError
 from scitex_live_paper.evidence import find_claim, review_text
@@ -152,9 +153,10 @@ def handle_evidence_asset(request):
     renderer = Path(__file__).parents[2] / "_renderer" / "assets"
     assets = {"assets/" + name: renderer / name for name in (
         "claims.css", "support.css", "paper.css", "paper-panel.js", "paper.js",
-        "dag.css", "dag.js", "mermaid/mermaid.min.js", "sdk-header-slot.js",
+        "dag.css", "dag.js", "sdk-header-slot.js",
     )}
     assets.update({
+        "assets/mermaid/mermaid.min.js": MERMAID_JS,
         "assets/sdk-app-header.css": get_static_dir() / "css/app/app-header.css",
         "assets/sdk-app-header.js": get_static_dir() / "js/app/app-header.js",
     })

@@ -34,6 +34,7 @@ from typing import Any, Callable
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
+from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.evidence import SYMBOLS, iter_entries, self_proof_line
 
 from ._sdk_header import copy_sdk_header_assets, header_context
@@ -56,7 +57,6 @@ _PAPER_ASSETS = (
     "paper.css",
     "paper-panel.js",
     "paper.js",
-    _MERMAID_MAIN,
 )
 
 
@@ -243,6 +243,8 @@ def render_paper(
     for name in _PAPER_ASSETS:
         (out_dir / "assets" / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_ASSETS_DIR / name, out_dir / "assets" / name)
+    (out_dir / "assets" / _MERMAID_MAIN).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(MERMAID_JS, out_dir / "assets" / _MERMAID_MAIN)
     copy_sdk_header_assets(out_dir)
 
     env = Environment(
