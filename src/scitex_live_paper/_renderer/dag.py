@@ -34,6 +34,7 @@ except ImportError as exc:  # pragma: no cover - defensive
         "install the package (or `pip install jinja2`)"
     ) from exc
 
+from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
 from scitex_live_paper.evidence import FAILURE_SYMBOL, failure_label
 
@@ -50,14 +51,14 @@ __all__ = [
     "render_html",
 ]
 
-# Vendored mermaid UMD bundle version (see assets/mermaid/README.md).
+# Vendored mermaid UMD bundle version (see _django/static/live_paper/js/vendor/README.md).
 MERMAID_VERSION = "10.9.4"
 
 _RENDERER_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _RENDERER_DIR / "assets"
 _TEMPLATES_DIR = _RENDERER_DIR / "templates"
-_MERMAID_DIR = _ASSETS_DIR / "mermaid"
-_MERMAID_MAIN = "mermaid.min.js"
+_MERMAID_DIR = MERMAID_JS.parent  # the single packaged copy, shared with Django
+_MERMAID_MAIN = MERMAID_JS.name
 _DAG_CSS = _ASSETS_DIR / "dag.css"
 _DAG_JS = _ASSETS_DIR / "dag.js"
 
