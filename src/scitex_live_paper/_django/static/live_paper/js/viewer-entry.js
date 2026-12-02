@@ -1428,6 +1428,42 @@ function claimIdFromHash(hash, ids) {
   }
   return ids.includes(id) ? id : null;
 }
+var SHORT_STATE = {
+  supported: "Supported",
+  not_supported: "Not supported",
+  not_checkable: "Not checkable",
+  no_evidence_graph: "No graph"
+};
+function shortStateLabel(entry) {
+  const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
+  return entry?.symbol ? `${entry.symbol} ${name}` : name;
+}
+var FRACTION_KEYS = [["n", "N"], ["k", "n"], ["numerator", "denominator"], ["count", "total"]];
+function scalarText(value) {
+  if (value === null || value === void 0) return "null";
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value);
+  return displayValue(value) ?? "";
+}
+function displayValue(value, statedText) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const keys = Object.keys(value);
+    if (keys.length === 1 && keys[0] === "value") return displayValue(value.value, statedText);
+    if (!keys.length) return null;
+    const parts = keys.map((key) => scalarText(value[key]));
+    if (typeof statedText === "string" && parts.every((part) => part && statedText.includes(part))) {
+      return statedText.trim();
+    }
+    for (const [top, bottom] of FRACTION_KEYS) {
+      if (keys.length === 2 && keys.includes(top) && keys.includes(bottom)) {
+        return `${scalarText(value[top])}/${scalarText(value[bottom])}`;
+      }
+    }
+    return keys.map((key) => `${key} = ${scalarText(value[key])}`).join(", ");
+  }
+  if (Array.isArray(value)) return value.map(scalarText).join(", ");
+  if (value === null || value === void 0) return null;
+  return scalarText(value);
+}
 
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
 var FAILURE_MARK = "\u26A0";
@@ -1496,12 +1532,13 @@ function values(entry, sourceLinks) {
   };
   const absent = (text) => el2("span", "lp-value-absent", text);
   const code = (value) => el2("code", null, format(value));
-  row("Stated value", present(entry.stated_value) ? code(entry.stated_value) : absent("not stated"));
+  const shown = (value) => el2("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  row("Stated value", present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated"));
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
     const dd = row(
       "Source value",
-      code(source.value),
+      shown(source.value),
       differs ? el2("strong", null, " \u2260 differs from the stated value") : ""
     );
     if (differs) dd.className = "lp-value-differs";
@@ -2960,8 +2997,9 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
-    statusBadge.textContent = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
-    if (entry.reason) statusBadge.title = String(entry.reason).slice(0, 240);
+    statusBadge.textContent = shortStateLabel(entry);
+    const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {
     statusBadge.dataset.status = claim.status || "registered";
     statusBadge.textContent = claim.status || "registered";

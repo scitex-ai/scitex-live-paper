@@ -6,6 +6,7 @@ import { withBundleContext } from "./_utils.js";
 
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
+import { shortStateLabel } from "./claim-order.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -161,8 +162,10 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
   if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
-    statusBadge.textContent = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
-    if (entry.reason) statusBadge.title = String(entry.reason).slice(0, 240);
+    // The list is narrow: a short state name, the full label on hover.
+    statusBadge.textContent = shortStateLabel(entry);
+    const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {
     statusBadge.dataset.status = claim.status || "registered";
     statusBadge.textContent = claim.status || "registered";

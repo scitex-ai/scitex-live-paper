@@ -8,7 +8,7 @@
 // and files.
 
 import { filePathElement } from "./host-links.js";
-import { nextInspection, positionText, step } from "./claim-order.js";
+import { displayValue, nextInspection, positionText, step } from "./claim-order.js";
 
 const FAILURE_MARK = "⚠";
 const NODE_GROUPS = [
@@ -79,10 +79,12 @@ function values(entry, sourceLinks) {
   };
   const absent = (text) => el("span", "lp-value-absent", text);
   const code = (value) => el("code", null, format(value));
-  row("Stated value", present(entry.stated_value) ? code(entry.stated_value) : absent("not stated"));
+  // Values read as the manuscript states them (`5000`, not `{"value":5000}`).
+  const shown = (value) => el("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  row("Stated value", present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated"));
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
-    const dd = row("Source value", code(source.value),
+    const dd = row("Source value", shown(source.value),
       differs ? el("strong", null, " ≠ differs from the stated value") : "");
     if (differs) dd.className = "lp-value-differs";
   } else {

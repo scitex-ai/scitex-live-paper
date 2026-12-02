@@ -133,3 +133,34 @@ def test_deep_link_to_an_unknown_claim_opens_nothing():
     ]
     # Assert
     assert found == [None, None]
+
+
+def test_claim_values_read_as_stated_like_the_server_renderer():
+    # Arrange
+    from scitex_live_paper._renderer._values import display_value
+
+    cases = [
+        ({"value": 5000}, None),
+        ({"n": 51, "N": 51}, None),
+        ({"chi2": 3.2, "p": 0.07}, "chi2 = 3.2, p = 0.07"),
+        ({"a": 1, "b": 2}, None),
+        ([1, 2], None),
+        ({}, None),
+    ]
+    # Act
+    shown = [run("displayValue", value, stated) for value, stated in cases]
+    # Assert
+    assert shown == [display_value(value, stated) for value, stated in cases]
+
+
+def test_claims_list_state_is_short_with_its_symbol():
+    # Arrange
+    entries = [
+        {"state": "supported", "symbol": "✓", "label": "Supported by evidence"},
+        {"state": "no_evidence_graph", "symbol": "∅", "label": "No evidence graph"},
+        {"state": "future_state", "label": "Something new"},
+    ]
+    # Act
+    labels = [run("shortStateLabel", entry) for entry in entries]
+    # Assert
+    assert labels == ["✓ Supported", "∅ No graph", "Something new"]
