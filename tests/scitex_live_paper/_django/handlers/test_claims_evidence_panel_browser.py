@@ -1,0 +1,168 @@
+"""The reader's claim pane and list show the provider's evidence, in Chromium.
+
+A real mounted Django server and the real reader over a real evidence report
+(no mocks): a `#claim-<id>` deep link opens the claim; the pane shows its
+reading-order position, the provider's reason, stated vs source value and
+the checks; Next moves along the reading order and updates the deep link;
+the list shows each claim's evidence state, needing inspection first; the
+banner counts claims per state.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+from pathlib import Path
+from wsgiref.simple_server import make_server
+
+from django.contrib.staticfiles.handlers import StaticFilesHandler
+from django.core.handlers.wsgi import WSGIHandler
+
+from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+
+
+def _prepare(host):
+    root = host.roots["alice"]
+    registry = root / "claims.json"
+    claims = json.loads(registry.read_text())
+    template = dict(claims["claims"][0], claim_type="value")
+    # Registry order is NOT reading order: "later" sits lower on page 1.
+    claims["claims"] = [
+        dict(
+            template, claim_id="later", anchor={"page": 1, "bbox": [50, 100, 90, 120]}
+        ),
+        dict(
+            template, claim_id="value", anchor={"page": 1, "bbox": [50, 600, 90, 620]}
+        ),
+    ]
+    registry.write_text(json.dumps(claims))
+    report = host.reports["alice"]
+    report["claims"][0]["details"] = [
+        "Source file hash matches",
+        "value[stated]: 20 vs source 21",
+    ]
+    report["claims"][0]["provider_status"] = {"name": "MISMATCH", "code": 2}
+    report["claims"].append(
+        {
+            "claim_id": "later",
+            "location": {"file": "paper.tex", "line": 1},
+            "state": "supported",
+            "reason": "Value and sources check out",
+            "stated_value": 5,
+            "source": {"file": "result.json", "locator": "/n", "value": 5},
+            "graph": {
+                "nodes": [{"id": "c", "kind": "claim", "label": "later"}],
+                "edges": [],
+            },
+        }
+    )
+
+
+def _observe(host, browser):
+    server = make_server(
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+    )
+    worker = threading.Thread(target=server.serve_forever, daemon=True)
+    worker.start()
+    context = browser.new_context(
+        viewport={"width": 1_440, "height": 900},
+        extra_http_headers={"Authorization": "Bearer alice"},
+    )
+    try:
+        page = context.new_page()
+        page.goto(
+            f"http://127.0.0.1:{server.server_port}/mounted/paper/?project=alice#claim-value"
+        )
+        inspector = page.get_by_role("complementary", name="Claim evidence")
+        pane = inspector.get_by_role("region", name="Claim detail")
+        summary = pane.get_by_role("region", name="Evidence assessment")
+        summary.wait_for()
+        opened = {
+            "claim": pane.get_attribute("data-claim-id"),
+            "state": summary.locator(".lp-evidence-state").get_attribute("data-status"),
+            "position": summary.locator(".lp-claim-position").inner_text(),
+            "reason": summary.locator(".lp-claim-reason").inner_text(),
+            "values": summary.locator(".lp-claim-values dd").all_inner_texts(),
+            "checks": summary.get_by_role("list", name="Provider checks")
+            .locator("li")
+            .all_inner_texts(),
+            "previous_enabled": summary.get_by_role(
+                "button", name="← Previous claim"
+            ).is_enabled(),
+        }
+        summary.get_by_role("button", name="Next claim →").click()
+        page.wait_for_function(
+            "document.querySelector('.lp-claim-detail')?.dataset.claimId === 'later'"
+        )
+        moved = {
+            "hash": page.evaluate("location.hash"),
+            "position": pane.locator(".lp-claim-position").inner_text(),
+            "next_inspection": pane.locator(".lp-next-inspection").get_attribute(
+                "data-target-claim"
+            ),
+        }
+        screenshots = os.environ.get("LP_SCREENSHOT_DIR")
+        if screenshots:
+            Path(screenshots).mkdir(parents=True, exist_ok=True)
+            page.screenshot(path=str(Path(screenshots) / "claim-evidence-pane.png"))
+        inspector.get_by_role("tab", name="All claims", exact=False).click()
+        rows = inspector.locator(".scitex-rich-pdf-feed .lp-claim")
+        listed = [
+            (
+                row.get_attribute("data-claim-id"),
+                row.locator(".lp-claim-status").get_attribute("data-status"),
+            )
+            for row in rows.all()
+        ]
+        chips = {
+            chip.get_attribute("data-support"): chip.get_attribute("data-count")
+            for chip in page.locator("#live-paper-trace-status .lp-trace-state").all()
+        }
+        return opened, moved, listed, chips
+    finally:
+        context.close()
+        server.shutdown()
+        worker.join(timeout=5)
+        server.server_close()
+
+
+def test_claim_pane_and_list_show_the_providers_evidence(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _prepare(evidence_host)
+    # Act
+    observed = _observe(evidence_host, mounted_browser)
+    # Assert
+    assert observed == (
+        {
+            "claim": "value",
+            "state": "not_supported",
+            "position": "Claim 1 of 2 in reading order · 1 of 1 needing inspection",
+            "reason": "Reason: Recorded source value differs",
+            "values": [
+                "20",
+                "21 ≠ differs from the stated value",
+                "result.json",
+                "/value",
+                "paper.tex:1",
+                "MISMATCH (2)",
+            ],
+            "checks": ["Source file hash matches", "value[stated]: 20 vs source 21"],
+            "previous_enabled": False,
+        },
+        {
+            "hash": "#claim-later",
+            "position": "Claim 2 of 2 in reading order · 1 need inspection",
+            "next_inspection": "value",
+        },
+        [("value", "not_supported"), ("later", "supported")],
+        {
+            "not_supported": "1",
+            "not_checkable": "0",
+            "no_evidence_graph": "0",
+            "supported": "1",
+        },
+    )

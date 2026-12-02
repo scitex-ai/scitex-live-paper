@@ -7,7 +7,10 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 
-export function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
+// `evidence` maps claim_id to the provider's review-packet entry; claims it
+// assessed show that state (supported / not supported / ...) instead of the
+// registry status.
+export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = new Map()) {
   if (!claimsPayload || !Array.isArray(claimsPayload.claims)) return;
 
   const sidebar = ensureClaimsSidebar(rootEl);
@@ -36,7 +39,7 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
   return {
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
-    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit),
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id)),
   };
 }
 
@@ -133,7 +136,7 @@ export function bindTabs(tabList, onSelect) {
   });
 }
 
-export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
+export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
@@ -155,8 +158,15 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
 
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  statusBadge.dataset.status = claim.status || "registered";
-  statusBadge.textContent = claim.status || "registered";
+  if (entry) {
+    li.dataset.evidenceState = entry.state;
+    statusBadge.dataset.status = entry.state;
+    statusBadge.textContent = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    if (entry.reason) statusBadge.title = String(entry.reason).slice(0, 240);
+  } else {
+    statusBadge.dataset.status = claim.status || "registered";
+    statusBadge.textContent = claim.status || "registered";
+  }
   li.appendChild(statusBadge);
 
   // Re-verify button — only visible when PaperState.re_verify_enabled

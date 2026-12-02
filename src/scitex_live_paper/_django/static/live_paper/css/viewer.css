@@ -1057,7 +1057,9 @@
     z-index: 5;
     inset-inline: 0;
     inset-block-end: 0;
-    max-block-size: min(100%, 56dvh, 460px);
+    /* Leave the manuscript format tabs (PDF / HTML) reachable above it. */
+    box-sizing: border-box;
+    max-block-size: min(calc(100% - 4rem), 56dvh, 460px);
     overflow: auto;
     overscroll-behavior: contain;
     background: var(--lp-raised);

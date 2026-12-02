@@ -1,0 +1,135 @@
+"""Run claim-order.js (claim states, navigation, deep links) with Node."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+NODE = shutil.which("node")
+MODULE = (
+    Path(__file__).resolve().parents[2]
+    / "src/scitex_live_paper/_django/static/live_paper/js/claim-order.js"
+)
+SCRIPT = """
+import fs from 'node:fs';
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const order = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const [name, args] = JSON.parse(process.argv[2]);
+let result;
+if (name === 'listOrder') result = order.listOrder(args[0], order.evidenceIndex(args[1])).map((c) => c.claim_id);
+else result = order[name](...args);
+process.stdout.write(JSON.stringify(result));
+"""
+
+#: Reading order: page 1 top (y1=700) then lower (y1=300), then page 2, then
+#: the unanchored claim in registry order.
+CLAIMS = [
+    {"claim_id": "p2", "extras": {"anchor": {"page": 2, "bbox": [50, 600, 90, 620]}}},
+    {
+        "claim_id": "p1-low",
+        "extras": {"anchor": {"page": 1, "bbox": [50, 280, 90, 300]}},
+    },
+    {"claim_id": "free"},
+    {"claim_id": "p1-top", "anchor": {"page": 1, "bbox": [50, 680, 90, 700]}},
+]
+PACKET = {
+    "needs_inspection": [
+        {"claim_id": "p2", "state": "not_supported"},
+        {"claim_id": "free", "state": "no_evidence_graph"},
+    ],
+    "supported": [{"claim_id": "p1-low", "state": "supported"}],
+}
+
+
+def run(name, *args):
+    command = [
+        NODE,
+        "--input-type=module",
+        "-e",
+        SCRIPT,
+        str(MODULE),
+        json.dumps([name, args]),
+    ]
+    completed = subprocess.run(
+        command, capture_output=True, text=True, timeout=10, check=True
+    )
+    return json.loads(completed.stdout)
+
+
+pytestmark = pytest.mark.skipif(
+    NODE is None, reason="Node.js is needed to execute the real module"
+)
+
+
+def test_reading_order_follows_the_pdf_page_then_top_to_bottom():
+    # Arrange
+    # Act
+    order = run("readingOrder", CLAIMS)
+    # Assert
+    assert order == ["p1-top", "p1-low", "p2", "free"]
+
+
+def test_claims_list_shows_needing_inspection_first_then_supported_then_unassessed():
+    # Arrange
+    # Act
+    order = run("listOrder", CLAIMS, PACKET)
+    # Assert
+    assert order == ["p2", "free", "p1-low", "p1-top"]
+
+
+def test_previous_and_next_step_through_reading_order_and_stop_at_the_ends():
+    # Arrange
+    reading = ["a", "b", "c"]
+    # Act
+    steps = [
+        run("step", reading, "b", -1),
+        run("step", reading, "b", 1),
+        run("step", reading, "c", 1),
+    ]
+    # Assert
+    assert steps == ["a", "c", None]
+
+
+def test_next_needing_inspection_wraps_and_is_none_when_it_is_the_only_one():
+    # Arrange
+    inspection = ["x", "y"]
+    # Act
+    found = [
+        run("nextInspection", inspection, "y"),
+        run("nextInspection", inspection, "a"),
+        run("nextInspection", ["x"], "x"),
+    ]
+    # Assert
+    assert found == ["x", "x", None]
+
+
+def test_position_text_names_reading_and_inspection_positions():
+    # Arrange
+    # Act
+    text = run("positionText", ["a", "b", "c"], ["c"], "c")
+    # Assert
+    assert text == "Claim 3 of 3 in reading order · 1 of 1 needing inspection"
+
+
+def test_deep_link_fragment_round_trips_an_id_with_reserved_characters():
+    # Arrange
+    claim_id = "fig 1/acc#2"
+    # Act
+    found = run("claimIdFromHash", run("claimHash", claim_id), [claim_id])
+    # Assert
+    assert found == claim_id
+
+
+def test_deep_link_to_an_unknown_claim_opens_nothing():
+    # Arrange
+    # Act
+    found = [
+        run("claimIdFromHash", "#claim-missing", ["a"]),
+        run("claimIdFromHash", "#top", ["a"]),
+    ]
+    # Assert
+    assert found == [None, None]
