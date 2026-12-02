@@ -250,6 +250,22 @@ def test_manifest_slug_is_live_paper():
     assert data["slug"] == "live-paper"
 
 
+def test_manifest_opens_projects_that_hold_a_bundle():
+    # arrange
+    from importlib import resources
+
+    # act
+    data = json.loads(
+        resources.files("scitex_live_paper._django")
+        .joinpath("manifest.json")
+        .read_text(encoding="utf-8")
+    )
+    # assert
+    assert data["opens"] == {
+        "projects_with": ["data/live_paper/bundle/claims.json", "claims.json"]
+    }
+
+
 def test_apps_config_exposes_correct_name__assert_livepaperconfig_name_scit():
     # Arrange
     # Act
