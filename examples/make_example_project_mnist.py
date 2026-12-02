@@ -6,10 +6,10 @@ Generates a small, fully computed MNIST-classification demo bundle:
   examples/example-project-mnist/
     manuscript.pdf   # 3-page demo paper (matplotlib): summary, digit
                      # samples (real MNIST images), accuracy figure
-    claims.json      # scitex-clew.claims/v1: 3 claims carrying the
+    claims.json      # claim-registry.claims/v1: 3 claims carrying the
                      # COMPUTED test accuracies (never hand-typed)
     dag.mmd          # fetch -> split -> train -> evaluate -> render
-    provenance.yaml  # scitex-clew.provenance/v1: dataset, script,
+    provenance.yaml  # claim-registry.provenance/v1: dataset, script,
                      # versions, seeds
     figz/            # mnist_accuracy.png + mnist_digits.png (also
                      # embedded in the manuscript)
@@ -266,7 +266,7 @@ def main(argv: list[str] | None = None) -> int:
     anchors_knn = [round(mid, 1), round(ax[1], 1), round(ax[2], 1), round(ax[3], 1)]
 
     claims = {
-        "schema": "scitex-clew.claims/v1",
+        "schema": "claim-registry.claims/v1",
         "claims": [
             {
                 "claim_id": "mnist_logreg_accuracy",
@@ -334,7 +334,7 @@ def main(argv: list[str] | None = None) -> int:
     manuscript_hash = sha256_file(out / "manuscript.pdf")
     claims_hash = sha256_file(out / "claims.json")
     (out / "provenance.yaml").write_text(
-        "schema: scitex-clew.provenance/v1\n"
+        "schema: claim-registry.provenance/v1\n"
         "project:\n"
         "  name: example-project-mnist\n"
         "  commit: null  # regenerated, not versioned upstream\n"
