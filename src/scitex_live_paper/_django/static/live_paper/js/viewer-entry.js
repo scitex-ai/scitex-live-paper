@@ -1747,7 +1747,7 @@ function graphControls(viewport, signal) {
   signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
   let drag;
   viewport.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "mouse" || event.button !== 0 || !viewport.hasAttribute("data-can-pan") || event.target.closest('[role="button"], a')) return;
+    if (event.pointerType !== "mouse" || event.button !== 0 || !viewport.hasAttribute("data-can-pan") || event.target.closest('button, [role="button"], a')) return;
     drag = {
       id: event.pointerId,
       x: event.clientX,

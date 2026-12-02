@@ -15,7 +15,10 @@ anything) plus one positioned control per node.
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import math
+from collections import OrderedDict
 from collections.abc import Mapping
 from typing import Any
 
@@ -74,7 +77,33 @@ def graph_renderer() -> Any | None:
     return found[0][1] if found else None
 
 
+#: On-demand drawings by (renderer, graph, state, claim type): a page shows
+#: the same graphs on every request, and drawing them is the slow part.
+_DRAWN: OrderedDict[tuple[int, str], tuple[Any, Mapping]] = OrderedDict()
+_DRAWN_MAX = 256
+
+
 def _drawn_on_demand(entry: Mapping[str, Any], renderer: Any) -> Mapping | None:
+    subject = json.dumps(
+        [entry["graph"], entry.get("state"), entry.get("claim_type")],
+        sort_keys=True,
+        default=str,
+    )
+    # The cached value holds the renderer, so its id cannot be reused while
+    # the entry lives.
+    key = (id(renderer), hashlib.sha256(subject.encode("utf-8")).hexdigest())
+    if key in _DRAWN:
+        _DRAWN.move_to_end(key)
+        return _DRAWN[key][1]
+    rendering = _render(entry, renderer)
+    if valid_rendering(rendering):
+        _DRAWN[key] = (renderer, rendering)
+        while len(_DRAWN) > _DRAWN_MAX:
+            _DRAWN.popitem(last=False)
+    return rendering
+
+
+def _render(entry: Mapping[str, Any], renderer: Any) -> Mapping | None:
     try:
         rendering = renderer.render_graph(
             entry["graph"],

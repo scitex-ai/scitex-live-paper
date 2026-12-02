@@ -117,6 +117,17 @@ def test_an_undrawn_graph_is_drawn_by_the_graph_render_port():
     )
 
 
+def test_the_same_graph_is_drawn_once_per_renderer():
+    # Arrange
+    renderer = Draws()
+    entry = _entry({**GRAPH, "summary": "cache probe"})
+    # Act
+    claim_drawing(entry, renderer=renderer)
+    claim_drawing(entry, renderer=renderer)
+    # Assert
+    assert len(renderer.calls) == 1
+
+
 def test_a_renderer_error_means_no_drawing():
     # Arrange
     renderer = Draws(result={"error": "no engine"})

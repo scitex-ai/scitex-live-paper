@@ -118,7 +118,7 @@ export function graphControls(viewport, signal) {
   let drag;
   viewport.addEventListener("pointerdown", (event) => {
     if (event.pointerType !== "mouse" || event.button !== 0 ||
-        !viewport.hasAttribute("data-can-pan") || event.target.closest('[role="button"], a')) return;
+        !viewport.hasAttribute("data-can-pan") || event.target.closest('button, [role="button"], a')) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
       left: viewport.scrollLeft, top: viewport.scrollTop };
     viewport.focus({ preventScroll: true });
