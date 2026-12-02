@@ -40,9 +40,11 @@ Ask the author to approve the final wording and source assignment. An agent can
 propose that assignment and repair the trace. Keep unresolved submissions as
 preprints.
 
-For rich PDF consumers, use the public frontend package returned by
-`scitex_live_paper.get_frontend_package_dir()` and its `./pdf-provider` export.
-The SDK owns raster/text/link layers; the provider owns rich overlay/comment
-lifecycle. Consumers own URL/auth/DTO adapters. Do not import the native
+A new application that needs a PDF viewer with regions and comments uses
+scitex-rich-pdf (`@scitex/rich-pdf`, located with
+`scitex_rich_pdf.get_frontend_package_dir()`). The `./pdf-provider` export of
+`scitex_live_paper.get_frontend_package_dir()` stays for existing consumers.
+The SDK owns raster/text/link layers; the provider owns overlay/comment
+lifecycle; consumers own URL/auth/DTO adapters. Do not import the native
 `pdf-viewer.js` bundle adapter into other applications. See the repository
-`docs/rich-pdf-provider.md` source contract and browser qualification.
+`docs/rich-pdf-provider.md` contract.
