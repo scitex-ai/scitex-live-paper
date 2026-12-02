@@ -222,6 +222,12 @@ def graph_to_mermaid(
     *graph* is a review-packet entry's ``graph`` (contract nodes/edges,
     supplied by the evidence provider): this draws exactly
     its nodes and edges, nothing more, so the page and the packet agree.
+
+    This is a neutral renderer for the evidence-report contract's graph
+    (``nodes`` / ``edges`` with contract node kinds). It reads only the
+    contract shape, never a provider's own graph model or drawing code, so
+    any provider that emits the contract renders the same way. A provider
+    may draw its graphs with its own tools; those drawings are not inputs here.
     """
     ids = {n["id"]: f"n{i}" for i, n in enumerate(graph["nodes"])}
     lines = ["graph LR"]
