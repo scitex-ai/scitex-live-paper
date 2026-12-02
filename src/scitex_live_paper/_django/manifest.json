@@ -50,6 +50,12 @@
       "path_params": []
     }
   },
+  "opens": {
+    "projects_with": [
+      "data/live_paper/bundle/claims.json",
+      "claims.json"
+    ]
+  },
   "scope_capabilities": {
     "user": false,
     "project": true

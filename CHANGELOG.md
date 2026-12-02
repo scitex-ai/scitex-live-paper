@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+- The manifest declares `opens.projects_with` (a project holding
+  `data/live_paper/bundle/claims.json` or `claims.json`), so a host's
+  "Open with" menu offers Live Paper on exactly the projects it can show.
+
 ### Fixed
 - The claim pane shows stated and source values as the manuscript states
   them (`5000`, not `{"value":5000}`), by the same rule as the server-side
