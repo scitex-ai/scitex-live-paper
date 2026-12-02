@@ -20,6 +20,8 @@ The whole shape mirrors ``scitex_writer._django`` (which mirrors
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 from typing import Any, Callable, Mapping
 
@@ -161,10 +163,31 @@ def viewer_page(request) -> HttpResponse:
             "view_project": getattr(view_selection, "id", None) or "",
             "manuscript_url": manuscript_url(request, inline=True),
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
+            "stage_notice": _stage_notice(context),
         },
         request=request,
     )
     return HttpResponse(html)
+
+
+def _stage_notice(context) -> str:
+    """The bundle's reader notice ("Work in progress · Not peer-reviewed · ...").
+
+    Only for a bundle that states its lifecycle in ``state.yaml``: a bundle
+    that says nothing gets no notice rather than an assumed stage. Read from
+    an in-memory or directory bundle; a resolver-backed source is not
+    loaded twice for this line.
+    """
+    source = getattr(context, "source", None)
+    if source is None or source.resolver is not None:
+        return ""
+    try:
+        bundle = source.load()
+    except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
+        return ""
+    if not (Path(bundle.root) / "state.yaml").is_file():
+        return ""
+    return bundle.paper_state.reader_notice() or ""
 
 
 @csrf_exempt
