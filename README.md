@@ -9,14 +9,14 @@
 <p align="center"><b>The web-readable foundation for live, AI-verifiable research papers.</b></p>
 
 <p align="center">
-  <a href="https://github.com/ywatanabe1989/scitex-live-paper">Full Documentation</a> · <code>uv pip install scitex-live-paper[all]</code>
+  <a href="https://scitex-live-paper.readthedocs.io/">Full Documentation</a> · <code>uv pip install "scitex-live-paper[all]"</code>
 </p>
 
 <!-- scitex-badges:start -->
 <p align="center">
   <a href="https://pypi.org/project/scitex-live-paper/"><img src="https://img.shields.io/pypi/v/scitex-live-paper?label=pypi" alt="pypi"></a>
   <a href="https://pypi.org/project/scitex-live-paper/"><img src="https://img.shields.io/pypi/pyversions/scitex-live-paper?label=python" alt="python"></a>
-  <a href="https://github.com/ywatanabe1989/scitex-live-paper/tree/develop/docs"><img src="https://img.shields.io/badge/docs-develop-blue?label=docs" alt="docs"></a>
+  <a href="https://scitex-live-paper.readthedocs.io/"><img src="https://img.shields.io/readthedocs/scitex-live-paper?label=docs" alt="docs"></a>
 </p>
 <p align="center">
   <a href="https://github.com/ywatanabe1989/scitex-live-paper/actions/workflows/pytest.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-live-paper/pytest.yml?branch=develop&label=tests" alt="tests"></a>
@@ -31,7 +31,7 @@
 | # | Problem | Solution |
 |---|---------|----------|
 | 1 | **A PDF is dead** — you cannot click a claim, see the code that produced it, re-run it, or check provenance. | **Live-paper renderer** — turns an accepted manuscript bundle into a page where every claim is hash-linked to the executable artefact that produced it. |
-| 2 | **Verification rots** — a badge stamped at acceptance says nothing about whether the claims still hold after the code moved on. | **Live re-verify (M2 shipped)** — per-claim and bulk `verify` endpoints ask the installed evidence provider (any package implementing the [evidence-provider contract](docs/evidence-provider-contract.md)) about the live project, so the badge tracks a continuous re-review cycle. |
+| 2 | **Verification rots** — a badge stamped at acceptance says nothing about whether the claims still hold after the code moved on. | **Live re-verify** — `verify` endpoints ask the installed [evidence provider](docs/evidence-provider-contract.md) about the live project, so the badge tracks re-review. |
 | 3 | **Claim-model drift** — every consumer re-defines `Claim` slightly differently until nothing interoperates. | **Deliberately thin consumer** — the claim model is owned upstream by the claim registry that produced `claims.json`; this package reads it, never extends it. |
 
 ## Quick Start
@@ -47,16 +47,6 @@ print(len(loaded.claims), "claims,", loaded.paper_state.stage)
 # Render the static site (viewer + claims sidebar + DAG + index)
 scitex-live-paper render ./bundle/ --out ./site/
 ```
-
-For a runnable walk-through see [`examples/example_live_paper.py`](examples/example_live_paper.py).
-
-The [paper-workflow architecture](src/scitex_live_paper/_skills/scitex-live-paper/references/architecture.md)
-defines application, component, library, and connector ownership across Live Paper,
-Rich PDF, Clew, Scholar, Writer, Stats, and the related ecosystem packages. Sphinx
-and the packaged architecture skill use this same source.
-
-For documentation work, install `.[docs]` and run `make -C docs/sphinx html`.
-Refresh the HTML shipped in distributions with `make -C docs/sphinx bundle`.
 
 ## Demo
 
@@ -77,14 +67,7 @@ python examples/example_live_paper.py
 
 ```bash
 uv pip install "scitex-live-paper[all]"
-pip install "scitex-live-paper[all]"
-pip install scitex-live-paper           # CLI + library + canonical SDK assets
 ```
-
-> **Recommended**: `uv pip install scitex-live-paper[all]` —
-> uv's Rust resolver handles the SciTeX dep set in 1-3 min where
-> pip's serial backtracker can take 30+ min on the full extras.
-> Plain `pip install` still works, as shown above.
 
 <details>
 <summary><strong>Extras matrix</strong></summary>
@@ -143,6 +126,10 @@ flowchart TD
 
 <sub><b>Table 2.</b> Ownership boundaries — who owns what.</sub>
 
+The [paper-workflow architecture](https://scitex-live-paper.readthedocs.io/en/latest/architecture.html)
+defines application, component, library and connector ownership across the
+paper packages.
+
 ## Roadmap
 
 | Milestone | Status | Goal |
@@ -160,7 +147,7 @@ Issues for M1 are filed in this repo — see [open issues](https://github.com/yw
 ## 3 Interfaces
 
 <details open>
-<summary><strong>Python API (primary)</strong></summary>
+<summary>🐍 <strong>Python API</strong> ⭐⭐⭐ — <code>import scitex_live_paper</code></summary>
 
 ```python
 from scitex_live_paper import BundleContext, BundleSource, PaperState, bundle
@@ -171,7 +158,7 @@ loaded = bundle.load("./bundle/")
 </details>
 
 <details>
-<summary><strong>CLI</strong></summary>
+<summary>💻 <strong>CLI</strong> ⭐⭐ — <code>scitex-live-paper</code></summary>
 
 `scitex-live-paper render ./bundle/ --out ./site/` emits the static
 site; `scitex-live-paper serve ./bundle/` boots the standalone SDK
@@ -185,7 +172,7 @@ external figure/snippet/claim-graph adapters — see
 </details>
 
 <details>
-<summary><strong>Django app</strong></summary>
+<summary>🌐 <strong>Django app</strong> ⭐⭐⭐ — <code>/apps/live-paper/</code></summary>
 
 Mounted under `scitex-hub` at `/apps/live-paper/` (M3 shipped): SPA shell +
 `<path:endpoint>` API dispatcher backed by the `HANDLERS` registry.
@@ -224,11 +211,26 @@ resources return 404, 403, 400 and 413 respectively.
 
 <sub><b>Table 4.</b> Environment variables referenced by this package.</sub>
 
+## SciTeX Ecosystem
+
+```mermaid
+flowchart LR
+    writer["scitex-writer"] -->|manuscript bundle| lp["<b>scitex-live-paper</b>"]
+    clew["scitex-clew"] -->|evidence-report 1.3.0<br/>entry point, no import| lp
+    lp -->|claim-aware adapter| rp["scitex-rich-pdf"]
+    lp -->|mounted app| hub["scitex-hub"]
+```
+
+<p align="center"><sub><b>Figure 2.</b> scitex-live-paper and the packages it is most often used with.</sub></p>
+
+- **scitex-writer** owns the manuscript and the bundle layout; live-paper ingests the bundle as-is.
+- **scitex-clew** is an evidence provider. live-paper never imports it: clew owns the adapter and reports through the [evidence-report contract](docs/evidence-provider-contract.md) 1.3.0, found by the `scitex.livepaper.renderers` entry point. Any other provider can implement the same contract.
+- **scitex-rich-pdf** is the PDF viewer (regions, comments, feed); live-paper supplies the claim-aware adapter. See [rich PDF provider](docs/rich-pdf-provider.md).
+- **scitex-hub** hosts the Django app and authentication; **scitex-sdk** supplies the shared App/UI contracts and PDF rendering.
+
 ## Part of SciTeX
 
 `scitex-live-paper` is part of [**SciTeX**](https://scitex.ai).
-
-Upstream dependencies (this package consumes them; it does not define their models): the claim registry that produces `claims.json` (claim model, DAG), any evidence provider (evidence states, via the contract), `scitex-writer` (bundle layout + Django viewer pattern), `scitex-hub` (Django host, auth), `scitex-sdk` (shared AppHeader assets and App/UI contracts). Producer: `scitex-agentic-journal` (accepted bundle + re-review verdicts).
 
 >Four Freedoms for Research
 >
@@ -241,16 +243,6 @@ Upstream dependencies (this package consumes them; it does not define their mode
 
 ---
 
-## License
-
-AGPL-3.0-only. See [LICENSE](LICENSE).
-
----
-
 <p align="center">
   <a href="https://scitex.ai" target="_blank"><img src="docs/scitex-icon-navy-inverted.png" alt="SciTeX" width="40"/></a>
 </p>
-
-The public [rich PDF provider](docs/rich-pdf-provider.md) composes the SDK PDF
-primitive through generic document, overlay, comment, event and mutation ports.
-The native viewer consumes that provider through its bundle adapter.
