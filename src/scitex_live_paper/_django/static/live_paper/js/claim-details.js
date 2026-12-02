@@ -9,6 +9,7 @@ import { withBundleContext } from "./_utils.js";
 // UMD bundle (`window.mermaid`).
 
 import { renderStatistics } from "./statistics-preview.js";
+import { filePathElement, hostUrl } from "./host-links.js";
 import { graphControls } from "../../../../_renderer/assets/graph-controls.js";
 
 let graphSequence = 0;
@@ -60,18 +61,21 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   }
 
   const prov = el("ul", "lp-claim-detail-provenance");
+  // Project files link to the host's file page when the host supplies
+  // `links` (api/claims); otherwise they stay plain text.
+  const links = claim.links || {};
   const rows = [
-    ["source", claim.source_file],
+    ["source", claim.source_file, links.source_file],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
     ["location", claim.file_path && claim.line_number != null
-      ? claim.file_path + ":" + claim.line_number : claim.file_path],
+      ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path],
   ];
-  for (const [label, value] of rows) {
+  for (const [label, value, fileLinks] of rows) {
     if (!value) continue;
     const item = el("li");
     item.appendChild(el("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(el("code", null, String(value)));
+    item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (claim.extras && claim.extras.figure_id) {
@@ -271,8 +275,9 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
     [links?.file, current ? "Open current file" : "Open file"],
     [links?.folder, "Open containing folder"],
   ];
-  for (const [url, label] of choices) {
-    if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//") || url.includes("\\")) continue;
+  for (const [link, label] of choices) {
+    const url = hostUrl(link);
+    if (!url) continue;
     const action = el("a", "stx-button", label);
     action.href = url;
     action.target = "_blank";

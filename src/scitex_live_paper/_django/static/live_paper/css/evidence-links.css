@@ -1,0 +1,11 @@
+/* Project files the host app can open (host-links.js): the claim's source
+   and location in the Selected claim pane. They open the host's file page
+   in a new tab; without host links the paths stay plain <code>. */
+.lp-host-file-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lp-host-file-link code {
+  color: var(--lp-link, var(--color-accent, currentColor));
+}
