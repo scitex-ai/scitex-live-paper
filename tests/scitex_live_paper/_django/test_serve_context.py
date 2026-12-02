@@ -11,11 +11,10 @@ import pytest
 
 pytest.importorskip("django")
 
-from django.test import RequestFactory  # noqa: E402
-
-from scitex_live_paper import BundleContext, BundleSource  # noqa: E402
-from scitex_live_paper._django import views  # noqa: E402
-from scitex_live_paper._django.serve_context import (  # noqa: E402
+from django.test import RequestFactory
+from scitex_live_paper import BundleContext, BundleSource
+from scitex_live_paper._django import views
+from scitex_live_paper._django.serve_context import (
     LivePaperServeContextMiddleware,
 )
 
@@ -76,7 +75,10 @@ def test_port_dispatch_reaches_default_adapter_in_serve_mode():
     response = views.api_dispatch(request, "api/port/figure/fig-t1")
     body = json.loads(response.content)
     # Assert — adapter reached (unknown target), not "no adapters"
-    assert (response.status_code, "no claim carries" in body["error"]) == (404, True)
+    assert (response.status_code, "no blob for figure_id" in body["error"]) == (
+        404,
+        True,
+    )
 
 
 def test_explicit_host_figure_adapter_is_never_overridden():

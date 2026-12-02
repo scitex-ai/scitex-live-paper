@@ -380,8 +380,16 @@ function bindManuscriptFormats(rootEl, navigation) {
   });
   window.addEventListener("message", (event) => {
     if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow ||
-        event.data?.type !== "live-paper:html-claim" || typeof event.data.id !== "string") return;
-    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+        typeof event.data?.id !== "string") return;
+    if (event.data.type === "live-paper:html-claim") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+    } else if (event.data.type === "live-paper:html-figure") {
+      // A figure thumbnail in the HTML manuscript: the figure port shows it
+      // with its provenance (the same popup as a figure region in the PDF).
+      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
+        detail: { port: "figure", target: event.data.id },
+      }));
+    }
   });
   return () => { if (pdf.hidden) pdfTab.click(); };
 }

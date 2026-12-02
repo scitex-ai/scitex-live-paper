@@ -17,7 +17,25 @@
 (function () {
   'use strict';
 
-  if (window.parent !== window && document.body.classList.contains('lp-paper-inline')) {
+  var embedded = window.parent !== window && document.body.classList.contains('lp-paper-inline');
+
+  // A shipped figure's thumbnail: inside the reader it asks the reader to
+  // open the figure with its provenance; on its own page it toggles a
+  // full-width view.
+  document.addEventListener('click', function (event) {
+    if (!(event.target instanceof Element) || !plainClick(event)) return;
+    var figure = event.target.closest('a.lp-tex-figure[data-figure-id]');
+    if (!figure) return;
+    event.preventDefault();
+    if (embedded) {
+      window.parent.postMessage(
+        { type: 'live-paper:html-figure', id: figure.dataset.figureId }, window.location.origin);
+    } else {
+      figure.toggleAttribute('data-lp-expanded');
+    }
+  });
+
+  if (embedded) {
     document.addEventListener('click', function (event) {
       if (!(event.target instanceof Element) || !plainClick(event)) return;
       var link = event.target.closest('mark.lp-claim-span[data-claim-id] a');

@@ -51,3 +51,31 @@ def test_host_url_follows_only_same_origin_absolute_paths():
         None,
         None,
     ]
+
+
+PROVENANCE_SCRIPT = """
+import fs from 'node:fs';
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const {provenanceUrl} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(provenanceUrl)));
+"""
+
+
+@pytest.mark.skipif(NODE is None, reason="Node.js is needed to execute the real module")
+def test_provenance_links_only_host_pages_and_web_sources():
+    # Arrange
+    hrefs = [
+        "/o/p/blob/scripts/plot.py",
+        "https://doi.org/10.1000/x",
+        "scripts/plot.py",
+        "#session-abc",
+        "javascript:alert(1)",
+        "",
+    ]
+    command = [NODE, "--input-type=module", "-e", PROVENANCE_SCRIPT, str(MODULE), json.dumps(hrefs)]
+    # Act
+    completed = subprocess.run(command, capture_output=True, text=True, timeout=10, check=True)
+    # Assert
+    assert json.loads(completed.stdout) == [
+        "/o/p/blob/scripts/plot.py", "https://doi.org/10.1000/x", None, None, None, None,
+    ]
