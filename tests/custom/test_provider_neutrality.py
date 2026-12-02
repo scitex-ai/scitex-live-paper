@@ -17,7 +17,7 @@ SRC = ROOT / "src" / "scitex_live_paper"
 #: Specific evidence-provider packages live-paper must never name.
 PROVIDER_PACKAGES = re.compile(r"scitex[_-]?clew|\bclew\b", re.IGNORECASE)
 #: Third-party vendored bundles are not live-paper source.
-VENDORED = ("assets/pdfjs/", "assets/mermaid/", "static/live_paper/pdfjs/", "/vendor/")
+VENDORED = ("static/live_paper/pdfjs/", "/vendor/")
 SOURCE_SUFFIXES = {
     ".py",
     ".js",

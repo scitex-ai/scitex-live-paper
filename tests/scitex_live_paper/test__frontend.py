@@ -78,8 +78,8 @@ def test_provider_styles_are_exported_and_present():
 @pytest.mark.parametrize("resource", [
     "_django/manifest.json", "_django/templates/live_paper/viewer.html",
     "_renderer/templates/paper.html.j2", "_renderer/assets/claims.css",
-    "_renderer/assets/paper-panel.js", "_renderer/assets/mermaid/mermaid.min.js",
-    "_renderer/assets/pdfjs/pdf.worker.min.mjs",
+    "_renderer/assets/paper-panel.js",
+    "_django/static/live_paper/pdfjs/pdf.worker.min.mjs",
     "_django/static/live_paper/js/vendor/mermaid.min.js",
     "_django/static/live_paper/pdfjs/pdf.min.mjs",
 ])
@@ -90,6 +90,23 @@ def test_runtime_resources_exist_inside_the_actual_package(resource):
     available = (root / resource).is_file()
     # Assert
     assert available, resource
+
+
+@pytest.mark.parametrize(
+    "bundle", ["mermaid.min.js", "pdf.min.mjs", "pdf.worker.min.mjs"]
+)
+def test_each_third_party_bundle_ships_exactly_once(bundle):
+    # Arrange
+    root = get_frontend_package_dir()
+    # Act
+    copies = sorted(
+        str(p.relative_to(root))
+        for p in root.rglob(bundle)
+        # Generated Sphinx docs carry the copy Sphinx writes into _static.
+        if p.relative_to(root).parts[0] != "_sphinx_html"
+    )
+    # Assert
+    assert len(copies) == 1, copies
 
 
 def test_source_and_built_archives_preserve_all_runtime_resources(tmp_path):

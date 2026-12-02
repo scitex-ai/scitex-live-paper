@@ -16,6 +16,31 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-03
+
+- PDF.js and Mermaid ship once (under `_django/static/live_paper/`) instead of twice; the static
+  renderer and the evidence pages copy or serve that single copy (`scitex_live_paper._vendor`).
+  Exported sites keep the same `assets/pdfjs/` and `assets/mermaid/` paths. The wheel shrinks by ~5 MB.
+- Evidence report contract 1.3.0 (additive): `project_root` is deprecated and providers
+  should omit it; optional `project_name` (a name, never a path) and `external` on
+  `location` / `source`; paths, including those inside `details`, are project-relative,
+  and paths outside the root stay absolute. 1.2.x reports are still accepted.
+- Review packet 1.4.0 carries `project_name` and `location.external` / `source.external`;
+  `project_root` is null when the report omits it.
+- `render --evidence-root` now also roots the manuscript text, so a report without
+  `project_root` still renders `paper.html` (`render_evidence_pages(text_root=...)`).
+- Read an optional `self-proof.json` reproduction receipt from a bundle (`Bundle.self_proof`;
+  review packet 1.3.0 `self_proof`) and show it as one line under the claim summary in the PDF
+  reader and the evidence view; a FAIL verdict is shown as a warning with the first failure.
+- Compare a stated value with its source value after normalising types and the stated
+  precision (476 and "476" match); a supported claim never shows "differs".
+- Show multi-value claims as the manuscript states them (51/51), never as a dict, in the
+  paper text, the evidence panel, the graph page and the claims list.
+- Render common inline LaTeX in the reader view (arrows, %, thin spaces, dashes, emphasis,
+  bold, refs as links; environments, labels and bookmarks hidden); the source toggle still
+  shows the original text.
+- Draw a wide minimal evidence graph left-to-right in the evidence panel instead of a thin strip.
+
 ## [0.5.4] - 2026-11-22
 
 - Show revision-bound PDF highlights, claim graphs, and local previews of recorded files.

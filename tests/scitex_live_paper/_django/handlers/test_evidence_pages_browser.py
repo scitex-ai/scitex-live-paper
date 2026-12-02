@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
+import io
 import json
 import os
 import shutil
 import struct
 import threading
+import zipfile
 from pathlib import Path
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -136,6 +139,16 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         "id": "data", "kind": "input", "label": "samples.gz",
         "hash": hashlib.sha256(grids).hexdigest(),
     })
+    archive_bytes = io.BytesIO()
+    with zipfile.ZipFile(archive_bytes, "w") as archive:
+        archive.writestr("notes.txt", "Archived source notes")
+    stored_archive = archive_bytes.getvalue()
+    (root / "sources.zip").write_bytes(stored_archive)
+    graph["nodes"].append({
+        "id": "archive", "kind": "input", "label": "sources.zip",
+        "hash": hashlib.sha256(stored_archive).hexdigest(),
+    })
+    graph["edges"].append({"source": "archive", "target": "p1"})
     graph["edges"].append({"source": "data", "target": "p1"})
     graph["edges"].append({"source": "p1", "target": "output"})
     server = make_server(
@@ -154,25 +167,65 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         response = page.goto(base + f"?project=alice&embed={int(embed)}")
         document = page.get_by_role("region", name="Manuscript", exact=True)
         document.locator("canvas").first.wait_for()
+        page.get_by_role("link", name="Download PDF", exact=True).wait_for()
         inspector = page.get_by_role("complementary", name="Claim evidence")
         row = inspector.locator(".scitex-rich-pdf-feed button").first
-        row.wait_for()
         pdf = document.bounding_box()
-        evidence = inspector.bounding_box()
         if embed:
-            arrangement_ok = evidence["y"] > pdf["y"]
-            page.get_by_role("link", name="Claim evidence", exact=True).click()
-            navigation_ok = page.evaluate("location.hash") == "#live-paper-claims"
+            arrangement_ok = not inspector.is_visible()
+            toggle = page.get_by_role("button", name="Claim evidence", exact=True)
+            toggle.click()
+            row.wait_for()
+            navigation_ok = inspector.evaluate(
+                "node => getComputedStyle(node).position === 'absolute'"
+            )
+            toggle.click()
         else:
+            row.wait_for()
+            evidence = inspector.bounding_box()
             arrangement_ok = (
                 abs(evidence["y"] - pdf["y"]) < 2
                 and evidence["x"] >= pdf["x"] + pdf["width"]
             )
             navigation_ok = pdf["width"] > 600
+        scroller = document.evaluate("""node => ({
+            document: node.scrollTop,
+            host: window.scrollY,
+            evidence: document.querySelector('#live-paper-claims').scrollTop,
+        })""")
+        page.mouse.move(pdf["x"] + pdf["width"] / 2, pdf["y"] + pdf["height"] / 2)
+        page.mouse.wheel(0, 450)
+        page.wait_for_function(
+            "document.querySelector('.lp-reader-document').scrollTop > 0"
+        )
+        isolated_scroll = document.evaluate("""(node, before) =>
+            window.scrollY === before.host &&
+            document.querySelector('#live-paper-claims').scrollTop === before.evidence
+        """, scroller)
         overlay = document.locator('[data-overlay-id="value"]')
         overlay.wait_for()
+        mark_status = overlay.get_attribute("data-status")
+        status_color = page.wait_for_function("""() => {
+            const element = document.querySelector('[data-overlay-id="value"]');
+            if (!element) return false;
+            const style = getComputedStyle(element);
+            const verified = style.getPropertyValue("--lp-status-verified").trim();
+            return Boolean(verified) && style.getPropertyValue("--lp-rich-mark").trim() === verified;
+        }""").json_value()
+        overlay.scroll_into_view_if_needed()
+        page.wait_for_timeout(190)
+        snapped = overlay.evaluate("""button => {
+            const rect = button.getBoundingClientRect();
+            return document.elementFromPoint(rect.left - 3, rect.top + rect.height / 2) === button;
+        }""")
+        overlay.evaluate("""button => {
+            document.dispatchEvent(new Event('scroll'));
+            button.dispatchEvent(new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+        }""")
+        page.wait_for_timeout(190)
+        preview = inspector.get_by_role("region", name="Claim detail")
+        hover_during_scroll = preview.count() > 0
         overlay.hover()
-        preview = page.locator(".lp-rich-preview")
         preview.get_by_role("heading", name="Evidence graph (recorded-test-evidence)").wait_for()
         graph = preview.locator(".lp-claim-dag svg")
         graph.wait_for()
@@ -180,6 +233,14 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         reference.hover()
         preview.get_by_text("print('computed value')", exact=True).wait_for()
         graph.locator("g.lp-source-highlight").wait_for()
+        language = preview.locator("pre code").get_attribute("class")
+        preview_has_background = preview.locator(".lp-source-preview pre").evaluate(
+            "node => getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)'"
+        )
+        comment_height = preview.get_by_role("button", name="Comment", exact=True).evaluate(
+            "node => node.getBoundingClientRect().height"
+        )
+        source_lists = preview.get_by_text("Browse sources", exact=True).count()
         source_link_is_claim_bound = "claim_id=value" in preview.get_by_role(
             "link", name="Open full evidence graph"
         ).get_attribute("href")
@@ -187,13 +248,21 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         trace_summary.wait_for()
         marked = overlay.get_attribute("data-appearance") == "highlight"
         source_selected = reference.get_attribute("aria-pressed")
-        overlay.click()
-        preview.get_by_role("button", name="Input samples.gz", exact=True).hover()
-        preview.get_by_text("Records 1–8 of 10", exact=False).wait_for()
-        first_grid_count = preview.locator(".lp-idx-grids canvas").count()
-        preview.get_by_role("button", name="Next records", exact=True).click()
-        preview.get_by_text("Records 9–10 of 10", exact=False).wait_for()
-        last_grid_count = preview.locator(".lp-idx-grids canvas").count()
+        reference.click()
+        gzip_node = preview.get_by_role("button", name="Input samples.gz", exact=True)
+        gzip_node.hover()
+        page.wait_for_timeout(110)
+        pinned_source = preview.get_by_text("print('computed value')", exact=True).is_visible()
+        gzip_node.click()
+        preview.get_by_text("Gzip-compressed file.", exact=False).wait_for()
+        guessed_images = preview.locator(".lp-source-preview canvas, .lp-source-preview img").count()
+        preview.get_by_role("button", name="Input sources.zip", exact=True).click()
+        archive_member = preview.get_by_role("button", name="notes.txt", exact=True)
+        archive_member.click()
+        preview.get_by_text("Archived source notes", exact=True).wait_for()
+        preview.get_by_role("button", name="Archive contents", exact=True).click()
+        archive_member.wait_for()
+        archive_round_trip = archive_member.is_visible()
         page.keyboard.press("Escape")
         preview.wait_for(state="hidden")
         overlay.focus()
@@ -202,21 +271,49 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         page.keyboard.press("Escape")
         preview.wait_for(state="hidden")
         focus_restored = overlay.evaluate("button => button === document.activeElement")
+        if embed:
+            toggle.click()
         row.click()
         overlay_selected = overlay.get_attribute("aria-current") == "true"
         with page.expect_download() as pending:
             page.get_by_role("link", name="Download PDF", exact=True).click()
         download = pending.value
+        page.get_by_text("PDF variants", exact=True).click()
+        exports = []
+        page_count = document.locator(".stx-pdf-page").count()
+        for title in ("With highlights", "With highlights and selected graph"):
+            with page.expect_download() as generated:
+                page.get_by_role("button", name=title, exact=True).click()
+            file = generated.value.path().read_bytes()
+            count = page.evaluate("""async encoded => {
+                const pdfjs = await import('/static/live_paper/pdfjs/pdf.min.mjs');
+                pdfjs.GlobalWorkerOptions.workerSrc = '/static/live_paper/pdfjs/pdf.worker.min.mjs';
+                const data = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+                const pdf = await pdfjs.getDocument({data}).promise;
+                const count = pdf.numPages;
+                await pdf.destroy();
+                return count;
+            }""", base64.b64encode(file).decode())
+            exports.append((generated.value.suggested_filename, count, file != fixture.read_bytes()))
+        bookmarks = page.locator(".lp-pdf-bookmarks")
+        bookmarks.locator("summary").click()
+        bookmarks.get_by_role("button", name="References").click()
+        reference = document.locator(".lp-bibliography-highlight", has_text="Second page destination")
+        reference.wait_for(state="attached")
+        reference.scroll_into_view_if_needed(timeout=5000)
+        bookmarks_work = bookmarks.evaluate("node => !node.open") and reference.is_visible()
         observed = (
-            response.status, arrangement_ok, navigation_ok,
+            response.status, arrangement_ok, navigation_ok, isolated_scroll,
             row.get_attribute("aria-current"),
-            inspector.get_by_role("dialog", name="Claim detail").is_visible(),
+            preview.is_visible(),
             page.evaluate("document.documentElement.scrollWidth <= innerWidth"),
             overlay_selected,
             download.suggested_filename,
             download.path().read_bytes() == fixture.read_bytes(),
             source_selected, source_link_is_claim_bound, marked, focus_restored,
-            first_grid_count, last_grid_count,
+            guessed_images, mark_status, status_color, language, source_lists,
+            snapped, hover_during_scroll, pinned_source, archive_round_trip,
+            page.locator(".lp-rich-preview").count(), preview_has_background, comment_height >= 30, bookmarks_work, exports,
         )
         screenshots = os.environ.get("LP_SCREENSHOT_DIR")
         if screenshots:
@@ -230,5 +327,6 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
 
     # Assert
     assert observed == (
-        200, True, True, "true", True, True, True, "manuscript.pdf", True, "true", True, True, True, 8, 2
+        200, True, True, True, "true", True, True, True, "manuscript.pdf", True, "true", True, True, True, 0, "verified", True, "language-python", 0, True, False, True, True, 0, True, True, True,
+        [("manuscript-highlighted.pdf", page_count, True), ("manuscript-with-evidence-graph.pdf", page_count + 1, True)],
     )

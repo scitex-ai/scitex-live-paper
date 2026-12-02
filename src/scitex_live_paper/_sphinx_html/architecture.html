@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SciTeX Scientific Paper Architecture &mdash; SciTeX Live Paper 0.5.2 documentation</title>
+  <title>SciTeX Scientific Paper Architecture &mdash; SciTeX Live Paper 0.5.4 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -15,7 +15,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=8e576371"></script>
+      <script src="_static/documentation_options.js?v=e1a677a5"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -513,7 +513,7 @@ window.runMermaid = runMermaid;</script>
     WriterCore[&quot;Writer&lt;br/&gt;Claim integration&quot;] --&gt; ClewCore
     Execution[&quot;Host&lt;br/&gt;Execution service&quot;] --&gt; ClewCore
     Execution --&gt; StatsCore[&quot;Stats&lt;br/&gt;Core library&quot;]
-    </pre><p>The Live Paper backend uses its optional Clew connector. Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.</p>
+    </pre><p>Live Paper never imports Clew. Clew owns the adapter (<code class="docutils literal notranslate"><span class="pre">scitex_clew._evidence_provider</span></code>), registers it under the <code class="docutils literal notranslate"><span class="pre">scitex.livepaper.renderers</span></code> entry point, and returns reports in Live Paper’s versioned evidence-report contract (schema 1.3.0, master copy in Live Paper). Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.</p>
 <p>SDK supplies shared UI and PDF primitives plus the contracts for host capabilities. Each application’s GUI and CLI can call its own core library. Keeping the component separate from the application shell allows reuse without bringing the shell’s navigation into another app.</p>
 </section>
 <section id="package-responsibilities">
@@ -545,7 +545,7 @@ window.runMermaid = runMermaid;</script>
 </tr>
 </tbody>
 </table>
-<p>Rich PDF uses the SDK’s PDF rendering and coordinate transforms. Its feed supports comments, review notes, and scientific cards. Live Paper integrates Clew through its connector and accepts other providers through the same public interfaces. Clew uses SDK for its GUI; its core operates independently of SDK and Django.</p>
+<p>Rich PDF uses the SDK’s PDF rendering and coordinate transforms. Its feed supports comments, review notes, and scientific cards. Live Paper discovers Clew’s evidence adapter by entry point and accepts other providers through the same contract. Clew uses SDK for its GUI; its core operates independently of SDK and Django.</p>
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Package</p></th>
@@ -585,7 +585,11 @@ window.runMermaid = runMermaid;</script>
 <section id="one-pdf-and-one-feed">
 <h2>One PDF and one feed<a class="headerlink" href="#one-pdf-and-one-feed" title="Link to this heading"></a></h2>
 <p>The main view has a PDF beside a synchronized feed. Selecting a rectangle selects its entry; selecting an anchored entry scrolls to its PDF region. Entries with unresolved locations remain available in the feed.</p>
-<p>Rich PDF owns layout, selection, keyboard interaction, hover containers, and generic action buttons. Injected content renderers and handlers receive region selection, entry selection, hover, and action requests.</p>
+<p>The embedded viewer and app shell use the same reader template. Live Paper places the document
+and its scientific inspector side by side at desktop widths and stacks them at narrow widths.
+The host supplies page chrome, project selection, and authorized bundle access. Claim selection
+joins the inspector and document through Rich PDF’s feed and overlay events.</p>
+<p>Rich PDF owns rendering, selection, keyboard interaction, hover containers, and generic action buttons. Injected content renderers and handlers receive region selection, entry selection, hover, and action requests.</p>
 <p>Live Paper supplies the meaning of scientific entries: stated values, source values, evidence states, graph previews, and available actions. Hover or keyboard focus shows a compact claim graph. A selected card provides access to the full authorized graph and deeper details. Reproduction starts through an explicit action.</p>
 <p>Live Paper renders graphs inside Rich PDF’s containers. The same content works in standalone Live Paper, Scholar, and Writer. Features appear according to available content and capabilities.</p>
 </section>
@@ -635,9 +639,9 @@ window.runMermaid = runMermaid;</script>
 <td><p>Writer</p></td>
 <td><p>Compiled PDF, document revision, claim occurrences, annotations, and navigation back to source</p></td>
 </tr>
-<tr class="row-even"><td><p>Live Paper to Clew</p></td>
-<td><p>Live Paper</p></td>
-<td><p>Claims, evidence outcomes, artifact references, and provenance graphs into scientific content</p></td>
+<tr class="row-even"><td><p>Clew to Live Paper</p></td>
+<td><p>Clew (<code class="docutils literal notranslate"><span class="pre">scitex_clew._evidence_provider</span></code>, <code class="docutils literal notranslate"><span class="pre">scitex.livepaper.renderers</span></code> entry point)</p></td>
+<td><p>Claims, evidence outcomes, artifact references, and provenance graphs into the evidence-report contract</p></td>
 </tr>
 <tr class="row-odd"><td><p>Writer to Clew</p></td>
 <td><p>Writer</p></td>
@@ -654,7 +658,7 @@ window.runMermaid = runMermaid;</script>
 <li><p><strong>Prepare and compute.</strong> Template establishes the project layout, Scholar supplies references, and Dataset supplies inputs and acquisition records. Session manages the analysis lifecycle. Stats returns results and receipts; FigRecipe records figure recipes. I/O persists artifacts, and Clew subscribes to recording hooks to connect the run, inputs, outputs, and environment.</p></li>
 <li><p><strong>Author.</strong> The author inserts a claim through Writer. The claim references the result artifact, the exact field or locator, the recorded run when available, and the comparison rule. Clew stores the registered claim.</p></li>
 <li><p><strong>Compile.</strong> Writer formats the claim for the manuscript and emits the PDF plus an anchor map for that PDF revision. Each displayed occurrence can have its own region.</p></li>
-<li><p><strong>Read.</strong> Scholar or Writer opens the same Live Paper component. Its Clew connector supplies evidence, and Rich PDF displays the rectangles and synchronized feed.</p></li>
+<li><p><strong>Read.</strong> Scholar or Writer opens the same Live Paper component. Clew’s evidence adapter, found by entry point, supplies evidence in the contract, and Rich PDF displays the rectangles and synchronized feed.</p></li>
 <li><p><strong>Reproduce.</strong> An explicit action requests an authorized job. The execution service produces a new run and artifacts, evaluates the declared comparisons, and returns fresh evidence to Live Paper.</p></li>
 <li><p><strong>Publish and review.</strong> Agentic Journal supplies submission, review, publication, and lifecycle metadata through its ports and bundle references. Live Paper presents the paper and evidence in that lifecycle context.</p></li>
 </ol>

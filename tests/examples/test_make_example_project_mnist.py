@@ -10,6 +10,7 @@ enough to regenerate.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -74,7 +75,7 @@ def test_mnist_claims_carry_computed_accuracies():
     diff = float(values["mnist_model_comparison"].rsplit("=", 1)[1].split()[0])
     # Assert
     assert (
-        payload["schema"] == "scitex-clew.claims/v1"
+        payload["schema"] == "claim-registry.claims/v1"
         and 0.5 < lr <= 1.0
         and 0.5 < knn <= 1.0
         and abs(diff - (lr - knn)) < 2e-4
@@ -136,3 +137,25 @@ def test_mnist_provenance_records_reproduction_inputs(marker):
     provenance = (BUNDLE / "provenance.yaml").read_text()
     # Assert
     assert marker in provenance
+
+
+def test_mnist_example_names_no_specific_provider():
+    # Arrange: live-paper consumes any claim registry through neutral contracts.
+    files = [GENERATOR, *(p for p in BUNDLE.rglob("*") if p.suffix in {".json", ".yaml", ".md", ".mmd"})]
+    # Act
+    offenders = [
+        p.name
+        for p in files
+        if re.search(r"scitex[_-]?clew|\bclew\b", p.read_text(encoding="utf-8"), re.I)
+    ]
+    # Assert
+    assert offenders == []
+
+
+def test_mnist_provenance_hash_matches_committed_claims():
+    # Arrange
+    digest = hashlib.sha256((BUNDLE / "claims.json").read_bytes()).hexdigest()
+    # Act
+    provenance = (BUNDLE / "provenance.yaml").read_text(encoding="utf-8")
+    # Assert
+    assert f"hash: {digest}\n        path: claims.json" in provenance

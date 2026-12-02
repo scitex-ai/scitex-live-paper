@@ -33,15 +33,48 @@ the recorded bytes and file type and generates previews at request time. The
 viewer uses the filename from the graph. It accepts no per-article thumbnail
 or display-name manifest. An unknown format still has a file identity.
 
-An unsigned-byte IDX header supplies the rank and dimensions. A vector can be
-shown as values, and a stack of two-dimensional grids can be shown in grayscale.
-The header carries no split, units, label meaning, or link to another file.
-Archive views list stored member names and can preview one bounded member on
-demand. Members remain in the archive.
+Gzip files show their original name, size, and recorded hash. The viewer
+displays native image files and known text formats directly. ZIP and
+uncompressed TAR views list stored member names and let readers open one
+bounded member. Members remain in the archive.
 
 The PDF and browser views point back to the same repository. The mounted host
 owns file navigation and execution authorization. A new run has its own identity
 and can inform a new paper revision.
+
+## Details for the selected item
+
+Use **Selection** for the current manuscript mark and **All claims** to browse
+the paper. Keep the graph and the associated source, statistical result, or
+citation record under the current selection. Use **Open full evidence graph**
+for a larger view of that same graph. Add a paper-wide tab only when there is
+paper-wide content to browse.
+
+| Selected item | Details | Record owner |
+| --- | --- | --- |
+| Claim or figure | Calculation trace, verification state, and drill-down into recorded inputs and outputs | Clew evidence report |
+| Citation | Bibliography record, identifier, resolver, verification state, and available citation provenance | Scholar verification record, with optional Clew trace |
+| Statistical result | Full result for the selected analysis, including sample sizes, estimates, effect sizes, intervals, assumptions, and corrections whenever the analysis reports them | Stats bundle, linked through the recorded Clew output |
+
+Connect a Writer citation key to the Scholar record for that key. Show the
+publication link and the metadata resolver as separate fields. A DOI link can
+coexist with a Scholar record resolved through another service. Clew can
+ingest Scholar's existing `scitex-clew/citations/v1` artifact when configured.
+Render citation provenance as citation evidence, with its own status, so the
+calculation verification totals retain their meaning.
+
+Connect a statistical selection to a versioned, hash-checked Stats artifact
+using the graph's output identity and selector. Use the Stats bundle API and
+retain the complete machine-readable result alongside the human-readable
+sections. A plain number or an arbitrary JSON file with similar keys carries
+no Stats type by inference. Generic archives retain the regular file preview
+behavior. Missing package records leave the graph or native citation link
+available.
+
+Live Paper owns selection, layout, and navigation. Each producing package
+owns its fields and their interpretation. The SDK supplies shared controls
+and the PDF layer. Expose the same authorized, revision-bound records to the
+pane and to programmatic readers.
 
 ## Relationships on the paper
 

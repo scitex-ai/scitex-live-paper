@@ -4,6 +4,7 @@
 import { createRichPdfViewer } from "./pdf-provider.js";
 import { withBundleContext } from "./_utils.js";
 import { pickAnchor } from "./claim-overlays.js";
+import { bindPdfNavigation } from "./pdf-navigation.js";
 import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
 
@@ -29,12 +30,14 @@ export class PDFViewer {
     this.apiBase = options.apiBase;
     this.claims = [];
     this.comments = [];
+    this.navigation = bindPdfNavigation(options.pdfjs, options.outline);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
       feedContainer: options.feedContainer,
       createPdfViewer: options.createPdfViewer,
-      rendererOptions: { pdfjs: options.pdfjs, workerSrc: options.workerSrc,
+      rendererOptions: { pdfjs: this.navigation.runtime, workerSrc: options.workerSrc,
+        hooks: { onPageRender: this.navigation.pageRendered },
         textLayer: true, linkLayer: true },
       ports: {
         documents: { resolve: (docType) => ({ id: String(docType || "manuscript"),
@@ -85,13 +88,54 @@ export class PDFViewer {
       },
     });
     this.provider.renderer.setInteractive(false);
+    if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
   }
   setClaims(claims) { this.claims = claims || []; this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean)); }
   setComments(comments) { this.comments = comments || []; this.provider.setComments(this.comments.map(toComment)); }
   async load(docType = "manuscript") {
-    try { await this.provider.load(docType); await this.provider.renderer.fitWidth(); return true; }
-    catch (error) { console.warn("[pdf-viewer] load failed:", error); this.renderPlaceholder("No PDF available."); return false; }
+    try {
+      await this.provider.load(docType);
+      await this.provider.renderer.fitWidth();
+      void this.navigation.load().catch((error) => console.warn("[pdf-viewer] navigation unavailable", error));
+      this.watchFitWidth();
+      return true;
+    } catch (error) {
+      console.warn("[pdf-viewer] load failed:", error);
+      this.renderPlaceholder("No PDF available.");
+      return false;
+    }
   }
+
+  watchFitWidth() {
+    this.resizeObserver?.disconnect();
+    let width = this.container.clientWidth;
+    this.resizeObserver = new ResizeObserver(() => {
+      const next = this.container.clientWidth;
+      if (next <= 0 || Math.abs(next - width) < 2) return;
+      width = next;
+      clearTimeout(this.resizeTimer);
+      this.resizeTimer = setTimeout(() => void this.refitVisiblePage(), 180);
+    });
+    this.resizeObserver.observe(this.container);
+  }
+
+  async refitVisiblePage() {
+    const scroller = readerScroller(this.container);
+    const top = scroller === document.scrollingElement ? 0 : scroller.getBoundingClientRect().top;
+    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const index = pages.findIndex((page) => page.getBoundingClientRect().bottom > top);
+    const old = pages[index]?.getBoundingClientRect();
+    const offset = old && old.top < top ? (top - old.top) / old.height : null;
+    try {
+      await this.provider.renderer.fitWidth();
+      if (offset === null) return;
+      const rect = this.container.querySelectorAll(".stx-pdf-page")[index]?.getBoundingClientRect();
+      if (rect) scroller.scrollBy({ top: rect.top + rect.height * offset - top, behavior: "instant" });
+    } catch (error) {
+      console.warn("[pdf-viewer] refit failed:", error);
+    }
+  }
+
   clear() { this.container.replaceChildren(); }
   renderPlaceholder(message = "No PDF available.") {
     this.clear(); const placeholder = document.createElement("p");
@@ -101,5 +145,69 @@ export class PDFViewer {
   setZoom(delta) { return this.provider.renderer.setScale(Math.max(0.4, Math.min(3, this.provider.renderer.getScale() + delta))); }
   setFitWidth() { return this.provider.renderer.fitWidth(); }
   get zoomPercent() { return Math.round(this.provider.renderer.getScale() * 100); }
-  destroy() { this.provider.destroy(); }
+  destroy() {
+    clearTimeout(this.resizeTimer);
+    this.resizeObserver?.disconnect();
+    this.stopEvidencePane?.();
+    this.provider.destroy();
+  }
+}
+
+function readerScroller(container) {
+  for (let node = container.parentElement; node; node = node.parentElement) {
+    if (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return container.ownerDocument.scrollingElement;
+}
+
+/** Use the viewer's existing overlay buttons as entry points to the side pane. */
+function bindEvidencePane(container) {
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let lastScroll = -Infinity;
+  let hover;
+  function select(anchor, preview) {
+    if (!preview) {
+      for (const current of container.querySelectorAll('.lp-rich-overlay[aria-current="true"]')) {
+        current.removeAttribute("aria-current");
+      }
+      anchor.setAttribute("aria-current", "true");
+    }
+    container.dispatchEvent(new CustomEvent("live-paper:claim", {
+      bubbles: true,
+      detail: { id: anchor.dataset.overlayId, preview },
+    }));
+  }
+  container.ownerDocument.addEventListener("scroll", (event) => {
+    if (!event.target.contains?.(container)) return;
+    lastScroll = performance.now();
+    clearTimeout(hover);
+  }, { capture: true, passive: true, signal });
+  container.addEventListener("pointerenter", (event) => {
+    const anchor = event.target;
+    if (!anchor.matches?.(".lp-rich-overlay")) return;
+    event.stopImmediatePropagation();
+    if (event.pointerType === "touch" || performance.now() - lastScroll < 120) return;
+    clearTimeout(hover);
+    hover = setTimeout(() => {
+      if (anchor.isConnected) select(anchor, true);
+    }, 160);
+  }, { capture: true, signal });
+  container.addEventListener("pointerleave", (event) => {
+    if (event.target.matches?.(".lp-rich-overlay")) clearTimeout(hover);
+  }, { capture: true, signal });
+  container.addEventListener("focus", (event) => {
+    if (event.target.matches?.(".lp-rich-overlay")) event.stopImmediatePropagation();
+  }, { capture: true, signal });
+  container.addEventListener("click", (event) => {
+    const anchor = event.target.closest?.(".lp-rich-overlay");
+    if (!anchor) return;
+    event.stopImmediatePropagation();
+    clearTimeout(hover);
+    select(anchor, false);
+  }, { capture: true, signal });
+  return () => {
+    clearTimeout(hover);
+    listeners.abort();
+  };
 }

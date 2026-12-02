@@ -27,6 +27,7 @@ import {
   ensureClaimsSidebar,
   renderError,
 } from "./_utils.js";
+import { bindPdfDownloads } from "./pdf-downloads.js";
 import { PDFViewer } from "./pdf-viewer.js";
 import { renderClaimDetail } from "./claim-details.js";
 import { renderClaimsSidebar } from "./claims-sidebar.js";
@@ -73,6 +74,7 @@ async function boot(rootEl) {
     renderEmptyState(rootEl, emptyReason);
     return;
   }
+  bindReaderLayout(rootEl);
   // CCT 3000 overlay wiring: port bus serves evidence popups for
   // overlay regions; the event log records the session for the
   // archive sidecar (PDF + event-log). Both bind once at boot.
@@ -158,7 +160,7 @@ async function boot(rootEl) {
     }
   }
 
-  // The feed opens the persistent sidebar. PDF anchors open the on-page preview.
+  // The PDF and the claim list both open the evidence sidebar.
   rootEl.addEventListener("live-paper:claim", (event) => {
     const id = event && event.detail ? event.detail.id : null;
     const claims =
@@ -169,10 +171,9 @@ async function boot(rootEl) {
     if (!claim) return;
     try {
       const sidebar = ensureClaimsSidebar(rootEl);
-      const pane = renderClaimDetail(sidebar, claim, apiBase);
-      if (!event.detail?.preview && getComputedStyle(sidebar).position !== "sticky") {
-        pane.scrollIntoView({ block: "nearest" });
-      }
+      if (event.detail?.preview && sidebar.dataset.pinnedClaim) return;
+      if (!event.detail?.preview) sidebar.dataset.pinnedClaim = id;
+      renderClaimDetail(sidebar, claim, apiBase);
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
@@ -181,7 +182,8 @@ async function boot(rootEl) {
   const pdfContainer = ensurePdfContainer(rootEl);
   const viewer = new PDFViewer({
     ...sidebarOptions,
-    inlineEvidence: true,
+    evidencePane: true,
+    outline: rootEl.querySelector(".lp-pdf-bookmarks"),
     container: pdfContainer,
     pdfjs: pdfjs,
     createPdfViewer,
@@ -205,6 +207,7 @@ async function boot(rootEl) {
     if (download) {
       download.href = withBundleContext(apiBase + "pdf?download=1");
       download.hidden = false;
+      bindPdfDownloads(rootEl, viewer.claims, download.href);
     }
   }
 }
@@ -219,8 +222,8 @@ export async function renderTraceSummary(rootEl, apiBase) {
   const url = new URL("../review.json", new URL(apiBase, location.href));
   const packet = await fetchOrNull(url.href);
   if (!packet?.counts) return;
-  const header = rootEl.querySelector("#live-paper-bundle-header");
-  if (!header) return;
+  const banner = rootEl.querySelector("#live-paper-trace-status");
+  if (!banner) return;
   const summary = document.createElement("a");
   summary.className = "lp-trace-summary";
   summary.href = withBundleContext(url.href);
@@ -230,8 +233,66 @@ export async function renderTraceSummary(rootEl, apiBase) {
   const label = typeof provider === "string" && provider
     ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces`
     : "Calculation traces";
-  summary.textContent = `${label} · ${packet.counts.supported} verified · ${packet.needs_inspection.length} to inspect`;
-  header.append(summary);
+  const verified = document.createElement("strong");
+  verified.className = "lp-trace-verified";
+  verified.textContent = packet.counts.supported + " verified";
+  const inspect = document.createElement("strong");
+  inspect.className = "lp-trace-inspect";
+  inspect.textContent = packet.needs_inspection.length + " to inspect";
+  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
+  summary.append(label, " · ", verified, " · ", inspect);
+  const receipt = selfProofElement(packet.self_proof);
+  banner.replaceChildren(...(receipt ? [summary, receipt] : [summary]));
+  banner.hidden = false;
+}
+
+/**
+ * The bundle's optional reproduction receipt (`self-proof.json`, packet
+ * `self_proof`) as one line, or null when the bundle has none. Worded like
+ * `self_proof_line` in evidence/_packet.py, which the evidence view uses.
+ */
+export function selfProofElement(receipt) {
+  if (!receipt?.claims || !receipt.date) return null;
+  const line = document.createElement("span");
+  line.className = "lp-trace-self-proof";
+  line.dataset.verdict = receipt.verdict;
+  if (receipt.verdict === "FAIL") {
+    const first = receipt.failures?.[0] ?? "no failure detail recorded";
+    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
+  } else {
+    const { ok, committed } = receipt.claims;
+    line.textContent =
+      `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
+  }
+  const commit = receipt.source?.commit;
+  if (commit) {
+    const ref = receipt.source.ref ? ` (${receipt.source.ref})` : "";
+    line.title = `commit ${commit.slice(0, 7)}${ref}`;
+  }
+  return line;
+}
+
+function bindReaderLayout(rootEl) {
+  const header = rootEl.previousElementSibling;
+  const shell = rootEl.closest("#main-content");
+  const fitReader = () => {
+    const top = rootEl.getBoundingClientRect().top;
+    const bottom = shell?.getBoundingClientRect().bottom;
+    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
+    if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
+  };
+  const observer = new ResizeObserver(fitReader);
+  if (shell) observer.observe(shell);
+  if (header) observer.observe(header);
+  window.addEventListener("resize", fitReader);
+  fitReader();
+
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  toggle.addEventListener("click", () => {
+    const open = sidebar.toggleAttribute("data-drawer-open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
 }
 
 function movePickerIntoHeaderSlot(rootEl) {

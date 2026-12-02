@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import copy
 import gzip
 import hashlib
@@ -285,6 +284,37 @@ def test_viewer_links_to_the_bound_manuscript_when_report_exists(evidence_host):
     assert observed == [(200, True, True, True)] * 2
 
 
+def test_pdf_backed_paper_redirects_to_the_bound_viewer(evidence_host):
+    # Arrange
+    report = evidence_host.reports["alice"]
+    report["claims"][0]["location"] = {"file": "manuscript.pdf", "line": None}
+    # Act
+    response = evidence_host.client.get(
+        "/mounted/paper/paper.html",
+        {"project": "alice", "embed": "1", "working_dir": "chosen"},
+        follow=True,
+    )
+    # Assert
+    assert (
+        response.redirect_chain,
+        response.status_code,
+        b"viewer-entry.js" in response.content,
+        b"Read manuscript with evidence" in response.content,
+    ) == ([("/mounted/paper/?project=alice&embed=1&working_dir=chosen", 302)], 200, True, False)
+
+
+def test_paper_keeps_text_sources_in_a_mixed_report(evidence_host):
+    # Arrange
+    report = evidence_host.reports["alice"]
+    pdf_claim = copy.deepcopy(report["claims"][0])
+    pdf_claim.update(claim_id="pdf-value", location={"file": "manuscript.pdf", "line": None})
+    report["claims"].append(pdf_claim)
+    # Act
+    response = get(evidence_host)
+    # Assert
+    assert (response.status_code, b"alice private manuscript" in response.content) == (200, True)
+
+
 @pytest.mark.parametrize("field,value", [("claim_id", {}), ("source", ["invalid"]), ("stated_text", 21)])
 def test_malformed_report_fields_return_a_sanitized_contract_error(evidence_host, field, value):
     # Arrange
@@ -372,27 +402,19 @@ def test_evidence_preview_reads_only_unchanged_nodes_in_the_selected_claim(evide
 
 
 
-def test_preview_selects_idx_decoder_by_header_not_filename(evidence_host):
+def test_gzip_preview_reports_original_file_metadata(evidence_host):
     # Arrange
     root = evidence_host.roots["alice"]
-    pixels = bytes(range(40))
-    content = gzip.compress(struct.pack(">IIII", 2051, 10, 2, 2) + pixels)
+    content = gzip.compress(struct.pack(">IIII", 2051, 10, 2, 2) + bytes(range(40)))
     name = "original-data.gz"
+    digest = hashlib.sha256(content).hexdigest()
     (root / name).write_bytes(content)
     graph = evidence_host.reports["alice"]["claims"][0]["graph"]
-    graph["nodes"].append({
-        "id": "input", "kind": "input", "label": name,
-        "hash": hashlib.sha256(content).hexdigest(),
-    })
-
+    graph["nodes"].append({"id": "input", "kind": "input", "label": name, "hash": digest})
     # Act
-    first = get(evidence_host, "preview.json", claim_id="value", node_id="input").json()
-    last = get(evidence_host, "preview.json", claim_id="value", node_id="input", start=8).json()
-    outside = get(evidence_host, "preview.json", claim_id="value", node_id="input", start=10)
-
+    response = get(evidence_host, "preview.json", claim_id="value", node_id="input")
     # Assert
-    assert (
-        first["file"], first["kind"], first["total"], first["end"],
-        last["rows"], last["columns"], last["start"], last["end"],
-        base64.b64decode(last["records"]), outside.status_code,
-    ) == (name, "idx", 10, 8, 2, 2, 8, 10, pixels[32:], 416)
+    assert (response.status_code, response.json()) == (200, {
+        "kind": "metadata", "file": name, "size": len(content), "hash": digest,
+        "description": "Gzip-compressed file.",
+    })
