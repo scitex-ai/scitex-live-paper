@@ -1,5 +1,7 @@
 {% load static scitex_static %}<!doctype html>
-{# Embed-mode SPA shell — minimal, no header/footer chrome.
+{% comment %}Embed-mode SPA shell — minimal, no header/footer chrome.
+   (A block comment: Django's {# #} is single-line only, and a multi-line
+   one is printed verbatim into the host's iframe.)
 
    Renders the SAME #live-paper-root + assets as `viewer.html` so the
    frontend boots identically, but strips the standalone-page header
@@ -11,7 +13,8 @@
 
    Selection lever: query string `?embed=1` (or `?embed=true`).
    Future PR (#2): `BundleContext.options.embed_mode` plumbed through
-   the `mount(resolver=...)` middleware also triggers this template. #}
+   the `mount(resolver=...)` middleware also triggers this template.
+{% endcomment %}
 <html lang="en">
 <head>
   <meta name="live-paper-csrf-token" content="{{ csrf_token }}">
