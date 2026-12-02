@@ -1338,6 +1338,16 @@ function hostUrl(url) {
   }
   return url;
 }
+function provenanceUrl(href) {
+  const local = hostUrl(href);
+  if (local) return local;
+  if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return null;
+  try {
+    return new URL(href).href;
+  } catch {
+    return null;
+  }
+}
 function filePathElement(doc, path, links) {
   const code = doc.createElement("code");
   code.textContent = String(path);
@@ -1626,10 +1636,17 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
     item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
-  if (claim.extras && claim.extras.figure_id) {
+  const figureId = claim.extras?.figure_id;
+  if (figureId) {
     const item = el2("li");
     item.appendChild(el2("span", "lp-claim-detail-prov-label", "figure: "));
-    item.appendChild(el2("code", null, String(claim.extras.figure_id)));
+    const show = el2("button", "lp-claim-figure-link", String(figureId));
+    show.type = "button";
+    show.addEventListener("click", () => show.dispatchEvent(new CustomEvent(
+      "live-paper:evidence-request",
+      { bubbles: true, detail: { port: "figure", target: String(figureId) } }
+    )));
+    item.appendChild(show);
     prov.appendChild(item);
   }
   pane.appendChild(prov);
@@ -2873,10 +2890,15 @@ function renderEvidencePopup(rootEl, fragment) {
     list.className = "lp-evidence-provenance";
     for (const link of provenance) {
       const item = document.createElement("li");
-      const anchor = document.createElement("a");
-      anchor.href = link.href || "#";
-      anchor.textContent = link.label || link.href || "(link)";
-      item.appendChild(anchor);
+      const url = provenanceUrl(link.href);
+      const entry = document.createElement(url ? "a" : "span");
+      if (url) {
+        entry.href = url;
+        entry.target = "_blank";
+        entry.rel = "noopener";
+      }
+      entry.textContent = link.label || link.href || "(provenance)";
+      item.appendChild(entry);
       list.appendChild(item);
     }
     popup.appendChild(list);
@@ -3227,8 +3249,14 @@ function bindManuscriptFormats(rootEl, navigation) {
     }
   });
   window.addEventListener("message", (event) => {
-    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "live-paper:html-claim" || typeof event.data.id !== "string") return;
-    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow || typeof event.data?.id !== "string") return;
+    if (event.data.type === "live-paper:html-claim") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+    } else if (event.data.type === "live-paper:html-figure") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
+        detail: { port: "figure", target: event.data.id }
+      }));
+    }
   });
   return () => {
     if (pdf.hidden) pdfTab.click();

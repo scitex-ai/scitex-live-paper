@@ -14,6 +14,22 @@ export function hostUrl(url) {
 }
 
 /**
+ * A provenance entry's link target: a host file page (same-origin path) or
+ * an absolute http(s) URL an adapter supplied; null for anything else (a
+ * bare relative path, a fragment, `javascript:`), which is shown as text.
+ */
+export function provenanceUrl(href) {
+  const local = hostUrl(href);
+  if (local) return local;
+  if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return null;
+  try {
+    return new URL(href).href;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A project path as `<a><code>path</code></a>` to the host's file page
  * (opened in a new tab) when the host linked it, otherwise as `<code>`.
  */

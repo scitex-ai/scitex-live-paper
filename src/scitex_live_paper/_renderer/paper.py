@@ -26,10 +26,10 @@ from __future__ import annotations
 
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
@@ -37,10 +37,10 @@ from markupsafe import Markup, escape
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.evidence import SYMBOLS, iter_entries, self_proof_line
 
-from ._sdk_header import copy_sdk_header_assets, header_context
 from ._compiled_paper import compiled_presentation
 from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
+from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import display_value, value_presentation
 from .dag import MERMAID_VERSION, graph_to_mermaid
 
@@ -168,13 +168,17 @@ def claims_data(review: Mapping[str, Any]) -> list[dict[str, Any]]:
         item.update(value_presentation(e))
         graph = e.get("graph")
         item["mermaid"] = (
-            graph_to_mermaid(graph, state=e["state"], claim_type=e.get("claim_type"))[0] if graph else None
+            graph_to_mermaid(graph, state=e["state"], claim_type=e.get("claim_type"))[0]
+            if graph
+            else None
         )
         out.append(item)
     return out
 
 
-def manuscript_text_entries(review: Mapping[str, Any]) -> dict[str, list[Mapping[str, Any]]]:
+def manuscript_text_entries(
+    review: Mapping[str, Any],
+) -> dict[str, list[Mapping[str, Any]]]:
     """Group claims by text source, excluding PDF regions."""
     by_file: dict[str, list[Mapping[str, Any]]] = {}
     for entry in iter_entries(review):
@@ -196,6 +200,7 @@ def render_paper(
     asset_url: Callable[[str], str] | None = None,
     inline: bool = False,
     compiled_html: str | None = None,
+    figures: Mapping[str, Mapping[str, str]] | None = None,
 ) -> PaperArtifacts | None:
     """Render ``paper.html`` from *review*; ``None`` when no source text is readable.
 
@@ -203,6 +208,9 @@ def render_paper(
     to *text_root* (default: the packet's ``project_root``).
     A host may supply ``read_text`` to resolve every source through its own
     authorized storage capability, and ``asset_url`` to bind resource URLs.
+    ``figures`` (``{stem: {"id", "src"}}``, from
+    :func:`~scitex_live_paper._renderer._figures.figure_entries`) turns each
+    ``\\includegraphics`` of a shipped figure into a clickable thumbnail.
     """
     base = text_root or review.get("project_root")
     if base is None and read_text is None and compiled_html is None:
@@ -230,14 +238,16 @@ def render_paper(
     for rel, text in texts.items():
         lines = highlight_lines(text, by_file[rel])
         is_latex = Path(rel).suffix.lower() in _LATEX_SUFFIXES
-        sections.append({
-            "file": rel,
-            "lines": lines,
-            "is_latex": is_latex,
-            "reader_lines": presentation_lines(
-                text, lines, is_latex=is_latex, labels=labels
-            ),
-        })
+        sections.append(
+            {
+                "file": rel,
+                "lines": lines,
+                "is_latex": is_latex,
+                "reader_lines": presentation_lines(
+                    text, lines, is_latex=is_latex, labels=labels, figures=figures
+                ),
+            }
+        )
     if not sections and compiled_html is None:
         return None
 

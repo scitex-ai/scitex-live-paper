@@ -19,6 +19,7 @@ from scitex_live_paper.bundle import BundleMissingError
 from scitex_live_paper.evidence import find_claim, review_text
 
 from .. import services
+from .._bundle_figures import request_figures
 from .._evidence_files import DEFAULT_MAX_TEXT_BYTES, ResourceError, ResourceReader
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
 
@@ -112,7 +113,7 @@ def _page(request, kind):
                     result = render_paper(
                         packet, temporary, claims_url=paper_url,
                         read_text=read_text, asset_url=asset, inline=inline_paper,
-                        compiled_html=compiled_html,
+                        compiled_html=compiled_html, figures=request_figures(request),
                     )
                 if result is None:
                     raise ResourceError("No registered manuscript text is available", 404)

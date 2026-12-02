@@ -1,20 +1,26 @@
 """Default figure-port adapter over bundle ``figz/`` blobs.
 
 The bundled DEFAULT for the ``figure`` port. Serves
-``<bundle>/figz/<figure_id>.svg`` (preferred) or ``.png`` as the
-fragment HTML, with provenance lifted from the claim's
-``source_file`` / ``source_hash`` record. Unknown figure id,
-missing file, or no claim carrying the id raise
-:class:`PortNotFound` (the dispatcher maps it to 404). Binary
-``.png`` is inlined as a data URI so the fragment stays JSON-plain.
+``<bundle>/figz/<figure_id>.svg`` (preferred) or ``.png`` as an ``<img>``
+with a ``data:`` URI, so the fragment stays JSON-plain and an SVG's scripts
+or event handlers never run in the reader. Provenance comes from the claim
+whose ``figure_id`` matches (``source_file`` as a project path the core
+links to the host's file page, ``source_hash``/``source_session`` as
+text), followed by the figure file itself. A figure no claim names is still
+served, with the figure file as its provenance. A ``figure_id`` that is not
+a plain file name, or a missing blob, raises :class:`PortNotFound` (the
+dispatcher maps it to 404).
 """
 
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
+from html import escape
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any
 
+from .._renderer._figures import FIGURE_MEDIA_TYPES
 from ..bundle import Bundle
 from . import _fragments as fragments
 from ._registry import PortNotFound
@@ -29,6 +35,35 @@ def _claim_for_figure(bundle: Bundle, figure_id: str):
     return None
 
 
+def _figure_blob(bundle: Bundle, figure_id: str) -> Path:
+    """The figure's regular, non-link file directly inside ``figz/``."""
+    if (
+        not figure_id
+        or figure_id in {".", ".."}
+        or any(sep in figure_id for sep in ("/", "\\", "\x00"))
+    ):
+        raise PortNotFound(f"invalid figure_id {figure_id!r}")
+    figz = Path(bundle.figz_dir)
+    for suffix in FIGURE_MEDIA_TYPES:
+        blob = figz / f"{figure_id}{suffix}"
+        if blob.is_file() and not blob.is_symlink():
+            return blob
+    raise PortNotFound(f"no blob for figure_id {figure_id!r} in {figz}")
+
+
+def _provenance(claim, blob: Path) -> list[Mapping[str, str]]:
+    provenance = []
+    if claim is not None and claim.source_file:
+        provenance.append(
+            {"label": f"code: {claim.source_file}", "path": claim.source_file}
+        )
+    if claim is not None and claim.source_hash:
+        session = f" (session {claim.source_session})" if claim.source_session else ""
+        provenance.append({"label": f"hash: {claim.source_hash}{session}"})
+    provenance.append({"label": f"figure file: figz/{blob.name}"})
+    return provenance
+
+
 class FigzFigureAdapter:
     """Serve figure fragments from the bundle's ``figz/`` directory."""
 
@@ -38,39 +73,17 @@ class FigzFigureAdapter:
         figure_id: str,
         options: Mapping[str, Any],
     ) -> Mapping[str, Any]:
+        blob = _figure_blob(bundle, figure_id)
+        media = FIGURE_MEDIA_TYPES[blob.suffix]
+        data = base64.b64encode(blob.read_bytes()).decode("ascii")
+        html = (
+            f'<img class="lp-figure-image" src="data:{media};base64,{data}"'
+            f' alt="Figure {escape(figure_id)}"/>'
+        )
         claim = _claim_for_figure(bundle, figure_id)
-        if claim is None:
-            raise PortNotFound(
-                f"no claim carries figure_id {figure_id!r}"
-            )
-        figz = Path(bundle.figz_dir)
-        svg = figz / f"{figure_id}.svg"
-        png = figz / f"{figure_id}.png"
-        if svg.is_file():
-            html = svg.read_text(encoding="utf-8")
-        elif png.is_file():
-            data = base64.b64encode(png.read_bytes()).decode("ascii")
-            html = f'<img src="data:image/png;base64,{data}" alt="{figure_id}"/>'
-        else:
-            raise PortNotFound(
-                f"no blob for figure_id {figure_id!r} in {figz}"
-            )
-        provenance = []
-        if claim.source_file:
-            provenance.append(
-                {
-                    "label": f"code: {claim.source_file}",
-                    "href": claim.source_file,
-                }
-            )
-        if claim.source_hash:
-            provenance.append(
-                {
-                    "label": f"hash: {claim.source_hash}",
-                    "href": f"#session-{claim.source_session or 'unknown'}",
-                }
-            )
-        return fragments.figure_fragment(figure_id, html, provenance)
+        return fragments.figure_fragment(
+            figure_id, html, _provenance(claim, blob), mime=media
+        )
 
 
 class FigzDefaultEntry:

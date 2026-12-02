@@ -45,16 +45,54 @@ def test_figz_adapter_serves_svg_fragment(tmp_path):
     bundle = load_bundle(_bundle_with_figure_blob(tmp_path))
     # Act
     fragment = FigzFigureAdapter().render_figure(bundle, "fig-t1", {})
-    # Assert — envelope + SVG payload + claim provenance
+    # Assert — envelope + SVG as an image + claim provenance
     assert (
         fragment["figure_id"],
-        "<svg" in fragment["html"],
-        [link["label"] for link in fragment["provenance"]],
+        fragment["html"].startswith('<img class="lp-figure-image" src="data:image/svg+xml;base64,'),
+        fragment["provenance"],
     ) == (
         "fig-t1",
         True,
-        ["code: scripts/03_analyze.py", "hash: abc123"],
+        [
+            {"label": "code: scripts/03_analyze.py", "href": "", "path": "scripts/03_analyze.py"},
+            {"label": "hash: abc123 (session sess_t)", "href": ""},
+            {"label": "figure file: figz/fig-t1.svg", "href": ""},
+        ],
     )
+
+
+def test_figz_adapter_never_inlines_svg_markup(tmp_path):
+    # Arrange
+    overlay = _bundle_with_figure_blob(tmp_path)
+    (overlay / "figz" / "fig-t1.svg").write_text('<svg onload="alert(1)"/>', encoding="utf-8")
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
+    # Assert
+    assert "onload" not in fragment["html"]
+
+
+def test_figz_adapter_serves_a_figure_no_claim_names(tmp_path):
+    # Arrange
+    overlay = _bundle_with_figure_blob(tmp_path)
+    (overlay / "figz" / "unclaimed.png").write_bytes(b"png")
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "unclaimed", {})
+    # Assert
+    assert (fragment["mime"], fragment["provenance"]) == (
+        "image/png", [{"label": "figure file: figz/unclaimed.png", "href": ""}]
+    )
+
+
+@pytest.mark.parametrize("figure_id", ["../claims", "..", "a/b", "a\\b", ""])
+def test_figz_adapter_refuses_ids_that_are_not_file_names(tmp_path, figure_id):
+    # Arrange
+    bundle = load_bundle(_bundle_with_figure_blob(tmp_path))
+    # Act
+    def act():
+        FigzFigureAdapter().render_figure(bundle, figure_id, {})
+    # Assert
+    with pytest.raises(PortNotFound):
+        act()
 
 
 def test_figz_adapter_unknown_figure_raises_port_not_found(tmp_path):
@@ -63,7 +101,7 @@ def test_figz_adapter_unknown_figure_raises_port_not_found(tmp_path):
     # Act
     def act():
         FigzFigureAdapter().render_figure(bundle, "nope", {})
-    # Assert — no claim carries the id → PortNotFound (→ 404)
+    # Assert — no blob for the id → PortNotFound (→ 404)
     with pytest.raises(PortNotFound):
         act()
 

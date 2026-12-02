@@ -78,10 +78,16 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
-  if (claim.extras && claim.extras.figure_id) {
+  const figureId = claim.extras?.figure_id;
+  if (figureId) {
+    // Opens the figure with its provenance (figure port popup).
     const item = el("li");
     item.appendChild(el("span", "lp-claim-detail-prov-label", "figure: "));
-    item.appendChild(el("code", null, String(claim.extras.figure_id)));
+    const show = el("button", "lp-claim-figure-link", String(figureId));
+    show.type = "button";
+    show.addEventListener("click", () => show.dispatchEvent(new CustomEvent("live-paper:evidence-request",
+      { bubbles: true, detail: { port: "figure", target: String(figureId) } })));
+    item.appendChild(show);
     prov.appendChild(item);
   }
   pane.appendChild(prov);

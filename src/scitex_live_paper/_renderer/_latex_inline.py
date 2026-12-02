@@ -315,25 +315,45 @@ _HEADING_LINE = re.compile(
 )
 _LABEL = re.compile(r"\\label\s*\{([^{}]*)\}")
 _PLAIN = re.compile(r"\\[A-Za-z]+\*?\s*|[{}$]")
+#: Numbered float environments and the name a reference to one reads as.
+_FLOATS = {"figure": "Figure", "table": "Table"}
+_FLOAT_OR_LABEL = re.compile(
+    r"\\(?P<env>begin|end)\s*\{\s*(?P<float>figure|table)\*?\s*\}"
+    r"|\\label\s*\{(?P<label>[^{}]*)\}"
+)
 
 
 def collect_labels(texts: Iterable[str]) -> dict[str, str | None]:
-    """``{label: heading title or None}`` for every ``\\label`` in *texts*.
+    """``{label: display name or None}`` for every ``\\label`` in *texts*.
 
-    A label on a heading's line is
-    named by that heading's title (TeX commands stripped, HTML-escaped);
-    one on the next non-empty line after it too.
+    A label inside a ``figure``/``table`` environment (starred too) is named
+    "Figure N"/"Table N", numbered in order of appearance across *texts* as
+    LaTeX numbers them. A label on a heading's line is named by that
+    heading's title (TeX commands stripped, HTML-escaped); one on the next
+    non-empty line after it too.
     """
     labels: dict[str, str | None] = {}
+    counts = dict.fromkeys(_FLOATS, 0)
     for text in texts:
-        heading, since = None, 99
+        heading, since, inside = None, 99, None
         for line in text.splitlines():
             found = _HEADING_LINE.search(line)
             if found:
                 title = _PLAIN.sub("", found.group(1)).replace("~", " ").strip()
                 heading, since = (str(escape(title)) or None), 0
-            for key in _LABEL.findall(line):
-                labels[str(escape(key.strip()))] = heading if since <= 1 else None
+            # In source order, so `\begin{table}\label{t}\end{table}` on one
+            # line still names the label after its table.
+            for match in _FLOAT_OR_LABEL.finditer(line):
+                if match["env"] == "begin":
+                    inside = match["float"]
+                    counts[inside] += 1
+                elif match["env"] == "end":
+                    inside = None if inside == match["float"] else inside
+                else:
+                    name = f"{_FLOATS[inside]} {counts[inside]}" if inside else None
+                    labels[str(escape(match["label"].strip()))] = name or (
+                        heading if since <= 1 else None
+                    )
             if line.strip():
                 since += 0 if found else 1
     return labels
