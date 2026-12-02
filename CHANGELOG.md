@@ -16,6 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+- **Live Paper displays claim graphs; it no longer draws them.** Evidence
+  report contract 1.4.0 adds the optional `graph.rendering` (an SVG drawing
+  plus a box per node). The claim pane, the static claim-graph page and the
+  static paper panel show it as an image with one accessible button per
+  node, through one shared asset (`graph-figure.js`). A graph that arrives
+  without a drawing is drawn by an installed `graph-render` adapter (new
+  port; scitex-clew provides one) or, with none, listed as nodes.
+  `graph_to_mermaid` and Mermaid for claim graphs are removed; Mermaid
+  remains only for the bundle-wide `dag.mmd` navigator.
+- `api/dag?claim_id=` returns `drawing` (or `null`) instead of `mermaid`;
+  each reference gains `index`.
+
 ### Fixed
 - The claim pane shows stated and source values as the manuscript states
   them (`5000`, not `{"value":5000}`), by the same rule as the server-side

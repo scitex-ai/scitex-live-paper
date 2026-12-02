@@ -1790,12 +1790,12 @@ function downloadMenu(viewport) {
       button.disabled = true;
       status.textContent = "";
       try {
-        const svg = viewport.querySelector("svg");
+        const graph = graphElement(viewport);
         let blob;
         if (format2 === "svg") {
-          blob = new Blob([graphSvg(svg)], { type: "image/svg+xml;charset=utf-8" });
+          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
         } else {
-          const canvas = await graphCanvas(svg);
+          const canvas = await graphCanvas(graph);
           blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
         }
         if (!blob) throw new Error("Empty graph image");
@@ -1818,12 +1818,31 @@ function downloadMenu(viewport) {
   menu.append(status);
   return menu;
 }
+function graphElement(root2) {
+  return root2?.querySelector("img.lp-graph-image, svg") || null;
+}
+function isImage(graph) {
+  return graph?.tagName === "IMG";
+}
+function imageSvg(img) {
+  const comma = img.src.indexOf(",");
+  const head = img.src.slice(0, comma);
+  const data = img.src.slice(comma + 1);
+  if (!head.endsWith(";base64")) return decodeURIComponent(data);
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
 function graphSize(svg) {
+  if (isImage(svg)) {
+    if (!svg.naturalWidth || !svg.naturalHeight) throw new Error("Evidence graph is not ready.");
+    return { width: svg.naturalWidth, height: svg.naturalHeight };
+  }
   const view = svg?.viewBox.baseVal;
   if (!view?.width || !view.height) throw new Error("Evidence graph is not ready.");
   return view;
 }
 function graphSvg(svg, scale = 1) {
+  if (isImage(svg)) return imageSvg(svg);
   const view = graphSize(svg);
   const copy = svg.cloneNode(true);
   copy.removeAttribute("style");
@@ -1834,19 +1853,112 @@ function graphSvg(svg, scale = 1) {
 async function graphCanvas(svg) {
   const view = graphSize(svg);
   const scale = Math.min(2, 3800 / Math.max(view.width, view.height));
-  const image = new Image();
-  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  let image = svg;
+  if (!isImage(svg)) {
+    image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  }
   await image.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  canvas.width = isImage(svg) ? Math.ceil(view.width * scale) : image.naturalWidth;
+  canvas.height = isImage(svg) ? Math.ceil(view.height * scale) : image.naturalHeight;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Unable to render the evidence graph.");
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, 0, 0);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
+
+// src/scitex_live_paper/_renderer/assets/graph-figure.js
+(function() {
+  "use strict";
+  var PRESSED = "3px solid #1769aa";
+  var HOVER = "2px solid rgba(23, 105, 170, 0.55)";
+  function pct(value, total) {
+    return (100 * value / total).toFixed(3) + "%";
+  }
+  function outline(button) {
+    var pressed = button.getAttribute("aria-pressed") === "true";
+    button.style.outline = pressed ? PRESSED : button.dataset.hover ? HOVER : "";
+  }
+  function build(drawing, options) {
+    var opts = options || {};
+    var root2 = document.createElement("div");
+    root2.className = "lp-graph-figure";
+    root2.style.position = "relative";
+    root2.style.width = "calc(100% * var(--lp-graph-zoom, 1))";
+    root2.style.maxWidth = "calc(" + drawing.width + "px * var(--lp-graph-zoom, 1))";
+    root2.style.aspectRatio = drawing.width + " / " + drawing.height;
+    root2.style.background = "#ffffff";
+    root2.dataset.engine = drawing.engine || "";
+    var img = document.createElement("img");
+    img.className = "lp-graph-image";
+    img.src = drawing.src;
+    img.alt = opts.alt || "Minimal evidence graph";
+    img.width = Math.round(drawing.width);
+    img.height = Math.round(drawing.height);
+    img.style.display = "block";
+    img.style.width = "100%";
+    img.style.height = "auto";
+    img.draggable = false;
+    root2.appendChild(img);
+    var buttons = [];
+    (drawing.nodes || []).forEach(function(node) {
+      var box = node.box;
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "lp-graph-node";
+      button.dataset.nodeId = node.id;
+      button.dataset.nodeIndex = String(node.index);
+      button.setAttribute("aria-label", node.label);
+      button.setAttribute("aria-pressed", "false");
+      button.title = node.label;
+      button.style.position = "absolute";
+      button.style.left = pct(box[0], drawing.width);
+      button.style.top = pct(box[1], drawing.height);
+      button.style.width = pct(box[2], drawing.width);
+      button.style.height = pct(box[3], drawing.height);
+      button.style.margin = "0";
+      button.style.padding = "0";
+      button.style.border = "0";
+      button.style.borderRadius = "6px";
+      button.style.background = "transparent";
+      button.style.cursor = "pointer";
+      button.style.outlineOffset = "2px";
+      button.addEventListener("pointerenter", function() {
+        button.dataset.hover = "1";
+        outline(button);
+      });
+      button.addEventListener("pointerleave", function() {
+        delete button.dataset.hover;
+        outline(button);
+      });
+      new MutationObserver(function() {
+        outline(button);
+      }).observe(button, { attributes: true, attributeFilter: ["aria-pressed"] });
+      if (opts.onSelect) {
+        button.addEventListener("click", function() {
+          opts.onSelect(node, button);
+        });
+      }
+      if (opts.onPreview) {
+        button.addEventListener("focus", function() {
+          opts.onPreview(node, button);
+        });
+      }
+      root2.appendChild(button);
+      buttons.push(button);
+    });
+    return { root: root2, buttons };
+  }
+  function press(buttons, selected) {
+    buttons.forEach(function(button) {
+      button.setAttribute("aria-pressed", String(button === selected));
+    });
+  }
+  window.LivePaperGraphFigure = { build, press };
+})();
 
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-graph.js
 var graphSequence = 0;
@@ -1882,6 +1994,17 @@ function cachedLayout(hash, render) {
   if (graphLayouts.size > maxLayouts) graphLayouts.delete(graphLayouts.keys().next().value);
   return rendered;
 }
+async function bundleGraph(body) {
+  if (!window.mermaid) return el3("pre", "lp-claim-dag-source", body.mermaid);
+  const render = () => {
+    window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
+    return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
+  };
+  const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
+  const wrap = el3("div", "lp-claim-dag-svg");
+  wrap.innerHTML = svg;
+  return wrap;
+}
 async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
   let body;
   try {
@@ -1905,38 +2028,41 @@ async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference
     return;
   }
   if (signal?.aborted) return;
-  if (!body.mermaid) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el3("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
-    return;
-  }
-  if (!window.mermaid) {
-    dagBox.innerHTML = "";
-    const pre = el3("pre", "lp-claim-dag-source", body.mermaid);
-    dagBox.appendChild(pre);
+  const claimScope = body.scope === "claim";
+  if (!claimScope && !body.mermaid) {
+    dagBox.replaceChildren(el3("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
     return;
   }
   try {
-    const render = () => {
-      window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
-      return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
-    };
-    const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
+    let wrap;
+    let buttons = [];
+    if (claimScope && body.drawing) {
+      const figure = window.LivePaperGraphFigure.build(body.drawing, { alt: "Evidence graph of claim " + claimId });
+      wrap = el3("div", "lp-claim-dag-svg");
+      wrap.append(figure.root);
+      buttons = figure.buttons;
+    } else if (claimScope) {
+      wrap = el3(
+        "p",
+        "lp-claim-dag-empty",
+        "No drawing of this graph is available; its sources are listed below."
+      );
+    } else {
+      wrap = await bundleGraph(body);
+    }
     if (signal?.aborted) return;
-    const title = body.scope === "claim" ? "Evidence graph" : "Bundle graph";
-    const heading = el3("h3", "lp-claim-graph-title", title);
+    const heading = el3("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
     if (body.provider) heading.append(" (" + body.provider + ")");
-    const wrap = el3("div", "lp-claim-dag-svg");
     wrap.dataset.evidenceState = body.state || "";
-    wrap.innerHTML = svg;
     dagBox.replaceChildren(heading);
     if (selectReference && body.reason) {
       const status = el3("p", "lp-claim-trace-status", body.state === "supported" ? "Recorded trace verified" : body.reason);
       status.dataset.state = body.state;
       dagBox.append(status);
     }
-    dagBox.append(graphControls(wrap, signal), wrap);
-    if (body.scope === "claim") {
+    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
+    dagBox.append(wrap);
+    if (claimScope) {
       let updateGraphLink = function() {
         const theme = document.documentElement.dataset.theme;
         if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);
@@ -1949,25 +2075,23 @@ async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
-      bindReferences(dagBox, wrap, body.references, selectReference);
+      bindReferences(dagBox, buttons, body.references, selectReference);
       onReferences?.(body.references);
     }
   } catch (err) {
     if (signal?.aborted) return;
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el3(
+    dagBox.replaceChildren(el3(
       "p",
       "lp-claim-dag-empty",
       "DAG render failed (" + String(err && err.message || err) + ")."
     ));
   }
 }
-function bindReferences(dagBox, graph, references, selectReference) {
+function bindReferences(dagBox, buttons, references, selectReference) {
   if (!Array.isArray(references) || !references.length) return;
-  const nodes = [...graph.querySelectorAll("g.node")];
   const entries = references.map((reference) => ({
     reference,
-    node: nodes.find((element2) => element2.id.startsWith("flowchart-" + reference.id + "-"))
+    node: buttons.find((button) => button.dataset.nodeIndex === String(reference.index))
   }));
   let activeReference;
   let pinnedReference = false;
@@ -1995,18 +2119,7 @@ function bindReferences(dagBox, graph, references, selectReference) {
     const label = (role ? role + " " : "") + (reference.script_file || reference.label);
     const select = () => activate(entry, true);
     const preview = () => activate(entry);
-    if (node) {
-      node.setAttribute("role", "button");
-      node.setAttribute("tabindex", "0");
-      node.setAttribute("aria-label", label);
-      node.setAttribute("aria-pressed", "false");
-      node.addEventListener("click", select);
-      node.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        select();
-      });
-    }
+    node?.addEventListener("click", select);
     if (list) {
       const item = el3("li");
       entry.button = previewButton(label, select);
@@ -2028,6 +2141,7 @@ function bindReferences(dagBox, graph, references, selectReference) {
   }
   if (list) {
     const details = el3("details");
+    if (!buttons.length) details.open = true;
     details.append(el3("summary", null, "Browse sources"), list);
     dagBox.append(details);
   }
@@ -2677,7 +2791,7 @@ function bindPdfDownloads(root2, claims, original) {
   const buttons = [...options.querySelectorAll("button")];
   function graphSelection() {
     const detail = root2.querySelector(".lp-claim-detail");
-    const svg = detail?.querySelector(".lp-claim-dag-svg svg");
+    const svg = detail?.querySelector(".lp-claim-dag-svg :is(img.lp-graph-image, svg)");
     return svg ? { svg, claim: detail.dataset.claimId } : null;
   }
   const withGraph = options.querySelector('[data-pdf-export="graph"]');

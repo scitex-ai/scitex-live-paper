@@ -1,10 +1,14 @@
-"""``api/dag`` — bundle DAG mermaid source for the SPA DAG pane.
+"""``api/dag`` — a claim's evidence graph drawing, or the bundle DAG source.
 
-Returns the bundle's ``dag.mmd`` string verbatim (the same source the
-static ``dag.html`` renderer paints). The SPA renders it with the
-vendored mermaid bundle and highlights the selected claim node.
-Missing ``dag.mmd`` → JSON 404 so the pane hides itself instead of
-rendering an empty graph.
+With ``claim_id``: the claim's drawing (contract 1.4.0), resolved by
+:func:`scitex_live_paper.evidence.claim_drawing` — the provider's pre-drawn
+``graph.rendering``, else an installed ``graph-render`` adapter, else
+``drawing: null`` (the pane lists the sources instead). live-paper draws no
+claim graph itself.
+
+Without it: the bundle's ``dag.mmd`` string verbatim (the bundle-wide
+navigator, still mermaid). Missing ``dag.mmd`` → JSON 404 so the pane hides
+itself instead of rendering an empty graph.
 """
 
 from __future__ import annotations
@@ -21,8 +25,7 @@ except ImportError as exc:
         "install with: pip install 'scitex-live-paper[all]'"
     ) from exc
 
-from scitex_live_paper._renderer.dag import graph_to_mermaid
-from scitex_live_paper.evidence import find_claim
+from scitex_live_paper.evidence import claim_drawing, find_claim
 
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
@@ -45,10 +48,10 @@ def handle_dag(request) -> JsonResponse:
             graph = entry and entry.get("graph")
             if graph is None:
                 return JsonResponse({"error": "No evidence graph for this claim."}, status=404)
-            mermaid, _ = graph_to_mermaid(graph, state=entry["state"], claim_type=entry.get("claim_type"))
             references = [
                 {
                     "id": f"n{index}",
+                    "index": index,
                     "node_id": node["id"],
                     "label": node["label"],
                     "kind": node["kind"],
@@ -59,7 +62,7 @@ def handle_dag(request) -> JsonResponse:
                 if node["kind"] in {"input", "output", "process"}
             ]
             return _graph_response({
-                "mermaid": mermaid,
+                "drawing": claim_drawing(entry),
                 "present": True,
                 "scope": "claim",
                 "provider": packet["provider"]["name"],

@@ -2,7 +2,7 @@
 
 Rendered from a REAL provider's report (``_reference_provider``). The
 embedded claims data must be the review packet's entries in its order, with
-the same mermaid source the graph pages draw; the navigator lists needs
+the same drawing the graph pages show; the navigator lists needs
 inspection first; the panel and its assets ship with the static site; the
 marks still link to the graph pages so the page works without JavaScript.
 The browser behaviour is checked in ``test_paper_navigation_browser.py``.
@@ -16,9 +16,8 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
-from scitex_live_paper._renderer.dag import graph_to_mermaid
 from scitex_live_paper._renderer.paper import claims_data
-from scitex_live_paper.evidence import iter_entries
+from scitex_live_paper.evidence import claim_drawing, graph_renderer, iter_entries
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from _reference_provider import (  # noqa: F401
@@ -71,21 +70,26 @@ def test_embedded_claims_are_the_packet_entries_in_packet_order(ref_site):
     ]
 
 
-def test_embedded_graph_is_the_graph_pages_mermaid_source(ref_site):
+def test_embedded_drawing_is_the_graph_pages_drawing(ref_site):
     # Arrange
     _out, result, packet = ref_site
+    renderer = graph_renderer()
     expected = {
-        e["claim_id"]: (
-            graph_to_mermaid(e["graph"], state=e["state"], claim_type=e.get("claim_type"))[0]
-            if e["graph"]
-            else None
-        )
-        for e in iter_entries(packet)
+        e["claim_id"]: claim_drawing(e, renderer=renderer) for e in iter_entries(packet)
     }
     # Act
     data = _embedded(result.paper_html.read_text())
     # Assert
-    assert {c["claim_id"]: c["mermaid"] for c in data} == expected
+    assert {c["claim_id"]: c["drawing"] for c in data} == expected
+
+
+def test_embedded_graph_does_not_repeat_the_drawings_svg(ref_site):
+    # Arrange
+    _out, result, _packet = ref_site
+    # Act
+    data = _embedded(result.paper_html.read_text())
+    # Assert
+    assert all("rendering" not in (c["graph"] or {}) for c in data)
 
 
 def test_embedded_failing_nodes_match_the_packet(ref_site):
@@ -99,16 +103,17 @@ def test_embedded_failing_nodes_match_the_packet(ref_site):
     }
 
 
-def test_claims_data_adds_only_the_mermaid_source_and_value_display(ref_site):
+def test_claims_data_adds_only_the_drawing_and_value_display(ref_site):
     # Arrange
     _out, _result, packet = ref_site
-    added = {"mermaid", "stated_display", "value_check"}
+    added = {"drawing", "stated_display", "value_check", "graph"}
     # Act
     data = claims_data(packet)
-    # Assert: every packet value is passed through unchanged
+    # Assert: every other packet value is passed through unchanged (the graph
+    # loses only its drawing's SVG text, which ``drawing`` carries)
     assert all(
         {k: v for k, v in c.items() if k not in added}.items() <= dict(e).items()
-        and added <= set(c)
+        and added - {"graph"} <= set(c)
         for c, e in zip(data, iter_entries(packet))
     )
 
@@ -166,7 +171,7 @@ def test_paper_page_ships_its_scripts_as_classic_scripts(ref_site):
         (out / "assets" / "paper.css").is_file(),
     ) == (
         [
-            ("assets/mermaid/mermaid.min.js", None),
+            ("assets/graph-figure.js", None),
             ("assets/paper-panel.js", None),
             ("assets/paper.js", None),
         ],

@@ -14,8 +14,9 @@ the highlights agree with the claims page and the machine adapter.
 Navigation (``assets/paper.js``, a classic script so it also runs from
 ``file://``): selecting a mark (click, tap, Enter) opens an in-page evidence
 panel with the claim's state, reason, stated vs source value, source and
-locator, and its minimal evidence graph drawn inline (the same mermaid source
-as the claim's graph page, failing nodes marked the same way). A claims
+locator, and its minimal evidence graph shown inline (the evidence provider's
+drawing, the same one the claim's graph page shows; live-paper draws no claim
+graph itself). A claims
 navigator lists the claims needing inspection first; ``#claim-<id>`` deep
 links open the panel and the browser's back/forward buttons step through the
 claims opened. Without JavaScript every mark still links to its graph page
@@ -34,28 +35,32 @@ from typing import Any
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup, escape
 
-from scitex_live_paper._vendor import MERMAID_JS
-from scitex_live_paper.evidence import SYMBOLS, iter_entries, self_proof_line
+from scitex_live_paper.evidence import (
+    SYMBOLS,
+    claim_drawing,
+    graph_renderer,
+    iter_entries,
+    self_proof_line,
+)
 
 from ._compiled_paper import compiled_presentation
 from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import display_value, value_presentation
-from .dag import MERMAID_VERSION, graph_to_mermaid
 
 __all__ = ["PaperArtifacts", "claims_data", "highlight_lines", "render_paper"]
 
 _RENDERER_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _RENDERER_DIR / "assets"
 _TEMPLATES_DIR = _RENDERER_DIR / "templates"
-_MERMAID_MAIN = "mermaid/mermaid.min.js"
 _LATEX_SUFFIXES = {".tex", ".ltx"}
 #: Assets the paper page loads, copied verbatim into ``<out>/assets/``.
 _PAPER_ASSETS = (
     "claims.css",
     "support.css",
     "paper.css",
+    "graph-figure.js",
     "paper-panel.js",
     "paper.js",
 )
@@ -155,23 +160,22 @@ _CLIENT_KEYS = (
 def claims_data(review: Mapping[str, Any]) -> list[dict[str, Any]]:
     """The packet's entries as the paper page embeds them, needs-inspection first.
 
-    Each entry is the packet entry (same keys, same values) plus ``mermaid``:
-    the exact mermaid source the claim's graph page draws, so the inline graph
-    and the graph page cannot differ (``None`` when the claim has no graph);
+    Each entry is the packet entry (same keys, same values; the graph without
+    its drawing's SVG text) plus ``drawing``: the claim graph's drawing as
+    :func:`~scitex_live_paper.evidence.claim_drawing` resolves it, the same one
+    the graph page shows (``None`` when there is no graph or no drawing);
     ``stated_display``: the stated value as the manuscript states it; and
     ``value_check``: how the source value relates to it (``None`` when the
     provider reported no source value).
     """
     out = []
+    renderer = graph_renderer()
     for e in iter_entries(review):
         item = {k: e.get(k) for k in _CLIENT_KEYS}
         item.update(value_presentation(e))
-        graph = e.get("graph")
-        item["mermaid"] = (
-            graph_to_mermaid(graph, state=e["state"], claim_type=e.get("claim_type"))[0]
-            if graph
-            else None
-        )
+        if isinstance(item.get("graph"), Mapping):
+            item["graph"] = {k: v for k, v in item["graph"].items() if k != "rendering"}
+        item["drawing"] = claim_drawing(e, renderer=renderer)
         out.append(item)
     return out
 
@@ -256,8 +260,6 @@ def render_paper(
     for name in _PAPER_ASSETS:
         (out_dir / "assets" / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(_ASSETS_DIR / name, out_dir / "assets" / name)
-    (out_dir / "assets" / _MERMAID_MAIN).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(MERMAID_JS, out_dir / "assets" / _MERMAID_MAIN)
     copy_sdk_header_assets(out_dir)
 
     env = Environment(
@@ -294,10 +296,9 @@ def render_paper(
         css_url=asset("assets/claims.css"),
         support_css_url=asset("assets/support.css"),
         paper_css_url=asset("assets/paper.css"),
+        graph_figure_js_url=asset("assets/graph-figure.js"),
         paper_panel_js_url=asset("assets/paper-panel.js"),
         paper_js_url=asset("assets/paper.js"),
-        mermaid_url=asset(f"assets/{_MERMAID_MAIN}"),
-        mermaid_version=MERMAID_VERSION,
         **header_context(project_label=project_label, asset_url=asset_url),
     )
     dest = out_dir / "paper.html"

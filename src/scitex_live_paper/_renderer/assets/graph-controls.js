@@ -154,12 +154,12 @@ function downloadMenu(viewport) {
       button.disabled = true;
       status.textContent = "";
       try {
-        const svg = viewport.querySelector("svg");
+        const graph = graphElement(viewport);
         let blob;
         if (format === "svg") {
-          blob = new Blob([graphSvg(svg)], { type: "image/svg+xml;charset=utf-8" });
+          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
         } else {
-          const canvas = await graphCanvas(svg);
+          const canvas = await graphCanvas(graph);
           blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
         }
         if (!blob) throw new Error("Empty graph image");
@@ -183,13 +183,38 @@ function downloadMenu(viewport) {
   return menu;
 }
 
+/** The drawn graph inside *root*: an inline <svg>, or the <img> of a provider
+ * drawing (graph-figure.js, contract 1.4.0). */
+export function graphElement(root) {
+  return root?.querySelector("img.lp-graph-image, svg") || null;
+}
+
+function isImage(graph) {
+  return graph?.tagName === "IMG";
+}
+
+/** The SVG text of a provider drawing's data: URI. */
+function imageSvg(img) {
+  const comma = img.src.indexOf(",");
+  const head = img.src.slice(0, comma);
+  const data = img.src.slice(comma + 1);
+  if (!head.endsWith(";base64")) return decodeURIComponent(data);
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+
 function graphSize(svg) {
+  if (isImage(svg)) {
+    if (!svg.naturalWidth || !svg.naturalHeight) throw new Error("Evidence graph is not ready.");
+    return { width: svg.naturalWidth, height: svg.naturalHeight };
+  }
   const view = svg?.viewBox.baseVal;
   if (!view?.width || !view.height) throw new Error("Evidence graph is not ready.");
   return view;
 }
 
 function graphSvg(svg, scale = 1) {
+  if (isImage(svg)) return imageSvg(svg);
   const view = graphSize(svg);
   const copy = svg.cloneNode(true);
   copy.removeAttribute("style");
@@ -201,16 +226,20 @@ function graphSvg(svg, scale = 1) {
 export async function graphCanvas(svg) {
   const view = graphSize(svg);
   const scale = Math.min(2, 3800 / Math.max(view.width, view.height));
-  const image = new Image();
-  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  let image = svg;
+  if (!isImage(svg)) {
+    image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  }
   await image.decode();
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth;
-  canvas.height = image.naturalHeight;
+  // An inline SVG was re-serialised at *scale*; a provider image is scaled here.
+  canvas.width = isImage(svg) ? Math.ceil(view.width * scale) : image.naturalWidth;
+  canvas.height = isImage(svg) ? Math.ceil(view.height * scale) : image.naturalHeight;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Unable to render the evidence graph.");
   context.fillStyle = "#fff";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, 0, 0);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }

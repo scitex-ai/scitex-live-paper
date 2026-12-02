@@ -15,7 +15,7 @@ no graph connects it, so there is nothing to say about it.
 
 | Artifact | id | version | file |
 |---|---|---|---|
-| Evidence report (provider to live-paper) | `scitex-live-paper.evidence-report` | `1.3.0` | `src/scitex_live_paper/evidence/evidence-report.schema.json` (shipped in the wheel) |
+| Evidence report (provider to live-paper) | `scitex-live-paper.evidence-report` | `1.4.0` | `src/scitex_live_paper/evidence/evidence-report.schema.json` (shipped in the wheel) |
 | Review packet (live-paper to human or AI reviewer) | `scitex-live-paper.review-packet` | `1.4.0` | `src/scitex_live_paper/evidence/review-packet.schema.json` (shipped in the wheel; produced by `export-review`, documented below) |
 
 Both carry `schema` + `schema_version` (semver). A **minor** bump only adds
@@ -30,7 +30,9 @@ majors with a clear error.
 | 1.2.0 | optional `source.value` (the value the provider read at the locator); packet `source.value` + `source.value_reported` |
 | 1.3.0 | `project_root` deprecated (providers SHOULD omit it); optional `project_name`; optional `external` on `location` and `source`; paths, including those inside `details`, are project-relative ([Paths](#paths-130)); packet 1.4.0 `project_name` + `location.external` / `source.external` |
 
-Every 1.0.0, 1.1.0 and 1.2.0 report is a valid 1.3.0 report. Providers should vendor a version-pinned copy of
+| 1.4.0 | optional `graph.rendering`: the graph already drawn (`media_type` `image/svg+xml`, `data` = SVG text, `width`, `height`, `nodes` = node id -> `[x, y, w, h]` box, `engine`). See [Graph drawings](#graph-drawings-140) |
+
+Every 1.0.0 to 1.3.0 report is a valid 1.4.0 report. Providers should vendor a version-pinned copy of
 the schema and validate their output against it in their own tests, without
 importing live-paper.
 
@@ -147,6 +149,35 @@ project lives on the build host.
   named where it really is and never passed off as part of the project.
   `location.external` and `source.external` (optional booleans) mark it,
   like the graph node's `external`.
+
+### Graph drawings (1.4.0)
+
+live-paper **displays** claim graphs. It does not draw them. Each job has one
+owner:
+
+| Job | Owner |
+|---|---|
+| graph data (`nodes`, `edges`, `failure`) | the evidence provider |
+| drawing it | the provider, or any `graph-render` adapter (scitex-clew draws with figrecipe when installed, else a built-in SVG engine) |
+| the display slot | live-paper |
+| hosts (the hub) | nothing: they serve live-paper's pages |
+
+A graph may carry `rendering`: `media_type` `image/svg+xml`, `data` (the SVG
+text), `width`, `height` (user units), `nodes` (graph node id ->
+`[x, y, w, h]`, origin top-left, same units) and an optional `engine`. A
+bundle's `evidence-report.json` written with it shows the drawing without
+running anything.
+
+For a graph without a usable `rendering`, live-paper asks an installed
+`graph-render` adapter (entry point in `scitex.livepaper.renderers` with
+`port = "graph-render"`, method `render_graph(graph, options) -> rendering |
+{"error": ...}`, options `state` and `claim_type`). With none, the page draws
+nothing and lists the graph's nodes.
+
+The drawing is shown as an `<img>` from a `data:` URI, so it cannot run
+script or fetch anything, and one `<button>` is laid over each `nodes` box
+(accessible name = the node's kind and label). A drawing over 4 MiB, of
+another media type, or with malformed boxes is ignored.
 
 ## Connecting a provider
 

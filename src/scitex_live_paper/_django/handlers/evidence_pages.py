@@ -159,7 +159,7 @@ def handle_evidence_asset(request):
     renderer = Path(__file__).parents[2] / "_renderer" / "assets"
     assets = {"assets/" + name: renderer / name for name in (
         "claims.css", "support.css", "paper.css", "paper-panel.js", "paper.js",
-        "dag.css", "dag.js", "graph-controls.js", "sdk-header-slot.js",
+        "dag.css", "dag.js", "graph-controls.js", "graph-figure.js", "sdk-header-slot.js",
     )}
     assets.update({
         "assets/mermaid/mermaid.min.js": MERMAID_JS,

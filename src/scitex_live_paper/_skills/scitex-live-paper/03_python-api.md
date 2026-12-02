@@ -20,6 +20,13 @@ or anchored comment payloads without importing Writer or Journal. `EventBus`
 provides the Python-side event interface. See `ports/protocols.py` and
 `docs/dev/ports-events-contract.md` in the checkout for adapter contracts.
 
+Claim graphs are displayed, never drawn here (contract 1.4.0).
+`scitex_live_paper.evidence.claim_drawing(entry)` returns what every surface
+shows: the report's `graph.rendering`, else a drawing from the installed
+`graph-render` adapter (`render_graph(graph, options)`; scitex-clew provides
+one), else `None` (the node list is shown). Drawing engines live in the
+provider (scitex-clew: `render_graph`, figrecipe or built-in engine).
+
 Static rendering is currently exposed by
 `scitex_live_paper._cli.render.render_site(bundle_path, out_dir, project_label=...)`;
 this module path is internal and may change. Prefer the CLI for a stable render
