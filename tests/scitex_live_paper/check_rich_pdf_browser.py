@@ -20,6 +20,7 @@ def main():
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[2]
     js = repo / "src/scitex_live_paper/_django/static/live_paper/js"
+    renderer_assets = repo / "src/scitex_live_paper/_renderer/assets"
     css = repo / "src/scitex_live_paper/_django/static/live_paper/css/pdf-provider.css"
     if args.sdk_root is None:
         import scitex_sdk
@@ -36,7 +37,7 @@ def main():
     if args.pdfjs_root is not None:
         vendor = {name: args.pdfjs_root / "build" / name for name in vendor}
     fixture = repo / "tests/scitex_live_paper/fixtures/rich-provider.pdf"
-    html = """<meta name="live-paper-csrf-token" content="native-fixture-token"><main id="root"><aside id="feed"></aside><div id="viewer" style="width:750px;height:480px;overflow:auto"></div></main>
+    html = """<meta name="live-paper-csrf-token" content="native-fixture-token"><main id="root"><nav id="nav"></nav><aside id="feed"></aside><div id="viewer" style="width:750px;height:480px;overflow:auto"></div></main>
 <script type="module">
 import {createPdfViewer} from '/sdk.js';import * as pdfjs from '/pdf.mjs';
 import {createRichPdfViewer} from '/modules/pdf-provider.js';
@@ -80,6 +81,14 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
                 member = (js / path.removeprefix("modules/")).resolve()
                 assert member.is_relative_to(js)
                 route.fulfill(content_type="text/javascript", body=member.read_bytes())
+            elif path.startswith("_renderer/assets/"):
+                # Shared renderer modules (graph-controls.js) that the reader
+                # modules import by relative path; the bundle inlines them.
+                member = (
+                    renderer_assets / path.removeprefix("_renderer/assets/")
+                ).resolve()
+                assert member.is_relative_to(renderer_assets)
+                route.fulfill(content_type="text/javascript", body=member.read_bytes())
             elif path == "native/api/comments":
                 assert (
                     route.request.headers.get("x-csrftoken") == "native-fixture-token"
@@ -105,13 +114,15 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
             .get_by_text("Existing note")
             .is_visible()
         )
-        page.get_by_role("textbox", name="New PDF comment").fill("New fixture note")
-        page.get_by_role("button", name="Add comment").click()
+        dialog = page.get_by_role("dialog", name="PDF comments")
+        dialog.get_by_role("textbox", name="Comment").fill("New fixture note")
+        dialog.get_by_role("button", name="Post comment").click()
         page.get_by_text("New fixture note", exact=True).wait_for()
         assert page.evaluate("calls.length") == 1
         page.get_by_role("button", name="Close comments").click()
         page.get_by_role("button", name="Locked provenance").click()
-        assert page.get_by_role("textbox", name="New PDF comment").is_disabled()
+        # A locked overlay's discussion offers no comment form at all.
+        assert dialog.get_by_role("textbox", name="Comment").count() == 0
         refused = page.evaluate(
             """async()=>{try{await provider.createComment({overlayId:'locked'},'Bypass attempt');return false}catch(e){return e.message}}"""
         )
@@ -119,15 +130,10 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.get_by_role("button", name="Close comments").click()
         editable.click()
         page.evaluate("window.refuse=true")
-        page.get_by_role("textbox", name="New PDF comment").fill("Rejected text")
-        page.get_by_role("button", name="Add comment").click()
-        page.get_by_role("status").get_by_text(
-            "Fixture server refused this mutation"
-        ).wait_for()
-        assert (
-            page.get_by_role("textbox", name="New PDF comment").input_value()
-            == "Rejected text"
-        )
+        dialog.get_by_role("textbox", name="Comment").fill("Rejected text")
+        dialog.get_by_role("button", name="Post comment").click()
+        dialog.get_by_text("Could not post your comment. Your draft is still here.").wait_for()
+        assert dialog.get_by_role("textbox", name="Comment").input_value() == "Rejected text"
         assert page.evaluate("commentFeed.length") == 2
         page.evaluate("window.refuse=false;window.policyDenied=true")
         denied = page.evaluate(
@@ -168,21 +174,28 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         assert page.evaluate("markCalls.length") == 2
         # Native consumer adapter, same actual SDK and public provider.
         page.evaluate(
-            """async()=>{provider.destroy();window.nativeEvents=[];document.querySelector('#root').addEventListener('live-paper:claim',e=>nativeEvents.push(e.detail));window.native=new NativeViewer({container:document.querySelector('#viewer'),createPdfViewer:SDKFactory,pdfjs:nativePdfjs,workerSrc:'/native-worker.mjs',apiBase:'/native/api/',feedContainer:document.querySelector('#feed'),renderFeedEntry:claim=>document.createTextNode(claim.claim_value)});native.setClaims([{claim_id:'native-claim',claim_value:'Native claim',status:'verified',extras:{anchor:{page:1,bbox:[60,620,240,655]}}},{claim_id:'unanchored',claim_value:'Unanchored claim'}]);native.setComments([{id:'native-seed',body:'Native note',target:{claim_id:'native-claim'}}]);if(!await native.load())throw new Error('Native adapter load failed');}"""
+            """async()=>{provider.destroy();window.nativeEvents=[];document.querySelector('#root').addEventListener('live-paper:claim',e=>nativeEvents.push(e.detail));window.native=new NativeViewer({container:document.querySelector('#viewer'),navigation:{container:document.querySelector('#nav')},createPdfViewer:SDKFactory,pdfjs:nativePdfjs,workerSrc:'/native-worker.mjs',apiBase:'/native/api/',feedContainer:document.querySelector('#feed'),renderFeedEntry:claim=>document.createTextNode(claim.claim_value)});native.setClaims([{claim_id:'native-claim',claim_value:'Native claim',status:'verified',extras:{anchor:{page:1,bbox:[60,620,240,655]}}},{claim_id:'unanchored',claim_value:'Unanchored claim'}]);native.setComments([{id:'native-seed',body:'Native note',target:{claim_id:'native-claim'}}]);if(!await native.load())throw new Error('Native adapter load failed');}"""
         )
         assert page.locator("[data-stx-pdf-layer=text]").count() == 2
-        page.get_by_role("button", name="Trace evidence for Native claim", exact=True).click()
+        page.get_by_role(
+            "button", name="Trace evidence for Native claim", exact=True
+        ).click()
         assert page.evaluate("nativeEvents[0].id") == "native-claim"
         feed_button = page.get_by_role("button", name="native-claim", exact=True)
         assert feed_button.get_attribute("aria-current") == "true"
         page.get_by_role("button", name="unanchored", exact=True).click()
         assert page.evaluate("nativeEvents.at(-1).id") == "unanchored"
         feed_button.click()
-        assert page.locator('[data-overlay-id="native-claim"]').get_attribute(
-            "aria-current"
-        ) == "true"
-        page.get_by_role("textbox", name="New PDF comment").fill("Native adapter note")
-        page.get_by_role("button", name="Add comment").click()
+        assert (
+            page.locator('[data-overlay-id="native-claim"]').get_attribute(
+                "aria-current"
+            )
+            == "true"
+        )
+        page.get_by_role("button", name="Trace evidence for Native claim", exact=True).click()
+        native_dialog = page.get_by_role("dialog", name="PDF comments")
+        native_dialog.get_by_role("textbox", name="Comment").fill("Native adapter note")
+        native_dialog.get_by_role("button", name="Post comment").click()
         page.get_by_text("Native adapter note", exact=True).wait_for()
         assert writes == [
             {
