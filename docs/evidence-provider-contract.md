@@ -158,7 +158,7 @@ owner:
 | Job | Owner |
 |---|---|
 | graph data (`nodes`, `edges`, `failure`) | the evidence provider |
-| drawing it | the provider, or any `graph-render` adapter (scitex-clew draws with figrecipe when installed, else a built-in SVG engine) |
+| drawing it | a graph-rendering engine, figrecipe (`figrecipe.diagram.render_graph`: layout with Graphviz when installed, SVG, styling), reached through the provider or any `graph-render` adapter (scitex-clew supplies the data and calls it) |
 | the display slot | live-paper |
 | hosts (the hub) | nothing: they serve live-paper's pages |
 

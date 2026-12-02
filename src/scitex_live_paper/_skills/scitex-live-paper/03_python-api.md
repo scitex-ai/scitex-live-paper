@@ -24,8 +24,8 @@ Claim graphs are displayed, never drawn here (contract 1.4.0).
 `scitex_live_paper.evidence.claim_drawing(entry)` returns what every surface
 shows: the report's `graph.rendering`, else a drawing from the installed
 `graph-render` adapter (`render_graph(graph, options)`; scitex-clew provides
-one), else `None` (the node list is shown). Drawing engines live in the
-provider (scitex-clew: `render_graph`, figrecipe or built-in engine).
+one), else `None` (the node list is shown). The graph-rendering engine is
+figrecipe's (`figrecipe.diagram.render_graph`); scitex-clew supplies the data.
 
 Static rendering is currently exposed by
 `scitex_live_paper._cli.render.render_site(bundle_path, out_dir, project_label=...)`;
