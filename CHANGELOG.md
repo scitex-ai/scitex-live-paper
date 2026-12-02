@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+- The manifest declares `opens.projects_with` (a project holding
+  `data/live_paper/bundle/claims.json` or `claims.json`), so a host's
+  "Open with" menu offers Live Paper on exactly the projects it can show.
+
 ## [0.5.5] - 2026-12-03
 
 - PDF.js and Mermaid ship once (under `_django/static/live_paper/`) instead of twice; the static
