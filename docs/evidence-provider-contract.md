@@ -30,7 +30,13 @@ majors with a clear error.
 | 1.2.0 | optional `source.value` (the value the provider read at the locator); packet `source.value` + `source.value_reported` |
 | 1.3.0 | `project_root` deprecated (providers SHOULD omit it); optional `project_name`; optional `external` on `location` and `source`; paths, including those inside `details`, are project-relative ([Paths](#paths-130)); packet 1.4.0 `project_name` + `location.external` / `source.external` |
 
-| 1.4.0 | optional `graph.rendering`: the graph already drawn (`media_type` `image/svg+xml`, `data` = SVG text, `width`, `height`, `nodes` = node id -> `[x, y, w, h]` box, `engine`). See [Graph drawings](#graph-drawings-140) |
+| 1.4.0 | optional `evidence_relation` on a claim and `author_registered` on a graph node (both added by #146 to the master file without a version bump, so the file labelled 1.3.0 had drifted from the published 1.3.0; they are released here); optional `graph.rendering`: the graph already drawn (`media_type` `image/svg+xml`, `data` = SVG text, `width`, `height`, `nodes` = node id -> `[x, y, w, h]` box, `engine`). See [Graph drawings](#graph-drawings-140) |
+
+This repository keeps one master schema file, which always holds the current
+version, so the published bytes of an earlier version live in git history and
+in providers' vendored copies: 1.3.0 is the file at commit `72d5d60`
+(SHA-256 `472a2559b4a738c64ecf32436829153544e32cd4e315207eb3247faa257071d0`).
+Providers pin the SHA-256 of the master file per version.
 
 Every 1.0.0 to 1.3.0 report is a valid 1.4.0 report. Providers should vendor a version-pinned copy of
 the schema and validate their output against it in their own tests, without
