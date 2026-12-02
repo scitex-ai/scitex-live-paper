@@ -54,7 +54,7 @@ flowchart TD
     Execution --> StatsCore["Stats<br/>Core library"]
 ```
 
-The Live Paper backend uses its optional Clew connector. Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.
+Live Paper never imports Clew. Clew owns the adapter (`scitex_clew._evidence_provider`), registers it under the `scitex.livepaper.renderers` entry point, and returns reports in Live Paper's versioned evidence-report contract (schema 1.3.0, master copy in Live Paper). Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.
 
 SDK supplies shared UI and PDF primitives plus the contracts for host capabilities. Each application's GUI and CLI can call its own core library. Keeping the component separate from the application shell allows reuse without bringing the shell's navigation into another app.
 
@@ -69,7 +69,7 @@ SDK supplies shared UI and PDF primitives plus the contracts for host capabiliti
 | `scitex-writer` | Manuscript sources, claim insertion, formatting, compilation, PDF anchors, and its Live Paper connector |
 | `scitex-stats` | Statistical methods, result schemas, receipts, and numerical verification rules |
 
-Rich PDF uses the SDK's PDF rendering and coordinate transforms. Its feed supports comments, review notes, and scientific cards. Live Paper integrates Clew through its connector and accepts other providers through the same public interfaces. Clew uses SDK for its GUI; its core operates independently of SDK and Django.
+Rich PDF uses the SDK's PDF rendering and coordinate transforms. Its feed supports comments, review notes, and scientific cards. Live Paper discovers Clew's evidence adapter by entry point and accepts other providers through the same contract. Clew uses SDK for its GUI; its core operates independently of SDK and Django.
 
 | Package | Reusable surface | Application interfaces |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Connectors are modules in their owning repositories and use public APIs.
 | --- | --- | --- |
 | Scholar to Live Paper | Scholar | Selected paper, authorized PDF, bibliographic metadata, reading notes, and citation actions |
 | Writer to Live Paper | Writer | Compiled PDF, document revision, claim occurrences, annotations, and navigation back to source |
-| Live Paper to Clew | Live Paper | Claims, evidence outcomes, artifact references, and provenance graphs into scientific content |
+| Clew to Live Paper | Clew (`scitex_clew._evidence_provider`, `scitex.livepaper.renderers` entry point) | Claims, evidence outcomes, artifact references, and provenance graphs into the evidence-report contract |
 | Writer to Clew | Writer | Claim creation and updates into the authoritative claim registry |
 
 Stats supplies result artifacts and receipts. The execution service invokes its verification or recomputation APIs when an authorized action requests them.
@@ -132,7 +132,7 @@ Scholar and Writer consume Live Paper's embedding API. Live Paper composes Rich 
 1. **Prepare and compute.** Template establishes the project layout, Scholar supplies references, and Dataset supplies inputs and acquisition records. Session manages the analysis lifecycle. Stats returns results and receipts; FigRecipe records figure recipes. I/O persists artifacts, and Clew subscribes to recording hooks to connect the run, inputs, outputs, and environment.
 2. **Author.** The author inserts a claim through Writer. The claim references the result artifact, the exact field or locator, the recorded run when available, and the comparison rule. Clew stores the registered claim.
 3. **Compile.** Writer formats the claim for the manuscript and emits the PDF plus an anchor map for that PDF revision. Each displayed occurrence can have its own region.
-4. **Read.** Scholar or Writer opens the same Live Paper component. Its Clew connector supplies evidence, and Rich PDF displays the rectangles and synchronized feed.
+4. **Read.** Scholar or Writer opens the same Live Paper component. Clew's evidence adapter, found by entry point, supplies evidence in the contract, and Rich PDF displays the rectangles and synchronized feed.
 5. **Reproduce.** An explicit action requests an authorized job. The execution service produces a new run and artifacts, evaluates the declared comparisons, and returns fresh evidence to Live Paper.
 6. **Publish and review.** Agentic Journal supplies submission, review, publication, and lifecycle metadata through its ports and bundle references. Live Paper presents the paper and evidence in that lifecycle context.
 
