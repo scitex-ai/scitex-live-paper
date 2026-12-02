@@ -102,3 +102,54 @@ export function claimIdFromHash(hash, ids) {
   } catch { /* A malformed escape is taken literally. */ }
   return ids.includes(id) ? id : null;
 }
+
+/** Short state names for the claims list, where the full label does not fit. */
+const SHORT_STATE = {
+  supported: "Supported",
+  not_supported: "Not supported",
+  not_checkable: "Not checkable",
+  no_evidence_graph: "No graph",
+};
+
+/** "✓ Supported" for a packet entry (its full label stays in the pane). */
+export function shortStateLabel(entry) {
+  const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
+  return entry?.symbol ? `${entry.symbol} ${name}` : name;
+}
+
+/** Count pairs a manuscript states as `a/b` (as `_renderer/_values.py`). */
+const FRACTION_KEYS = [["n", "N"], ["k", "n"], ["numerator", "denominator"], ["count", "total"]];
+
+function scalarText(value) {
+  if (value === null || value === undefined) return "null";
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value);
+  return displayValue(value) ?? "";
+}
+
+/**
+ * A claim value as the manuscript states it, never as JSON: the reader-side
+ * twin of `display_value` in `_renderer/_values.py`. `{"value": 5000}` reads
+ * `5000`; a multi-value claim reads as its stated text when that text holds
+ * every value, else `51/51` for a count pair, else `key = value` pairs.
+ * Returns null when there is no value.
+ */
+export function displayValue(value, statedText) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const keys = Object.keys(value);
+    if (keys.length === 1 && keys[0] === "value") return displayValue(value.value, statedText);
+    if (!keys.length) return null;
+    const parts = keys.map((key) => scalarText(value[key]));
+    if (typeof statedText === "string" && parts.every((part) => part && statedText.includes(part))) {
+      return statedText.trim();
+    }
+    for (const [top, bottom] of FRACTION_KEYS) {
+      if (keys.length === 2 && keys.includes(top) && keys.includes(bottom)) {
+        return `${scalarText(value[top])}/${scalarText(value[bottom])}`;
+      }
+    }
+    return keys.map((key) => `${key} = ${scalarText(value[key])}`).join(", ");
+  }
+  if (Array.isArray(value)) return value.map(scalarText).join(", ");
+  if (value === null || value === undefined) return null;
+  return scalarText(value);
+}

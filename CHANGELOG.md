@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+- The claim pane shows stated and source values as the manuscript states
+  them (`5000`, not `{"value":5000}`), by the same rule as the server-side
+  renderer.
+- The claims list shows a short state name (`✓ Supported`) so the badge no
+  longer wraps in a narrow pane; the full label and reason stay on hover.
+
 ## [0.5.6] - 2026-12-03
 
 - The PDF reader line joins the release: Rich PDF 0.1.4 page and bookmark navigation, a
