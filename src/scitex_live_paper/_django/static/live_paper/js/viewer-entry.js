@@ -1331,6 +1331,28 @@ function renderStatistics(panel, data, loadPlot) {
   panel.append(card);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/host-links.js
+function hostUrl(url) {
+  if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//") || url.includes("\\")) {
+    return null;
+  }
+  return url;
+}
+function filePathElement(doc, path, links) {
+  const code = doc.createElement("code");
+  code.textContent = String(path);
+  const url = hostUrl(links?.file);
+  if (!url) return code;
+  const anchor = doc.createElement("a");
+  anchor.className = "lp-host-file-link";
+  anchor.href = url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener";
+  anchor.title = "Open in the project browser";
+  anchor.append(code);
+  return anchor;
+}
+
 // src/scitex_live_paper/_renderer/assets/graph-controls.js
 var zoomScopes = /* @__PURE__ */ new WeakMap();
 var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
@@ -1590,17 +1612,18 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
     pane.append(jump);
   }
   const prov = el2("ul", "lp-claim-detail-provenance");
+  const links = claim.links || {};
   const rows = [
-    ["source", claim.source_file],
+    ["source", claim.source_file, links.source_file],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
-    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path]
+    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
   ];
-  for (const [label, value] of rows) {
+  for (const [label, value, fileLinks] of rows) {
     if (!value) continue;
     const item = el2("li");
     item.appendChild(el2("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(el2("code", null, String(value)));
+    item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (claim.extras && claim.extras.figure_id) {
@@ -1792,8 +1815,9 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
     [links?.file, current ? "Open current file" : "Open file"],
     [links?.folder, "Open containing folder"]
   ];
-  for (const [url, label] of choices) {
-    if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//") || url.includes("\\")) continue;
+  for (const [link, label] of choices) {
+    const url = hostUrl(link);
+    if (!url) continue;
     const action = el2("a", "stx-button", label);
     action.href = url;
     action.target = "_blank";
