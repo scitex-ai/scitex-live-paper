@@ -12,8 +12,9 @@ The DAG structure and the node-class taxonomy are **owned upstream by
 whoever produced** ``dag.mmd``. This renderer just paints what the
 bundle's ``dag.mmd`` already encodes — it does not add, rewrite, or
 normalise nodes. Per-claim minimal evidence graphs
-(:func:`render_claim_graph`) likewise draw exactly the nodes and edges the
-evidence provider supplied.
+(:func:`render_claim_graph`) are not drawn here at all: the page shows the
+evidence provider's drawing (contract 1.4.0) and lays a control over each
+node.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
-from scitex_live_paper.evidence import FAILURE_SYMBOL, failure_label
+from scitex_live_paper.evidence import claim_drawing, failure_label
 
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import value_presentation
@@ -45,7 +46,6 @@ __all__ = [
     "MERMAID_VERSION",
     "DagArtifacts",
     "claim_graph_filename",
-    "graph_to_mermaid",
     "render_claim_graph",
     "render_dag",
     "render_html",
@@ -147,6 +147,8 @@ def render_dag(
         viewer_url=viewer_url,
         claims_url=claims_url,
         provenance_map=provenance_map,
+        drawing=None,
+        graph_nodes=[],
         **header_context(project_label=project_label),
     )
     dag_html = out_dir / "dag.html"
@@ -167,6 +169,7 @@ def _copy_dag_assets(out_dir: Path) -> tuple[Path, Path, Path]:
     css_dest = _copy_into(out_dir, "assets/dag.css", _DAG_CSS)
     js_dest = _copy_into(out_dir, "assets/dag.js", _DAG_JS)
     _copy_into(out_dir, "assets/graph-controls.js", _ASSETS_DIR / "graph-controls.js")
+    _copy_into(out_dir, "assets/graph-figure.js", _ASSETS_DIR / "graph-figure.js")
     # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
     # site so the component mounts over http(s). file:// keeps the static
     # fallback title line (module scripts don't run there — documented in
@@ -196,149 +199,22 @@ def claim_graph_filename(claim_id: str) -> str:
     return f"claim-graph-{slug}-{digest}.html"
 
 
-def _mermaid_escape(text: str) -> str:
-    return str(text).replace('"', "#quot;").replace("<", "#lt;").replace(">", "#gt;")
-
-
-def _mermaid_label(kind: str, text: str, failure: str | None = None) -> str:
-    # mermaid entity escapes; the kind prefix is what dag.js keys node
-    # decoration on (the node taxonomy: Claim / Processing / Input /
-    # Output). A failing node gets a LAST line led by FAILURE_SYMBOL, which
-    # dag.js strips from the click payload.
-    tail = f"<br/>{FAILURE_SYMBOL} {_mermaid_escape(failure)}" if failure else ""
-    return f'"{kind}<br/>{_mermaid_escape(text)}{tail}"'
-
-
-_KIND_LABEL = {
-    "process": ("Processing", "run"),
-    "input": ("Input", "file"),
-    "output": ("Output", "file"),
-    "claim": ("Claim", None),
-}
-
-
-_NODE_SHAPES = {
-    "process": ("[[", "]]"),
-    "input": ("[/", "/]"),
-    "output": ("[\\", "\\]"),
-    "claim": ("{{", "}}"),
-    "database": ("[(", ")]"),
-    "figure": ("([", "])"),
-}
-_CLAIM_LABELS = {
-    "text": "Sentence",
-    "sentence": "Sentence",
-    "figure": "Figure",
-    "table": "Table",
-    "statistic": "Statistic",
-    "value": "Value",
-}
-
-
-def _file_presentation(node: Mapping[str, Any], figure: bool) -> tuple[str, str]:
-    suffix = Path(str(node["label"])).suffix.lower()
-    if suffix in {".db", ".sqlite", ".sqlite3", ".duckdb"}:
-        return "database", "Database"
-    if figure:
-        return "figure", "▧ Figure"
-    if suffix in {".png", ".jpg", ".jpeg", ".svg", ".webp", ".gif", ".tiff"}:
-        return "figure", "▧ Image"
-    return node["kind"], ""
-
-
-def graph_to_mermaid(
-    graph: Mapping[str, Any], *, state: str | None = None, claim_type: str | None = None
-) -> tuple[str, dict[str, str]]:
-    """Mermaid source + ``{node label: hash}`` map for a claim's minimal graph.
-
-    *graph* is a review-packet entry's ``graph`` (contract nodes/edges,
-    supplied by the evidence provider): this draws exactly
-    its nodes and edges, nothing more, so the page and the packet agree.
-
-    This is a neutral renderer for the evidence-report contract's graph
-    (``nodes`` / ``edges`` with contract node kinds). It reads only the
-    contract shape, never a provider's own graph model or drawing code, so
-    any provider that emits the contract renders the same way. A provider
-    may draw its graphs with its own tools; those drawings are not inputs here.
-    """
-    ids = {n["id"]: f"n{i}" for i, n in enumerate(graph["nodes"])}
-    lines = ["graph LR"]
-    provenance: dict[str, str] = {}
-    interpretations = {
-        edge["target"] for edge in graph["edges"]
-        if edge.get("relation") == "author_interpretation"
-    }
-    claim_nodes = {node["id"] for node in graph["nodes"] if node["kind"] == "claim"}
-    figure_sources = {
-        edge["source"] for edge in graph["edges"]
-        if claim_type == "figure" and edge["target"] in claim_nodes
-    }
-    statistic_sources = {
-        edge["source"] for edge in graph["edges"]
-        if claim_type == "statistic" and edge["target"] in claim_nodes
-    }
-    for n in graph["nodes"]:
-        role = n["kind"]
-        shape = role
-        kind, cls = _KIND_LABEL.get(role, (role.title(), "file"))
-        text = n["label"]
-        digest = n.get("hash")
-        if n["kind"] == "claim":
-            cls = state or "registered"
-            claim_label = _CLAIM_LABELS.get(claim_type)
-            if claim_label:
-                kind += " · " + claim_label
-            if n["id"] in interpretations:
-                kind += " · ✒ Author interpretation"
-        elif role in {"input", "output"}:
-            shape, artifact = _file_presentation(n, n["id"] in figure_sources)
-            if n["id"] in statistic_sources:
-                shape, artifact = "figure", "Σ Statistics"
-            if artifact:
-                kind += " · " + artifact
-            if n.get("author_registered") is True:
-                kind += " · ✒ Author-registered source"
-                cls = "author_source"
-        elif role == "process":
-            script = n.get("script")
-            if isinstance(script, Mapping) and script.get("file") and script.get("hash"):
-                kind += " · ‹/› Script"
-                text = str(script["file"])
-                digest = script["hash"]
-        failure = n.get("failure")
-        marker = None
-        if failure:
-            # Where the evidence broke: own class (thick dash-dot outline,
-            # hatched-look fill) AND a text label, never colour alone.
-            cls = "failing"
-            marker = failure_label(failure["kind"]).upper()
-        if isinstance(digest, str) and re.fullmatch(r"[0-9a-fA-F]{6,64}", digest):
-            kind += " · " + digest[:6]
-        opening, closing = _NODE_SHAPES.get(shape, ("[", "]"))
-        label = _mermaid_label(kind, text, marker)
-        lines.append(f"  {ids[n['id']]}{opening}{label}{closing}:::{cls}")
-        if digest:
-            provenance[str(text)] = str(digest)
-    for edge in graph["edges"]:
-        source, target = edge["source"], edge["target"]
-        interpretation = edge.get("relation") == "author_interpretation" and target in claim_nodes
-        label = "|Author interpretation|" if interpretation else ""
-        lines.append(f"  {ids[source]} -->{label} {ids[target]}")
-    lines += [
-        "  classDef run fill:#e3f1fa,stroke:#005a8c",
-        "  classDef file fill:#f6f8fa,stroke:#57606a",
-        "  classDef author_source fill:#e0f2ee,stroke:#258773",
-        "  classDef supported fill:#e6f4ea,stroke:#2ea043,stroke-width:3px",
-        "  classDef not_supported fill:#fde6d8,stroke:#b34700,stroke-width:3px,stroke-dasharray:6 3",
-        "  classDef not_checkable fill:#fdf0c8,stroke:#7a5400,stroke-width:3px,stroke-dasharray:2 2",
-        "  classDef no_evidence_graph fill:#ececec,stroke:#4d4d4d,stroke-width:2px",
-        "  classDef registered fill:#ececec,stroke:#4d4d4d",
-        # Okabe-Ito vermillion + black text; a dash-dot outline no other
-        # class uses, so the node also differs in pattern, not only hue.
-        "  classDef failing fill:#ffd9c2,stroke:#9e3a00,stroke-width:5px,"
-        "stroke-dasharray:12 4 3 4,color:#000000,font-weight:bold",
-    ]
-    return "\n".join(lines) + "\n", provenance
+def _graph_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """Each graph node as the page's overlay shows it (kind, text, hash, failure)."""
+    nodes = []
+    for node in (graph or {}).get("nodes") or []:
+        script = node.get("script") if isinstance(node.get("script"), Mapping) else {}
+        failure = node.get("failure") if isinstance(node.get("failure"), Mapping) else None
+        nodes.append(
+            {
+                "id": node["id"],
+                "kind": node["kind"],
+                "text": script.get("file") or node["label"],
+                "hash": script.get("hash") or node.get("hash"),
+                "failure": failure_label(failure["kind"]) if failure else None,
+            }
+        )
+    return nodes
 
 
 def render_claim_graph(
@@ -350,26 +226,23 @@ def render_claim_graph(
     paper_url: str | None = None,
     project_label: str | None = None,
     asset_url: Callable[[str], str] | None = None,
+    renderer: Any | None = None,
 ) -> Path:
     """Render one claim's minimal evidence graph page (``claim-graph-*.html``).
 
     *entry* is the claim's review-packet entry
-    (:func:`scitex_live_paper.evidence.build_review_packet`). Same page,
-    assets and click wiring as :func:`render_dag`; the graph is the claim's
-    minimal evidence graph instead of the bundle's whole ``dag.mmd``.
+    (:func:`scitex_live_paper.evidence.build_review_packet`). The graph is
+    shown, not drawn: the evidence provider's drawing (contract 1.4.0
+    ``graph.rendering``), else one from *renderer* / the installed
+    ``graph-render`` adapter, else a list of the graph's nodes.
     """
     out_dir = Path(out_dir).expanduser().resolve()
     _copy_dag_assets(out_dir)
     _copy_into(out_dir, "assets/support.css", _ASSETS_DIR / "support.css")
     claim_id = entry["claim_id"]
     graph = entry.get("graph")
-    if graph is not None:
-        source, provenance = graph_to_mermaid(
-            graph, state=entry["state"], claim_type=entry.get("claim_type"),
-        )
-        summary = graph.get("summary")
-    else:
-        source, provenance, summary = "", {}, None
+    drawing = claim_drawing(entry, renderer=renderer)
+    summary = graph.get("summary") if graph else None
 
     template = _jinja_env().get_template("dag.html.j2")
     asset = asset_url if asset_url is not None else str
@@ -378,21 +251,23 @@ def render_claim_graph(
         subtitle=(
             f"Minimal evidence graph of claim {claim_id}"
             + (f" · {summary}" if summary else "")
+            + (f" · drawn by {drawing['engine']}" if drawing and drawing["engine"] else "")
         ),
         claim=entry,
         value=value_presentation(entry),
         support_css_url=asset("assets/support.css"),
         paper_url=paper_url,
-        dag_source=source,
-        has_dag=bool(source),
+        drawing=drawing,
+        graph_nodes=_graph_nodes(graph),
+        has_dag=False,
         css_url=asset("assets/dag.css"),
         js_url=asset("assets/dag.js"),
         graph_controls_url=asset("assets/graph-controls.js"),
-        mermaid_url=asset(f"assets/mermaid/{_MERMAID_MAIN}"),
-        mermaid_version=MERMAID_VERSION,
+        mermaid_url=None,
+        graph_figure_url=asset("assets/graph-figure.js"),
         viewer_url=viewer_url,
         claims_url=claims_url,
-        provenance_map=provenance,
+        provenance_map={},
         **header_context(project_label=project_label, asset_url=asset_url),
     )
     dest = out_dir / claim_graph_filename(claim_id)

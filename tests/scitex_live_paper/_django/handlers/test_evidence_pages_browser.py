@@ -19,7 +19,7 @@ import pytest
 from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import draw, evidence_host  # noqa: F401 - shared real host fixture
 
 if os.environ.get("LP_REQUIRE_BROWSER") == "1":
     from playwright.sync_api import sync_playwright
@@ -63,6 +63,10 @@ def mounted_browser():
             browser.close()
 
 
+def graph_nodes(host):
+    return host.reports["alice"]["claims"][0]["graph"]["nodes"]
+
+
 @pytest.mark.parametrize("width,color", [(1440, "light"), (390, "light"), (390, "dark")])
 def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_browser, width, color):
     # Arrange
@@ -91,11 +95,11 @@ def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_brow
         observed["stated_value"] = page.locator("mark#claim-value").inner_text().startswith("20")
         observed["author_images"] = page.locator("img").count()
         page.click("mark#claim-value a")
-        page.wait_for_selector("#lp-claim-panel [data-lp-rendered] svg")
+        page.wait_for_selector("#lp-claim-panel [data-lp-rendered] img.lp-graph-image")
         panel = page.locator("#lp-claim-panel")
         observed["state"] = panel.get_attribute("data-support")
         observed["values_differ"] = "20" in panel.inner_text() and "21" in panel.inner_text()
-        observed["panel_failures"] = page.locator("#lp-claim-panel g.node[data-lp-failure]").count()
+        observed["panel_failures"] = page.locator("#lp-claim-panel button.lp-graph-node[data-lp-failure]").count()
         page.keyboard.press("Escape")
         observed["closed"] = panel.is_hidden()
         observed["focus_restored"] = page.locator("mark#claim-value a").evaluate("e => e === document.activeElement")
@@ -105,9 +109,9 @@ def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_brow
             page.screenshot(path=str(Path(screenshots) / f"django-paper-{width}-{color}.png"))
         violations.extend(page.evaluate("window.cspViolations || []"))
         page.goto(base + "graph.html?project=alice&claim_id=value&working_dir=selected")
-        page.wait_for_selector("g.node[data-lp-failure]")
-        observed["graph_failures"] = page.locator("g.node[data-lp-failure]").count()
-        page.locator("g.node[data-lp-failure]").click()
+        page.wait_for_selector("button.lp-graph-node[data-lp-failure]")
+        observed["graph_failures"] = page.locator("button.lp-graph-node[data-lp-failure]").count()
+        page.locator("button.lp-graph-node[data-lp-failure]").click()
         observed["node_details"] = page.locator("#lp-dag-overlay").is_visible()
         zoom = page.get_by_role("group", name="Evidence graph controls")
         zoom.get_by_role("button", name="Zoom in on evidence graph").click()
@@ -194,6 +198,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     graph["edges"].append({"source": "archive", "target": "p1"})
     graph["edges"].append({"source": "data", "target": "p1"})
     graph["edges"].append({"source": "p1", "target": "output"})
+    graph["rendering"] = draw(graph["nodes"])  # the provider redraws its graph
     server = make_server(
         "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
     )
@@ -286,18 +291,16 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         hover_during_scroll = preview.count() > 0
         overlay.hover()
         preview.get_by_role("heading", name="Evidence graph (recorded-test-evidence)").wait_for()
-        graph = preview.locator(".lp-claim-dag svg")
+        # The provider's drawing, shown as an image with one button per node.
+        graph = preview.locator(".lp-claim-dag img.lp-graph-image")
         graph.wait_for()
-        first_layout = graph.get_attribute("id")
-        processor = graph.locator("g.node.run").first
-        check("analysis.py" in processor.text_content(), "'analysis.py' in processor.text_content()")
-        check(hashlib.sha256(script).hexdigest()[:6] in processor.text_content(), "hashlib.sha256(script).hexdigest()[:6] in processor.text_content()")
-        check(hashlib.sha256(script).hexdigest() not in processor.text_content(), "hashlib.sha256(script).hexdigest() not in processor.text_content()")
-        marked_source = graph.locator("g.node.author_source")
-        check("✒ Author-registered source" in marked_source.text_content(), "'✒ Author-registered source' in marked_source.text_content()")
-        check(marked_source.locator(":scope > polygon").evaluate(
-            "node => getComputedStyle(node).stroke"
-        ) == "rgb(37, 135, 115)", "marked_source.locator(':scope > polygon').evaluate( 'node => getComputedStyle(node).stroke")
+        first_layout = graph.get_attribute("src")
+        processor = preview.locator("button.lp-graph-node[data-node-id='p1']")
+        check(processor.get_attribute("aria-label") == "Run analysis.py", "processor.get_attribute('aria-label') == 'Run analysis.py'")
+        check(hashlib.sha256(script).hexdigest() not in processor.get_attribute("aria-label"), "hashlib.sha256(script).hexdigest() not in processor.get_attribute('aria-label')")
+        marked_source = preview.locator("button.lp-graph-node[data-node-id='data']")
+        check(marked_source.get_attribute("aria-label") == "Input samples.gz", "marked_source.get_attribute('aria-label') == 'Input samples.gz'")
+        check(preview.locator("button.lp-graph-node").count() == len(graph_nodes(evidence_host)), "preview.locator('button.lp-graph-node').count() == len(graph_nodes(evidence_host))")
         viewport = preview.get_by_role("region", name="Evidence graph viewport")
         zoom_controls = preview.get_by_role("group", name="Evidence graph controls")
         before_zoom = graph.bounding_box()["width"]
@@ -342,7 +345,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         reference = preview.get_by_role("button", name="Run analysis.py", exact=True)
         reference.hover()
         preview.get_by_text("print('computed value')", exact=True).wait_for()
-        graph.locator("g.lp-source-highlight").wait_for()
+        preview.locator("button.lp-graph-node.lp-source-highlight").wait_for()
         language = preview.locator("pre code").get_attribute("class")
         file_action = preview.get_by_role("link", name="Open file", exact=True)
         folder_action = preview.get_by_role("link", name="Open containing folder", exact=True)
@@ -355,7 +358,6 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         check(pdf_theme.input_value() == "auto", "pdf_theme.input_value() == 'auto'")
         raster = document.locator(".stx-pdf-page > canvas:first-child").first
         graph_card = preview.locator(".lp-claim-dag")
-        graph_shape = graph.locator("g.node.failing > :is(rect, polygon, path)").first
         graph_themes = []
         code_colors = []
         for theme in ("light", "dark"):
@@ -366,14 +368,14 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             code_colors.append(code.evaluate("node => getComputedStyle(node).color"))
             graph_themes.append((
                 graph_card.evaluate("node => getComputedStyle(node).backgroundColor"),
-                graph_shape.evaluate("node => getComputedStyle(node).fill"),
-                graph_shape.evaluate("node => getComputedStyle(node).stroke"),
+                graph.get_attribute("src"),
             ))
             pdf_filter = raster.evaluate("node => getComputedStyle(node).filter")
             check((pdf_filter != "none") == (theme == "dark"), "(pdf_filter != 'none') == (theme == 'dark')")
-        check(graph.get_attribute("id") == first_layout, "graph.get_attribute('id') == first_layout")
-        check(graph_themes[0][:2] != graph_themes[1][:2], "graph_themes[0][:2] != graph_themes[1][:2]")
-        check(graph_themes[0][2] == graph_themes[1][2] == "rgb(248, 81, 73)", "graph_themes[0][2] == graph_themes[1][2] == 'rgb(248, 81, 73)'")
+        check(graph.get_attribute("src") == first_layout, "graph.get_attribute('src') == first_layout")
+        # The card follows the theme; the provider's drawing is shown unchanged.
+        check(graph_themes[0][0] != graph_themes[1][0], "graph_themes[0][0] != graph_themes[1][0]")
+        check(graph_themes[0][1] == graph_themes[1][1] == first_layout, "graph_themes[0][1] == graph_themes[1][1] == first_layout")
         check(overlay.evaluate("node => getComputedStyle(node).filter") == "none", "overlay.evaluate('node => getComputedStyle(node).filter') == 'none'")
         pdf_theme.select_option("light")
         check(raster.evaluate("node => getComputedStyle(node).filter") == "none", "raster.evaluate('node => getComputedStyle(node).filter') == 'none'")
@@ -411,7 +413,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         overlay.press("Enter")
         preview.wait_for()
         graph.wait_for()
-        fresh_graph = (len(graph_requests) > before_reopen and graph.get_attribute("id") == first_layout)
+        fresh_graph = (len(graph_requests) > before_reopen and graph.get_attribute("src") == first_layout)
         page.keyboard.press("Escape")
         preview.wait_for(state="hidden")
         focus_restored = overlay.evaluate("button => button === document.activeElement")

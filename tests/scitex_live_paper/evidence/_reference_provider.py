@@ -26,12 +26,46 @@ import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 PROVIDER_NAME = "reference"
 
 
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def draw(nodes: list[dict]) -> dict:
+    """The provider's own drawing of its graph (contract 1.4.0 ``rendering``).
+
+    One box per node, left to right; a failing node says FAILED in its text.
+    A provider draws however it likes; live-paper only displays the result.
+    """
+    width, height, box = 140.0 * len(nodes), 60.0, (120.0, 40.0)
+    parts, boxes = [], {}
+    for i, node in enumerate(nodes):
+        x, y = 10.0 + 140.0 * i, 10.0
+        boxes[node["id"]] = [x, y, *box]
+        text = escape(
+            f"{node['kind']}: {node['label']}"
+            + (" FAILED" if node.get("failure") else "")
+        )
+        parts.append(
+            f'<rect x="{x}" y="{y}" width="{box[0]}" height="{box[1]}" fill="#eef" stroke="#335"/>'
+            f'<text x="{x + 4}" y="{y + 24}" font-size="9">{text}</text>'
+        )
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}" height="{height}">' + "".join(parts) + "</svg>"
+    )
+    return {
+        "media_type": "image/svg+xml",
+        "data": svg,
+        "width": width,
+        "height": height,
+        "nodes": boxes,
+        "engine": "reference 1.0",
+    }
 
 
 def _pointer(doc: Any, pointer: str) -> Any:
@@ -167,6 +201,7 @@ class ReferenceProvider:
             "nodes": nodes,
             "edges": edges,
             "summary": f"1 process, {len(run['inputs']) + 1} file(s)",
+            "rendering": draw(nodes),
         }
 
     # -- the port --------------------------------------------------------
@@ -208,7 +243,7 @@ class ReferenceProvider:
             claims.append(entry)
         return {
             "schema": "scitex-live-paper.evidence-report",
-            "schema_version": "1.3.0",
+            "schema_version": "1.4.0",
             "provider": {"name": PROVIDER_NAME, "version": "1.0"},
             "project_name": root.name,
             "claims": claims,

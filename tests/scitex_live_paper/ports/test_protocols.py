@@ -10,6 +10,7 @@ from scitex_live_paper.ports.protocols import (
     CLAIM_GRAPH_PORT,
     EVIDENCE_PORT,
     FIGURE_PORT,
+    GRAPH_RENDER_PORT,
     PORT_NAMES,
     SNIPPET_PORT,
     ClaimGraphPort,
@@ -32,13 +33,16 @@ class StaticFigure:
         )
 
 
-def test_four_ports_named():
+def test_five_ports_named():
     # Arrange
     names = PORT_NAMES
     # Act
-    expected = (FIGURE_PORT, SNIPPET_PORT, CLAIM_GRAPH_PORT, EVIDENCE_PORT)
+    expected = (FIGURE_PORT, SNIPPET_PORT, CLAIM_GRAPH_PORT, EVIDENCE_PORT, GRAPH_RENDER_PORT)
     # Assert
-    assert (names, set(names)) == (expected, {"figure", "snippet", "claim-graph", "evidence"})
+    assert (names, set(names)) == (
+        expected,
+        {"figure", "snippet", "claim-graph", "evidence", "graph-render"},
+    )
 
 
 def test_adapter_satisfies_figure_protocol_structurally():

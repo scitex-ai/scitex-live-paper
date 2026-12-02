@@ -153,14 +153,25 @@ def test_graph_pages_agree_with_the_packet(ref_site):
     assert pages == [(e["claim_id"], e["state"]) for e in iter_entries(packet)]
 
 
+def _page_nodes(html: str) -> list[dict]:
+    """The graph nodes a claim-graph page embeds for its overlay."""
+    import json as _json
+    import re as _re
+
+    found = _re.search(r'<script id="lp-graph-nodes" type="application/json">(.*?)</script>', html, _re.S)
+    return _json.loads(unescape(found.group(1))) if found else []
+
+
 def test_graph_page_draws_the_providers_nodes(ref_site):
     # Arrange
     out, _result, packet = ref_site
     # Act
     html = (out / packet["supported"][0]["graph_url"]).read_text()
-    # Assert
-    # Browser textContent decodes HTML entities before Mermaid reads its source.
-    assert '<br/>scripts/compute.py' in unescape(html)
+    # Assert: the provider's drawing is embedded with every node for the overlay
+    assert (
+        'id="lp-graph-drawing"' in html,
+        "scripts/compute.py" in [n["text"] for n in _page_nodes(html)],
+    ) == (True, True)
 
 
 def test_graph_page_lists_exactly_the_packets_failing_nodes(ref_site):
@@ -178,18 +189,15 @@ def test_graph_page_lists_exactly_the_packets_failing_nodes(ref_site):
     }
 
 
-def test_graph_page_draws_failing_nodes_with_class_and_text_label(ref_site):
+def test_graph_page_marks_failing_nodes_for_the_overlay(ref_site):
     # Arrange
     out, _result, packet = ref_site
     entry = next(e for e in packet["needs_inspection"] if e["claim_id"] == "cohort2")
     # Act
     html = (out / entry["graph_url"]).read_text()
+    failing = [(n["text"], n["failure"]) for n in _page_nodes(html) if n["failure"]]
     # Assert
-    assert (
-        '<br/>data/input2.csv<br/>⚠ CHANGED"/]:::failing' in unescape(html)
-        and "classDef failing" in html
-        and "stroke-dasharray:12 4 3 4" in html
-    )
+    assert failing == [("data/input2.csv", "Changed")]
 
 
 def test_graph_page_of_a_supported_claim_marks_no_node_failing(ref_site):
@@ -198,7 +206,10 @@ def test_graph_page_of_a_supported_claim_marks_no_node_failing(ref_site):
     # Act
     html = (out / packet["supported"][0]["graph_url"]).read_text()
     # Assert
-    assert (":::failing" not in html, "lp-failing-node" not in html) == (True, True)
+    assert (
+        [n for n in _page_nodes(html) if n["failure"]],
+        "lp-failing-node" not in html,
+    ) == ([], True)
 
 
 def test_review_json_carries_failing_nodes(ref_site):

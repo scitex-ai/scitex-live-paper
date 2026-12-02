@@ -4,14 +4,14 @@
  * window.LivePaperPanel.render(ctx, claim), used by paper.js. It fills the
  * panel with: state + reason, stated vs source value, source + locator,
  * where the evidence broke, previous / next / next-needing-inspection
- * buttons, and the claim's minimal evidence graph drawn inline with the
- * vendored mermaid (the exact source the graph page draws, so failing nodes
- * carry the same dash-dot outline and "⚠ KIND" line). Selecting a graph node
- * (click, Enter, Space, or the node list) shows its file, hash, run and
- * failure mark.
+ * buttons, and the claim's minimal evidence graph: the evidence provider's
+ * drawing (the one the graph page shows; live-paper draws no claim graph),
+ * shown by graph-figure.js as an image with one button per node. Selecting a
+ * graph node (click, Enter, Space, or the node list) shows its file, hash,
+ * run and failure mark.
  *
- * Every value from the data is inserted as text, never HTML; only mermaid's
- * own SVG output is inserted as markup.
+ * Every value from the data is inserted as text, never HTML; the drawing is
+ * an <img> from a data: URI, so it can run no script.
  */
 (function () {
   'use strict';
@@ -25,7 +25,6 @@
     other: 'Node',
   };
   var renderSeq = 0;
-  var mermaidReady = false;
 
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
@@ -201,84 +200,42 @@
     return el('div', { class: 'lp-claim-evidence-broke', role: 'group', 'aria-label': 'Where the evidence broke' }, [
       el('p', {
         class: 'lp-claim-evidence-broke-title',
-        text: 'Where the evidence broke (' + n + ' node' + (n === 1 ? '' : 's') + ', outlined dash-dot in the graph):',
+        text: 'Where the evidence broke (' + n + ' node' + (n === 1 ? '' : 's') + ', marked FAILED in the graph):',
       }),
       el('ul', { class: 'lp-failing-nodes' }, items),
     ]);
   }
 
-  function svgNodeIndex(g) {
-    var m = /^n(\d+)$/.exec(g.getAttribute('data-id') || '') ||
-      /flowchart-n(\d+)-\d+$/.exec(g.id || '');
-    return m ? Number(m[1]) : -1;
-  }
-
-  /** Widest width:height a drawn graph may have and stay readable in the panel. */
-  var MAX_PANEL_ASPECT = 2.5;
-
-  /** width / height of a mermaid SVG string, from its viewBox (0 if unknown). */
-  function aspect(svgText) {
-    var m = /viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)\s*"/.exec(svgText || '');
-    if (!m || !Number(m[2])) return 0;
-    return Number(m[1]) / Number(m[2]);
-  }
-
   function drawGraph(ctx, c, holder, select) {
-    var mm = window.mermaid;
-    if (!mm || typeof mm.render !== 'function') {
-      holder.textContent = 'The graph drawing library did not load; the graph’s nodes are listed below.';
+    var figure = window.LivePaperGraphFigure;
+    if (!c.drawing) {
+      holder.textContent = 'No drawing of this graph is available; its nodes are listed below.';
       return;
     }
-    if (!mermaidReady) {
-      mm.initialize({ startOnLoad: false, securityLevel: 'strict' });
-      mermaidReady = true;
+    if (!figure) {
+      holder.textContent = 'The graph figure script did not load; the graph’s nodes are listed below.';
+      return;
     }
-    var seq = ++renderSeq;
-    holder.textContent = 'Drawing the evidence graph…';
-    // Same nodes, edges and classes as the graph page. Top-down keeps a
-    // chain legible in the narrow panel; a wide fan (one run reading many
-    // files) laid out top-down becomes a thin strip once scaled to the
-    // panel width, so such a graph keeps the page's left-right layout.
-    var topDown = c.mermaid.replace(/^graph LR\b/, 'graph TD');
-    Promise.resolve()
-      .then(function () { return mm.render('lp-panel-graph-' + seq, topDown); })
-      .then(function (out) {
-        if (aspect(out.svg) <= MAX_PANEL_ASPECT || topDown === c.mermaid) return out;
-        return mm.render('lp-panel-graph-' + seq + '-lr', c.mermaid);
-      })
-      .then(function (out) {
-        if (seq !== renderSeq || !ctx.isCurrent(c.claim_id)) return;
-        holder.innerHTML = out.svg;
-        var svg = holder.querySelector('svg');
-        if (svg) svg.setAttribute('data-lp-aspect', aspect(out.svg).toFixed(2));
-        holder.querySelectorAll('g.node').forEach(function (gn) {
-          var i = svgNodeIndex(gn);
-          var n = c.graph.nodes[i];
-          if (!n) return;
-          gn.setAttribute('data-lp-node-index', String(i));
-          gn.setAttribute('data-lp-node-kind', n.kind);
-          if (n.failure) gn.setAttribute('data-lp-failure', n.failure.kind);
-          gn.setAttribute('tabindex', '0');
-          gn.setAttribute('role', 'button');
-          gn.setAttribute('aria-pressed', 'false');
-          gn.setAttribute('aria-label', nodeName(c, i));
-          gn.addEventListener('click', function () { select(i, false); });
-          gn.addEventListener('keydown', function (ev) {
-            if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(i, false); }
-          });
-        });
-        holder.setAttribute('data-lp-rendered', '');
-      })
-      .catch(function (err) {
-        if (seq !== renderSeq) return;
-        holder.textContent = 'The graph could not be drawn (' + ((err && err.message) || err) +
-          '); its nodes are listed below.';
-      });
+    var built = figure.build(c.drawing, {
+      alt: 'Minimal evidence graph of claim ' + c.claim_id,
+      onSelect: function (node) { select(node.index, false); },
+    });
+    built.buttons.forEach(function (button) {
+      var i = Number(button.dataset.nodeIndex);
+      var n = c.graph.nodes[i];
+      button.setAttribute('data-lp-node-index', String(i));
+      if (n) button.setAttribute('data-lp-node-kind', n.kind);
+      if (n && n.failure) button.setAttribute('data-lp-failure', n.failure.kind);
+      button.setAttribute('aria-label', nodeName(c, i));
+    });
+    holder.textContent = '';
+    holder.append(built.root);
+    holder.setAttribute('data-lp-rendered', '');
   }
 
   function graphSection(ctx, c, select, refs) {
     var out = [el('h3', { text: 'Minimal evidence graph' })];
-    if (!(c.graph && c.mermaid)) {
+    if (!c.graph) {
       out.push(el('p', {
         class: 'lp-dag-empty',
         text: 'No evidence graph for this claim' + (c.graph_error ? ': ' + c.graph_error : '') + '.',

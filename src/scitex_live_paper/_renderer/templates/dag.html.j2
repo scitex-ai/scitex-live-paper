@@ -25,7 +25,7 @@
       data-viewer-url="{{ viewer_url }}"
       data-claims-url="{{ claims_url }}"
       data-graph-controls-url="{{ graph_controls_url }}">
-  <p class="live-paper-subtitle">{{ subtitle or 'Bundle provenance graph' }} · mermaid v{{ mermaid_version }} (vendored)</p>
+  <p class="live-paper-subtitle">{{ subtitle or 'Bundle provenance graph' }}{% if mermaid_url %} · mermaid v{{ mermaid_version }} (vendored){% endif %}</p>
 
   {% if claim %}
   <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="Evidence state">
@@ -38,7 +38,7 @@
     {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">Stated value <code>{{ value.stated_display if value.stated_display is not none else 'not stated' }}</code> · source value <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ value.value_check.text }}</strong>{% endif %}</p>{% endif %}
     {% if claim.failing_nodes %}
     <div class="lp-claim-evidence-broke" aria-label="Where the evidence broke">
-      <p class="lp-claim-evidence-broke-title">Where the evidence broke ({{ claim.failing_nodes|length }} node{{ '' if claim.failing_nodes|length == 1 else 's' }}, outlined dash-dot in the graph):</p>
+      <p class="lp-claim-evidence-broke-title">Where the evidence broke ({{ claim.failing_nodes|length }} node{{ '' if claim.failing_nodes|length == 1 else 's' }}, marked FAILED in the graph):</p>
       <ul class="lp-failing-nodes">
         {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ f.failure_label }}</span> {{ f.kind }} <code>{{ f.label }}</code>{% if f.detail %} · {{ f.detail }}{% endif %}</li>{% endfor %}
       </ul>
@@ -55,6 +55,14 @@
 
   {% if has_dag %}
   <pre class="mermaid" id="lp-dag-source">{{ dag_source }}</pre>
+  {% elif drawing %}
+  {# The provider's drawing; dag.js lays a button over each node box. #}
+  <div class="lp-dag-figure" id="lp-dag-source"></div>
+  {% elif claim and graph_nodes %}
+  <p class="lp-dag-empty">No drawing of this graph is available. Its nodes:</p>
+  <ul class="lp-graph-node-list">
+    {% for n in graph_nodes %}<li><span class="lp-node-kind">{{ n.kind }}</span> <code>{{ n.text }}</code>{% if n.failure %} <span class="lp-failure-badge">⚠ {{ n.failure }}</span>{% endif %}</li>{% endfor %}
+  </ul>
   {% elif claim %}
   <p class="lp-dag-empty">No evidence graph for this claim{% if claim.graph_error %}: <code>{{ claim.graph_error }}</code>{% endif %}.</p>
   {% else %}
@@ -73,9 +81,14 @@
 </footer>
 
 <script id="lp-provenance-map" type="application/json">{{ provenance_map|tojson }}</script>
+{% if drawing %}
+<script id="lp-graph-drawing" type="application/json">{{ drawing|tojson }}</script>
+<script id="lp-graph-nodes" type="application/json">{{ graph_nodes|tojson }}</script>
+<script src="{{ graph_figure_url }}"></script>
+{% endif %}
 <script type="module" src="{{ sdk_header_js_url }}"></script>
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>
-<script src="{{ mermaid_url }}"></script>
+{% if mermaid_url %}<script src="{{ mermaid_url }}"></script>{% endif %}
 <script type="module" src="{{ js_url }}"></script>
 </body>
 </html>
