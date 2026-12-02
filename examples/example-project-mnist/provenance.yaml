@@ -1,4 +1,4 @@
-schema: scitex-clew.provenance/v1
+schema: claim-registry.provenance/v1
 project:
   name: example-project-mnist
   commit: null  # regenerated, not versioned upstream
@@ -21,7 +21,7 @@ sessions:
     outputs:
       - hash: 86d16a4a4cf8951eb3e595da303af7c6b8aebc4f658f09a4c0f1a2eaac401b9a
         path: manuscript.pdf
-      - hash: b6bad0d93e7796a3fefc25435055d6b7b8a5ceac75c7e6532011ba9d1e8ac155
+      - hash: d43bac63ef2ae8ec716207a06d1647d0d2626388b3f75b4041fa99d0b64e416f
         path: claims.json
 environment:
   scikit-learn: 1.9.1
