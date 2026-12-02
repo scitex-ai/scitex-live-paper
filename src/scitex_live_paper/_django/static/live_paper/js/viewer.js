@@ -39,6 +39,8 @@ import { createEventLog, bindEventLog } from "./event-log.js";
 import { fetchComments, showComments } from "./comments.js";
 import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
+import { fetchReviewPacket, renderTraceSummary } from "./trace-banner.js";
+import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -127,7 +129,6 @@ async function boot(rootEl) {
 
     setStatus(bundleInfo);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
-    void renderTraceSummary(rootEl, apiBase);
     renderReReviewBadge(rootEl, bundleInfo);
     // Stash for the Archive action (archive.js reads it lazily at
     // click time, so the button renders even when boot RPCs fail).
@@ -144,21 +145,47 @@ async function boot(rootEl) {
     }
   }
 
+  // The provider's review packet: evidence state per claim, the banner's
+  // state counters, and the reading / inspection orders the claim pane
+  // navigates. The claims list shows claims needing inspection first.
+  const packet = bundleInfo ? await fetchReviewPacket(apiBase) : null;
+  renderTraceSummary(rootEl, apiBase, packet);
+  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
+  if (claimsPayload) claimsPayload.claims = evidence.ordered;
+  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+    navigateToClaim(id);
+    showEvidenceDrawer(rootEl);
+  });
+
   // Claims sidebar — best-effort; if the claims payload didn't land
   // (boot RPC raised), the PDF viewer still mounts.
   let sidebarOptions;
   if (claimsPayload) {
     try {
-      sidebarOptions = renderClaimsSidebar(rootEl, claimsPayload, apiBase);
+      sidebarOptions = renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence.index);
     } catch (err) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
 
-  rootEl.addEventListener("live-paper:evidence-updated", () => {
+  rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));
+    const next = await fetchReviewPacket(apiBase);
+    if (next) {
+      evidence.update(next);
+      renderTraceSummary(rootEl, apiBase, next);
+    }
   });
+
+  // Previous / next / next-needing-inspection in the claim pane: select the
+  // claim and, while the PDF is shown, bring its highlight into view.
+  function navigateToClaim(id) {
+    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id } }));
+    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
+    const overlay = claim && toOverlay(claim);
+    if (overlay && rootEl.dataset.manuscriptFormat !== "html") viewer.goToClaim(overlay);
+  }
 
   function showClaim(sidebar, claim, refresh) {
     const overlay = toOverlay(claim);
@@ -169,6 +196,12 @@ async function boot(rootEl) {
         hideEvidenceDrawer(rootEl)?.focus({ preventScroll: true });
         viewer.goToClaim(overlay);
       }),
+      evidence: {
+        entry: evidence.index.get(claim.claim_id),
+        readingOrder: evidence.reading,
+        inspectionOrder: evidence.inspection,
+        navigate: navigateToClaim,
+      },
     });
   }
 
@@ -195,6 +228,7 @@ async function boot(rootEl) {
       if (!event.detail?.preview) {
         sidebar.removeAttribute("data-document-focused");
         sidebar.dataset.pinnedClaim = id;
+        links.record(id);
       }
       showClaim(sidebar, claim, !event.detail?.preview);
     } catch (err) {
@@ -282,66 +316,7 @@ async function boot(rootEl) {
   await viewer.load();
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus);
-}
-
-/**
- * Move the server-rendered project picker (`[data-stx-project-picker]`)
- * into the AppHeader's canonical slot. The header component mounts on
- * DOMContentLoaded — after this module runs — so move immediately
- * when the slot already exists, otherwise once via MutationObserver.
- */
-export async function renderTraceSummary(rootEl, apiBase) {
-  const url = new URL("../review.json", new URL(apiBase, location.href));
-  const packet = await fetchOrNull(url.href);
-  if (!packet?.counts) return;
-  const banner = rootEl.querySelector("#live-paper-trace-status");
-  if (!banner) return;
-  const summary = document.createElement("a");
-  summary.className = "lp-trace-summary";
-  summary.href = withBundleContext(url.href);
-  const total = packet.supported.length + packet.needs_inspection.length;
-  if (total === 0) return;
-  const provider = packet.provider?.name;
-  const label = typeof provider === "string" && provider
-    ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces`
-    : "Calculation traces";
-  const verified = document.createElement("strong");
-  verified.className = "lp-trace-verified";
-  verified.textContent = packet.counts.supported + " verified";
-  const inspect = document.createElement("strong");
-  inspect.className = "lp-trace-inspect";
-  inspect.textContent = packet.needs_inspection.length + " to inspect";
-  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
-  summary.append(label, " · ", verified, " · ", inspect);
-  const receipt = selfProofElement(packet.self_proof);
-  banner.replaceChildren(...(receipt ? [summary, receipt] : [summary]));
-  banner.hidden = false;
-}
-
-/**
- * The bundle's optional reproduction receipt (`self-proof.json`, packet
- * `self_proof`) as one line, or null when the bundle has none. Worded like
- * `self_proof_line` in evidence/_packet.py, which the evidence view uses.
- */
-export function selfProofElement(receipt) {
-  if (!receipt?.claims || !receipt.date) return null;
-  const line = document.createElement("span");
-  line.className = "lp-trace-self-proof";
-  line.dataset.verdict = receipt.verdict;
-  if (receipt.verdict === "FAIL") {
-    const first = receipt.failures?.[0] ?? "no failure detail recorded";
-    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
-  } else {
-    const { ok, committed } = receipt.claims;
-    line.textContent =
-      `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
-  }
-  const commit = receipt.source?.commit;
-  if (commit) {
-    const ref = receipt.source.ref ? ` (${receipt.source.ref})` : "";
-    line.title = `commit ${commit.slice(0, 7)}${ref}`;
-  }
-  return line;
+  if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }
 
 function showEvidenceDrawer(rootEl) {
@@ -436,6 +411,12 @@ function bindReaderLayout(rootEl) {
   });
 }
 
+/**
+ * Move the server-rendered project picker (`[data-stx-project-picker]`)
+ * into the AppHeader's canonical slot. The header component mounts on
+ * DOMContentLoaded — after this module runs — so move immediately
+ * when the slot already exists, otherwise once via MutationObserver.
+ */
 function movePickerIntoHeaderSlot(rootEl) {
   // The Django template places the picker in the header immediately
   // before the viewer main, not inside that main. Keep placement scoped

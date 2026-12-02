@@ -185,12 +185,12 @@ function createRichPdfViewer(options) {
       }
     }
   });
-  function setOverlays(values) {
-    overlays = Array.isArray(values) ? [...values] : [];
+  function setOverlays(values2) {
+    overlays = Array.isArray(values2) ? [...values2] : [];
     repaint();
   }
-  function setComments(values) {
-    comments = Array.isArray(values) ? [...values] : [];
+  function setComments(values2) {
+    comments = Array.isArray(values2) ? [...values2] : [];
     repaint();
   }
   function repaint() {
@@ -348,16 +348,16 @@ function createRichPdfViewer(options) {
       Promise.resolve().then(() => ports.comments?.list?.(document2) ?? comments),
       Promise.resolve().then(() => feed && ports.feed?.list?.(document2))
     ];
-    const values = await Promise.allSettled(requests);
+    const values2 = await Promise.allSettled(requests);
     if (disposed || token !== sequence) return;
-    if (values[0].status === "fulfilled") overlays = [...values[0].value || []];
-    else emit({ type: "port-error", port: "overlays", error: values[0].reason });
-    if (values[1].status === "fulfilled") comments = [...values[1].value || []];
-    else emit({ type: "port-error", port: "comments", error: values[1].reason });
-    if (values[2].status === "rejected") {
-      emit({ type: "port-error", port: "feed", error: values[2].reason });
-    } else if (values[2].value != null) {
-      feed?.setEntries(values[2].value);
+    if (values2[0].status === "fulfilled") overlays = [...values2[0].value || []];
+    else emit({ type: "port-error", port: "overlays", error: values2[0].reason });
+    if (values2[1].status === "fulfilled") comments = [...values2[1].value || []];
+    else emit({ type: "port-error", port: "comments", error: values2[1].reason });
+    if (values2[2].status === "rejected") {
+      emit({ type: "port-error", port: "feed", error: values2[2].reason });
+    } else if (values2[2].value != null) {
+      feed?.setEntries(values2[2].value);
     }
     repaint();
   }
@@ -1212,7 +1212,7 @@ function resultTable(rows) {
   const body = table.createTBody();
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
-    const values = [
+    const values2 = [
       row.method || row.label || row.test_method || row.test || MISSING,
       typeof row.role === "string" && row.role ? row.role[0].toUpperCase() + row.role.slice(1) : MISSING,
       number(row.statistic),
@@ -1220,9 +1220,9 @@ function resultTable(rows) {
       number(row.p_value ?? row.pvalue),
       effect(row)
     ];
-    if (hasInterval) values.push(Array.isArray(row.ci) ? row.ci.map(number).join(" \u2013 ") : MISSING);
+    if (hasInterval) values2.push(Array.isArray(row.ci) ? row.ci.map(number).join(" \u2013 ") : MISSING);
     const tr = body.insertRow();
-    for (const value of values) tr.insertCell().textContent = value;
+    for (const value of values2) tr.insertCell().textContent = value;
   }
   wrap.append(table);
   return wrap;
@@ -1363,6 +1363,244 @@ function filePathElement(doc, path, links) {
   return anchor;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
+var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+function evidenceIndex(packet) {
+  const index = /* @__PURE__ */ new Map();
+  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.supported ?? []]) {
+    if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
+  }
+  return index;
+}
+function inspectionOrder(packet) {
+  return (packet?.needs_inspection ?? []).map((entry) => entry.claim_id);
+}
+function anchorOf(claim) {
+  const anchor = claim?.anchor ?? claim?.extras?.anchor;
+  if (!Number.isInteger(anchor?.page) || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
+  return anchor;
+}
+function readingOrder(claims) {
+  const placed = claims.map((claim, position) => ({ claim, position, anchor: anchorOf(claim) }));
+  placed.sort((a, b) => {
+    if (!a.anchor || !b.anchor) return (a.anchor ? 0 : 1) - (b.anchor ? 0 : 1) || a.position - b.position;
+    return a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] || a.anchor.bbox[0] - b.anchor.bbox[0] || a.position - b.position;
+  });
+  return placed.map((item) => item.claim.claim_id);
+}
+function listOrder(claims, index) {
+  const reading = new Map(readingOrder(claims).map((id, at) => [id, at]));
+  const rank = (claim) => {
+    const state = index.get(claim.claim_id)?.state;
+    const at = STATE_ORDER.indexOf(state);
+    return at < 0 ? STATE_ORDER.length : at;
+  };
+  return [...claims].sort((a, b) => rank(a) - rank(b) || reading.get(a.claim_id) - reading.get(b.claim_id));
+}
+function step(order, id, delta) {
+  if (!order.length) return null;
+  const at = order.indexOf(id);
+  if (at < 0) return delta > 0 ? order[0] : order[order.length - 1];
+  const next = at + delta;
+  return next >= 0 && next < order.length ? order[next] : null;
+}
+function nextInspection(order, id) {
+  if (!order.length) return null;
+  const next = order[(order.indexOf(id) + 1) % order.length];
+  return next === id ? null : next;
+}
+function positionText(readingIds, inspectionIds, id) {
+  const reading = readingIds.indexOf(id);
+  const inspection = inspectionIds.indexOf(id);
+  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
+  const need = inspection >= 0 ? `${inspection + 1} of ${inspectionIds.length} needing inspection` : `${inspectionIds.length} need inspection`;
+  return `${where} \xB7 ${need}`;
+}
+function claimHash(id) {
+  return "#claim-" + encodeURIComponent(id);
+}
+function claimIdFromHash(hash, ids) {
+  if (typeof hash !== "string" || !hash.startsWith("#claim-")) return null;
+  let id = hash.slice(7);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+  }
+  return ids.includes(id) ? id : null;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
+var FAILURE_MARK = "\u26A0";
+var NODE_GROUPS = [
+  ["process", "Runs"],
+  ["input", "Input files"],
+  ["output", "Output files"]
+];
+function el2(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== void 0 && text !== null) node.textContent = text;
+  return node;
+}
+function present(value) {
+  return value !== null && value !== void 0;
+}
+function format(value) {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+function same(a, b) {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return a === b;
+  }
+}
+function navigation(entry, ctx) {
+  const group = el2("div", "lp-claim-nav");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Claim navigation");
+  const choices = [
+    ["\u2190 Previous claim", "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
+    ["Next claim \u2192", "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
+    [
+      FAILURE_MARK + " Next needing inspection",
+      "lp-next-inspection",
+      nextInspection(ctx.inspectionOrder, entry.claim_id)
+    ]
+  ];
+  for (const [label, className, target] of choices) {
+    const button = el2("button", "stx-button " + className, label);
+    button.type = "button";
+    if (target === null) button.disabled = true;
+    else {
+      button.dataset.targetClaim = target;
+      button.addEventListener("click", () => ctx.navigate(target));
+    }
+    group.append(button);
+  }
+  return group;
+}
+function values(entry, sourceLinks) {
+  const source = entry.source || {};
+  const list = el2("dl", "lp-claim-values");
+  const row = (term, ...description) => {
+    const dd = el2("dd");
+    dd.append(...description);
+    list.append(el2("dt", null, term), dd);
+    return dd;
+  };
+  const absent = (text) => el2("span", "lp-value-absent", text);
+  const code = (value) => el2("code", null, format(value));
+  row("Stated value", present(entry.stated_value) ? code(entry.stated_value) : absent("not stated"));
+  if (source.value_reported) {
+    const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
+    const dd = row(
+      "Source value",
+      code(source.value),
+      differs ? el2("strong", null, " \u2260 differs from the stated value") : ""
+    );
+    if (differs) dd.className = "lp-value-differs";
+  } else {
+    row("Source value", absent("not reported by the evidence provider"));
+  }
+  row("Source", source.file ? filePathElement(document, source.file, sourceLinks) : absent("none linked"));
+  row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
+  const where = entry.location || {};
+  if (where.file) row("In the text", code(where.file + (where.line ? ":" + where.line : "")));
+  const verdict = entry.provider_status;
+  if (verdict?.name) {
+    row("Provider verdict", code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
+  }
+  return list;
+}
+function broke(entry) {
+  const failing = entry.failing_nodes || [];
+  const box = el2("div", "lp-claim-evidence-broke");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Where the evidence broke");
+  box.append(el2("p", null, `Where the evidence broke (${failing.length} node${failing.length === 1 ? "" : "s"}):`));
+  const list = el2("ul", "lp-failing-nodes");
+  for (const node of failing) {
+    const item = el2("li");
+    item.dataset.failure = node.failure || "";
+    item.append(
+      el2("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
+      " " + (node.kind || "node") + " ",
+      el2("code", null, node.label),
+      node.detail ? " \xB7 " + node.detail : ""
+    );
+    list.append(item);
+  }
+  box.append(list);
+  return box;
+}
+function nodeList(graph) {
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+  const box = el2("div", "lp-graph-node-groups");
+  for (const [kind, title] of NODE_GROUPS) {
+    const group = nodes.filter((node) => node.kind === kind);
+    if (!group.length) continue;
+    box.append(el2("h4", null, `${title} (${group.length})`));
+    const list = el2("ul", "lp-graph-node-list");
+    list.dataset.kind = kind;
+    for (const node of group) {
+      const item = el2("li");
+      const script = kind === "process" && typeof node.script?.file === "string" ? node.script.file : null;
+      item.append(el2("code", null, script || node.label));
+      if (script && script !== node.label) item.append(" \xB7 " + node.label);
+      if (typeof node.hash === "string") item.append(el2("span", "lp-node-hash", " " + node.hash.replace(/^sha256:/i, "").slice(0, 8)));
+      if (node.external) item.append(" (external)");
+      if (node.failure) item.append(el2("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
+      list.append(item);
+    }
+    box.append(list);
+  }
+  return box.childElementCount ? box : null;
+}
+function renderEvidenceSummary(pane, entry, ctx) {
+  const box = el2("section", "lp-evidence-summary");
+  box.setAttribute("aria-label", "Evidence assessment");
+  const state = el2("p", "lp-claim-status lp-evidence-state", `${entry.symbol ?? ""} ${entry.label ?? entry.state}`.trim());
+  state.dataset.status = entry.state;
+  box.append(
+    state,
+    el2("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
+    navigation(entry, ctx)
+  );
+  if (entry.stated_text) {
+    const quote = el2("p", "lp-claim-quote");
+    quote.append(el2("q", null, entry.stated_text));
+    box.append(quote);
+  }
+  const reason = el2("p", "lp-claim-reason");
+  reason.append(el2("strong", null, "Reason: "), entry.reason ?? "");
+  box.append(reason, el2("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks));
+  if (Array.isArray(entry.details) && entry.details.length) {
+    const checks = el2("ul", "lp-claim-checks");
+    checks.setAttribute("aria-label", "Provider checks");
+    for (const detail of entry.details) checks.append(el2("li", null, format(detail)));
+    box.append(el2("h3", null, "Checks"), checks);
+  }
+  if (entry.failing_nodes?.length) box.append(broke(entry));
+  pane.append(box);
+  return box;
+}
+function renderGraphNodes(pane, entry) {
+  const nodes = nodeList(entry.graph);
+  const box = el2("section", "lp-graph-nodes");
+  box.setAttribute("aria-label", "Evidence graph nodes");
+  if (nodes) box.append(el2("h3", null, "Runs and files in the minimal graph"), nodes);
+  else if (entry.graph_error) box.append(el2("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
+  else return null;
+  pane.append(box);
+  return box;
+}
+
 // src/scitex_live_paper/_renderer/assets/graph-controls.js
 var zoomScopes = /* @__PURE__ */ new WeakMap();
 var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
@@ -1417,7 +1655,7 @@ function graphControls(viewport, signal) {
   viewport.setAttribute("role", "region");
   viewport.setAttribute("aria-label", "Evidence graph viewport");
   let zoom = 1;
-  const step = 0.25;
+  const step2 = 0.25;
   const minimum = 0.5;
   const maximum = 4;
   function button(label, text, action) {
@@ -1430,8 +1668,8 @@ function graphControls(viewport, signal) {
     control.addEventListener("click", action);
     return control;
   }
-  const out = button("Zoom out of evidence graph", "\u2212", () => resize(zoom - step));
-  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step));
+  const out = button("Zoom out of evidence graph", "\u2212", () => resize(zoom - step2));
+  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step2));
   const reset = button("Reset evidence graph zoom", "Reset zoom", () => resize(1, true));
   const percent = document.createElement("output");
   controls.append(out, inside, reset, percent, downloadMenu(viewport));
@@ -1462,7 +1700,7 @@ function graphControls(viewport, signal) {
   }
   function shortcut(action, point) {
     if (action === "reset") resize(1, true);
-    else resize(zoom + (action === "in" ? step : -step), false, point);
+    else resize(zoom + (action === "in" ? step2 : -step2), false, point);
   }
   bindScopedZoom(viewport, shortcut, signal);
   bindScopedZoom(controls, (action) => shortcut(action), signal);
@@ -1506,18 +1744,18 @@ function downloadMenu(viewport) {
   const status = document.createElement("span");
   status.setAttribute("role", "status");
   menu.append(title);
-  for (const format of ["svg", "png"]) {
+  for (const format2 of ["svg", "png"]) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "stx-button";
-    button.textContent = format.toUpperCase();
+    button.textContent = format2.toUpperCase();
     button.addEventListener("click", async () => {
       button.disabled = true;
       status.textContent = "";
       try {
         const svg = viewport.querySelector("svg");
         let blob;
-        if (format === "svg") {
+        if (format2 === "svg") {
           blob = new Blob([graphSvg(svg)], { type: "image/svg+xml;charset=utf-8" });
         } else {
           const canvas = await graphCanvas(svg);
@@ -1527,7 +1765,7 @@ function downloadMenu(viewport) {
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
-        link.download = "evidence-graph." + format;
+        link.download = "evidence-graph." + format2;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 3e4);
         menu.open = false;
@@ -1573,55 +1811,245 @@ async function graphCanvas(svg) {
   return canvas;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
+// src/scitex_live_paper/_django/static/live_paper/js/evidence-graph.js
 var graphSequence = 0;
-var detailRequests = /* @__PURE__ */ new WeakMap();
-function el2(tag, className, text) {
+function el3(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text !== void 0 && text !== null) node.textContent = text;
   return node;
 }
-function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf } = {}) {
+function previewButton(label, action) {
+  const button = el3("button", null, label);
+  button.type = "button";
+  button.addEventListener("click", action);
+  return button;
+}
+var graphLayouts = /* @__PURE__ */ new Map();
+var maxLayouts = 32;
+function invalidateEvidenceGraphs() {
+  graphLayouts.clear();
+}
+function cachedLayout(hash, render) {
+  const hit = graphLayouts.get(hash);
+  if (hit) {
+    graphLayouts.delete(hash);
+    graphLayouts.set(hash, hit);
+    return hit;
+  }
+  const rendered = Promise.resolve().then(render).catch((error) => {
+    if (graphLayouts.get(hash) === rendered) graphLayouts.delete(hash);
+    throw error;
+  });
+  graphLayouts.set(hash, rendered);
+  if (graphLayouts.size > maxLayouts) graphLayouts.delete(graphLayouts.keys().next().value);
+  return rendered;
+}
+async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
+  let body;
+  try {
+    const selector = new URLSearchParams({ claim_id: claimId });
+    const url = withBundleContext(apiBase + "dag?" + selector);
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal
+    });
+    body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "dag request failed: " + res.status);
+    if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
+  } catch (err) {
+    if (signal?.aborted) return;
+    dagBox.replaceChildren(el3(
+      "p",
+      "lp-claim-dag-empty",
+      String(err && err.message || "Evidence graph unavailable.")
+    ));
+    return;
+  }
+  if (signal?.aborted) return;
+  if (!body.mermaid) {
+    dagBox.innerHTML = "";
+    dagBox.appendChild(el3("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
+    return;
+  }
+  if (!window.mermaid) {
+    dagBox.innerHTML = "";
+    const pre = el3("pre", "lp-claim-dag-source", body.mermaid);
+    dagBox.appendChild(pre);
+    return;
+  }
+  try {
+    const render = () => {
+      window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
+      return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
+    };
+    const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
+    if (signal?.aborted) return;
+    const title = body.scope === "claim" ? "Evidence graph" : "Bundle graph";
+    const heading = el3("h3", "lp-claim-graph-title", title);
+    if (body.provider) heading.append(" (" + body.provider + ")");
+    const wrap = el3("div", "lp-claim-dag-svg");
+    wrap.dataset.evidenceState = body.state || "";
+    wrap.innerHTML = svg;
+    dagBox.replaceChildren(heading);
+    if (selectReference && body.reason) {
+      const status = el3("p", "lp-claim-trace-status", body.state === "supported" ? "Recorded trace verified" : body.reason);
+      status.dataset.state = body.state;
+      dagBox.append(status);
+    }
+    dagBox.append(graphControls(wrap, signal), wrap);
+    if (body.scope === "claim") {
+      let updateGraphLink = function() {
+        const theme = document.documentElement.dataset.theme;
+        if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);
+        else graphPage.searchParams.delete("theme");
+        link.href = withBundleContext(graphPage.href);
+      };
+      const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
+      graphPage.searchParams.set("claim_id", claimId);
+      const link = el3("a", "lp-claim-graph-link", "Open full evidence graph");
+      updateGraphLink();
+      link.addEventListener("click", updateGraphLink);
+      dagBox.append(link);
+      bindReferences(dagBox, wrap, body.references, selectReference);
+      onReferences?.(body.references);
+    }
+  } catch (err) {
+    if (signal?.aborted) return;
+    dagBox.innerHTML = "";
+    dagBox.appendChild(el3(
+      "p",
+      "lp-claim-dag-empty",
+      "DAG render failed (" + String(err && err.message || err) + ")."
+    ));
+  }
+}
+function bindReferences(dagBox, graph, references, selectReference) {
+  if (!Array.isArray(references) || !references.length) return;
+  const nodes = [...graph.querySelectorAll("g.node")];
+  const entries = references.map((reference) => ({
+    reference,
+    node: nodes.find((element2) => element2.id.startsWith("flowchart-" + reference.id + "-"))
+  }));
+  let activeReference;
+  let pinnedReference = false;
+  let hoverTimer;
+  const fallback = entries.length > 6 || entries.some(({ node }) => !node);
+  const list = fallback ? el3("ul", "lp-claim-references") : null;
+  function activate(entry, pin = false) {
+    if (pinnedReference && !pin) return;
+    if (pin) pinnedReference = true;
+    const { reference, node } = entry;
+    if (activeReference === reference.id) return;
+    activeReference = reference.id;
+    for (const other of entries) {
+      const selected = other === entry;
+      other.node?.setAttribute("aria-pressed", String(selected));
+      other.node?.classList.toggle("lp-source-highlight", selected);
+      other.button?.setAttribute("aria-pressed", String(selected));
+    }
+    if (selectReference) selectReference(reference);
+    else node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  for (const entry of entries) {
+    const { reference, node } = entry;
+    const role = { input: "Input", output: "Output", process: "Run" }[reference.kind];
+    const label = (role ? role + " " : "") + (reference.script_file || reference.label);
+    const select = () => activate(entry, true);
+    const preview = () => activate(entry);
+    if (node) {
+      node.setAttribute("role", "button");
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("aria-label", label);
+      node.setAttribute("aria-pressed", "false");
+      node.addEventListener("click", select);
+      node.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        select();
+      });
+    }
+    if (list) {
+      const item = el3("li");
+      entry.button = previewButton(label, select);
+      entry.button.setAttribute("aria-pressed", "false");
+      item.append(entry.button);
+      list.append(item);
+    }
+    if (!selectReference) continue;
+    for (const control of [node, entry.button].filter(Boolean)) {
+      control.addEventListener("pointerenter", () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          if (control.isConnected) preview();
+        }, 80);
+      });
+      control.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
+      control.addEventListener("focus", preview);
+    }
+  }
+  if (list) {
+    const details = el3("details");
+    details.append(el3("summary", null, "Browse sources"), list);
+    dagBox.append(details);
+  }
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
+var detailRequests = /* @__PURE__ */ new WeakMap();
+function el4(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== void 0 && text !== null) node.textContent = text;
+  return node;
+}
+function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf, evidence } = {}) {
   const selection = sidebarEl.querySelector("#lp-selection-panel");
   sidebarEl.querySelector("#lp-selection-tab").click();
   const active = selection.querySelector(".lp-claim-detail");
   if (!refresh && active?.dataset.claimId === claim.claim_id) return active;
   removeClaimDetail(sidebarEl);
-  const pane = el2("div", "lp-claim-detail");
+  const pane = el4("div", "lp-claim-detail");
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Claim detail");
-  const header = el2("div", "lp-claim-detail-header");
-  header.appendChild(el2("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
-  const close = el2("button", "lp-claim-detail-close", "Close");
+  const header = el4("div", "lp-claim-detail-header");
+  header.appendChild(el4("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  const close = el4("button", "lp-claim-detail-close", "Close");
   close.type = "button";
   close.addEventListener("click", () => closeClaimDetail(sidebarEl));
   header.appendChild(close);
   pane.appendChild(header);
-  pane.appendChild(el2(
+  pane.appendChild(el4(
     "p",
     "lp-claim-detail-value",
     claim.claim_value || claim.file_path || "(no value)"
   ));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
-    pane.append(el2("p", "lp-claim-detail-status", "Author interpretation"));
+    pane.append(el4("p", "lp-claim-detail-status", "Author interpretation"));
   }
-  const status = el2(
-    "p",
-    "lp-claim-detail-status",
-    "status: " + (claim.status || "registered")
-  );
-  status.dataset.status = claim.status || "registered";
-  pane.appendChild(status);
+  const entry = evidence?.entry;
+  if (entry) {
+    const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2 });
+  } else {
+    const status = el4(
+      "p",
+      "lp-claim-detail-status",
+      "status: " + (claim.status || "registered")
+    );
+    status.dataset.status = claim.status || "registered";
+    pane.appendChild(status);
+  }
   if (goToPdf) {
-    const jump = el2("button", "stx-button", "Show in PDF");
+    const jump = el4("button", "stx-button", "Show in PDF");
     jump.type = "button";
     jump.addEventListener("click", goToPdf);
     pane.append(jump);
   }
-  const prov = el2("ul", "lp-claim-detail-provenance");
+  const prov = el4("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
     ["source", claim.source_file, links.source_file],
@@ -1631,16 +2059,16 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
   ];
   for (const [label, value, fileLinks] of rows) {
     if (!value) continue;
-    const item = el2("li");
-    item.appendChild(el2("span", "lp-claim-detail-prov-label", label + ": "));
+    const item = el4("li");
+    item.appendChild(el4("span", "lp-claim-detail-prov-label", label + ": "));
     item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   const figureId = claim.extras?.figure_id;
   if (figureId) {
-    const item = el2("li");
-    item.appendChild(el2("span", "lp-claim-detail-prov-label", "figure: "));
-    const show = el2("button", "lp-claim-figure-link", String(figureId));
+    const item = el4("li");
+    item.appendChild(el4("span", "lp-claim-detail-prov-label", "figure: "));
+    const show = el4("button", "lp-claim-figure-link", String(figureId));
     show.type = "button";
     show.addEventListener("click", () => show.dispatchEvent(new CustomEvent(
       "live-paper:evidence-request",
@@ -1656,6 +2084,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);
+  if (entry) renderGraphNodes(pane, entry);
   selection.append(pane);
   sidebarEl.scrollTop = 0;
   return pane;
@@ -1664,22 +2093,22 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
   delete sidebar.dataset.pinnedClaim;
   removeClaimDetail(sidebar);
   sidebar.querySelector("#lp-selection-tab").click();
-  const pane = el2("div", "lp-claim-detail");
+  const pane = el4("div", "lp-claim-detail");
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Citation evidence");
-  pane.append(el2("h3", "lp-evidence-preview-title", key));
-  const badge = el2("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
+  pane.append(el4("h3", "lp-evidence-preview-title", key));
+  const badge = el4("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
   badge.dataset.status = citation.status;
   pane.append(badge);
-  if (citation.reason) pane.append(el2("p", "", citation.reason));
-  if (citation.resolver_source) pane.append(el2("p", "", "Scholar provider \xB7 " + citation.resolver_source));
-  if (citation.provenance) pane.append(el2("p", "", citation.provenance));
-  if (citation.doi) pane.append(el2("p", "", "DOI \xB7 " + citation.doi));
+  if (citation.reason) pane.append(el4("p", "", citation.reason));
+  if (citation.resolver_source) pane.append(el4("p", "", "Scholar provider \xB7 " + citation.resolver_source));
+  if (citation.provenance) pane.append(el4("p", "", citation.provenance));
+  if (citation.doi) pane.append(el4("p", "", "DOI \xB7 " + citation.doi));
   if (citation.link) {
     try {
       const url = new URL(citation.link);
       if (url.protocol === "https:" || url.protocol === "http:") {
-        const source = el2("a", "stx-button", "Open source");
+        const source = el4("a", "stx-button", "Open source");
         source.href = url.href;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
@@ -1689,7 +2118,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
     }
   }
   if (goToReference) {
-    const jump = el2("button", "stx-button", "Go to bibliography entry");
+    const jump = el4("button", "stx-button", "Go to bibliography entry");
     jump.type = "button";
     jump.addEventListener("click", goToReference);
     pane.append(jump);
@@ -1699,9 +2128,9 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
     detailRequests.set(pane, controller);
     renderEvidenceDetails(pane, { claim_id: citation.claim_id }, apiBase, controller.signal, true);
   } else {
-    pane.append(el2("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
+    pane.append(el4("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
   }
-  const close = el2("button", "stx-button", "Close");
+  const close = el4("button", "stx-button", "Close");
   close.type = "button";
   close.addEventListener("click", () => closeClaimDetail(sidebar));
   pane.append(close);
@@ -1721,20 +2150,20 @@ function closeClaimDetail(sidebarEl) {
   sidebarEl.querySelector("#lp-all-claims-tab").click();
 }
 function renderEvidencePreview(panel, claim, apiBase, signal) {
-  panel.append(el2("h2", "lp-evidence-preview-title", claim.claim_value ?? claim.claim_id));
+  panel.append(el4("h2", "lp-evidence-preview-title", claim.claim_value ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);
 }
 function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
-  const graph = el2("div", "lp-claim-dag");
-  graph.append(el2("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+  const graph = el4("div", "lp-claim-dag");
+  graph.append(el4("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
   panel.append(graph);
-  const preview = el2("div", "lp-source-preview");
+  const preview = el4("div", "lp-source-preview");
   preview.setAttribute("aria-live", "polite");
   preview.hidden = true;
   panel.append(preview);
   const requests = /* @__PURE__ */ new WeakMap();
   let references = [];
-  const statistics = claim.claim_type === "statistic" && el2("div", "lp-statistics-selection");
+  const statistics = claim.claim_type === "statistic" && el4("div", "lp-statistics-selection");
   if (statistics) panel.insertBefore(statistics, graph);
   renderDagPane(graph, claim.claim_id, apiBase, {
     signal,
@@ -1776,7 +2205,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
     requests.set(destination, current);
     const requestSignal = AbortSignal.any([signal, current.signal]);
     destination.hidden = false;
-    destination.replaceChildren(el2("p", null, "Loading evidence\u2026"));
+    destination.replaceChildren(el4("p", null, "Loading evidence\u2026"));
     fetch(previewUrl(reference, member), {
       signal: requestSignal,
       headers: { Accept: "application/json" }
@@ -1785,8 +2214,8 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
       if (current.signal.aborted || signal.aborted) return;
       if (!response.ok) {
         destination.replaceChildren(
-          el2("code", null, reference.script_file || reference.label),
-          el2("p", null, result.error || "File preview unavailable.")
+          el4("code", null, reference.script_file || reference.label),
+          el4("p", null, result.error || "File preview unavailable.")
         );
         appendSourceLinks(destination, result.links, { current: true });
         return;
@@ -1807,27 +2236,27 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
         return;
       }
       destination.replaceChildren(
-        el2("code", null, result.file),
-        el2("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
+        el4("code", null, result.file),
+        el4("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
       );
       appendSourceLinks(destination, result.links);
       if (result.member) {
         const back = previewButton("Archive contents", () => load(reference));
-        destination.append(el2("p", null, result.member), back);
+        destination.append(el4("p", null, result.member), back);
       }
       renderSourceContent(destination, result, (options) => load(reference, { ...options, destination }));
     }).catch((error) => {
       if (!current.signal.aborted && !signal.aborted) {
         destination.replaceChildren(
-          el2("code", null, reference.script_file || reference.label),
-          el2("p", null, error.message || "File preview unavailable.")
+          el4("code", null, reference.script_file || reference.label),
+          el4("p", null, error.message || "File preview unavailable.")
         );
       }
     });
   }
 }
 function appendSourceLinks(preview, links, { current = false } = {}) {
-  const actions = el2("div", "lp-source-actions");
+  const actions = el4("div", "lp-source-actions");
   const choices = [
     [links?.file, current ? "Open current file" : "Open file"],
     [links?.folder, "Open containing folder"]
@@ -1835,7 +2264,7 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
   for (const [link, label] of choices) {
     const url = hostUrl(link);
     if (!url) continue;
-    const action = el2("a", "stx-button", label);
+    const action = el4("a", "stx-button", label);
     action.href = url;
     action.target = "_blank";
     action.rel = "noopener";
@@ -1843,207 +2272,31 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
   }
   if (actions.childElementCount) preview.append(actions);
 }
-function previewButton(label, action) {
-  const button = el2("button", null, label);
-  button.type = "button";
-  button.addEventListener("click", action);
-  return button;
-}
 function renderSourceContent(panel, result, load) {
   if (result.kind === "image") {
-    const image = el2("img");
+    const image = el4("img");
     image.src = `data:${result.media_type};base64,${result.data}`;
     image.alt = result.file;
     panel.append(image);
   } else if (result.kind === "text") {
-    const code = el2("code", result.language ? "language-" + result.language : null, result.text);
-    const block = el2("pre");
+    const code = el4("code", result.language ? "language-" + result.language : null, result.text);
+    const block = el4("pre");
     block.append(code);
     panel.append(block);
     if (result.language) window.hljs?.highlightElement(code);
   } else if (result.kind === "archive") {
-    const list = el2("ul", "lp-archive-preview");
+    const list = el4("ul", "lp-archive-preview");
     for (const item of result.members) {
-      const row = el2("li");
+      const row = el4("li");
       row.append(previewButton(item.name, () => load({ member: item.id })));
       list.append(row);
     }
-    panel.append(el2("p", null, "First archive entries"), list);
+    panel.append(el4("p", null, "First archive entries"), list);
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
-    const identity = el2("details");
-    identity.append(el2("summary", null, "Recorded hash"), el2("code", null, result.hash));
-    panel.append(el2("p", null, `${result.description} \xB7 ${size} bytes`), identity);
-  }
-}
-var graphLayouts = /* @__PURE__ */ new Map();
-var maxLayouts = 32;
-function invalidateEvidenceGraphs() {
-  graphLayouts.clear();
-}
-function cachedLayout(hash, render) {
-  const hit = graphLayouts.get(hash);
-  if (hit) {
-    graphLayouts.delete(hash);
-    graphLayouts.set(hash, hit);
-    return hit;
-  }
-  const rendered = Promise.resolve().then(render).catch((error) => {
-    if (graphLayouts.get(hash) === rendered) graphLayouts.delete(hash);
-    throw error;
-  });
-  graphLayouts.set(hash, rendered);
-  if (graphLayouts.size > maxLayouts) graphLayouts.delete(graphLayouts.keys().next().value);
-  return rendered;
-}
-async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
-  let body;
-  try {
-    const selector = new URLSearchParams({ claim_id: claimId });
-    const url = withBundleContext(apiBase + "dag?" + selector);
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal
-    });
-    body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || "dag request failed: " + res.status);
-    if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
-  } catch (err) {
-    if (signal?.aborted) return;
-    dagBox.replaceChildren(el2(
-      "p",
-      "lp-claim-dag-empty",
-      String(err && err.message || "Evidence graph unavailable.")
-    ));
-    return;
-  }
-  if (signal?.aborted) return;
-  if (!body.mermaid) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el2("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
-    return;
-  }
-  if (!window.mermaid) {
-    dagBox.innerHTML = "";
-    const pre = el2("pre", "lp-claim-dag-source", body.mermaid);
-    dagBox.appendChild(pre);
-    return;
-  }
-  try {
-    const render = () => {
-      window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
-      return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
-    };
-    const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
-    if (signal?.aborted) return;
-    const title = body.scope === "claim" ? "Evidence graph" : "Bundle graph";
-    const heading = el2("h3", "lp-claim-graph-title", title);
-    if (body.provider) heading.append(" (" + body.provider + ")");
-    const wrap = el2("div", "lp-claim-dag-svg");
-    wrap.dataset.evidenceState = body.state || "";
-    wrap.innerHTML = svg;
-    dagBox.replaceChildren(heading);
-    if (selectReference && body.reason) {
-      const status = el2("p", "lp-claim-trace-status", body.state === "supported" ? "Recorded trace verified" : body.reason);
-      status.dataset.state = body.state;
-      dagBox.append(status);
-    }
-    dagBox.append(graphControls(wrap, signal), wrap);
-    if (body.scope === "claim") {
-      let updateGraphLink = function() {
-        const theme = document.documentElement.dataset.theme;
-        if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);
-        else graphPage.searchParams.delete("theme");
-        link.href = withBundleContext(graphPage.href);
-      };
-      const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
-      graphPage.searchParams.set("claim_id", claimId);
-      const link = el2("a", "lp-claim-graph-link", "Open full evidence graph");
-      updateGraphLink();
-      link.addEventListener("click", updateGraphLink);
-      dagBox.append(link);
-      bindReferences(dagBox, wrap, body.references, selectReference);
-      onReferences?.(body.references);
-    }
-  } catch (err) {
-    if (signal?.aborted) return;
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el2(
-      "p",
-      "lp-claim-dag-empty",
-      "DAG render failed (" + String(err && err.message || err) + ")."
-    ));
-  }
-}
-function bindReferences(dagBox, graph, references, selectReference) {
-  if (!Array.isArray(references) || !references.length) return;
-  const nodes = [...graph.querySelectorAll("g.node")];
-  const entries = references.map((reference) => ({
-    reference,
-    node: nodes.find((element2) => element2.id.startsWith("flowchart-" + reference.id + "-"))
-  }));
-  let activeReference;
-  let pinnedReference = false;
-  let hoverTimer;
-  const fallback = entries.length > 6 || entries.some(({ node }) => !node);
-  const list = fallback ? el2("ul", "lp-claim-references") : null;
-  function activate(entry, pin = false) {
-    if (pinnedReference && !pin) return;
-    if (pin) pinnedReference = true;
-    const { reference, node } = entry;
-    if (activeReference === reference.id) return;
-    activeReference = reference.id;
-    for (const other of entries) {
-      const selected = other === entry;
-      other.node?.setAttribute("aria-pressed", String(selected));
-      other.node?.classList.toggle("lp-source-highlight", selected);
-      other.button?.setAttribute("aria-pressed", String(selected));
-    }
-    if (selectReference) selectReference(reference);
-    else node?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }
-  for (const entry of entries) {
-    const { reference, node } = entry;
-    const role = { input: "Input", output: "Output", process: "Run" }[reference.kind];
-    const label = (role ? role + " " : "") + (reference.script_file || reference.label);
-    const select = () => activate(entry, true);
-    const preview = () => activate(entry);
-    if (node) {
-      node.setAttribute("role", "button");
-      node.setAttribute("tabindex", "0");
-      node.setAttribute("aria-label", label);
-      node.setAttribute("aria-pressed", "false");
-      node.addEventListener("click", select);
-      node.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        select();
-      });
-    }
-    if (list) {
-      const item = el2("li");
-      entry.button = previewButton(label, select);
-      entry.button.setAttribute("aria-pressed", "false");
-      item.append(entry.button);
-      list.append(item);
-    }
-    if (!selectReference) continue;
-    for (const control of [node, entry.button].filter(Boolean)) {
-      control.addEventListener("pointerenter", () => {
-        clearTimeout(hoverTimer);
-        hoverTimer = setTimeout(() => {
-          if (control.isConnected) preview();
-        }, 80);
-      });
-      control.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
-      control.addEventListener("focus", preview);
-    }
-  }
-  if (list) {
-    const details = el2("details");
-    details.append(el2("summary", null, "Browse sources"), list);
-    dagBox.append(details);
+    const identity = el4("details");
+    identity.append(el4("summary", null, "Recorded hash"), el4("code", null, result.hash));
+    panel.append(el4("p", null, `${result.description} \xB7 ${size} bytes`), identity);
   }
 }
 
@@ -2161,8 +2414,8 @@ var PDFViewer = class {
     const { signal } = this.zoomListeners;
     const manuscript = this.container.closest(".lp-reader-document") || this.container;
     bindScopedZoom(manuscript, (action, point) => this.zoomAt(action, point), signal);
-    const navigation = options.navigation.container;
-    bindScopedZoom(navigation, (action) => zoomNavigation(navigation, action), signal);
+    const navigation2 = options.navigation.container;
+    bindScopedZoom(navigation2, (action) => zoomNavigation(navigation2, action), signal);
     options.bindClaimFilters?.(this.provider.setFeedFilter);
     this.provider.renderer.setInteractive(false);
     if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
@@ -2576,7 +2829,7 @@ function _markAllClaimRowsAsError() {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claims-sidebar.js
-function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
+function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PURE__ */ new Map()) {
   if (!claimsPayload || !Array.isArray(claimsPayload.claims)) return;
   const sidebar = ensureClaimsSidebar(rootEl);
   sidebar.hidden = false;
@@ -2600,7 +2853,7 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
   return {
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
-    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit)
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id))
   };
 }
 var claimTypes = /* @__PURE__ */ new Set(["sentence", "value", "statistic", "table", "figure"]);
@@ -2685,7 +2938,7 @@ function bindTabs(tabList, onSelect) {
     });
   });
 }
-function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
+function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
@@ -2704,8 +2957,15 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
   li.appendChild(valueSpan);
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  statusBadge.dataset.status = claim.status || "registered";
-  statusBadge.textContent = claim.status || "registered";
+  if (entry) {
+    li.dataset.evidenceState = entry.state;
+    statusBadge.dataset.status = entry.state;
+    statusBadge.textContent = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    if (entry.reason) statusBadge.title = String(entry.reason).slice(0, 240);
+  } else {
+    statusBadge.dataset.status = claim.status || "registered";
+    statusBadge.textContent = claim.status || "registered";
+  }
   li.appendChild(statusBadge);
   if (reVerifyEnabled) {
     const btn = document.createElement("button");
@@ -2979,6 +3239,106 @@ function renderEmptyState(rootEl, reason) {
   return panel;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/trace-banner.js
+function reviewPacketUrl(apiBase) {
+  return new URL("../review.json", new URL(apiBase, location.href)).href;
+}
+async function fetchReviewPacket(apiBase) {
+  const packet = await fetchOrNull(reviewPacketUrl(apiBase));
+  return packet?.counts ? packet : null;
+}
+function stateChips(packet) {
+  const chips = document.createElement("span");
+  chips.className = "lp-trace-states";
+  chips.setAttribute("aria-label", "Claims by evidence state");
+  for (const [state, label] of Object.entries(packet.states || {})) {
+    const chip = document.createElement("span");
+    chip.className = "lp-support-badge lp-trace-state";
+    chip.dataset.support = state;
+    chip.dataset.count = String(packet.counts?.[state] ?? 0);
+    chip.textContent = `${packet.symbols?.[state] ?? ""} ${label}: ${packet.counts?.[state] ?? 0}`.trim();
+    chips.append(chip);
+  }
+  return chips;
+}
+function renderTraceSummary(rootEl, apiBase, packet) {
+  if (!packet?.counts) return;
+  const banner = rootEl.querySelector("#live-paper-trace-status");
+  if (!banner) return;
+  const summary = document.createElement("a");
+  summary.className = "lp-trace-summary";
+  summary.href = withBundleContext(reviewPacketUrl(apiBase));
+  const total = packet.supported.length + packet.needs_inspection.length;
+  if (total === 0) return;
+  const provider = packet.provider?.name;
+  const label = typeof provider === "string" && provider ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces` : "Calculation traces";
+  const verified = document.createElement("strong");
+  verified.className = "lp-trace-verified";
+  verified.textContent = packet.counts.supported + " verified";
+  const inspect = document.createElement("strong");
+  inspect.className = "lp-trace-inspect";
+  inspect.textContent = packet.needs_inspection.length + " to inspect";
+  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
+  summary.append(label, " \xB7 ", verified, " \xB7 ", inspect);
+  const receipt = selfProofElement(packet.self_proof);
+  banner.replaceChildren(summary, stateChips(packet), ...receipt ? [receipt] : []);
+  banner.hidden = false;
+}
+function selfProofElement(receipt) {
+  if (!receipt?.claims || !receipt.date) return null;
+  const line = document.createElement("span");
+  line.className = "lp-trace-self-proof";
+  line.dataset.verdict = receipt.verdict;
+  if (receipt.verdict === "FAIL") {
+    const first = receipt.failures?.[0] ?? "no failure detail recorded";
+    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
+  } else {
+    const { ok, committed } = receipt.claims;
+    line.textContent = `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
+  }
+  const commit = receipt.source?.commit;
+  if (commit) {
+    const ref = receipt.source.ref ? ` (${receipt.source.ref})` : "";
+    line.title = `commit ${commit.slice(0, 7)}${ref}`;
+  }
+  return line;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-navigation.js
+function createClaimEvidence(claims, packet) {
+  const known = new Set(claims.map((claim) => claim.claim_id));
+  const evidence = {
+    index: evidenceIndex(packet),
+    reading: readingOrder(claims),
+    inspection: [],
+    ordered: claims,
+    update(next) {
+      const index = evidenceIndex(next);
+      evidence.index.clear();
+      for (const [id, entry] of index) evidence.index.set(id, entry);
+      evidence.inspection = inspectionOrder(next).filter((id) => known.has(id));
+      evidence.ordered = listOrder(claims, evidence.index);
+    }
+  };
+  evidence.update(packet);
+  return evidence;
+}
+function bindClaimDeepLinks(ids, open) {
+  const fromHash = () => {
+    const id = claimIdFromHash(location.hash, ids);
+    if (id !== null) open(id);
+    return id;
+  };
+  window.addEventListener("hashchange", fromHash);
+  return {
+    openFromHash: fromHash,
+    record(id) {
+      if (claimIdFromHash(location.hash, ids) === id) return;
+      history.replaceState(history.state, "", claimHash(id));
+    }
+  };
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -3036,7 +3396,6 @@ async function boot(rootEl) {
     }
     setStatus(bundleInfo);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
-    void renderTraceSummary(rootEl, apiBase);
     renderReReviewBadge(rootEl, bundleInfo);
     rootEl._livePaperBundle = bundleInfo;
   } catch (err) {
@@ -3048,18 +3407,37 @@ async function boot(rootEl) {
       setStatus({ error: String(err) });
     }
   }
+  const packet = bundleInfo ? await fetchReviewPacket(apiBase) : null;
+  renderTraceSummary(rootEl, apiBase, packet);
+  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
+  if (claimsPayload) claimsPayload.claims = evidence.ordered;
+  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+    navigateToClaim(id);
+    showEvidenceDrawer(rootEl);
+  });
   let sidebarOptions;
   if (claimsPayload) {
     try {
-      sidebarOptions = renderClaimsSidebar(rootEl, claimsPayload, apiBase);
+      sidebarOptions = renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence.index);
     } catch (err) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
-  rootEl.addEventListener("live-paper:evidence-updated", () => {
+  rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));
+    const next = await fetchReviewPacket(apiBase);
+    if (next) {
+      evidence.update(next);
+      renderTraceSummary(rootEl, apiBase, next);
+    }
   });
+  function navigateToClaim(id) {
+    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id } }));
+    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
+    const overlay = claim && toOverlay(claim);
+    if (overlay && rootEl.dataset.manuscriptFormat !== "html") viewer.goToClaim(overlay);
+  }
   function showClaim(sidebar, claim, refresh) {
     const overlay = toOverlay(claim);
     renderClaimDetail(sidebar, claim, apiBase, {
@@ -3068,7 +3446,13 @@ async function boot(rootEl) {
         showPdf();
         hideEvidenceDrawer(rootEl)?.focus({ preventScroll: true });
         viewer.goToClaim(overlay);
-      })
+      }),
+      evidence: {
+        entry: evidence.index.get(claim.claim_id),
+        readingOrder: evidence.reading,
+        inspectionOrder: evidence.inspection,
+        navigate: navigateToClaim
+      }
     });
   }
   rootEl.addEventListener("live-paper:selection-tab", (event) => {
@@ -3088,6 +3472,7 @@ async function boot(rootEl) {
       if (!event.detail?.preview) {
         sidebar.removeAttribute("data-document-focused");
         sidebar.dataset.pinnedClaim = id;
+        links.record(id);
       }
       showClaim(sidebar, claim, !event.detail?.preview);
     } catch (err) {
@@ -3095,8 +3480,8 @@ async function boot(rootEl) {
     }
   });
   const pdfContainer = ensurePdfContainer(rootEl);
-  const navigation = rootEl.querySelector("#live-paper-navigation");
-  const showPdf = bindManuscriptFormats(rootEl, navigation);
+  const navigation2 = rootEl.querySelector("#live-paper-navigation");
+  const showPdf = bindManuscriptFormats(rootEl, navigation2);
   const viewer = new PDFViewer({
     ...sidebarOptions,
     showPdf,
@@ -3108,7 +3493,7 @@ async function boot(rootEl) {
       renderCitationDetail(sidebar, key, citation, apiBase, goToReference);
     },
     navigation: {
-      container: navigation
+      container: navigation2
     },
     container: pdfContainer,
     pdfjs,
@@ -3170,50 +3555,7 @@ async function boot(rootEl) {
   await viewer.load();
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus);
-}
-async function renderTraceSummary(rootEl, apiBase) {
-  const url = new URL("../review.json", new URL(apiBase, location.href));
-  const packet = await fetchOrNull(url.href);
-  if (!packet?.counts) return;
-  const banner = rootEl.querySelector("#live-paper-trace-status");
-  if (!banner) return;
-  const summary = document.createElement("a");
-  summary.className = "lp-trace-summary";
-  summary.href = withBundleContext(url.href);
-  const total = packet.supported.length + packet.needs_inspection.length;
-  if (total === 0) return;
-  const provider = packet.provider?.name;
-  const label = typeof provider === "string" && provider ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces` : "Calculation traces";
-  const verified = document.createElement("strong");
-  verified.className = "lp-trace-verified";
-  verified.textContent = packet.counts.supported + " verified";
-  const inspect = document.createElement("strong");
-  inspect.className = "lp-trace-inspect";
-  inspect.textContent = packet.needs_inspection.length + " to inspect";
-  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
-  summary.append(label, " \xB7 ", verified, " \xB7 ", inspect);
-  const receipt = selfProofElement(packet.self_proof);
-  banner.replaceChildren(...receipt ? [summary, receipt] : [summary]);
-  banner.hidden = false;
-}
-function selfProofElement(receipt) {
-  if (!receipt?.claims || !receipt.date) return null;
-  const line = document.createElement("span");
-  line.className = "lp-trace-self-proof";
-  line.dataset.verdict = receipt.verdict;
-  if (receipt.verdict === "FAIL") {
-    const first = receipt.failures?.[0] ?? "no failure detail recorded";
-    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
-  } else {
-    const { ok, committed } = receipt.claims;
-    line.textContent = `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
-  }
-  const commit = receipt.source?.commit;
-  if (commit) {
-    const ref = receipt.source.ref ? ` (${receipt.source.ref})` : "";
-    line.title = `commit ${commit.slice(0, 7)}${ref}`;
-  }
-  return line;
+  if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }
 function showEvidenceDrawer(rootEl) {
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
@@ -3230,7 +3572,7 @@ function hideEvidenceDrawer(rootEl) {
   toggle.setAttribute("aria-expanded", "false");
   return toggle;
 }
-function bindManuscriptFormats(rootEl, navigation) {
+function bindManuscriptFormats(rootEl, navigation2) {
   const tabs = rootEl.querySelector(".lp-format-tabs");
   if (!tabs) return () => {
   };
@@ -3241,7 +3583,7 @@ function bindManuscriptFormats(rootEl, navigation) {
   bindTabs(tabs, (selected) => {
     const showPdf = selected === pdfTab;
     rootEl.dataset.manuscriptFormat = showPdf ? "pdf" : "html";
-    pdf.hidden = navigation.hidden = !showPdf;
+    pdf.hidden = navigation2.hidden = !showPdf;
     html.hidden = showPdf;
     if (!showPdf) {
       hideEvidenceDrawer(rootEl);
@@ -3323,7 +3665,3 @@ function movePickerIntoHeaderSlot(rootEl) {
   observer.observe(headerRoot, { childList: true, subtree: true });
 }
 window.LivePaperPDFViewer = PDFViewer;
-export {
-  renderTraceSummary,
-  selfProofElement
-};
