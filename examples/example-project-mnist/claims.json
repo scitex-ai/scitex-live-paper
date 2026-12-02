@@ -1,5 +1,5 @@
 {
-  "schema": "scitex-clew.claims/v1",
+  "schema": "claim-registry.claims/v1",
   "claims": [
     {
       "claim_id": "mnist_logreg_accuracy",
