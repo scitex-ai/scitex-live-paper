@@ -6,7 +6,7 @@ import { withBundleContext } from "./_utils.js";
 
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
-import { shortStateLabel } from "./claim-order.js";
+import { claimText, shortStateLabel } from "./claim-order.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -66,7 +66,7 @@ function bindClaimFilters(panel, claims, setFilter) {
   const index = claims.map((claim) => ({
     id: claim.claim_id,
     type: filterType(claim),
-    text: normalize([claim.claim_id, claim.claim_value, claim.source_file, claim.file_path].join(" ")),
+    text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
   tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
   let type = "all";
@@ -154,7 +154,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
   valueSpan.textContent =
-    claim.claim_value || claim.file_path || "(no value)";
+    claimText(claim) || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
 
   const statusBadge = document.createElement("span");

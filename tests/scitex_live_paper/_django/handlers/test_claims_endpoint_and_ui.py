@@ -17,16 +17,15 @@ from __future__ import annotations
 import json
 import os
 import re
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 
 pytest.importorskip("django")
 
-from django.test import Client  # noqa: E402
-
-from scitex_live_paper._django import services  # noqa: E402
+from django.test import Client
+from scitex_live_paper._django import services
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures"
 BUNDLE_MIN = FIXTURES / "bundle-min"  # preprint, re_verify_enabled=False
@@ -69,6 +68,79 @@ def test_api_claims_returns_200(client, env_snapshot):
     assert client.get("/api/claims").status_code == 200
 
 
+def _figure_bundle(tmp_path: Path) -> Path:
+    """bundle-min plus a writer-style figure claim located at its caption's \\label."""
+    import shutil
+
+    bundle = tmp_path / "bundle"
+    shutil.copytree(BUNDLE_MIN, bundle)
+    caption = bundle / "figures" / "overview.tex"
+    caption.parent.mkdir()
+    caption.write_text(
+        "% caption file\n"
+        "\\caption{\\textbf{Two classifiers.}\\\\\n"
+        "\\textbf{A}, Test images.}\n"
+        "\\label{fig:overview}\n",
+        encoding="utf-8",
+    )
+    data = json.loads((bundle / "claims.json").read_text(encoding="utf-8"))
+    data["claims"].append(
+        {
+            "claim_id": "overview",
+            "file_path": "figures/overview.tex",
+            "line_number": 4,
+            "claim_type": "figure",
+            "claim_value": "\\ref{fig:overview}",
+            "status": "verified",
+        }
+    )
+    (bundle / "claims.json").write_text(json.dumps(data), encoding="utf-8")
+    return bundle
+
+
+def test_api_claims_names_a_figure_claim_by_label_and_caption(
+    client, env_snapshot, tmp_path
+):
+    # Arrange
+    _pin(_figure_bundle(tmp_path))
+    # Act
+    body = json.loads(client.get("/api/claims").content)
+    # Assert
+    assert [c.get("figure") for c in body["claims"]] == [
+        None,
+        None,
+        None,
+        {"label": "fig:overview", "caption": "Two classifiers. A, Test images."},
+    ]
+
+
+def test_api_claims_numbers_a_writer_figure_as_latex_does(
+    client, env_snapshot, tmp_path
+):
+    # Arrange: a scitex-writer document with two figures; the claim is on the second
+    bundle = _figure_bundle(tmp_path)
+    captions = bundle / "doc" / "contents" / "figures" / "caption_and_media"
+    captions.mkdir(parents=True)
+    (captions / "01_first.tex").write_text("\\caption{First.}\n\\label{fig:01_first}\n")
+    (captions / "02_overview.tex").write_text(
+        (bundle / "figures" / "overview.tex").read_text()
+    )
+    data = json.loads((bundle / "claims.json").read_text(encoding="utf-8"))
+    data["claims"][-1]["file_path"] = (
+        "doc/contents/figures/caption_and_media/02_overview.tex"
+    )
+    (bundle / "claims.json").write_text(json.dumps(data), encoding="utf-8")
+    _pin(bundle)
+    # Act
+    body = json.loads(client.get("/api/claims").content)
+    # Assert
+    assert body["claims"][-1]["figure"] == {
+        "label": "fig:overview",
+        "caption": "Two classifiers. A, Test images.",
+        "number": 2,
+    }
+
+
 def test_api_claims_returns_claim_count(client, env_snapshot):
     # Arrange
     _pin(BUNDLE_MIN)
@@ -78,7 +150,9 @@ def test_api_claims_returns_claim_count(client, env_snapshot):
     assert body["claim_count"] == 3
 
 
-def test_api_claims_returns_claims_array_of_correct_length__assert_isinstance_body_claims_li(client, env_snapshot):
+def test_api_claims_returns_claims_array_of_correct_length__assert_isinstance_body_claims_li(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_MIN)
     # Act
@@ -87,7 +161,9 @@ def test_api_claims_returns_claims_array_of_correct_length__assert_isinstance_bo
     assert isinstance(body["claims"], list)
 
 
-def test_api_claims_returns_claims_array_of_correct_length__assert_len_body_claims_3(client, env_snapshot):
+def test_api_claims_returns_claims_array_of_correct_length__assert_len_body_claims_3(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_MIN)
     # Act
@@ -96,9 +172,9 @@ def test_api_claims_returns_claims_array_of_correct_length__assert_len_body_clai
     assert len(body["claims"]) == 3
 
 
-
-
-def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_re_verify_enabled_is(client, env_snapshot):
+def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_re_verify_enabled_is(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_MIN)
     # Act
@@ -107,7 +183,9 @@ def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_re
     assert body["re_verify_enabled"] is False
 
 
-def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_pinned_commit_is_non(client, env_snapshot):
+def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_pinned_commit_is_non(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_MIN)
     # Act
@@ -116,9 +194,9 @@ def test_api_claims_carries_re_verify_enabled_false_for_preprint__assert_body_pi
     assert body["pinned_commit"] is None
 
 
-
-
-def test_api_claims_carries_re_verify_enabled_true_for_accepted__assert_body_re_verify_enabled_is_2(client, env_snapshot):
+def test_api_claims_carries_re_verify_enabled_true_for_accepted__assert_body_re_verify_enabled_is_2(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_ACCEPTED)
     # Act
@@ -127,15 +205,15 @@ def test_api_claims_carries_re_verify_enabled_true_for_accepted__assert_body_re_
     assert body["re_verify_enabled"] is True
 
 
-def test_api_claims_carries_re_verify_enabled_true_for_accepted__assert_body_pinned_commit_deadbe(client, env_snapshot):
+def test_api_claims_carries_re_verify_enabled_true_for_accepted__assert_body_pinned_commit_deadbe(
+    client, env_snapshot
+):
     # Arrange
     _pin(BUNDLE_ACCEPTED)
     # Act
     body = json.loads(client.get("/api/claims").content)
     # Assert
     assert body["pinned_commit"] == "deadbeefcafef00d12345678"
-
-
 
 
 def test_api_claims_each_claim_has_required_fields(client, env_snapshot):
@@ -173,6 +251,7 @@ def test_api_claims_carries_extras_for_forward_compat(client, env_snapshot):
 def test_handlers_registry_includes_api_claims():
     # Arrange
     from scitex_live_paper._django.handlers import HANDLERS, handle_claims
+
     # Act
     # Assert
     assert HANDLERS["api/claims"] is handle_claims
@@ -266,8 +345,6 @@ def test_viewer_js_reverify_posts_to_claim_verify__assert_post_in_text_or_post_i
     assert '"POST"' in text or "'POST'" in text
 
 
-
-
 def test_viewer_js_reverify_sends_json_body_with_claim_id__assert_claim_id_claimid_in_text():
     # Arrange
     # Act
@@ -282,8 +359,6 @@ def test_viewer_js_reverify_sends_json_body_with_claim_id__assert_json_stringify
     text = _viewer_js()
     # Assert
     assert "JSON.stringify(body)" in text
-
-
 
 
 def test_viewer_js_reverify_passes_pinned_commit_when_present():
@@ -318,8 +393,6 @@ def test_viewer_js_reverify_shows_verifying_state_on_click__assert_verifying_in_
     assert '"verifying"' in text
 
 
-
-
 def test_viewer_js_reverify_writes_status_back_to_data_attribute__assert_rowel_dataset_status_in_t():
     # Arrange
     # Act
@@ -334,8 +407,6 @@ def test_viewer_js_reverify_writes_status_back_to_data_attribute__assert_statusb
     text = _viewer_js()
     # Assert
     assert "statusBadge.dataset.status" in text
-
-
 
 
 def test_viewer_js_reverify_handles_network_error():
@@ -359,7 +430,7 @@ def test_viewer_js_sidebar_uses_aside_element():
     # Act
     text = _viewer_js()
     # Assert
-    assert "createElement(\"aside\")" in text
+    assert 'createElement("aside")' in text
 
 
 def test_viewer_js_sidebar_mount_id_is_live_paper_claims():
@@ -440,8 +511,6 @@ def test_viewer_css_styles_claims_sidebar__assert_lp_claim_in_text():
     assert ".lp-claim" in text
 
 
-
-
 def test_viewer_css_styles_reverify_button_disabled_state__assert_lp_claim_reverify_disable():
     # Arrange
     # Act
@@ -456,8 +525,6 @@ def test_viewer_css_styles_reverify_button_disabled_state__assert_cursor_progres
     text = _viewer_css()
     # Assert
     assert "cursor: progress" in text
-
-
 
 
 def test_viewer_css_status_palette_uses_clew_colour_convention__assert_2ea043_in_text():
@@ -490,8 +557,6 @@ def test_viewer_css_status_palette_uses_clew_colour_convention__assert_a40e26_in
     text = _viewer_css()
     # Assert
     assert "#a40e26" in text  # clew v1.3 missing-red (distinct from mismatch)
-
-
 
 
 def test_viewer_css_failed_verification_renders_red_not_uncoloured__assert_re_search_r_lp_claim_data():
@@ -532,8 +597,6 @@ def test_viewer_css_failed_verification_renders_red_not_uncoloured__assert_re_se
     text = _viewer_css()
     # Assert
     assert re.search(r"--lp-status-missing:\s*#a40e26\s*;", text)
-
-
 
 
 # ──────────────────────────────────────────────────────────────────

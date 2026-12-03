@@ -110,10 +110,16 @@ def _page(request, kind):
                             return content.decode("utf-8")
                         except UnicodeDecodeError:
                             raise ResourceError("Manuscript text must be UTF-8", 400) from None
+                    def list_names(directory):
+                        try:
+                            return reader.names(directory)
+                        except ResourceError:
+                            return []
                     result = render_paper(
                         packet, temporary, claims_url=paper_url,
                         read_text=read_text, asset_url=asset, inline=inline_paper,
                         compiled_html=compiled_html, figures=request_figures(request),
+                        list_names=list_names,
                     )
                 if result is None:
                     raise ResourceError("No registered manuscript text is available", 404)

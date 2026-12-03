@@ -62,13 +62,19 @@ class ResourceReader:
             os.close(self._fd)
             self._fd = None
 
-    def _open(self, name: str | Path):
+    def _open(
+        self,
+        name: str | Path,
+        last_flags: int = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+    ):
         path = Path(name)
         if path.is_absolute():
             try:
                 path = path.relative_to(self.root)
             except ValueError:
-                raise ResourceError("Paper resources must stay inside the authorized root", 403) from None
+                raise ResourceError(
+                    "Paper resources must stay inside the authorized root", 403
+                ) from None
         if not path.parts or any(part == ".." for part in path.parts):
             raise ResourceError("Paper resource path is invalid", 403)
         if self._fd is None:
@@ -80,16 +86,35 @@ class ResourceReader:
                 child = os.open(component, flags, dir_fd=cursor)
                 os.close(cursor)
                 cursor = child
-            return os.open(
-                path.parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-                dir_fd=cursor,
-            )
+            return os.open(path.parts[-1], last_flags, dir_fd=cursor)
         except OSError as error:
             raise _filesystem_error(error) from None
         except ValueError:
             raise ResourceError("Paper resource path is invalid", 400) from None
         finally:
             os.close(cursor)
+
+    def names(self, directory: str | Path) -> list[str]:
+        """Sorted names of the regular files directly in *directory* beneath the root.
+
+        No symbolic link is followed, neither on the way to the directory nor
+        as an entry: a link is not listed.
+        """
+        descriptor = self._open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            found = []
+            for name in os.listdir(descriptor):
+                try:
+                    info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    found.append(name)
+            return sorted(found)
+        except OSError as error:
+            raise _filesystem_error(error) from None
+        finally:
+            os.close(descriptor)
 
     @contextmanager
     def open_regular_file(self, name: str | Path):
@@ -109,7 +134,9 @@ class ResourceReader:
 
     def read(self, name: str, *, limit: int) -> bytes:
         if type(limit) is not int or limit <= 0:
-            raise ResourceError("Paper resource limits are not configured correctly", 503)
+            raise ResourceError(
+                "Paper resource limits are not configured correctly", 503
+            )
         try:
             with os.fdopen(self._open(name), "rb") as stream:
                 info = os.fstat(stream.fileno())

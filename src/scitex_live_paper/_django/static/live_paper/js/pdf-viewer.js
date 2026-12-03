@@ -4,6 +4,7 @@
 import { createPdfNavigation, createRichPdfViewer } from "./pdf-provider.js";
 import { withBundleContext } from "./_utils.js";
 import { pickAnchor } from "./claim-overlays.js";
+import { claimText } from "./claim-order.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
 import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
@@ -16,7 +17,7 @@ export function toOverlay(claim) {
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   return { id: claim.claim_id, page: anchor.page, bbox: anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claim.claim_value ?? claim.claim_id), status: claim.status,
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id), status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
 }

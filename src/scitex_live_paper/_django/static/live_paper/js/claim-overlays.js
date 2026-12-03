@@ -15,6 +15,8 @@
 //
 // Vanilla ES module — no build step.
 
+import { claimText } from "./claim-order.js";
+
 const STATUS_CLASS = {
   verified: "lp-status-verified",
   suspect: "lp-status-suspect",
@@ -78,7 +80,7 @@ export function paintClaimAnchor(overlayEl, viewport, claim) {
   el.style.top = `${rect.top}px`;
   el.style.width = `${rect.w}px`;
   el.style.height = `${rect.h}px`;
-  el.title = claim.claim_value || claim.claim_id;
+  el.title = claimText(claim) || claim.claim_id;
   el.setAttribute("aria-label", `Claim ${claim.claim_id}`);
 
   // Figure claims are port-backed evidence targets (contract §4).

@@ -16,6 +16,38 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-03
+
+### Added
+- A figure claim opens its figure. The Selected claim pane shows the figure
+  itself (the figure port's fragment, the same one its popup shows) with its
+  provenance links; the image opens the popup.
+- The HTML manuscript shows a scitex-writer document's figures. The writer
+  keeps each caption in `contents/figures/caption_and_media/NN_<name>.tex`
+  and never puts the float in the body; the reader now lays them out as the
+  writer compiles them: thumbnail (from the bundle's `figz/`), "Figure N."
+  and the caption, placed where the body puts `\scitexfig{NN}` or else in a
+  Figures section after the text, numbered as LaTeX numbers them (placed
+  figures first, then file-name order; panels `NNa_*` excluded). Caption
+  files no claim is located in are listed through the rooted reader
+  (`ResourceReader.names`, which follows no link).
+
+### Fixed
+- `\ref` to a figure or table reads "N" after a written "Figure"/"Table"
+  (`Figure~\ref{fig:x}` reads "Figure 1", not "Figure Figure 1"), and a
+  figure claim reads "Figure N — caption title" when `api/claims` numbers it
+  (`figure.number`); its stated value reads as the figure's name, not
+  `\ref{...}`.
+- A figure port fragment's `mime` reflects the figure it embeds: left out,
+  it is read from the fragment (inline SVG, or the `data:` image's type)
+  instead of defaulting to `image/svg+xml` for every figure.
+- A figure claim reads as its label and caption, not as the raw
+  `\ref{fig:<name>}` it states. `api/claims` adds `figure: {label, caption}`
+  for figure claims, reading the caption from the claim's own location (the
+  figure's `\label` line) through the rooted reader; the claims list, claim
+  pane, PDF overlay and evidence preview show "label — caption title", and the
+  pane quotes the full caption.
+
 ## [0.5.7] - 2026-12-03
 
 ### Added

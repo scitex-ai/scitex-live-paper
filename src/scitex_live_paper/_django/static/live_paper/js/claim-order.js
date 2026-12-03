@@ -153,3 +153,33 @@ export function displayValue(value, statedText) {
   if (value === null || value === undefined) return null;
   return scalarText(value);
 }
+
+/** The caption's first sentence (its title), or the whole caption. */
+function captionTitle(caption) {
+  const found = /^(.+?[.!?])(\s|$)/.exec(caption);
+  return found ? found[1] : caption;
+}
+
+/**
+ * A figure as the reader names it: "Figure N" when `api/claims` numbered it
+ * (`figure.number`, as LaTeX numbers it), else its label ("fig:<name>").
+ */
+export function figureName(figure) {
+  if (!figure) return null;
+  return Number.isInteger(figure.number) ? `Figure ${figure.number}` : (figure.label || null);
+}
+
+/**
+ * A claim as the reader names it. A figure claim (`api/claims` adds
+ * `figure: {label, caption?, number?}`) reads as its name and caption title,
+ * e.g. "Figure 1 — MNIST classification.", never as the raw
+ * `\ref{fig:01_overview}` it states; any other claim reads as its value.
+ */
+export function claimText(claim) {
+  const figure = claim?.figure;
+  if (figure?.label) {
+    const name = figureName(figure);
+    return figure.caption ? `${name} — ${captionTitle(figure.caption)}` : name;
+  }
+  return claim?.claim_value || null;
+}
