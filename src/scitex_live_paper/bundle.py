@@ -63,6 +63,8 @@ _STATE_TYPED_FIELDS = frozenset(
         "doi",
         "accepted_at",
         "pinned_commit",
+        "version",
+        "built_at",
     }
 )
 
@@ -298,6 +300,8 @@ def _load_paper_state(path: Path) -> "PaperState":
        doi: 10.1038/s41586-...     # optional
        accepted_at: 2026-06-01...  # optional ISO-8601 string
        pinned_commit: abc123...    # optional, for M2 re-verify
+       version: paper-v0.1         # optional, the paper's own version label
+       built_at: 2026-12-03        # optional ISO-8601 date the bundle was built
 
     Unknown keys are ignored (forward-compatible). Malformed values
     raise :class:`BundleError` with a clear message — never silently
@@ -338,7 +342,7 @@ def _load_paper_state(path: Path) -> "PaperState":
     import datetime as _datetime  # noqa: WPS433 — local: only this branch needs it
 
     kwargs: dict[str, Any] = {"stage": stage}
-    for key in ("journal", "doi", "accepted_at", "pinned_commit"):
+    for key in ("journal", "doi", "accepted_at", "pinned_commit", "version", "built_at"):
         if key not in parsed:
             continue
         value = parsed[key]
