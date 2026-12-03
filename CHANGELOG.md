@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.8] - 2026-12-03
+
 ### Added
 - A figure claim opens its figure. The Selected claim pane shows the figure
   itself (the figure port's fragment, the same one its popup shows) with its
