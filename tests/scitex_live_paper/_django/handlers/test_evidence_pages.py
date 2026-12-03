@@ -20,11 +20,16 @@ from django.urls import include, path
 from scitex_live_paper import BundleAccessDenied, BundleContext, BundleSource, mount
 from scitex_live_paper._django._evidence_files import ResourceError, ResourceReader
 
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
+from _reference_provider import draw  # noqa: E402 - the test provider's drawing
+
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "bundle-min"
 
 
 def make_report():
-    return {
+    report = {
         "schema": "scitex-live-paper.evidence-report",
         "schema_version": "1.2.0",
         "provider": {"name": "recorded-test-evidence", "version": "1"},
@@ -56,6 +61,9 @@ def make_report():
             }
         ],
     }
+    graph = report["claims"][0]["graph"]
+    graph["rendering"] = draw(graph["nodes"])  # the provider draws (contract 1.4.0)
+    return report
 
 
 @pytest.fixture
@@ -560,6 +568,7 @@ def test_dag_selector_exposes_only_the_requested_claims_references(evidence_host
     references = [
         {
             "id": "n0",
+            "index": 0,
             "node_id": "output",
             "label": "result.json",
             "kind": "output",
@@ -573,9 +582,9 @@ def test_dag_selector_exposes_only_the_requested_claims_references(evidence_host
     assert (
         chosen["scope"],
         chosen["references"],
-        "result.json" in chosen["mermaid"],
+        "mermaid" in chosen,
         missing.status_code,
-    ) == ("claim", references, True, 404)
+    ) == ("claim", references, False, 404)
 
 
 def test_dag_hash_changes_when_reported_evidence_changes(evidence_host):

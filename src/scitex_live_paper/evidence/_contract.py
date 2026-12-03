@@ -31,8 +31,9 @@ REPORT_SCHEMA = "scitex-live-paper.evidence-report"
 #: The contract version this release implements. Any ``1.x.y`` report is
 #: accepted (minor bumps only add optional fields). 1.3.0 deprecates
 #: ``project_root`` (providers omit it) and adds ``project_name`` plus
-#: ``external`` on ``location`` / ``source``.
-REPORT_SCHEMA_VERSION = "1.3.0"
+#: ``external`` on ``location`` / ``source``. 1.4.0 adds the optional
+#: pre-drawn ``graph.rendering`` (see :mod:`._drawing`).
+REPORT_SCHEMA_VERSION = "1.4.0"
 GRAPH_NODE_KINDS = frozenset({"claim", "process", "input", "output", "other"})
 #: A node's ``failure.kind`` (1.1.0) is a short lowercase token. Any token is
 #: accepted so a later 1.x can name new kinds; unknown ones render verbatim.

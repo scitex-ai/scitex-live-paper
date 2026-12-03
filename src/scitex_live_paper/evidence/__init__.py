@@ -5,7 +5,8 @@ need inspection, with each claim's minimal evidence graph. It computes none
 of this: an evidence provider does, through the contract documented in
 ``docs/evidence-provider-contract.md`` (report schema
 ``scitex-live-paper.evidence-report`` v1,
-1.1 adds failing graph nodes, 1.2 the value read at the source; shipped as
+1.1 adds failing graph nodes, 1.2 the value read at the source, 1.4 the
+pre-drawn graph (live-paper displays drawings, never draws them); shipped as
 ``evidence-report.schema.json``). live-paper imports no provider; with no
 provider, claims render without a state.
 
@@ -25,6 +26,7 @@ from ._contract import (
     schema_path,
     validate_report,
 )
+from ._drawing import MAX_DRAWING_BYTES, claim_drawing, graph_renderer, valid_rendering
 from ._packet import (
     PACKET_SCHEMA,
     PACKET_SCHEMA_VERSION,
@@ -56,6 +58,10 @@ from ._states import (
 )
 
 __all__ = [
+    "MAX_DRAWING_BYTES",
+    "claim_drawing",
+    "graph_renderer",
+    "valid_rendering",
     "FAILURE_KIND_PATTERN",
     "FAILURE_LABELS",
     "FAILURE_SYMBOL",

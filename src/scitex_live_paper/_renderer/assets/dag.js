@@ -14,6 +14,10 @@
  *     - Source / Processing node → open the small in-page overlay
  *                     with the script path + hash from the embedded
  *                     provenance map.
+ * - A claim's evidence graph page is not drawn here: it shows the evidence
+ *   provider's drawing (contract 1.4.0, #lp-graph-drawing) through
+ *   graph-figure.js (a classic script the page loads first), one button per
+ *   node opening the same overlay.
  */
 
 const graphTheme = new URLSearchParams(window.location.search).get("theme");
@@ -174,9 +178,52 @@ function decorateNodes(shell) {
   });
 }
 
+function jsonScript(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  try {
+    return JSON.parse(el.textContent || 'null');
+  } catch {
+    return null;
+  }
+}
+
+const NODE_TITLES = {
+  claim: 'Claim', process: 'Processing run', input: 'Input file', output: 'Output file',
+};
+
+/** Show the provider's drawing of a claim graph with one button per node. */
+function mountDrawing(holder, drawing, nodes) {
+  const byId = new Map((nodes || []).map((n) => [n.id, n]));
+  const figure = window.LivePaperGraphFigure.build(drawing, {
+    alt: 'Minimal evidence graph',
+    onSelect(node, button) {
+      window.LivePaperGraphFigure.press(figure.buttons, button);
+      const info = byId.get(node.id) || {};
+      const items = [[info.kind === 'process' ? 'Script or run' : 'Label', info.text || '(unlabeled)']];
+      if (info.kind !== 'claim') items.push(['Hash', info.hash || '(no hash recorded)']);
+      if (info.failure) items.push(['Evidence broke here', info.failure]);
+      openOverlay({ title: NODE_TITLES[info.kind] || 'Node', items });
+    },
+  });
+  figure.buttons.forEach((button) => {
+    const info = byId.get(button.dataset.nodeId);
+    if (!info) return;
+    button.setAttribute('data-lp-node-kind', info.kind);
+    if (info.failure) button.setAttribute('data-lp-failure', info.failure.toLowerCase());
+  });
+  holder.replaceChildren(figure.root);
+}
+
 async function bootstrap() {
   const shell = document.querySelector('.lp-dag-shell');
   if (!shell) return;
+
+  const drawing = jsonScript('lp-graph-drawing');
+  const holder = shell.querySelector('#lp-dag-source');
+  if (drawing && holder && window.LivePaperGraphFigure) {
+    mountDrawing(holder, drawing, jsonScript('lp-graph-nodes'));
+  }
 
   if (typeof mermaid !== 'undefined' && mermaid?.initialize) {
     mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false });
@@ -190,7 +237,7 @@ async function bootstrap() {
   decorateNodes(shell);
 
   const graph = shell.querySelector("#lp-dag-source");
-  if (graph?.querySelector("svg") && shell.dataset.graphControlsUrl) {
+  if (graph?.querySelector("svg, img.lp-graph-image") && shell.dataset.graphControlsUrl) {
     try {
       const { graphControls } = await import(new URL(shell.dataset.graphControlsUrl, document.baseURI));
       graph.before(graphControls(graph));

@@ -93,12 +93,12 @@
 </aside>
 
 <footer class="live-paper-footer">
-  <span>scitex-live-paper · claim states from the evidence provider · select a mark for its evidence panel (Esc closes) · mermaid v{{ mermaid_version }} (vendored)</span>
+  <span>scitex-live-paper · claim states from the evidence provider · select a mark for its evidence panel (Esc closes) · graphs drawn by the evidence provider</span>
 </footer>
 <script type="module" src="{{ sdk_header_js_url }}"></script>
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
-<script src="{{ mermaid_url }}" defer></script>
+<script src="{{ graph_figure_js_url }}" defer></script>
 <script src="{{ paper_panel_js_url }}" defer></script>
 {% endif %}
 <script src="{{ paper_js_url }}" defer></script>

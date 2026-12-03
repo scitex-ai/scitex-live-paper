@@ -1,9 +1,13 @@
 import { withBundleContext } from "./_utils.js";
 import { graphControls } from "../../../../_renderer/assets/graph-controls.js";
+import "../../../../_renderer/assets/graph-figure.js";
 
-// The claim's evidence graph pane (`api/dag` drawn with the vendored mermaid
-// UMD bundle, `window.mermaid`): hash-keyed layout cache, zoom/pan
-// controls, and graph nodes bound to their file previews. Vanilla ES module.
+// The claim's evidence graph pane. A claim graph (`api/dag?claim_id=`) is
+// DISPLAYED, never drawn here: the evidence provider (or a graph-render
+// adapter) supplies an SVG drawing with a box per node, shown by the shared
+// graph-figure.js as an image with one button per node (contract 1.4.0).
+// The bundle-wide graph (`api/dag`, the bundle's dag.mmd) is still drawn by
+// the vendored mermaid UMD bundle (`window.mermaid`). Vanilla ES module.
 
 let graphSequence = 0;
 
@@ -44,6 +48,18 @@ function cachedLayout(hash, render) {
   return rendered;
 }
 
+async function bundleGraph(body) {
+  if (!window.mermaid) return el("pre", "lp-claim-dag-source", body.mermaid);
+  const render = () => {
+    window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
+    return window.mermaid.render("lp-dag-" + (++graphSequence), body.mermaid);
+  };
+  const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
+  const wrap = el("div", "lp-claim-dag-svg");
+  wrap.innerHTML = svg;
+  return wrap;
+}
+
 export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
   let body;
   try {
@@ -64,32 +80,29 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
     return;
   }
   if (signal?.aborted) return;
-  if (!body.mermaid) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
-    return;
-  }
-  if (!window.mermaid) {
-    dagBox.innerHTML = "";
-    const pre = el("pre", "lp-claim-dag-source", body.mermaid);
-    dagBox.appendChild(pre);
+  const claimScope = body.scope === "claim";
+  if (!claimScope && !body.mermaid) {
+    dagBox.replaceChildren(el("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
     return;
   }
   try {
-    const render = () => {
-      window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
-      return window.mermaid.render("lp-dag-" + (++graphSequence), body.mermaid);
-    };
-    const { svg } = body.graph_sha256
-      ? await cachedLayout(body.graph_sha256, render)
-      : await render();
+    let wrap;
+    let buttons = [];
+    if (claimScope && body.drawing) {
+      const figure = window.LivePaperGraphFigure.build(body.drawing, { alt: "Evidence graph of claim " + claimId });
+      wrap = el("div", "lp-claim-dag-svg");
+      wrap.append(figure.root);
+      buttons = figure.buttons;
+    } else if (claimScope) {
+      wrap = el("p", "lp-claim-dag-empty",
+        "No drawing of this graph is available; its sources are listed below.");
+    } else {
+      wrap = await bundleGraph(body);
+    }
     if (signal?.aborted) return;
-    const title = body.scope === "claim" ? "Evidence graph" : "Bundle graph";
-    const heading = el("h3", "lp-claim-graph-title", title);
+    const heading = el("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
     if (body.provider) heading.append(" (" + body.provider + ")");
-    const wrap = el("div", "lp-claim-dag-svg");
     wrap.dataset.evidenceState = body.state || "";
-    wrap.innerHTML = svg;
     dagBox.replaceChildren(heading);
     if (selectReference && body.reason) {
       const status = el("p", "lp-claim-trace-status", body.state === "supported"
@@ -97,8 +110,9 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
       status.dataset.state = body.state;
       dagBox.append(status);
     }
-    dagBox.append(graphControls(wrap, signal), wrap);
-    if (body.scope === "claim") {
+    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
+    dagBox.append(wrap);
+    if (claimScope) {
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
       const link = el("a", "lp-claim-graph-link", "Open full evidence graph");
@@ -111,24 +125,22 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
-      bindReferences(dagBox, wrap, body.references, selectReference);
+      bindReferences(dagBox, buttons, body.references, selectReference);
       onReferences?.(body.references);
     }
   } catch (err) {
     if (signal?.aborted) return;
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el("p", "lp-claim-dag-empty",
+    dagBox.replaceChildren(el("p", "lp-claim-dag-empty",
       "DAG render failed (" + String((err && err.message) || err) + ")."));
   }
 }
 
 
-function bindReferences(dagBox, graph, references, selectReference) {
+function bindReferences(dagBox, buttons, references, selectReference) {
   if (!Array.isArray(references) || !references.length) return;
-  const nodes = [...graph.querySelectorAll("g.node")];
   const entries = references.map((reference) => ({
     reference,
-    node: nodes.find((element) => element.id.startsWith("flowchart-" + reference.id + "-")),
+    node: buttons.find((button) => button.dataset.nodeIndex === String(reference.index)),
   }));
   let activeReference;
   let pinnedReference = false;
@@ -158,18 +170,7 @@ function bindReferences(dagBox, graph, references, selectReference) {
     const label = (role ? role + " " : "") + (reference.script_file || reference.label);
     const select = () => activate(entry, true);
     const preview = () => activate(entry);
-    if (node) {
-      node.setAttribute("role", "button");
-      node.setAttribute("tabindex", "0");
-      node.setAttribute("aria-label", label);
-      node.setAttribute("aria-pressed", "false");
-      node.addEventListener("click", select);
-      node.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        select();
-      });
-    }
+    node?.addEventListener("click", select);
     if (list) {
       const item = el("li");
       entry.button = previewButton(label, select);
@@ -190,6 +191,7 @@ function bindReferences(dagBox, graph, references, selectReference) {
 
   if (list) {
     const details = el("details");
+    if (!buttons.length) details.open = true;
     details.append(el("summary", null, "Browse sources"), list);
     dagBox.append(details);
   }

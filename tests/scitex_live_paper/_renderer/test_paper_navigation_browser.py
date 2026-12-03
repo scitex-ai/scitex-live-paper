@@ -31,6 +31,7 @@ else:
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from _reference_provider import (  # noqa: F401
+    draw,
     EXPECTED_STATES,
     UNTAGGED_TEXT,
     ref_bundle,
@@ -84,7 +85,7 @@ def _panel(pg):
 
 
 def _graph_drawn(pg) -> None:
-    pg.wait_for_selector("#lp-claim-panel .lp-claim-graph[data-lp-rendered] svg")
+    pg.wait_for_selector("#lp-claim-panel .lp-claim-graph[data-lp-rendered] img.lp-graph-image")
 
 
 def _shot(pg, name: str) -> None:
@@ -105,8 +106,8 @@ def test_clicking_a_supported_claim_opens_its_panel_with_the_graph(page):
     assert (
         panel.get_attribute("data-support"),
         "Supported by evidence" in panel.text_content(),
-        page.locator("#lp-claim-panel g.node[data-lp-node-kind]").count(),
-        page.locator("#lp-claim-panel g.node[data-lp-failure]").count(),
+        page.locator("#lp-claim-panel button.lp-graph-node[data-lp-node-kind]").count(),
+        page.locator("#lp-claim-panel button.lp-graph-node[data-lp-failure]").count(),
         page.url.endswith("#claim-auc"),
     ) == ("supported", True, 4, 0, True)
 
@@ -119,12 +120,12 @@ def test_not_supported_claim_shows_the_broken_node_in_the_graph(page):
     _graph_drawn(page)
     _shot(page, "popover-not-supported-broken-node")
     # Assert
-    broken = page.locator("#lp-claim-panel g.node[data-lp-failure]")
+    broken = page.locator("#lp-claim-panel button.lp-graph-node[data-lp-failure]")
     assert (
         _panel(page).get_attribute("data-support"),
         broken.count(),
         broken.first.get_attribute("data-lp-failure"),
-        "⚠ CHANGED" in broken.first.text_content(),
+        "evidence broke here" in broken.first.get_attribute("aria-label"),
         "Where the evidence broke (1 node" in _panel(page).text_content(),
     ) == ("not_supported", 1, "changed", True, True)
 
@@ -149,7 +150,7 @@ def test_clicking_a_graph_node_shows_file_hash_run_and_failure(page):
     page.click("mark#claim-cohort2 a")
     _graph_drawn(page)
     # Act
-    page.click("#lp-claim-panel g.node[data-lp-failure]")
+    page.click("#lp-claim-panel button.lp-graph-node[data-lp-failure]")
     details = page.locator("#lp-claim-panel .lp-node-details").inner_text()
     _shot(page, "popover-node-details")
     # Assert
@@ -292,7 +293,7 @@ def test_narrow_screen_shows_the_panel_as_a_bottom_sheet(browser, ref_site):
     nav_open = pg.evaluate("document.querySelector('.lp-claim-nav-box').open")
     # Act
     pg.tap("mark#claim-cohort2 a")
-    pg.wait_for_selector("#lp-claim-panel .lp-claim-graph[data-lp-rendered] svg")
+    pg.wait_for_selector("#lp-claim-panel .lp-claim-graph[data-lp-rendered] img.lp-graph-image")
     sheet = pg.locator("#lp-claim-panel").bounding_box()
     mark = pg.locator("mark#claim-cohort2").bounding_box()
     _shot(pg, "mobile-bottom-sheet")
@@ -339,7 +340,7 @@ def test_latex_reader_source_toggle_preserves_one_claim_and_evidence_panel(
         title = page.locator('.lp-tex-title').inner_text()
         reader_marks = page.locator("mark#claim-cohort2").count()
         page.locator("mark#claim-cohort2 a").click()
-        page.wait_for_selector("#lp-claim-panel svg")
+        page.wait_for_selector("#lp-claim-panel img.lp-graph-image")
         verdict = _panel(page).get_attribute("data-support")
         page.keyboard.press("Escape")
         page.locator(".lp-source-toggle").check()
@@ -406,10 +407,10 @@ def test_supported_claim_with_a_numeric_string_source_shows_equal(
     ) == ("equal", True, False, True)
 
 
-def test_wide_minimal_graph_is_not_squashed_in_the_panel(
+def test_wide_graph_is_shown_at_the_providers_aspect_with_a_button_per_node(
     browser, ref_site, ref_project, tmp_path
 ):
-    # Arrange: one run reading 33 files, the shape that drew as a thin strip
+    # Arrange: one run reading 33 files; the provider drew it (contract 1.4.0)
     def edit(review):
         entry = _entry(review, "auc")
         nodes = [{"id": "p", "kind": "process", "label": "scripts/run.py"}]
@@ -432,7 +433,12 @@ def test_wide_minimal_graph_is_not_squashed_in_the_panel(
             {"source": "p", "target": "o", "kind": "output"},
             {"source": "o", "target": "c", "kind": "supports"},
         ]
-        entry["graph"] = {"nodes": nodes, "edges": edges, "summary": "1 run, 34 files"}
+        entry["graph"] = {
+            "nodes": nodes,
+            "edges": edges,
+            "summary": "1 run, 34 files",
+            "rendering": draw(nodes),
+        }
 
     url = _render_variant(ref_site, ref_project, tmp_path, edit)
     ctx = browser.new_context(viewport={"width": 1440, "height": 900})
@@ -443,15 +449,15 @@ def test_wide_minimal_graph_is_not_squashed_in_the_panel(
     pg.click("mark#claim-auc a")
     _graph_drawn(pg)
     _shot(pg, "popover-wide-graph")
-    box = pg.locator("#lp-claim-panel .lp-claim-graph svg").bounding_box()
-    nodes = pg.locator("#lp-claim-panel g.node[data-lp-node-kind]").count()
+    box = pg.locator("#lp-claim-panel .lp-claim-graph img.lp-graph-image").bounding_box()
+    nodes = pg.locator("#lp-claim-panel button.lp-graph-node[data-lp-node-kind]").count()
     ctx.close()
-    # Assert: drawn at a readable aspect, every node present
-    assert (box["width"] / box["height"] <= 2.5, box["height"] >= 150, nodes) == (
-        True,
-        True,
-        36,
-    )
+    drawn = draw([{"id": str(i), "kind": "input", "label": ""} for i in range(36)])
+    # Assert: live-paper keeps the drawing's own aspect and lays every node out
+    assert (
+        abs(box["width"] / box["height"] - drawn["width"] / drawn["height"]) < 0.05 * drawn["width"] / drawn["height"],
+        nodes,
+    ) == (True, 36)
 
 
 def test_latex_reader_renders_common_inline_latex(browser, ref_site, tmp_path):
