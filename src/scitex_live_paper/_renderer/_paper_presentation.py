@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 from markupsafe import Markup, escape
 
 from ._latex_inline import render_inline
+from ._writer_figures import caption_close_line
 
 _HEADING = re.compile(
     r"^(\s*\\(title|author|date|section|subsection|subsubsection|paragraph)\*?\s*\{)"
@@ -57,6 +58,8 @@ def presentation_lines(
     is_latex=True,
     labels: Mapping[str, str | None] | None = None,
     figures: Mapping[str, Mapping[str, str]] | None = None,
+    anchors: Mapping[str, str] | None = None,
+    figure_caption: bool = False,
 ):
     """Keep one original line/claim anchor per row, adding presentation hints.
 
@@ -71,14 +74,20 @@ def presentation_lines(
     "src"}``). An ``\\includegraphics`` whose file stem is there gets
     ``row["figure"]`` (a clickable thumbnail); any other keeps
     ``row["figure_note"]``. The TeX path only selects a shipped figure by
-    name; it is never opened.
+    name; it is never opened. *anchors* maps a label to the element id its
+    ``\\ref`` links to (default ``lp-label-<label>``).
+
+    *figure_caption* marks a writer caption file (``\\caption{...}`` spread
+    over lines, see ``_writer_figures``): the brace closing the caption is
+    shown in the source view only, like the ``\\caption{`` that opens it.
     """
     figures = figures or {}
+    close = caption_close_line(text) if is_latex and figure_caption else None
     has_document = bool(_BEGIN.search(text))
     inside = not has_document
     ended = False
     rows = []
-    for raw, html in zip(text.splitlines(), highlighted, strict=True):
+    for index, (raw, html) in enumerate(zip(text.splitlines(), highlighted, strict=True)):
         row = {
             "html": html,
             "kind": "",
@@ -115,6 +124,13 @@ def presentation_lines(
                 row["figure_note"] = row["figure"] is None
         if end:
             ended = True
-        row["html"] = Markup(render_inline(str(row["html"]), labels))
+        if index == close:
+            if raw.strip() == "}":
+                row["kind"] = "lp-tex-source-only"
+            elif str(row["html"]).endswith("}"):
+                row["html"] = Markup(
+                    str(row["html"])[:-1] + '<span class="lp-tex-syntax">}</span>'
+                )
+        row["html"] = Markup(render_inline(str(row["html"]), labels, anchors))
         rows.append(row)
     return rows

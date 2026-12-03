@@ -21,6 +21,12 @@ from pathlib import Path
 from typing import Any
 
 from ..._renderer._figure_claims import caption_before, figure_label
+from ..._renderer._writer_figures import (
+    caption_dir,
+    is_body,
+    is_figure_caption,
+    number_figures,
+)
 from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
 from ..services import get_request_bundle_state
@@ -60,8 +66,9 @@ def handle_claims(request) -> Mapping[str, Any]:
               },
               "figure": {                     # figure claims only: reader text
                 "label": "fig:<name>",        # from the stated \\ref{...}
-                "caption": "..."              # plain text, when found
-              }
+                "caption": "...",             # plain text, when found
+                "number": 1                   # "Figure 1", for a figure of a
+              }                               # scitex-writer document
             },
             ...
           ]
@@ -145,10 +152,21 @@ def _figure_text(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
     figure's ``\\label`` line inside its caption. The caption is read from
     that location through the descriptor-rooted reader beneath the authorized
     root (the host's ``resource_root``, else the bundle); an unreadable or
-    missing file leaves the caption out. Display only.
+    missing file leaves the caption out. A figure of a scitex-writer
+    document (its caption file) also gets the number LaTeX gives it, counted
+    as ``_writer_figures`` and the HTML manuscript count. Display only.
     """
     context = getattr(request, "live_paper_context", None)
     root = Path(getattr(context, "resource_root", None) or bundle.root)
+    numbers: dict[str, int] | None = None
+
+    def number(name: str) -> int | None:
+        nonlocal numbers
+        if not is_figure_caption(name):
+            return None
+        if numbers is None:
+            numbers = _writer_figure_numbers(root, bundle.claims)
+        return numbers.get(name)
 
     def for_claim(claim) -> Mapping[str, Any]:
         if claim.claim_type != "figure":
@@ -167,6 +185,41 @@ def _figure_text(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
                 caption = None
             if caption:
                 figure["caption"] = caption
+            if found := number(name):
+                figure["number"] = found
         return {"figure": figure}
 
     return for_claim
+
+
+def _writer_figure_numbers(root: Path, claims) -> dict[str, int]:
+    """``{caption path: N}`` for the writer documents the claims are located in.
+
+    Lists each document's caption directory and reads the body files claims
+    are located in (where ``\\scitexfig`` may place a figure), as the HTML
+    manuscript does, through the descriptor-rooted reader. Unreadable files
+    are left out.
+    """
+    files = {
+        c.file_path
+        for c in claims
+        if isinstance(c.file_path, str) and c.file_path and not Path(c.file_path).is_absolute()
+    }
+    captions = {f for f in files if is_figure_caption(f)}
+    bodies: dict[str, str] = {}
+    try:
+        with ResourceReader(root) as reader:
+            for directory in sorted({d for f in files if (d := caption_dir(f))}):
+                try:
+                    captions.update(f"{directory}/{n}" for n in reader.names(directory))
+                except ResourceError:
+                    continue
+            for name in sorted(f for f in files if is_body(f)):
+                try:
+                    raw = reader.read(name, limit=_MAX_CAPTION_FILE_BYTES)
+                    bodies[name] = raw.decode("utf-8")
+                except (ResourceError, UnicodeDecodeError):
+                    continue
+    except ResourceError:
+        return {}
+    return number_figures(captions, bodies)

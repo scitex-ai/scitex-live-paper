@@ -82,6 +82,10 @@
 .lp-tex-figure img { display: block; max-inline-size: 100%; block-size: auto; }
 .lp-tex-figure[data-lp-expanded] { max-inline-size: 100%; cursor: zoom-out; }
 .lp-tex-figure:focus-visible { outline: 3px solid #0969da; outline-offset: 2px; }
+/* A writer figure (caption file): thumbnail, then "Figure N." and its caption. */
+.lp-paper-figures-heading { margin: 1.5em 0 0.5em; font-size: 1.3em; font-weight: 600; }
+.lp-figure-name { font-weight: 600; }
+.lp-source-toggle:checked ~ .lp-paper-text > .lp-figure-name { display: none; }
 .lp-source-toggle:checked ~ .lp-paper-text { font: 14px/1.9 ui-monospace, monospace; }
 .lp-source-toggle:checked ~ .lp-paper-text .lp-paper-line {
   display: block; white-space: pre-wrap; margin: 0; font-size: inherit;

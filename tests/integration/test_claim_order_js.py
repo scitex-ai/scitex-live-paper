@@ -184,3 +184,26 @@ def test_figure_claim_reads_as_label_and_caption_title_not_raw_latex():
     names = [run("claimText", claim) for claim in claims]
     # Assert
     assert names == ["fig:overview — Two classifiers.", "fig:bare", "0.97", None]
+
+
+def test_numbered_figure_claim_reads_as_figure_n_and_caption_title():
+    # Arrange
+    claims = [
+        {
+            "claim_value": "\\ref{fig:overview}",
+            "figure": {
+                "label": "fig:overview",
+                "caption": "Two classifiers. A, Test images.",
+                "number": 2,
+            },
+        },
+        {"figure": {"label": "fig:bare", "number": 1}},
+    ]
+    # Act
+    names = [run("claimText", claim) for claim in claims]
+    figures = [run("figureName", claim["figure"]) for claim in claims]
+    # Assert
+    assert (names, figures) == (
+        ["Figure 2 — Two classifiers.", "Figure 1"],
+        ["Figure 2", "Figure 1"],
+    )

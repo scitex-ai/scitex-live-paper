@@ -133,6 +133,7 @@ _WRAPPERS = {
     "underline": "u",
     "mbox": "span",
     "text": "span",
+    "caption": "span",
 }
 #: Commands with no visible output in the reader.
 _SILENT = (
@@ -178,11 +179,16 @@ _TOKEN = re.compile(
             r"(?P<env>\\(?P<env_kind>begin|end)\s*\{(?P<env_name>[^{}]*)\}(?:\[[^\]]*\])?)",
             r"(?P<bookmark>\\pdfbookmark(?:\[[^\]]*\])?\{[^{}]*\}\{[^{}]*\})",
             r"(?P<label>\\label\s*\{(?P<label_key>[^{}]*)\})",
-            r"(?P<ref>\\(?:" + "|".join(_REFS) + r")\*?\s*\{(?P<ref_key>[^{}]*)\})",
+            r"(?P<ref>\\(?P<ref_cmd>"
+            + "|".join(_REFS)
+            + r")\*?\s*\{(?P<ref_key>[^{}]*)\})",
             r"(?P<cite>\\(?:"
             + "|".join(_CITES)
             + r")\*?(?:\[[^\]]*\]){0,2}\s*\{(?P<cite_keys>[^{}]*)\})",
             r"(?P<wrap>\\(?P<wrap_cmd>" + "|".join(_WRAPPERS) + r")\s*" + _ARG + r")",
+            # A caption whose argument goes on over later lines: its opening is
+            # syntax (the caller hides the brace that closes it).
+            r"(?P<caption_open>\\caption\s*(?:\[[^\]]*\])?\s*\{)",
             r"(?P<silent>\\(?:" + "|".join(_SILENT) + r")(?![A-Za-z]))",
             r"(?P<item>\\item(?![A-Za-z])(?:\[[^\]]*\])?)",
             r"(?P<math>(?<!\\)\$(?P<math_body>[^$]+)\$)",
@@ -208,7 +214,11 @@ def _shown(raw: str, rendered: str, cls: str = "") -> str:
 
 
 def _render_text(
-    text: str, labels: Mapping[str, str | None], *, math: bool = False
+    text: str,
+    labels: Mapping[str, str | None],
+    *,
+    math: bool = False,
+    anchors: Mapping[str, str] | None = None,
 ) -> str:
     out: list[str] = []
     pos = 0
@@ -217,7 +227,7 @@ def _render_text(
         raw = m.group(0)
         if kind in {"emdash", "endash", "tilde", "lquote", "rquote"} and math:
             continue
-        piece = _token(m, raw, labels, math=math)
+        piece = _token(m, raw, labels, math=math, anchors=anchors, before=text[: m.start()])
         if piece is None:
             continue
         out.append(text[pos : m.start()])
@@ -227,8 +237,28 @@ def _render_text(
     return "".join(out)
 
 
+#: A float's name already written before a reference (``Figure~\\ref{...}``).
+_NAMED_BEFORE = re.compile(r"(?:^|[^A-Za-z])(Figures?|Figs?\.|Tables?|Tabs?\.)(?:\s|~|&nbsp;)*$", re.I)
+
+
+def _ref_name(name: str, before: str) -> str:
+    """A float reference reads "Figure N", or just "N" after a written "Figure"."""
+    kind, _, number = name.rpartition(" ")
+    written = _NAMED_BEFORE.search(before)
+    if kind in _FLOATS.values() and number.isdigit() and written:
+        if written.group(1)[:3].lower() == kind[:3].lower():
+            return number
+    return name
+
+
 def _token(
-    m: re.Match, raw: str, labels: Mapping[str, str | None], *, math: bool
+    m: re.Match,
+    raw: str,
+    labels: Mapping[str, str | None],
+    *,
+    math: bool,
+    anchors: Mapping[str, str] | None = None,
+    before: str = "",
 ) -> str | None:
     g = m.group
     if g("escape"):
@@ -240,7 +270,7 @@ def _token(
         if title and g("env_kind") == "begin":
             return _shown(raw, title, "lp-tex-env-title")
         return _syntax(raw)
-    if g("bookmark") or g("silent"):
+    if g("bookmark") or g("silent") or g("caption_open"):
         return _syntax(raw)
     if g("label"):
         key = g("label_key").strip()
@@ -248,10 +278,9 @@ def _token(
     if g("ref"):
         key = g("ref_key").strip()
         if key in labels:
-            name = labels[key] or key
-            return _shown(
-                raw, f'<a class="lp-tex-ref" href="#lp-label-{key}">{name}</a>'
-            )
+            name = _ref_name(labels[key] or key, before)
+            target = (anchors or {}).get(key) or f"lp-label-{key}"
+            return _shown(raw, f'<a class="lp-tex-ref" href="#{target}">{name}</a>')
         return _shown(raw, f'<span class="lp-tex-ref-unresolved">{key}</span>')
     if g("cite"):
         keys = ", ".join(k.strip() for k in g("cite_keys").split(",") if k.strip())
@@ -260,7 +289,10 @@ def _token(
         cmd = g("wrap_cmd")
         tag = _WRAPPERS[cmd]
         inner = _render_text(
-            m.group(_TOKEN.groupindex["wrap_cmd"] + 1), labels, math=math
+            m.group(_TOKEN.groupindex["wrap_cmd"] + 1),
+            labels,
+            math=math,
+            anchors=anchors,
         )
         head = raw[: raw.index("{") + 1]
         return (
@@ -271,7 +303,7 @@ def _token(
     if g("item"):
         return _shown(raw, "•\u00a0", "lp-tex-item")
     if g("math"):
-        body = _render_text(g("math_body"), labels, math=True)
+        body = _render_text(g("math_body"), labels, math=True, anchors=anchors)
         return _syntax("$") + f'<span class="lp-tex-math">{body}</span>' + _syntax("$")
     if g("symbol"):
         name = g("symbol_name")
@@ -288,8 +320,16 @@ def _token(
     return _shown(raw, rendered[m.lastgroup])
 
 
-def render_inline(html: str, labels: Mapping[str, str | None] | None = None) -> str:
-    """Render the common LaTeX in the text parts of escaped *html* (tags untouched)."""
+def render_inline(
+    html: str,
+    labels: Mapping[str, str | None] | None = None,
+    anchors: Mapping[str, str] | None = None,
+) -> str:
+    """Render the common LaTeX in the text parts of escaped *html* (tags untouched).
+
+    A ``\\ref`` to a key in *labels* links to ``#lp-label-<key>``, or to the
+    element id *anchors* gives for that key.
+    """
     labels = labels or {}
     parts = _TAG.split(html)
     inside_syntax = 0
@@ -304,7 +344,7 @@ def render_inline(html: str, labels: Mapping[str, str | None] | None = None) -> 
                 inside_syntax -= 1
             out.append(part)
         elif part and not inside_syntax:
-            out.append(_render_text(part, labels))
+            out.append(_render_text(part, labels, anchors=anchors))
         else:
             out.append(part)
     return "".join(out)

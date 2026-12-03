@@ -8,7 +8,7 @@
 // and files.
 
 import { filePathElement } from "./host-links.js";
-import { displayValue, nextInspection, positionText, step } from "./claim-order.js";
+import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
 
 const FAILURE_MARK = "⚠";
 const NODE_GROUPS = [
@@ -68,7 +68,7 @@ function navigation(entry, ctx) {
   return group;
 }
 
-function values(entry, sourceLinks) {
+function values(entry, sourceLinks, figure) {
   const source = entry.source || {};
   const list = el("dl", "lp-claim-values");
   const row = (term, ...description) => {
@@ -81,7 +81,9 @@ function values(entry, sourceLinks) {
   const code = (value) => el("code", null, format(value));
   // Values read as the manuscript states them (`5000`, not `{"value":5000}`).
   const shown = (value) => el("code", null, displayValue(value, entry.stated_text) ?? format(value));
-  row("Stated value", present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated"));
+  // A figure claim states `\ref{fig:...}`: it reads as the figure's name.
+  const stated = figure ? el("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
+  row("Stated value", stated);
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
     const dd = row("Source value", shown(source.value),
@@ -164,7 +166,7 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   }
   const reason = el("p", "lp-claim-reason");
   reason.append(el("strong", null, "Reason: "), entry.reason ?? "");
-  box.append(reason, el("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks));
+  box.append(reason, el("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
   if (Array.isArray(entry.details) && entry.details.length) {
     const checks = el("ul", "lp-claim-checks");
     checks.setAttribute("aria-label", "Provider checks");

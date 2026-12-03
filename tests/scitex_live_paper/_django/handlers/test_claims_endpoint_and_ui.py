@@ -114,6 +114,33 @@ def test_api_claims_names_a_figure_claim_by_label_and_caption(
     ]
 
 
+def test_api_claims_numbers_a_writer_figure_as_latex_does(
+    client, env_snapshot, tmp_path
+):
+    # Arrange: a scitex-writer document with two figures; the claim is on the second
+    bundle = _figure_bundle(tmp_path)
+    captions = bundle / "doc" / "contents" / "figures" / "caption_and_media"
+    captions.mkdir(parents=True)
+    (captions / "01_first.tex").write_text("\\caption{First.}\n\\label{fig:01_first}\n")
+    (captions / "02_overview.tex").write_text(
+        (bundle / "figures" / "overview.tex").read_text()
+    )
+    data = json.loads((bundle / "claims.json").read_text(encoding="utf-8"))
+    data["claims"][-1]["file_path"] = (
+        "doc/contents/figures/caption_and_media/02_overview.tex"
+    )
+    (bundle / "claims.json").write_text(json.dumps(data), encoding="utf-8")
+    _pin(bundle)
+    # Act
+    body = json.loads(client.get("/api/claims").content)
+    # Assert
+    assert body["claims"][-1]["figure"] == {
+        "label": "fig:overview",
+        "caption": "Two classifiers. A, Test images.",
+        "number": 2,
+    }
+
+
 def test_api_claims_returns_claim_count(client, env_snapshot):
     # Arrange
     _pin(BUNDLE_MIN)
