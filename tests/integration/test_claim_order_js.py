@@ -140,7 +140,7 @@ def test_claim_values_read_as_stated_like_the_server_renderer():
     from scitex_live_paper._renderer._values import display_value
 
     cases = [
-        ({"value": 5000}, None),
+        ({"value": 5_000}, None),
         ({"n": 51, "N": 51}, None),
         ({"chi2": 3.2, "p": 0.07}, "chi2 = 3.2, p = 0.07"),
         ({"a": 1, "b": 2}, None),
@@ -164,3 +164,23 @@ def test_claims_list_state_is_short_with_its_symbol():
     labels = [run("shortStateLabel", entry) for entry in entries]
     # Assert
     assert labels == ["✓ Supported", "∅ No graph", "Something new"]
+
+
+def test_figure_claim_reads_as_label_and_caption_title_not_raw_latex():
+    # Arrange
+    claims = [
+        {
+            "claim_value": "\\ref{fig:overview}",
+            "figure": {
+                "label": "fig:overview",
+                "caption": "Two classifiers. A, Test images.",
+            },
+        },
+        {"claim_value": "\\ref{fig:bare}", "figure": {"label": "fig:bare"}},
+        {"claim_value": "0.97"},
+        {},
+    ]
+    # Act
+    names = [run("claimText", claim) for claim in claims]
+    # Assert
+    assert names == ["fig:overview — Two classifiers.", "fig:bare", "0.97", None]
