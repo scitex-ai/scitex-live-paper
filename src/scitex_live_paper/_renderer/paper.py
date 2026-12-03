@@ -27,9 +27,9 @@ from __future__ import annotations
 
 import re
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -48,6 +48,16 @@ from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import display_value, value_presentation
+from ._writer_figures import (
+    body_rank,
+    caption_dir,
+    caption_label,
+    figure_number,
+    is_body,
+    is_figure_caption,
+    number_figures,
+    placed_number,
+)
 
 __all__ = ["PaperArtifacts", "claims_data", "highlight_lines", "render_paper"]
 
@@ -205,6 +215,7 @@ def render_paper(
     inline: bool = False,
     compiled_html: str | None = None,
     figures: Mapping[str, Mapping[str, str]] | None = None,
+    list_names: Callable[[str], Iterable[str]] | None = None,
 ) -> PaperArtifacts | None:
     """Render ``paper.html`` from *review*; ``None`` when no source text is readable.
 
@@ -215,6 +226,13 @@ def render_paper(
     ``figures`` (``{stem: {"id", "src"}}``, from
     :func:`~scitex_live_paper._renderer._figures.figure_entries`) turns each
     ``\\includegraphics`` of a shipped figure into a clickable thumbnail.
+
+    A scitex-writer document's figures (``_writer_figures``) are laid out as
+    the writer compiles them: each caption file becomes "Figure N" with its
+    shipped thumbnail, placed where the body puts ``\\scitexfig{NN}`` or else
+    in a Figures section after the text, and ``\\ref`` to its label reads
+    "Figure N". ``list_names(directory)`` (file names in a manuscript
+    directory) lets figures no claim is located in appear too.
     """
     base = text_root or review.get("project_root")
     if base is None and read_text is None and compiled_html is None:
@@ -222,8 +240,16 @@ def render_paper(
     root = Path(base) if base is not None else None
     by_file = manuscript_text_entries(review) if compiled_html is None else {}
 
+    names = set(by_file)
+    if list_names is not None:
+        for directory in sorted({d for rel in by_file if (d := caption_dir(rel))}):
+            for name in list_names(directory) or ():
+                candidate = f"{directory}/{name}"
+                if is_figure_caption(candidate):
+                    names.add(candidate)
+
     texts = {}
-    for rel in sorted(by_file):
+    for rel in sorted(names, key=body_rank):
         if read_text is not None:
             text = read_text(rel)
             if text is None:
@@ -238,21 +264,38 @@ def render_paper(
     labels = collect_labels(
         t for rel, t in texts.items() if Path(rel).suffix.lower() in _LATEX_SUFFIXES
     )
-    sections = []
-    for rel, text in texts.items():
-        lines = highlight_lines(text, by_file[rel])
+    writer = _writer_figures(texts, labels, figures or {})
+    anchors = {key: f["anchor"] for f in writer.values() if (key := f["label"])}
+
+    def section(rel: str) -> dict[str, Any]:
+        text = texts[rel]
+        lines = highlight_lines(text, by_file.get(rel, []))
         is_latex = Path(rel).suffix.lower() in _LATEX_SUFFIXES
-        sections.append(
-            {
-                "file": rel,
-                "lines": lines,
-                "is_latex": is_latex,
-                "reader_lines": presentation_lines(
-                    text, lines, is_latex=is_latex, labels=labels, figures=figures
-                ),
-            }
-        )
-    if not sections and compiled_html is None:
+        return {
+            "file": rel,
+            "lines": lines,
+            "is_latex": is_latex,
+            "figure": writer.get(rel),
+            "reader_lines": presentation_lines(
+                text,
+                lines,
+                is_latex=is_latex,
+                labels=labels,
+                figures=figures,
+                anchors=anchors,
+                figure_caption=rel in writer,
+            ),
+        }
+
+    sections = [section(rel) for rel in texts if rel not in writer]
+    figure_sections = {rel: section(rel) for rel in writer}
+    placed = _place_figures(sections, texts, figure_sections)
+    end_figures = [
+        figure_sections[rel]
+        for rel in sorted(writer, key=lambda r: writer[r]["number"])
+        if rel not in placed
+    ]
+    if not sections and not end_figures and compiled_html is None:
         return None
 
     out_dir = Path(out_dir).expanduser().resolve()
@@ -287,6 +330,7 @@ def render_paper(
         self_proof_line=self_proof_line(review.get("self_proof")),
         symbols=SYMBOLS,
         sections=sections,
+        figure_sections=end_figures,
         claims_url=claims_url,
         nav_groups=[
             ("Needs inspection", [e for e in entries if e["needs_inspection"]]),
@@ -303,4 +347,74 @@ def render_paper(
     )
     dest = out_dir / "paper.html"
     dest.write_text(html, encoding="utf-8")
-    return PaperArtifacts(paper_html=dest, files=tuple(s["file"] for s in sections))
+    return PaperArtifacts(
+        paper_html=dest,
+        files=tuple(s["file"] for s in [*sections, *figure_sections.values()]),
+    )
+
+
+def _writer_figures(
+    texts: Mapping[str, str],
+    labels: dict[str, str | None],
+    figures: Mapping[str, Mapping[str, str]],
+) -> dict[str, dict[str, Any]]:
+    """``{caption path: figure}`` for the writer captions in *texts*.
+
+    Each figure is ``{"number", "name", "anchor", "label", "thumbnail"}``;
+    the thumbnail is the shipped figure named like the caption file or its
+    label (``fig:<name>``), else None. Names each caption's label in *labels*
+    "Figure N" (a caption file holds no figure environment to count).
+    """
+    captions = [rel for rel in texts if is_figure_caption(rel)]
+    numbers = number_figures(
+        captions, {rel: text for rel, text in texts.items() if is_body(rel)}
+    )
+    out = {}
+    for rel in captions:
+        stem = PurePosixPath(rel).stem
+        label = caption_label(texts[rel])
+        key = str(escape(label)) if label else None
+        name = f"Figure {numbers[rel]}"
+        if key:
+            labels[key] = name
+        thumbnail = figures.get(stem)
+        if thumbnail is None and label:
+            thumbnail = figures.get(label.rpartition(":")[2])
+        out[rel] = {
+            "number": numbers[rel],
+            "name": name,
+            "anchor": str(escape("lp-writer-figure-" + stem)),
+            "label": key,
+            "thumbnail": thumbnail,
+        }
+    return out
+
+
+def _place_figures(
+    sections: list[dict[str, Any]],
+    texts: Mapping[str, str],
+    figure_sections: Mapping[str, dict[str, Any]],
+) -> set[str]:
+    """Attach each figure a body places (``\\scitexfig{NN}``) to that line.
+
+    Returns the captions placed; the rest go to the Figures section.
+    """
+    by_number = {
+        (caption_dir(rel), figure_number(PurePosixPath(rel).stem)): rel
+        for rel in figure_sections
+    }
+    placed: set[str] = set()
+    for body in sections:
+        if not is_body(body["file"]) or not body["is_latex"]:
+            continue
+        directory = caption_dir(body["file"])
+        raw_lines = texts[body["file"]].splitlines()
+        for raw, row in zip(raw_lines, body["reader_lines"], strict=True):
+            number = placed_number(raw)
+            rel = by_number.get((directory, number)) if number else None
+            if rel is None or rel in placed:
+                continue
+            placed.add(rel)
+            row["placed"] = figure_sections[rel]
+            row["kind"] = "lp-tex-source-only"
+    return placed

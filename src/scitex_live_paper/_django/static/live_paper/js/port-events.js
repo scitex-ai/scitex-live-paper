@@ -31,13 +31,8 @@ export function bindPortEvents(rootEl, apiBase) {
   rootEl.addEventListener("live-paper:evidence-request", (event) => {
     const { port, target } = event.detail || {};
     if (!port || !target) return;
-    const url = apiBase + "port/" + encodeURIComponent(port) + "/" + encodeURIComponent(target);
-    fetch(withBundleContext(url), { headers: { Accept: "application/json" } })
-      .then(async (response) => {
-        const body = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          throw new Error(body.error || ("port request failed: " + response.status));
-        }
+    fetchPortFragment(apiBase, port, target)
+      .then((body) => {
         rootEl.dispatchEvent(
           new CustomEvent("live-paper:evidence-response", {
             bubbles: true,
@@ -57,6 +52,15 @@ export function bindPortEvents(rootEl, apiBase) {
   });
 }
 
+/** Fetch the fragment a port renders for *target* (rejects on an error response). */
+export async function fetchPortFragment(apiBase, port, target, { signal } = {}) {
+  const url = apiBase + "port/" + encodeURIComponent(port) + "/" + encodeURIComponent(target);
+  const response = await fetch(withBundleContext(url), { headers: { Accept: "application/json" }, signal });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || ("port request failed: " + response.status));
+  return body;
+}
+
 export function renderEvidencePopup(rootEl, fragment) {
   closeEvidencePopup(rootEl);
   const popup = document.createElement("div");
@@ -68,37 +72,7 @@ export function renderEvidencePopup(rootEl, fragment) {
   title.textContent = fragment.title || "evidence";
   popup.appendChild(title);
 
-  const body = document.createElement("div");
-  body.className = "lp-evidence-body";
-  body.innerHTML = fragment.html || "";
-  popup.appendChild(body);
-
-  const provenance = Array.isArray(fragment.provenance) ? fragment.provenance : [];
-  if (provenance.length > 0) {
-    const list = document.createElement("ul");
-    list.className = "lp-evidence-provenance";
-    for (const link of provenance) {
-      const item = document.createElement("li");
-      const url = provenanceUrl(link.href);
-      // Linked entries open the host's file page (or an adapter's web
-      // source) in a new tab; the rest are recorded facts shown as text.
-      const entry = document.createElement(url ? "a" : "span");
-      if (url) {
-        entry.href = url;
-        entry.target = "_blank";
-        entry.rel = "noopener";
-      }
-      entry.textContent = link.label || link.href || "(provenance)";
-      item.appendChild(entry);
-      list.appendChild(item);
-    }
-    popup.appendChild(list);
-  } else {
-    const note = document.createElement("p");
-    note.className = "lp-evidence-no-provenance";
-    note.textContent = fragment._error || "No provenance links.";
-    popup.appendChild(note);
-  }
+  appendFragment(popup, fragment);
 
   const close = document.createElement("button");
   close.className = "lp-evidence-close";
@@ -109,6 +83,45 @@ export function renderEvidencePopup(rootEl, fragment) {
 
   rootEl.appendChild(popup);
   return popup;
+}
+
+/**
+ * Append a port fragment's body (`html`) and its provenance list to
+ * *container*. Linked entries open the host's file page (or an adapter's web
+ * source) in a new tab; the rest are recorded facts shown as text. Used by
+ * the popup and by the Selected claim pane's figure.
+ */
+export function appendFragment(container, fragment) {
+  const body = document.createElement("div");
+  body.className = "lp-evidence-body";
+  body.innerHTML = fragment.html || "";
+  container.appendChild(body);
+
+  const provenance = Array.isArray(fragment.provenance) ? fragment.provenance : [];
+  if (provenance.length > 0) {
+    const list = document.createElement("ul");
+    list.className = "lp-evidence-provenance";
+    for (const link of provenance) {
+      const item = document.createElement("li");
+      const url = provenanceUrl(link.href);
+      const entry = document.createElement(url ? "a" : "span");
+      if (url) {
+        entry.href = url;
+        entry.target = "_blank";
+        entry.rel = "noopener";
+      }
+      entry.textContent = link.label || link.href || "(provenance)";
+      item.appendChild(entry);
+      list.appendChild(item);
+    }
+    container.appendChild(list);
+  } else {
+    const note = document.createElement("p");
+    note.className = "lp-evidence-no-provenance";
+    note.textContent = fragment._error || "No provenance links.";
+    container.appendChild(note);
+  }
+  return body;
 }
 
 export function closeEvidencePopup(rootEl) {

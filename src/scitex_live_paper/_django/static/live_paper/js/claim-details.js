@@ -7,7 +7,8 @@ import { withBundleContext } from "./_utils.js";
 // provenance (source file/hash/session, anchor), and the claim's evidence
 // graph (evidence-graph.js) with file previews.
 
-import { claimText } from "./claim-order.js";
+import { claimText, figureName } from "./claim-order.js";
+import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { filePathElement, hostUrl } from "./host-links.js";
@@ -49,6 +50,10 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
 
   pane.appendChild(el("p", "lp-claim-detail-value",
     claimText(claim) || claim.file_path || "(no value)"));
+  const controller = new AbortController();
+  detailRequests.set(pane, controller);
+  const figureId = claim.figure_id ?? claim.extras?.figure_id;
+  if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
     pane.append(el("p", "lp-claim-detail-status", "Author interpretation"));
@@ -90,7 +95,6 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     item.appendChild(filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
-  const figureId = claim.extras?.figure_id;
   if (figureId) {
     // Opens the figure with its provenance (figure port popup).
     const item = el("li");
@@ -104,8 +108,6 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   }
   pane.appendChild(prov);
 
-  const controller = new AbortController();
-  detailRequests.set(pane, controller);
   pane.ownerDocument.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
@@ -115,6 +117,41 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   selection.append(pane);
   sidebarEl.scrollTop = 0;
   return pane;
+}
+
+/**
+ * A figure claim's figure, shown in the pane: the figure port's fragment
+ * (the same one its popup shows) with its provenance links below it. The
+ * image opens the popup for a larger view.
+ */
+function claimFigure(claim, figureId, apiBase, signal) {
+  const box = el("figure", "lp-claim-figure");
+  box.dataset.figureId = figureId;
+  box.setAttribute("aria-busy", "true");
+  box.append(el("p", "lp-claim-figure-loading", "Loading figure…"));
+  fetchPortFragment(apiBase, "figure", figureId, { signal }).then((fragment) => {
+    if (signal.aborted) return;
+    box.replaceChildren();
+    const name = figureName(claim.figure);
+    if (name) box.append(el("figcaption", "lp-claim-figure-name", name));
+    const image = appendFragment(box, fragment);
+    image.tabIndex = 0;
+    image.setAttribute("role", "button");
+    image.setAttribute("aria-label", "Open " + (name || "the figure") + " with its provenance");
+    const open = () => image.dispatchEvent(new CustomEvent("live-paper:evidence-request",
+      { bubbles: true, detail: { port: "figure", target: figureId } }));
+    image.addEventListener("click", open);
+    image.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
+    });
+  }).catch((error) => {
+    if (signal.aborted) return;
+    box.replaceChildren(el("p", "lp-claim-figure-error",
+      "Figure unavailable: " + (error.message || "the figure port did not answer")));
+  }).finally(() => box.removeAttribute("aria-busy"));
+  return box;
 }
 
 export function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
