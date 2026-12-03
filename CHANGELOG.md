@@ -16,7 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.7] - 2026-12-03
+
 ### Added
+- A reader notice for a paper that has not passed peer review: a bundle whose
+  `state.yaml` states `draft`, `preprint` or `in_review` shows "Work in
+  progress · Not peer-reviewed" (or "Preprint · ...", "Under review · ...")
+  above the manuscript, with the optional new `state.yaml` fields `version`
+  and `built_at`. No notice without `state.yaml`, or from `accepted` on;
+  `api/bundle-info` reports both fields (#162).
 - The manifest declares `opens.projects_with` (a project holding
   `data/live_paper/bundle/claims.json` or `claims.json`), so a host's
   "Open with" menu offers Live Paper on exactly the projects it can show.
