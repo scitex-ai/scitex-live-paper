@@ -155,9 +155,11 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   state.dataset.status = entry.state;
   box.append(state, el("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
     navigation(entry, ctx));
-  if (entry.stated_text) {
+  // A figure claim states `\ref{fig:...}`; the reader quotes its caption instead.
+  const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
+  if (quoted) {
     const quote = el("p", "lp-claim-quote");
-    quote.append(el("q", null, entry.stated_text));
+    quote.append(el("q", null, quoted));
     box.append(quote);
   }
   const reason = el("p", "lp-claim-reason");

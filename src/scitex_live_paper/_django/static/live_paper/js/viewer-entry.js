@@ -998,6 +998,119 @@ function bindPdfContextMenu({
   };
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
+var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+function evidenceIndex(packet) {
+  const index = /* @__PURE__ */ new Map();
+  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.supported ?? []]) {
+    if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
+  }
+  return index;
+}
+function inspectionOrder(packet) {
+  return (packet?.needs_inspection ?? []).map((entry) => entry.claim_id);
+}
+function anchorOf(claim) {
+  const anchor = claim?.anchor ?? claim?.extras?.anchor;
+  if (!Number.isInteger(anchor?.page) || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
+  return anchor;
+}
+function readingOrder(claims) {
+  const placed = claims.map((claim, position) => ({ claim, position, anchor: anchorOf(claim) }));
+  placed.sort((a, b) => {
+    if (!a.anchor || !b.anchor) return (a.anchor ? 0 : 1) - (b.anchor ? 0 : 1) || a.position - b.position;
+    return a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] || a.anchor.bbox[0] - b.anchor.bbox[0] || a.position - b.position;
+  });
+  return placed.map((item) => item.claim.claim_id);
+}
+function listOrder(claims, index) {
+  const reading = new Map(readingOrder(claims).map((id, at) => [id, at]));
+  const rank = (claim) => {
+    const state = index.get(claim.claim_id)?.state;
+    const at = STATE_ORDER.indexOf(state);
+    return at < 0 ? STATE_ORDER.length : at;
+  };
+  return [...claims].sort((a, b) => rank(a) - rank(b) || reading.get(a.claim_id) - reading.get(b.claim_id));
+}
+function step(order, id, delta) {
+  if (!order.length) return null;
+  const at = order.indexOf(id);
+  if (at < 0) return delta > 0 ? order[0] : order[order.length - 1];
+  const next = at + delta;
+  return next >= 0 && next < order.length ? order[next] : null;
+}
+function nextInspection(order, id) {
+  if (!order.length) return null;
+  const next = order[(order.indexOf(id) + 1) % order.length];
+  return next === id ? null : next;
+}
+function positionText(readingIds, inspectionIds, id) {
+  const reading = readingIds.indexOf(id);
+  const inspection = inspectionIds.indexOf(id);
+  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
+  const need = inspection >= 0 ? `${inspection + 1} of ${inspectionIds.length} needing inspection` : `${inspectionIds.length} need inspection`;
+  return `${where} \xB7 ${need}`;
+}
+function claimHash(id) {
+  return "#claim-" + encodeURIComponent(id);
+}
+function claimIdFromHash(hash, ids) {
+  if (typeof hash !== "string" || !hash.startsWith("#claim-")) return null;
+  let id = hash.slice(7);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+  }
+  return ids.includes(id) ? id : null;
+}
+var SHORT_STATE = {
+  supported: "Supported",
+  not_supported: "Not supported",
+  not_checkable: "Not checkable",
+  no_evidence_graph: "No graph"
+};
+function shortStateLabel(entry) {
+  const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
+  return entry?.symbol ? `${entry.symbol} ${name}` : name;
+}
+var FRACTION_KEYS = [["n", "N"], ["k", "n"], ["numerator", "denominator"], ["count", "total"]];
+function scalarText(value) {
+  if (value === null || value === void 0) return "null";
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value);
+  return displayValue(value) ?? "";
+}
+function displayValue(value, statedText) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const keys = Object.keys(value);
+    if (keys.length === 1 && keys[0] === "value") return displayValue(value.value, statedText);
+    if (!keys.length) return null;
+    const parts = keys.map((key) => scalarText(value[key]));
+    if (typeof statedText === "string" && parts.every((part) => part && statedText.includes(part))) {
+      return statedText.trim();
+    }
+    for (const [top, bottom] of FRACTION_KEYS) {
+      if (keys.length === 2 && keys.includes(top) && keys.includes(bottom)) {
+        return `${scalarText(value[top])}/${scalarText(value[bottom])}`;
+      }
+    }
+    return keys.map((key) => `${key} = ${scalarText(value[key])}`).join(", ");
+  }
+  if (Array.isArray(value)) return value.map(scalarText).join(", ");
+  if (value === null || value === void 0) return null;
+  return scalarText(value);
+}
+function captionTitle(caption) {
+  const found = /^(.+?[.!?])(\s|$)/.exec(caption);
+  return found ? found[1] : caption;
+}
+function claimText(claim) {
+  const figure = claim?.figure;
+  if (figure?.label) {
+    return figure.caption ? `${figure.label} \u2014 ${captionTitle(figure.caption)}` : figure.label;
+  }
+  return claim?.claim_value || null;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
 function pickAnchor(claim) {
   return claim?.anchor ?? claim?.extras?.anchor ?? null;
@@ -1363,108 +1476,6 @@ function filePathElement(doc, path, links) {
   return anchor;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
-var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
-function evidenceIndex(packet) {
-  const index = /* @__PURE__ */ new Map();
-  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.supported ?? []]) {
-    if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
-  }
-  return index;
-}
-function inspectionOrder(packet) {
-  return (packet?.needs_inspection ?? []).map((entry) => entry.claim_id);
-}
-function anchorOf(claim) {
-  const anchor = claim?.anchor ?? claim?.extras?.anchor;
-  if (!Number.isInteger(anchor?.page) || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
-  return anchor;
-}
-function readingOrder(claims) {
-  const placed = claims.map((claim, position) => ({ claim, position, anchor: anchorOf(claim) }));
-  placed.sort((a, b) => {
-    if (!a.anchor || !b.anchor) return (a.anchor ? 0 : 1) - (b.anchor ? 0 : 1) || a.position - b.position;
-    return a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] || a.anchor.bbox[0] - b.anchor.bbox[0] || a.position - b.position;
-  });
-  return placed.map((item) => item.claim.claim_id);
-}
-function listOrder(claims, index) {
-  const reading = new Map(readingOrder(claims).map((id, at) => [id, at]));
-  const rank = (claim) => {
-    const state = index.get(claim.claim_id)?.state;
-    const at = STATE_ORDER.indexOf(state);
-    return at < 0 ? STATE_ORDER.length : at;
-  };
-  return [...claims].sort((a, b) => rank(a) - rank(b) || reading.get(a.claim_id) - reading.get(b.claim_id));
-}
-function step(order, id, delta) {
-  if (!order.length) return null;
-  const at = order.indexOf(id);
-  if (at < 0) return delta > 0 ? order[0] : order[order.length - 1];
-  const next = at + delta;
-  return next >= 0 && next < order.length ? order[next] : null;
-}
-function nextInspection(order, id) {
-  if (!order.length) return null;
-  const next = order[(order.indexOf(id) + 1) % order.length];
-  return next === id ? null : next;
-}
-function positionText(readingIds, inspectionIds, id) {
-  const reading = readingIds.indexOf(id);
-  const inspection = inspectionIds.indexOf(id);
-  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
-  const need = inspection >= 0 ? `${inspection + 1} of ${inspectionIds.length} needing inspection` : `${inspectionIds.length} need inspection`;
-  return `${where} \xB7 ${need}`;
-}
-function claimHash(id) {
-  return "#claim-" + encodeURIComponent(id);
-}
-function claimIdFromHash(hash, ids) {
-  if (typeof hash !== "string" || !hash.startsWith("#claim-")) return null;
-  let id = hash.slice(7);
-  try {
-    id = decodeURIComponent(id);
-  } catch {
-  }
-  return ids.includes(id) ? id : null;
-}
-var SHORT_STATE = {
-  supported: "Supported",
-  not_supported: "Not supported",
-  not_checkable: "Not checkable",
-  no_evidence_graph: "No graph"
-};
-function shortStateLabel(entry) {
-  const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
-  return entry?.symbol ? `${entry.symbol} ${name}` : name;
-}
-var FRACTION_KEYS = [["n", "N"], ["k", "n"], ["numerator", "denominator"], ["count", "total"]];
-function scalarText(value) {
-  if (value === null || value === void 0) return "null";
-  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value);
-  return displayValue(value) ?? "";
-}
-function displayValue(value, statedText) {
-  if (value && typeof value === "object" && !Array.isArray(value)) {
-    const keys = Object.keys(value);
-    if (keys.length === 1 && keys[0] === "value") return displayValue(value.value, statedText);
-    if (!keys.length) return null;
-    const parts = keys.map((key) => scalarText(value[key]));
-    if (typeof statedText === "string" && parts.every((part) => part && statedText.includes(part))) {
-      return statedText.trim();
-    }
-    for (const [top, bottom] of FRACTION_KEYS) {
-      if (keys.length === 2 && keys.includes(top) && keys.includes(bottom)) {
-        return `${scalarText(value[top])}/${scalarText(value[bottom])}`;
-      }
-    }
-    return keys.map((key) => `${key} = ${scalarText(value[key])}`).join(", ");
-  }
-  if (Array.isArray(value)) return value.map(scalarText).join(", ");
-  if (value === null || value === void 0) return null;
-  return scalarText(value);
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
 var FAILURE_MARK = "\u26A0";
 var NODE_GROUPS = [
@@ -1609,9 +1620,10 @@ function renderEvidenceSummary(pane, entry, ctx) {
     el2("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
     navigation(entry, ctx)
   );
-  if (entry.stated_text) {
+  const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
+  if (quoted) {
     const quote = el2("p", "lp-claim-quote");
-    quote.append(el2("q", null, entry.stated_text));
+    quote.append(el2("q", null, quoted));
     box.append(quote);
   }
   const reason = el2("p", "lp-claim-reason");
@@ -2175,7 +2187,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
   pane.appendChild(el4(
     "p",
     "lp-claim-detail-value",
-    claim.claim_value || claim.file_path || "(no value)"
+    claimText(claim) || claim.file_path || "(no value)"
   ));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
@@ -2184,7 +2196,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
   const entry = evidence?.entry;
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2 });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure });
   } else {
     const status = el4(
       "p",
@@ -2301,7 +2313,7 @@ function closeClaimDetail(sidebarEl) {
   sidebarEl.querySelector("#lp-all-claims-tab").click();
 }
 function renderEvidencePreview(panel, claim, apiBase, signal) {
-  panel.append(el4("h2", "lp-evidence-preview-title", claim.claim_value ?? claim.claim_id));
+  panel.append(el4("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);
 }
 function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
@@ -2461,7 +2473,7 @@ function toOverlay(claim) {
     page: anchor.page,
     bbox: anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claim.claim_value ?? claim.claim_id),
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id),
     status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
@@ -3026,7 +3038,7 @@ function bindClaimFilters(panel, claims, setFilter) {
   const index = claims.map((claim) => ({
     id: claim.claim_id,
     type: filterType(claim),
-    text: normalize([claim.claim_id, claim.claim_value, claim.source_file, claim.file_path].join(" "))
+    text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
   }));
   tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
   let type = "all";
@@ -3104,7 +3116,7 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   });
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
-  valueSpan.textContent = claim.claim_value || claim.file_path || "(no value)";
+  valueSpan.textContent = claimText(claim) || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";

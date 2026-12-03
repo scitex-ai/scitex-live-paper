@@ -16,6 +16,14 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+- A figure claim reads as its label and caption, not as the raw
+  `\ref{fig:<name>}` it states. `api/claims` adds `figure: {label, caption}`
+  for figure claims, reading the caption from the claim's own location (the
+  figure's `\label` line) through the rooted reader; the claims list, claim
+  pane, PDF overlay and evidence preview show "label — caption title", and the
+  pane quotes the full caption.
+
 ## [0.5.7] - 2026-12-03
 
 ### Added

@@ -7,6 +7,7 @@ import { withBundleContext } from "./_utils.js";
 // provenance (source file/hash/session, anchor), and the claim's evidence
 // graph (evidence-graph.js) with file previews.
 
+import { claimText } from "./claim-order.js";
 import { renderStatistics } from "./statistics-preview.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { filePathElement, hostUrl } from "./host-links.js";
@@ -47,7 +48,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   pane.appendChild(header);
 
   pane.appendChild(el("p", "lp-claim-detail-value",
-    claim.claim_value || claim.file_path || "(no value)"));
+    claimText(claim) || claim.file_path || "(no value)"));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
     pane.append(el("p", "lp-claim-detail-status", "Author interpretation"));
@@ -56,7 +57,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   const entry = evidence?.entry;
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure });
   } else {
     const status = el("p", "lp-claim-detail-status",
       "status: " + (claim.status || "registered"));
@@ -179,7 +180,7 @@ export function closeClaimDetail(sidebarEl) {
 }
 
 export function renderEvidencePreview(panel, claim, apiBase, signal) {
-  panel.append(el("h2", "lp-evidence-preview-title", claim.claim_value ?? claim.claim_id));
+  panel.append(el("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);
 }
 

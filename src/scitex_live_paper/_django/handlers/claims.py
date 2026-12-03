@@ -17,8 +17,11 @@ schema.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Any
 
+from ..._renderer._figure_claims import caption_before, figure_label
+from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
 from ..services import get_request_bundle_state
 from ._citation_verification import read_citation_verification
@@ -54,6 +57,10 @@ def handle_claims(request) -> Mapping[str, Any]:
               "links": {                      # only when the host links files
                 "source_file": {"file": "<url>", "folder": "<url>"},
                 "file_path":   {"file": "<url>", "folder": "<url>"}
+              },
+              "figure": {                     # figure claims only: reader text
+                "label": "fig:<name>",        # from the stated \\ref{...}
+                "caption": "..."              # plain text, when found
               }
             },
             ...
@@ -74,6 +81,7 @@ def handle_claims(request) -> Mapping[str, Any]:
     bundle = state.bundle
     anchors = read_pdf_anchors(bundle)
     links = _claim_links(request, bundle)
+    figures = _figure_text(request, bundle)
 
     return {
         "claim_count": len(bundle.claims),
@@ -97,6 +105,7 @@ def handle_claims(request) -> Mapping[str, Any]:
                 if c.claim_id in anchors
                 else c.extras,
                 **links(c),
+                **figures(c),
             }
             for c in bundle.claims
         ],
@@ -121,5 +130,43 @@ def _claim_links(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
         found = {field: link(getattr(claim, field)) for field in _LINKED_FIELDS}
         found = {field: urls for field, urls in found.items() if urls}
         return {"links": found} if found else {}
+
+    return for_claim
+
+
+#: Largest caption file read for a figure claim's caption.
+_MAX_CAPTION_FILE_BYTES = 262_144  # 256 KiB
+
+
+def _figure_text(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
+    """Per-claim ``{"figure": {"label", "caption"?}}`` for figure claims, else ``{}``.
+
+    A figure claim states ``\\ref{fig:<name>}`` and is located at the
+    figure's ``\\label`` line inside its caption. The caption is read from
+    that location through the descriptor-rooted reader beneath the authorized
+    root (the host's ``resource_root``, else the bundle); an unreadable or
+    missing file leaves the caption out. Display only.
+    """
+    context = getattr(request, "live_paper_context", None)
+    root = Path(getattr(context, "resource_root", None) or bundle.root)
+
+    def for_claim(claim) -> Mapping[str, Any]:
+        if claim.claim_type != "figure":
+            return {}
+        label = figure_label(claim.claim_value)
+        if label is None:
+            return {}
+        figure: dict[str, Any] = {"label": label}
+        name = claim.file_path
+        if isinstance(name, str) and name and not Path(name).is_absolute():
+            try:
+                with ResourceReader(root) as reader:
+                    raw = reader.read(name, limit=_MAX_CAPTION_FILE_BYTES)
+                caption = caption_before(raw.decode("utf-8"), claim.line_number)
+            except (ResourceError, UnicodeDecodeError):
+                caption = None
+            if caption:
+                figure["caption"] = caption
+        return {"figure": figure}
 
     return for_claim
