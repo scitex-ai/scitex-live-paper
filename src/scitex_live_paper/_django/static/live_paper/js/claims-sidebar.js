@@ -22,7 +22,9 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
   if (!count) {
     const message = document.createElement("p");
-    message.textContent = "No claims are registered for this manuscript.";
+    message.className = "lp-no-claims";
+    message.textContent =
+      "No claims yet. Register a claim to link a number to its data and code.";
     allClaims.append(message);
   }
 

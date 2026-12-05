@@ -96,7 +96,38 @@ class BundleNotFound(BundleResolverError):
     Mapped to HTTP ``404`` by :func:`mount`. The resolver raises this
     when the URL kwargs (e.g. ``paper_id``) don't match any bundle
     the host knows about.
+
+    The viewer page shows a friendly empty state instead (HTTP 200).
+    A host that knows the reader's next step says so, in its own words:
+
+    - ``title`` -- the empty state's heading (default: "No paper yet");
+    - ``action_label`` + ``action_url`` -- one primary button. The URL
+      must be a same-origin path (``/...``); anything else is dropped.
+
+    The exception message is the empty state's explanation line.
     """
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        title: str = "",
+        action_label: str = "",
+        action_url: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.title = title
+        self.action_label = action_label
+        self.action_url = action_url if _is_same_origin_path(action_url) else ""
+
+
+def _is_same_origin_path(url: str) -> bool:
+    """``/path`` but not ``//host`` or ``/\\host`` (protocol-relative)."""
+    return (
+        isinstance(url, str)
+        and url.startswith("/")
+        and not url.startswith(("//", "/\\"))
+    )
 
 
 class BundleAccessDenied(BundleResolverError):
