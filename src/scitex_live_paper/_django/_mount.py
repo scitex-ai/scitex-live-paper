@@ -74,7 +74,8 @@ Usage (host side)::
 
 from __future__ import annotations
 
-from typing import Any, Callable, Tuple
+from collections.abc import Callable
+from typing import Any, Tuple
 
 try:
     from django.http import HttpResponse, HttpResponseForbidden, HttpResponseNotFound
@@ -94,7 +95,7 @@ from .._types import (
 )
 from . import views
 
-__all__ = ["MountResolver", "BundleResolver", "mount"]
+__all__ = ["BundleResolver", "MountResolver", "mount"]
 
 #: A host-supplied callable that produces a :class:`BundleContext` for
 #: the current request, passed to :func:`mount`. The Django
@@ -162,6 +163,11 @@ def _wrap_viewer_page(resolver: BundleResolver) -> Callable[..., Any]:
             if request.GET.get("shared") == "1":
                 return render(request, "live_paper/share-unavailable.html", status=404)
             request.live_paper_empty_reason = str(exc) or "bundle not found"
+            request.live_paper_empty_guidance = {
+                "title": getattr(exc, "title", ""),
+                "action_label": getattr(exc, "action_label", ""),
+                "action_url": getattr(exc, "action_url", ""),
+            }
             return views.viewer_page(request)
         except BundleAccessDenied as exc:
             if request.GET.get("shared") == "1":
@@ -188,7 +194,9 @@ def _wrap_api_dispatch(resolver: BundleResolver) -> Callable[..., Any]:
             # Pass endpoint through so resolvers that route on it can use it
             # without us double-binding the kwarg on the dispatcher call.
             request.live_paper_context = resolver(
-                request, endpoint=endpoint, **url_kwargs,
+                request,
+                endpoint=endpoint,
+                **url_kwargs,
             )
         except BundleResolverError as exc:
             return _resolver_error_to_response(exc)
@@ -198,7 +206,7 @@ def _wrap_api_dispatch(resolver: BundleResolver) -> Callable[..., Any]:
     return wrapped
 
 
-def mount(resolver: BundleResolver) -> Tuple[list, str]:
+def mount(resolver: BundleResolver) -> tuple[list, str]:
     """Build URL patterns that inject a per-request :class:`BundleContext`.
 
     Parameters

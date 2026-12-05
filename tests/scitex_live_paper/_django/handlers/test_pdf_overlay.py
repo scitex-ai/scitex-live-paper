@@ -527,12 +527,13 @@ def test_empty_state_panel_has_stable_class():
     assert "lp-empty-state" in text
 
 
-def test_empty_state_guides_to_working_dir():
-    # Arrange
+def test_empty_state_renders_the_host_action():
+    # Arrange — the host names the next step (BundleNotFound action_*);
+    # the panel never tells a reader to type a server path.
     # Act
     text = _module_file("empty-state.js").read_text(encoding="utf-8")
     # Assert
-    assert "?working_dir=" in text
+    assert "emptyActionUrl" in text
 
 
 def test_viewer_imports_empty_state_module():

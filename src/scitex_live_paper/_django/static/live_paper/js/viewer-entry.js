@@ -3141,7 +3141,8 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
   if (!count) {
     const message = document.createElement("p");
-    message.textContent = "No claims are registered for this manuscript.";
+    message.className = "lp-no-claims";
+    message.textContent = "No claims yet. Register a claim to link a number to its data and code.";
     allClaims.append(message);
   }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -3426,26 +3427,46 @@ function bindEventLog(rootEl, log, meta) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/empty-state.js
+var DEFAULT_TITLE = "No paper yet";
+var DEFAULT_HELP = "Open a paper from your project to read it here.";
 function isMissingPaper(reason) {
   return /no paper selected|bundle not found|bundle path|not pinned/i.test(
     String(reason || "")
   );
 }
+function isSameOriginPath(url) {
+  const text = String(url || "");
+  return text.startsWith("/") && !text.startsWith("//") && !text.startsWith("/\\");
+}
+function emptyGuidance(rootEl) {
+  const data = rootEl && rootEl.dataset || {};
+  const url = data.emptyActionUrl || "";
+  const label = data.emptyActionLabel || "";
+  return {
+    title: data.emptyTitle || "",
+    actionLabel: label && isSameOriginPath(url) ? label : "",
+    actionUrl: label && isSameOriginPath(url) ? url : ""
+  };
+}
 function renderEmptyState(rootEl, reason) {
   const host = rootEl.querySelector(".live-paper-status") || rootEl;
+  const guidance = emptyGuidance(rootEl);
   const panel = document.createElement("section");
   panel.className = "lp-empty-state";
   const title = document.createElement("h2");
-  title.textContent = "No paper selected";
+  title.textContent = guidance.title || DEFAULT_TITLE;
+  panel.appendChild(title);
   const detail = document.createElement("p");
   detail.className = "lp-empty-reason";
-  detail.textContent = String(reason || "No bundle is attached to this view.");
-  const help = document.createElement("p");
-  help.className = "lp-empty-help";
-  help.textContent = "Open a paper from your workspace file browser, or append '?working_dir=/absolute/path/to/bundle' to this URL.";
-  panel.appendChild(title);
-  panel.appendChild(detail);
-  panel.appendChild(help);
+  detail.textContent = guidance.title ? String(reason || "") : DEFAULT_HELP;
+  if (detail.textContent) panel.appendChild(detail);
+  if (guidance.actionUrl) {
+    const action = document.createElement("a");
+    action.className = "stx-button stx-button--primary lp-empty-action";
+    action.href = guidance.actionUrl;
+    action.textContent = guidance.actionLabel;
+    panel.appendChild(action);
+  }
   host.appendChild(panel);
   return panel;
 }
