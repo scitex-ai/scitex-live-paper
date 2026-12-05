@@ -16,6 +16,21 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.9] - 2026-12-06
+
+### Added
+- A host can say what the reader should do next when it has no paper to
+  show. `BundleNotFound(message, title=..., action_label=..., action_url=...)`:
+  the viewer's empty state shows the title, the message and one primary
+  button. The action URL must be a same-origin path; anything else is dropped.
+
+### Changed
+- The default empty state no longer tells a reader to append
+  `?working_dir=/absolute/path` to the URL; it says "No paper yet" and asks
+  them to open a paper from their project.
+- A paper with no claims says the one step to get one: "No claims yet.
+  Register a claim to link a number to its data and code."
+
 ## [0.5.8] - 2026-12-03
 
 ### Added

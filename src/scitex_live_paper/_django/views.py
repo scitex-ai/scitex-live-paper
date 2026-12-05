@@ -20,10 +20,10 @@ The whole shape mirrors ``scitex_writer._django`` (which mirrors
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import json
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
 
 import scitex_logging as slogging
 
@@ -56,6 +56,7 @@ def _package_version() -> str:
     import scitex_live_paper
 
     return getattr(scitex_live_paper, "__version__", "0.0.0+local")
+
 
 log = slogging.getLogger(__name__)
 
@@ -121,10 +122,7 @@ def viewer_page(request) -> HttpResponse:
     embed = _is_embed_mode(request) or (
         context is not None and context.options.embed_mode
     )
-    template = (
-        "live_paper/viewer_embed.html" if embed
-        else "live_paper/viewer.html"
-    )
+    template = "live_paper/viewer_embed.html" if embed else "live_paper/viewer.html"
 
     if context is not None and context.api_base:
         # Templates render ``/{{ api_base }}`` so api_base should be
@@ -137,6 +135,8 @@ def viewer_page(request) -> HttpResponse:
     # A trusted host resolver may bind an authorized request-local SDK view.
     # It is display context only; resource GETs do not remember navigation.
     view_selection = getattr(request, "live_paper_view_selection", None)
+    # Host guidance for the empty state (BundleNotFound title / action).
+    guidance = getattr(request, "live_paper_empty_guidance", None) or {}
     html = render_to_string(
         template,
         {
@@ -155,10 +155,10 @@ def viewer_page(request) -> HttpResponse:
             # renders guidance instead of booting RPCs. Empty string
             # when a bundle resolved — the attribute is always
             # present so the contract is stable.
-            "empty_reason": getattr(
-                request, "live_paper_empty_reason", None
-            )
-            or "",
+            "empty_reason": getattr(request, "live_paper_empty_reason", None) or "",
+            "empty_title": guidance.get("title") or "",
+            "empty_action_label": guidance.get("action_label") or "",
+            "empty_action_url": guidance.get("action_url") or "",
             "view_scope": getattr(view_selection, "scope", None),
             "view_project": getattr(view_selection, "id", None) or "",
             "manuscript_url": manuscript_url(request, inline=True),
@@ -204,7 +204,7 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
     :class:`PortNotFound`.
     """
     if endpoint == "api/port" or endpoint.startswith("api/port/"):
-        rest = endpoint[len("api/port/"):]
+        rest = endpoint[len("api/port/") :]
         parts = rest.split("/", 1)
         if len(parts) != 2 or not parts[0] or not parts[1]:
             return JsonResponse(

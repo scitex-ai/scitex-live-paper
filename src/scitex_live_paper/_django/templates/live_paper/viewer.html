@@ -21,7 +21,7 @@ carried in claims.json and never defines it.
        data-app-version="{{ app_version }}">
     {% scitex_project_picker scope="project" view_scope=view_scope view_project=view_project %}
   </div>
-  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-context-menu="{% app_static 'scitex_sdk/ui/js/app/context-menu.js' %}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-empty-reason="{{ empty_reason }}">
+  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-context-menu="{% app_static 'scitex_sdk/ui/js/app/context-menu.js' %}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-empty-reason="{{ empty_reason }}" data-empty-title="{{ empty_title }}" data-empty-action-label="{{ empty_action_label }}" data-empty-action-url="{{ empty_action_url }}">
     {% include "live_paper/reader_workspace.html" %}
   </main>
 {% endblock %}
