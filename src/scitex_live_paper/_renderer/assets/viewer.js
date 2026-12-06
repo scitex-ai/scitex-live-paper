@@ -38,31 +38,110 @@ function emitClaimEvent(id) {
 }
 
 /**
- * Render a single PDF page onto a fresh canvas, sized to the page
- * viewport, and return the host element so overlays can attach.
+ * An empty page box sized to the page viewport, with its claim overlay.
+ * The raster is painted later, only while the page is near the viewport.
  */
-async function renderPage(pdfDoc, pageNumber, scale) {
-  const page = await pdfDoc.getPage(pageNumber);
+function pageSlot(page, pageNumber, scale) {
   const viewport = page.getViewport({ scale });
-
   const pageEl = document.createElement("div");
   pageEl.className = "lp-page";
   pageEl.dataset.page = String(pageNumber);
   pageEl.style.width = `${viewport.width}px`;
   pageEl.style.height = `${viewport.height}px`;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
-  const ctx = canvas.getContext("2d");
-  pageEl.appendChild(canvas);
-
   const overlay = document.createElement("div");
   overlay.className = "lp-overlay";
   pageEl.appendChild(overlay);
-
-  await page.render({ canvasContext: ctx, viewport }).promise;
   return { pageEl, overlay, viewport, page };
+}
+
+/**
+ * Canvas backing scale: device pixels, at most 2x (a 3x phone page would
+ * take 26 MB per canvas for no visible gain) and 16 M pixels.
+ */
+function backingScale(viewport, ratio = window.devicePixelRatio || 1) {
+  const wanted = Math.min(Math.max(ratio, 1), 2);
+  const limit = Math.sqrt(16777216 / (viewport.width * viewport.height));
+  return Math.max(1, Math.min(wanted, limit));
+}
+
+/** Paint *slot*'s page into a fresh device-pixel canvas under its overlay. */
+async function paintPage(slot) {
+  const { page, viewport, pageEl } = slot;
+  const ratio = backingScale(viewport);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.floor(viewport.width * ratio);
+  canvas.height = Math.floor(viewport.height * ratio);
+  canvas.style.width = `${viewport.width}px`;
+  canvas.style.height = `${viewport.height}px`;
+  slot.task = page.render({
+    canvasContext: canvas.getContext("2d"),
+    viewport,
+    transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0],
+  });
+  try {
+    await slot.task.promise;
+  } finally {
+    slot.task = null;
+  }
+  pageEl.prepend(canvas);
+  slot.canvas = canvas;
+}
+
+/** Drop *slot*'s raster (or its render in flight) to free its memory. */
+function releasePage(slot) {
+  slot.task?.cancel();
+  slot.canvas?.remove();
+  slot.canvas = null;
+  try { slot.page.cleanup(); } catch { /* a render is still finishing */ }
+}
+
+/**
+ * Paint pages only while they are within half a viewport of the visible
+ * area, nearest first and one at a time, once a fling through the paper has
+ * come to rest; release the ones that scroll away.
+ */
+function paintNearViewport(slots) {
+  const near = new Set();
+  let busy = false;
+  let lastScroll = -Infinity;
+  window.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true });
+  async function scrollRest(quiet = 120) {
+    for (let wait = quiet - (performance.now() - lastScroll); wait > 0;
+      wait = quiet - (performance.now() - lastScroll)) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  async function pump() {
+    if (busy) return;
+    busy = true;
+    try {
+      for (;;) {
+        await scrollRest();
+        const middle = window.innerHeight / 2;
+        const next = [...near].filter((slot) => !slot.canvas).sort((a, b) => {
+          const ra = a.pageEl.getBoundingClientRect();
+          const rb = b.pageEl.getBoundingClientRect();
+          return Math.abs((ra.top + ra.bottom) / 2 - middle) - Math.abs((rb.top + rb.bottom) / 2 - middle);
+        })[0];
+        if (!next) break;
+        await paintPage(next).catch(() => {});
+        if (!near.has(next)) releasePage(next);
+      }
+    } finally {
+      busy = false;
+    }
+  }
+  const bySlot = new Map(slots.map((slot) => [slot.pageEl, slot]));
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      const slot = bySlot.get(entry.target);
+      if (entry.isIntersecting) near.add(slot);
+      else if (near.delete(slot)) releasePage(slot);
+    }
+    void pump();
+  }, { rootMargin: "50% 0px" });
+  for (const slot of slots) observer.observe(slot.pageEl);
+  return observer;
 }
 
 /**
@@ -172,15 +251,26 @@ async function bootstrap() {
   }
 
   const byPage = groupClaimsByPage(claims);
-  const scale = 1.25;
+  const pages = await Promise.all(
+    Array.from({ length: pdfDoc.numPages }, (_, i) => pdfDoc.getPage(i + 1))
+  );
+  // 125%, or narrower when the screen is: a phone gets the page at its width.
+  const shell = host.parentElement;
+  const style = getComputedStyle(shell);
+  const room = shell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const fit = room / pages[0].getViewport({ scale: 1 }).width;
+  const scale = fit > 0 ? Math.min(1.25, fit) : 1.25;
 
-  for (let n = 1; n <= pdfDoc.numPages; n++) {
-    const { pageEl, overlay, viewport } = await renderPage(pdfDoc, n, scale);
-    host.appendChild(pageEl);
-    for (const claim of byPage.get(n) || []) {
-      paintAnchor(overlay, viewport, claim);
+  // Every page box (and its claim anchors) exists at once, so the scroll
+  // height and anchors are right; rasters follow the reader (see above).
+  const slots = pages.map((page, i) => pageSlot(page, i + 1, scale));
+  for (const [i, slot] of slots.entries()) {
+    for (const claim of byPage.get(i + 1) || []) {
+      paintAnchor(slot.overlay, slot.viewport, claim);
     }
   }
+  host.append(...slots.map((slot) => slot.pageEl));
+  paintNearViewport(slots);
 }
 
 if (document.readyState === "loading") {
@@ -189,4 +279,4 @@ if (document.readyState === "loading") {
   bootstrap();
 }
 
-export { bootstrap, classFor, groupClaimsByPage, pdfBboxToCssRect };
+export { backingScale, bootstrap, classFor, groupClaimsByPage, pdfBboxToCssRect };

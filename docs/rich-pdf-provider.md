@@ -54,6 +54,12 @@ closes stale popups. `destroy` tears down rich UI and the SDK renderer.
 The native adapter is `pdf-viewer.js`: it translates bundle claims/comments,
 resolves native PDF URLs, and bridges selection to the native evidence event bus.
 It enables SDK text/link layers and supplies its already-loaded PDF.js runtime.
+It wraps the SDK factory in `createPagedPdfViewer` (`pdf-pages.js`): every page
+gets a slot sized from its viewport at once (reported through the extra
+`onPageLayout(page, viewport, surface)` hook, so page jumps and notes reach any
+page), and the SDK renderer is handed one page at a time, only while the page is
+within half a viewport of the visible area. `onPageRender` still fires when a
+page's layers are on screen. A zoom or refit resizes the slots in place.
 `viewer-entry.js` bundles the native adapter's local import graph, so the
 content-hashed template entry cannot load stale unversioned helper modules.
 Rebuild with `npm ci && npm run build:frontend`.

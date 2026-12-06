@@ -30,7 +30,7 @@ export function bindShare(root) {
   return status;
 }
 
-export function openSharedClaim(root, claims, status) {
+export function openSharedClaim(root, claims, status, goTo) {
   const params = new URL(location.href).searchParams;
   const claim = params.get("claim");
   if (params.get("shared") !== "1" || !claim) return;
@@ -43,6 +43,9 @@ export function openSharedClaim(root, claims, status) {
     anchor.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     anchor.click();
   } else {
+    // Its page is not rendered yet (pages render near the viewport): select
+    // and jump through the viewer; the highlight is drawn when the page is.
+    goTo?.(claim);
     root.dispatchEvent(new CustomEvent("live-paper:claim", { bubbles: true, detail: { id: claim } }));
   }
   const toggle = root.querySelector(".lp-reader-evidence-toggle");

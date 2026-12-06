@@ -221,7 +221,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         page.get_by_role("link", name="Download PDF", exact=True).wait_for()
         navigation = page.get_by_role("navigation", name="PDF navigation")
         navigation_toggle = navigation.locator(".rpdf-nav-toggle")
-        check(navigation_toggle.get_attribute("aria-expanded") == "true", "navigation_toggle.get_attribute('aria-expanded') == 'true'")
+        # The page rail starts open beside the paper, minimized on a phone.
+        rail_open = "true" if width > 750 else "false"
+        check(navigation_toggle.get_attribute("aria-expanded") == rail_open, "navigation_toggle.get_attribute('aria-expanded') == rail_open")
         check(navigation.is_visible(), "navigation.is_visible()")
         check(navigation.bounding_box()["x"] < document.bounding_box()["x"], "navigation.bounding_box()['x'] < document.bounding_box()['x']")
         check(not page.get_by_text("Bundle diagnostics", exact=True).count(), "not page.get_by_text('Bundle diagnostics', exact=True).count()")
@@ -240,8 +242,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             toggle = page.get_by_role("button", name="Claim evidence", exact=True)
             toggle.click()
             row.wait_for()
-            navigation_ok = inspector.evaluate(
-                "node => getComputedStyle(node).position === 'absolute'"
+            # The open sheet sits below the paper, never over it.
+            navigation_ok = inspector.bounding_box()["y"] >= (
+                document.bounding_box()["y"] + document.bounding_box()["height"] - 1
             )
             toggle.click()
         else:
@@ -450,7 +453,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             page.get_by_role("link", name="Download PDF", exact=True).click()
         download = pending.value
         exports = []
-        page_count = document.locator(".stx-pdf-page").count()
+        # Every page has a slot from the start; only pages near the viewport are
+        # rendered (js/pdf-pages.js), so counting rendered pages is timing-dependent.
+        page_count = document.locator(".lp-pdf-page-slot").count()
         for title in ("With highlights", "With highlights and selected graph"):
             page.locator("[aria-label='PDF download options']").click()
             with page.expect_download() as generated:
@@ -495,11 +500,15 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             check(not inspector.is_visible(), "not inspector.is_visible()")
             toggle.click()
 
+        if navigation_toggle.get_attribute("aria-expanded") == "false":
+            navigation_toggle.click()
         navigation.get_by_role("button", name="Page 1", exact=True).wait_for()
         thumbnail = navigation.locator("canvas").first
         thumbnail.wait_for()
         if not embed:
-            pdf_page = document.locator(".stx-pdf-page").first
+            # Page 1's slot: it exists whether or not page 1 is rendered (pages
+            # far from the viewport are released, see js/pdf-pages.js).
+            pdf_page = document.locator(".lp-pdf-page-slot").first
             thumbnail_width = thumbnail.bounding_box()["width"]
             pdf_width = pdf_page.bounding_box()["width"]
 
@@ -513,14 +522,14 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             document.hover()
             page.keyboard.press("Control+=")
             page.wait_for_function(
-                "width => parseFloat(document.querySelector('.stx-pdf-page')?.style.width) > width",
+                "width => parseFloat(document.querySelector('.lp-pdf-page-slot')?.style.width) > width",
                 arg=pdf_width,
             )
             check(thumbnail.bounding_box()["width"] == thumbnail_width, "thumbnail.bounding_box()['width'] == thumbnail_width")
             page.keyboard.press("Control+0")
             page.wait_for_function(
                 """width => {
-                    const page = document.querySelector('.stx-pdf-page');
+                    const page = document.querySelector('.lp-pdf-page-slot');
                     return page && Math.abs(page.getBoundingClientRect().width - width) < 1;
                 }""",
                 arg=pdf_width,

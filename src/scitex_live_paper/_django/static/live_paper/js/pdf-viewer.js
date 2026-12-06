@@ -2,6 +2,7 @@
  * This is the only place the PDF component knows the native bundle/API DTOs.
  */
 import { createPdfNavigation, createRichPdfViewer } from "./pdf-provider.js";
+import { createPagedPdfViewer } from "./pdf-pages.js";
 import { withBundleContext } from "./_utils.js";
 import { pickAnchor } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
@@ -27,6 +28,9 @@ export function toComment(comment) {
     target: claim_id ? { overlayId: claim_id } : region };
 }
 
+/** One element per page, rendered or not (see pdf-pages.js). */
+export const PAGE = ".lp-pdf-page-slot";
+
 export class PDFViewer {
   constructor(options) {
     this.container = options.container;
@@ -44,19 +48,26 @@ export class PDFViewer {
     this.provider = createRichPdfViewer({
       container: this.container,
       feedContainer: options.feedContainer,
-      createPdfViewer: options.createPdfViewer,
+      // The SDK renders pages; the paged list hands it only the pages near
+      // the viewport, so a long paper opens and scrolls at the cost of ~3 pages.
+      createPdfViewer: createPagedPdfViewer(options.createPdfViewer),
       rendererOptions: { pdfjs: this.navigation.runtime, workerSrc: options.workerSrc,
         hooks: {
-          onPageRender: (page, viewport, surface) => {
+          // Every page's slot exists from the start: the rail, claim jumps and
+          // notes reach a page before it is rendered.
+          onPageLayout: (page, viewport, surface) => {
             this.pageSurfaces.set(page, { viewport, surface });
             this.navigation.pageRendered(page, surface);
+          },
+          onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
           },
         },
         textLayer: true, linkLayer: true },
       ports: {
         documents: { resolve: (docType) => ({ id: String(docType || "manuscript"),
-          src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript") + "&t=" + Date.now()) }) },
+          // A stable URL: the server's content ETag keeps the PDF cacheable.
+          src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript")) }) },
         overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
@@ -170,7 +181,7 @@ export class PDFViewer {
 
   currentPage() {
     const viewport = readerScroller(this.container).getBoundingClientRect();
-    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const pages = [...this.container.querySelectorAll(PAGE)];
     const visible = pages.findIndex((page) => page.getBoundingClientRect().bottom > viewport.top);
     return visible >= 0 ? visible + 1 : (pages.length ? 1 : null);
   }
@@ -201,8 +212,7 @@ export class PDFViewer {
         this.pendingZoom = null;
         const renderer = this.provider.renderer;
         if (next.scale !== null && next.scale === renderer.getScale()) continue;
-        await this.keepPosition(() => next.scale === null
-          ? renderer.fitWidth() : renderer.setScale(next.scale), next.point);
+        await this.keepPosition(next.scale, next.point);
       }
     } catch (error) {
       console.warn("[pdf-viewer] zoom failed:", error);
@@ -211,25 +221,40 @@ export class PDFViewer {
     }
   }
 
-  async keepPosition(action, point) {
+  /** Zoom to `scale` (null: fit width) keeping the page under `point` (or the top) in place. */
+  async keepPosition(scale, point) {
+    const renderer = this.provider.renderer;
     const scroller = readerScroller(this.container);
     const bounds = scroller.getBoundingClientRect();
     const y = point?.y ?? Math.max(0, bounds.top);
-    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const pages = [...this.container.querySelectorAll(PAGE)];
     const index = pages.findIndex((page) => page.getBoundingClientRect().bottom > y);
     const before = pages[index]?.getBoundingClientRect();
     const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
     const fractionX = before && point && point.x >= before.left && point.x <= before.right
       ? (point.x - before.left) / before.width : null;
-
-    await action();
-    const after = this.container.querySelectorAll(".stx-pdf-page")[index]?.getBoundingClientRect();
-    if (!before || !after) return;
-    scroller.scrollBy({
-      top: after.top - before.top + fractionY * (after.height - before.height),
-      left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
-      behavior: "instant",
-    });
+    const restore = () => {
+      const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
+      if (!before || !after) return;
+      scroller.scrollBy({
+        top: after.top - before.top + fractionY * (after.height - before.height),
+        left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
+        behavior: "instant",
+      });
+    };
+    const target = scale ?? renderer.fitScale?.();
+    if (typeof renderer.resize === "function" && target) {
+      // Correct against the synchronous resize, BEFORE awaiting the render:
+      // a rail click, claim jump or scroll made while the pages render then
+      // stands. Correcting after the await threw the reader back to the page
+      // measured before it (review of #172).
+      renderer.resize(target);
+      restore();
+      await renderer.setScale(target);
+      return;
+    }
+    await (scale === null ? renderer.fitWidth() : renderer.setScale(scale));
+    restore();
   }
 
   clear() { this.container.replaceChildren(); }

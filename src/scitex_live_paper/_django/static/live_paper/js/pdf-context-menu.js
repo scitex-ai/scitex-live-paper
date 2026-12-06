@@ -1,4 +1,5 @@
 import { bindPdfContextMenu as attachContextMenu } from "./pdf-provider.js";
+import { PAGE } from "./pdf-viewer.js";
 
 export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
   const pdf = viewer.container;
@@ -9,7 +10,7 @@ export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealS
     canOpen: () => viewer.loaded,
     zoom: (action, point) => viewer.zoomAt(action, point),
     items(target, point) {
-      const index = [...pdf.querySelectorAll(".stx-pdf-page")].indexOf(target.closest(".stx-pdf-page"));
+      const index = [...pdf.querySelectorAll(PAGE)].indexOf(target.closest(PAGE));
       const page = index >= 0 ? index + 1 : viewer.currentPage();
       if (!page) return [];
       const note = index >= 0 && viewer.noteTarget(page, point);
