@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-07
+
 ### Fixed
 
 Found by building the live paper of a real scitex-writer + scitex-clew
