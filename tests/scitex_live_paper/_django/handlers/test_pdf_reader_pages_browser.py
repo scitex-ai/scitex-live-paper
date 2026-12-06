@@ -93,8 +93,79 @@ def _shot(page, name):
 
 
 def _page_boxes(page):
+    """Per page slot: a sharp page (the SDK raster) and/or its soft preview."""
     return page.evaluate("""() => [...document.querySelectorAll('#live-paper-pdf > *')].map(
-        (p, i) => ({page: i + 1, rendered: !!p.querySelector('canvas')}))""")
+        (p, i) => ({page: i + 1, rendered: !!p.querySelector('.stx-pdf-page canvas'),
+                    preview: !!p.querySelector('canvas.lp-pdf-page-preview')}))""")
+
+
+#: Scroll the reader top to bottom at a steady speed, one step per frame, and
+#: record per frame: its duration and how many visible page slots showed
+#: nothing (neither a sharp page nor a preview).
+STEADY_SCROLL = """async (pxPerSecond) => {
+  const scroller = document.querySelector('.lp-reader-document');
+  const slots = [...document.querySelectorAll('#live-paper-pdf > *')];
+  const longTasks = [];
+  const observer = new PerformanceObserver((list) => {
+    for (const entry of list.getEntries()) longTasks.push(entry.duration);
+  });
+  observer.observe({ type: 'longtask' });
+  scroller.scrollTop = 0;
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const end = scroller.scrollHeight - scroller.clientHeight;
+  const frames = [];
+  const empty = [];
+  let last = null;
+  const t0 = performance.now();
+  await new Promise((resolve) => {
+    const step = (now) => {
+      if (last !== null) frames.push(now - last);
+      last = now;
+      const view = scroller.getBoundingClientRect();
+      empty.push(slots.filter((slot) => {
+        const r = slot.getBoundingClientRect();
+        return r.bottom > view.top && r.top < view.bottom && !slot.querySelector('canvas');
+      }).length);
+      const y = Math.min(end, (now - t0) / 1000 * pxPerSecond);
+      scroller.scrollTop = y;
+      if (y >= end) resolve(); else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+  observer.disconnect();
+  let run = 0, longestEmptyRun = 0;
+  for (const count of empty) { run = count ? run + 1 : 0; longestEmptyRun = Math.max(longestEmptyRun, run); }
+  return { frames: frames.length, longestEmptyRun, longestTask: Math.max(0, ...longTasks) };
+}"""
+
+
+def test_every_page_has_a_preview_so_a_fast_scroll_never_shows_an_empty_page(
+    evidence_host, mounted_browser
+):
+    # Arrange: open the paper and let the previews be drawn (the reader looks
+    # at page 1 meanwhile).
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 1280, 800) as page:
+        page.wait_for_function(
+            "[...document.querySelectorAll('#live-paper-pdf > *')].every("
+            "(slot) => slot.querySelector('canvas.lp-pdf-page-preview'))",
+            timeout=30_000,
+        )
+        boxes = _page_boxes(page)
+        # Act: scroll the whole paper in about 2 s.
+        result = page.evaluate(STEADY_SCROLL, 6_000)
+        errors = page.lp_errors
+    # Assert: a preview for every page and only a few sharp pages; no visible
+    # slot was ever empty; no main-thread task long enough to stall the scroll
+    # (the bound is loose for slow CI runners; locally the longest is ~20 ms).
+    assert (
+        all(box["preview"] for box in boxes),
+        sum(box["rendered"] for box in boxes) <= 3,
+        result["frames"] > 10,
+        result["longestEmptyRun"],
+        result["longestTask"] < 250,
+        errors,
+    ) == (True, True, True, 0, True, [])
 
 
 def test_only_pages_near_the_viewport_are_rendered(evidence_host, mounted_browser):
@@ -107,7 +178,7 @@ def test_only_pages_near_the_viewport_are_rendered(evidence_host, mounted_browse
         page.evaluate("""() => { const s = document.querySelector('.lp-reader-document');
             s.scrollTop = s.scrollHeight; }""")
         page.wait_for_function(
-            "document.querySelector('#live-paper-pdf > :last-child canvas') !== null"
+            "document.querySelector('#live-paper-pdf > :last-child .stx-pdf-page canvas') !== null"
         )
         page.wait_for_timeout(500)
         at_end = _page_boxes(page)
@@ -190,7 +261,7 @@ def test_the_page_rail_reaches_a_page_not_rendered_yet(evidence_host, mounted_br
         # Act
         target.click()
         page.wait_for_function(
-            "document.querySelectorAll('#live-paper-pdf > *')[8].querySelector('canvas') !== null"
+            "document.querySelectorAll('#live-paper-pdf > *')[8].querySelector('.stx-pdf-page canvas') !== null"
         )
         landed = page.evaluate(PAGE_AT_TOP)
         errors = page.lp_errors

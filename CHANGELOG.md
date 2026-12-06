@@ -16,6 +16,32 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.12] - 2026-12-07
+
+### Fixed
+
+Scrolling the reader is smooth, and claims are visible on the PDF:
+
+- A fast scroll no longer shows empty page boxes. Every page gets a soft
+  preview raster, drawn once in the pauses between scrolls (nearest pages
+  first) and kept; a zoom only stretches it. Sharp pages are drawn once the
+  reader settles (300 ms without a scroll), for the pages within one viewport,
+  and kept until they are 1.5 viewports away; releases also wait for the
+  reader to settle. Nothing renders during a scroll (`js/pdf-pages.js`).
+  Measured on a 16-page paper (390x844 phone, 4x CPU throttle): visible empty
+  page frames during a scroll 125 -> 0; the full before/after table is in
+  #178.
+- The first page arrives sooner: the PDF, the PDF.js worker, both modules and
+  the boot RPCs now load side by side instead of one round trip after another.
+- Claim marks were nearly invisible: a 30 % grey tint blended with `multiply`,
+  which goes black on the dark (inverted) page. Marks are now a tint plus a
+  solid underline (figures: a frame) coloured by status, with brighter
+  colours on the dark page, a larger touch target on phones, the status in
+  each mark's accessible name, and a "Key" in the toolbar
+  (`css/claim-marks.css`).
+- Best with scitex-sdk >= 0.5.8, whose page renderer builds the text layer
+  off the live document (older SDKs still work).
+
 ## [0.5.11] - 2026-12-07
 
 ### Fixed

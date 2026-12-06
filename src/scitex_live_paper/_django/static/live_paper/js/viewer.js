@@ -41,6 +41,7 @@ import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { fetchReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
+import { applyClaimLegend } from "./claim-legend.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -86,14 +87,29 @@ async function boot(rootEl) {
   const eventLog = createEventLog();
   bindEventLog(rootEl, eventLog);
   rootEl._livePaperEventLog = eventLog;
+  // Everything the first page needs starts now, side by side, instead of one
+  // round trip after another: the PDF itself, the PDF.js worker, the two
+  // modules and the boot RPCs below.
+  preloadPdf(withBundleContext(apiBase + "pdf?doc_type=manuscript"));
+  const workerPort = startPdfWorker();
+  const factoryUrl = rootEl.dataset.pdfFactory;
+  const modules = Promise.all([
+    factoryUrl ? import(factoryUrl) : Promise.reject(new Error("SDK PDF factory URL missing")),
+    import(pdfjsUrl),
+  ]);
+  modules.catch(() => {});
+  const pingRequest = fetchJson(apiBase + "ping");
+  const dashboardRequest = fetchOrNull(apiBase + "dashboard");
+  pingRequest.catch(() => {});
+  dashboardRequest.catch(() => {});
   let pdfjs;
   let createPdfViewer;
   try {
-    const factoryUrl = rootEl.dataset.pdfFactory;
-    if (!factoryUrl) throw new Error("SDK PDF factory URL missing");
-    ({ createPdfViewer } = await import(factoryUrl));
-    pdfjs = await import(pdfjsUrl);
+    let factory;
+    [factory, pdfjs] = await modules;
+    ({ createPdfViewer } = factory);
     pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
+    if (workerPort && !pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = workerPort;
   } catch (err) {
     console.error("[live-paper] PDF.js failed to load", err);
     renderError("PDF.js bundle not available at " + pdfjsUrl);
@@ -109,12 +125,12 @@ async function boot(rootEl) {
   let claimsPayload = null;
 
   try {
-    const ping = await fetchJson(apiBase + "ping");
+    const ping = await pingRequest;
     if (!ping || ping.ok !== true) {
       throw new Error("ping returned non-ok: " + JSON.stringify(ping));
     }
 
-    const dash = await fetchOrNull(apiBase + "dashboard");
+    const dash = await dashboardRequest;
     if (dash && dash.bundle && dash.claims) {
       bundleInfo = dash.bundle;
       claimsPayload = dash.claims;
@@ -128,6 +144,7 @@ async function boot(rootEl) {
     }
 
     setStatus(bundleInfo);
+    applyClaimLegend(rootEl, claimsPayload?.legend);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
     renderReReviewBadge(rootEl, bundleInfo);
     // Stash for the Archive action (archive.js reads it lazily at
@@ -324,6 +341,26 @@ async function boot(rootEl) {
     if (overlay) viewer.goToClaim(overlay);
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
+}
+
+/** Fetch the manuscript while the modules and boot RPCs load; PDF.js's own
+ * request (same URL, same credentials mode) is then served from it. */
+function preloadPdf(href) {
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "fetch";
+  link.crossOrigin = "anonymous";
+  link.href = href;
+  document.head.append(link);
+}
+
+/** Start the PDF.js worker (a 1.3 MB module) now rather than on the first getDocument. */
+function startPdfWorker() {
+  try {
+    return new Worker(pdfjsWorkerUrl, { type: "module" });
+  } catch {
+    return null; // PDF.js then starts its own worker from workerSrc
+  }
 }
 
 /** The reader's single-column layout (viewer.css: @container max-width 750px). */
