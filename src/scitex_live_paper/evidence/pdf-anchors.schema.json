@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scitex.ai/schemas/scitex-writer/pdf-anchors/v1.json",
+  "title": "PDF anchors sidecar v1 (pdf-anchors.json / <manuscript>.pdf-anchors.json)",
+  "description": "Where each claim (and, optionally, each figure) is printed in the bundled PDF, in PDF points from the bottom-left page corner. Readers apply it only when pdf_sha256 matches the PDF. 'kind' and 'figures' are optional fields added within v1; readers that do not know them ignore them.",
+  "type": "object",
+  "required": ["pdf_sha256", "anchors"],
+  "$defs": {
+    "box": {
+      "type": "array",
+      "items": {"type": "number"},
+      "minItems": 4,
+      "maxItems": 4,
+      "description": "[x0, y0, x1, y1] with x0 < x1 and y0 < y1."
+    },
+    "placed": {
+      "type": "object",
+      "required": ["page", "bbox"],
+      "properties": {
+        "page": {"type": "integer", "minimum": 1},
+        "bbox": {"$ref": "#/$defs/box"}
+      }
+    }
+  },
+  "properties": {
+    "schema": {"type": "string"},
+    "pdf": {"type": "string"},
+    "pdf_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "anchors": {
+      "type": "object",
+      "description": "Keyed by claim_id. A figure's box is also listed here under its figure id (kind 'figure'), so a figure claim whose claim_id is the figure id is framed.",
+      "additionalProperties": {
+        "allOf": [{"$ref": "#/$defs/placed"}],
+        "properties": {
+          "kind": {"enum": ["claim", "figure"]},
+          "rects": {"type": "array", "items": {"$ref": "#/$defs/placed"}},
+          "occurrences": {"type": "array", "items": {"$ref": "#/$defs/placed"}}
+        }
+      }
+    },
+    "figures": {
+      "type": "object",
+      "description": "Keyed by figure id: figrecipe's recipe id for a figrecipe figure, else the image file stem.",
+      "additionalProperties": {
+        "allOf": [{"$ref": "#/$defs/placed"}],
+        "properties": {
+          "label": {"type": "string", "description": "LaTeX label, e.g. fig:accuracy."},
+          "image": {"type": "string", "description": "The file the manuscript includes, relative to the project root."},
+          "source_image": {"type": "string", "description": "The figure as its producer saved it (figrecipe's image), relative to the project root."},
+          "recipe": {"type": "string", "description": "figrecipe recipe file, relative to the project root."},
+          "figrecipe": {"type": "boolean"},
+          "claim_id": {"type": "string", "description": "The figure claim registered for this figure, when there is one."}
+        }
+      }
+    }
+  }
+}
