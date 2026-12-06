@@ -8,7 +8,7 @@ Each test pins one defect seen on that paper:
 2. scitex-writer writes ``<manuscript>.pdf-anchors.json`` beside the PDF
    (the documented anchor contract); the loader ignored it, so no claim of a
    writer-built paper had an overlay. (The reader's own checks are tested in
-   ``test_pdf_anchors.py``.)
+   ``test__pdf_anchors.py``.)
 3. writer claims keep the bare number in ``claim_value`` (``"7"``) and its
    meaning in ``metadata``; the sidebar listed bare numbers.
 4. ``source_file`` is the data file a value was read from; the claims page
