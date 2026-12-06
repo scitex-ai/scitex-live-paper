@@ -31,7 +31,6 @@ from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
 from ..services import get_request_bundle_state
 from ._citation_verification import read_citation_verification
-from ._pdf_anchors import read_pdf_anchors
 
 __all__ = ["handle_claims"]
 
@@ -86,7 +85,6 @@ def handle_claims(request) -> Mapping[str, Any]:
     """
     state = get_request_bundle_state(request)
     bundle = state.bundle
-    anchors = read_pdf_anchors(bundle)
     links = _claim_links(request, bundle)
     figures = _figure_text(request, bundle)
 
@@ -110,9 +108,9 @@ def handle_claims(request) -> Mapping[str, Any]:
                 "source_hash": c.source_hash,
                 "registered_at": c.registered_at,
                 "verified_at": c.verified_at,
-                "extras": {**c.extras, "anchor": anchors[c.claim_id]}
-                if c.claim_id in anchors
-                else c.extras,
+                # PDF anchors were applied by bundle.load() through the one
+                # shared reader (scitex_live_paper._pdf_anchors).
+                "extras": c.extras,
                 **links(c),
                 **figures(c),
             }
@@ -205,7 +203,9 @@ def _writer_figure_numbers(root: Path, claims) -> dict[str, int]:
     files = {
         c.file_path
         for c in claims
-        if isinstance(c.file_path, str) and c.file_path and not Path(c.file_path).is_absolute()
+        if isinstance(c.file_path, str)
+        and c.file_path
+        and not Path(c.file_path).is_absolute()
     }
     captions = {f for f in files if is_figure_caption(f)}
     bodies: dict[str, str] = {}

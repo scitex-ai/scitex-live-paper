@@ -19,12 +19,21 @@ may change without a changelog entry.
 ### Fixed
 
 Found by building the live paper of a real scitex-writer + scitex-clew
-project (TSUBAME technical report):
+project:
 
-- Claims of writer-built papers had no PDF overlays: the loader now applies
-  scitex-writer's `manuscript.pdf-anchors.json` (only when its `pdf_sha256`
-  matches the PDF; inline `anchor` wins). Static viewer and Django viewer both
-  draw them.
+- Claims of writer-built papers had no PDF overlays: the loader now reads
+  scitex-writer's `manuscript.pdf-anchors.json`. One shared reader
+  (`scitex_live_paper._pdf_anchors`) now serves `bundle.load()`, the static
+  viewer and the Django handlers (it replaces the Django-only reader). It
+  accepts `<manuscript>.pdf-anchors.json` first, then `pdf-anchors.json`, and
+  uses the first that passes its checks: not a symlink, a regular file of at
+  most 1 MiB, `pdf_sha256` matching the PDF, and each box with a page >= 1 and
+  finite `x0 < x1`, `y0 < y1`. A sidecar anchor replaces an inline
+  `claim.anchor` for the same claim (it is tied to the exact PDF bytes);
+  claims it does not cover keep their inline anchor.
+- The Django claims API now sends `label`. A claim with no metadata and no
+  value is labelled with its `claim_id`, so the sidebar and detail pane show
+  the claim id where they used to fall back to `file_path`.
 - `claims.json` from `scitex_clew.export_claims_json` carries `schema_version`,
   not `schema`; the loader now reads it.
 - Writer claims listed as bare numbers (`7`): `Claim.label` reads the claim's

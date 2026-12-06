@@ -153,8 +153,9 @@ async function bootstrap() {
     return;
   }
 
-  // Anchors resolved from scitex-writer's pdf-anchors.json sidecar (see
-  // bundle._apply_pdf_anchors); an inline claim.anchor always wins.
+  // Anchors read from the bundle's PDF anchors sidecar (see
+  // scitex_live_paper._pdf_anchors). They were measured on these exact PDF
+  // bytes, so they replace an inline claim.anchor for the same claim.
   const anchorsUrl = host.dataset.anchorsUrl;
   if (anchorsUrl) {
     try {
@@ -162,7 +163,7 @@ async function bootstrap() {
       if (resp.ok) {
         const anchors = await resp.json();
         claims = claims.map((c) =>
-          c?.anchor || !anchors[c?.claim_id] ? c : { ...c, anchor: anchors[c.claim_id] }
+          anchors[c?.claim_id] ? { ...c, anchor: anchors[c.claim_id] } : c
         );
       }
     } catch {

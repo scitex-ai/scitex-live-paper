@@ -1,5 +1,5 @@
 """STX-TQ tests: a bundle assembled from a real scitex-writer + scitex-clew
-project (found dog-fooding the TSUBAME technical report).
+project (found dog-fooding a writer-built paper).
 
 Each test pins one defect seen on that paper:
 
@@ -7,7 +7,8 @@ Each test pins one defect seen on that paper:
    the loader dropped it, so the landing page showed no schema.
 2. scitex-writer writes ``<manuscript>.pdf-anchors.json`` beside the PDF
    (the documented anchor contract); the loader ignored it, so no claim of a
-   writer-built paper had an overlay.
+   writer-built paper had an overlay. (The reader's own checks are tested in
+   ``test_pdf_anchors.py``.)
 3. writer claims keep the bare number in ``claim_value`` (``"7"``) and its
    meaning in ``metadata``; the sidebar listed bare numbers.
 4. ``source_file`` is the data file a value was read from; the claims page
@@ -127,14 +128,14 @@ def test_stale_pdf_anchors_are_ignored(tmp_path):
     assert "anchor" not in loaded.claims[0].extras and loaded.pdf_anchors_path is None
 
 
-def test_inline_claim_anchor_wins_over_pdf_anchors(tmp_path):
+def test_pdf_bound_anchor_replaces_inline_claim_anchor(tmp_path):
     # Arrange
     inline = {"page": 1, "bbox": [1.0, 2.0, 3.0, 4.0]}
     root = make_bundle(tmp_path, inline_anchor=inline)
     # Act
     loaded = load(root)
     # Assert
-    assert loaded.claims[0].extras["anchor"] == inline
+    assert loaded.claims[0].extras["anchor"] == ANCHOR
 
 
 def test_writer_claim_label_says_what_the_number_is(tmp_path):
