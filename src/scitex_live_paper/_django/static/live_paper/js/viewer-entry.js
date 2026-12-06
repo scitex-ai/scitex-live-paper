@@ -1211,13 +1211,23 @@ var PagedPdfViewer = class {
   getScale() {
     return this.scale;
   }
-  async setScale(scale) {
-    if (!(scale > 0) || !this.doc) return;
+  /**
+   * Resize every slot to `scale` now, synchronously, and start rendering the
+   * visible pages without waiting for them. A caller that keeps the reading
+   * position corrects the scroll right after this, before anything is
+   * awaited, so a jump the reader makes meanwhile is never undone.
+   */
+  resize(scale) {
+    if (!(scale > 0) || !this.doc) return false;
     if (Math.abs(scale - this.scale) > 1e-4) {
       this.scale = scale;
       this.sizeSlots();
     }
-    await this.pump();
+    void this.pump();
+    return true;
+  }
+  async setScale(scale) {
+    if (this.resize(scale)) await this.pump();
   }
   async fitWidth() {
     const scale = this.fitScale();
@@ -3119,7 +3129,7 @@ var PDFViewer = class {
         this.pendingZoom = null;
         const renderer = this.provider.renderer;
         if (next.scale !== null && next.scale === renderer.getScale()) continue;
-        await this.keepPosition(() => next.scale === null ? renderer.fitWidth() : renderer.setScale(next.scale), next.point);
+        await this.keepPosition(next.scale, next.point);
       }
     } catch (error) {
       console.warn("[pdf-viewer] zoom failed:", error);
@@ -3127,7 +3137,9 @@ var PDFViewer = class {
       this.zooming = false;
     }
   }
-  async keepPosition(action, point) {
+  /** Zoom to `scale` (null: fit width) keeping the page under `point` (or the top) in place. */
+  async keepPosition(scale, point) {
+    const renderer = this.provider.renderer;
     const scroller = readerScroller(this.container);
     const bounds = scroller.getBoundingClientRect();
     const y = point?.y ?? Math.max(0, bounds.top);
@@ -3136,14 +3148,24 @@ var PDFViewer = class {
     const before = pages[index]?.getBoundingClientRect();
     const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
     const fractionX = before && point && point.x >= before.left && point.x <= before.right ? (point.x - before.left) / before.width : null;
-    await action();
-    const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
-    if (!before || !after) return;
-    scroller.scrollBy({
-      top: after.top - before.top + fractionY * (after.height - before.height),
-      left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
-      behavior: "instant"
-    });
+    const restore = () => {
+      const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
+      if (!before || !after) return;
+      scroller.scrollBy({
+        top: after.top - before.top + fractionY * (after.height - before.height),
+        left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
+        behavior: "instant"
+      });
+    };
+    const target = scale ?? renderer.fitScale?.();
+    if (typeof renderer.resize === "function" && target) {
+      renderer.resize(target);
+      restore();
+      await renderer.setScale(target);
+      return;
+    }
+    await (scale === null ? renderer.fitWidth() : renderer.setScale(scale));
+    restore();
   }
   clear() {
     this.container.replaceChildren();

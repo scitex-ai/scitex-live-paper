@@ -212,8 +212,7 @@ export class PDFViewer {
         this.pendingZoom = null;
         const renderer = this.provider.renderer;
         if (next.scale !== null && next.scale === renderer.getScale()) continue;
-        await this.keepPosition(() => next.scale === null
-          ? renderer.fitWidth() : renderer.setScale(next.scale), next.point);
+        await this.keepPosition(next.scale, next.point);
       }
     } catch (error) {
       console.warn("[pdf-viewer] zoom failed:", error);
@@ -222,7 +221,9 @@ export class PDFViewer {
     }
   }
 
-  async keepPosition(action, point) {
+  /** Zoom to `scale` (null: fit width) keeping the page under `point` (or the top) in place. */
+  async keepPosition(scale, point) {
+    const renderer = this.provider.renderer;
     const scroller = readerScroller(this.container);
     const bounds = scroller.getBoundingClientRect();
     const y = point?.y ?? Math.max(0, bounds.top);
@@ -232,15 +233,28 @@ export class PDFViewer {
     const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
     const fractionX = before && point && point.x >= before.left && point.x <= before.right
       ? (point.x - before.left) / before.width : null;
-
-    await action();
-    const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
-    if (!before || !after) return;
-    scroller.scrollBy({
-      top: after.top - before.top + fractionY * (after.height - before.height),
-      left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
-      behavior: "instant",
-    });
+    const restore = () => {
+      const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
+      if (!before || !after) return;
+      scroller.scrollBy({
+        top: after.top - before.top + fractionY * (after.height - before.height),
+        left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
+        behavior: "instant",
+      });
+    };
+    const target = scale ?? renderer.fitScale?.();
+    if (typeof renderer.resize === "function" && target) {
+      // Correct against the synchronous resize, BEFORE awaiting the render:
+      // a rail click, claim jump or scroll made while the pages render then
+      // stands. Correcting after the await threw the reader back to the page
+      // measured before it (review of #172).
+      renderer.resize(target);
+      restore();
+      await renderer.setScale(target);
+      return;
+    }
+    await (scale === null ? renderer.fitWidth() : renderer.setScale(scale));
+    restore();
   }
 
   clear() { this.container.replaceChildren(); }

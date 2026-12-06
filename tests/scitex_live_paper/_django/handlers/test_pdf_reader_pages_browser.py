@@ -153,6 +153,33 @@ def test_a_refit_keeps_the_reading_position(evidence_host, mounted_browser):
     assert (before, after, lowest_page >= 7, errors) == (8, 8, True, [])
 
 
+def test_a_rail_click_during_a_refit_is_kept(evidence_host, mounted_browser):
+    # Arrange: the moment a refit resizes the first page slot (the synchronous
+    # resize inside the refit, before its rendering is awaited), click page 9
+    # in the rail: deterministic, no timing guesses.
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 1280, 800) as page:
+        page.wait_for_timeout(800)
+        page.evaluate("""() => {
+          const slot = document.querySelector('#live-paper-pdf > :first-child');
+          const width = slot.style.width;
+          const button = [...document.querySelectorAll('#live-paper-navigation .rpdf-nav-pages button')]
+            .find((b) => b.textContent.trim() === 'Page 9');
+          (function poll() {
+            if (slot.style.width !== width) { window.lpClicked = true; button.click(); return; }
+            requestAnimationFrame(poll);
+          })();
+        }""")
+        # Act: narrow the reader, so the PDF refits to the new width.
+        page.set_viewport_size({"width": 1100, "height": 800})
+        page.wait_for_function("window.lpClicked === true")
+        page.wait_for_timeout(2500)
+        landed = page.evaluate(PAGE_AT_TOP)
+        errors = page.lp_errors
+    # Assert: the reader's click wins over the refit's position restore.
+    assert (landed, errors) == (9, [])
+
+
 def test_the_page_rail_reaches_a_page_not_rendered_yet(evidence_host, mounted_browser):
     # Arrange
     _twelve_page_paper(evidence_host)

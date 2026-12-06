@@ -17,6 +17,7 @@ under standalone (env-pinned) and hub-mounted
 from __future__ import annotations
 
 import hashlib
+from collections import OrderedDict
 from collections.abc import Mapping
 from typing import Any
 
@@ -111,17 +112,23 @@ def handle_pdf(request) -> HttpResponse:
     return response
 
 
-_HASHES: dict[tuple[str, int, int], str] = {}
+#: Content hashes per (path, size, mtime), least recently used first.
+_HASHES: OrderedDict[tuple[str, int, int], str] = OrderedDict()
+_MAX_HASHES = 64
 
 
 def _content_hash(path) -> str:
-    """SHA-256 of *path*, cached per (path, size, mtime)."""
+    """SHA-256 of *path*, cached per (path, size, mtime); at most 64 kept."""
     stat = path.stat()
     key = (str(path), stat.st_size, stat.st_mtime_ns)
-    if key not in _HASHES:
-        digest = hashlib.sha256()
-        with open(path, "rb") as handle:
-            for chunk in iter(lambda: handle.read(1 << 20), b""):
-                digest.update(chunk)
-        _HASHES[key] = digest.hexdigest()
+    if key in _HASHES:
+        _HASHES.move_to_end(key)
+        return _HASHES[key]
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    _HASHES[key] = digest.hexdigest()
+    while len(_HASHES) > _MAX_HASHES:
+        _HASHES.popitem(last=False)
     return _HASHES[key]

@@ -504,7 +504,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         thumbnail = navigation.locator("canvas").first
         thumbnail.wait_for()
         if not embed:
-            pdf_page = document.locator(".stx-pdf-page").first
+            # Page 1's slot: it exists whether or not page 1 is rendered (pages
+            # far from the viewport are released, see js/pdf-pages.js).
+            pdf_page = document.locator(".lp-pdf-page-slot").first
             thumbnail_width = thumbnail.bounding_box()["width"]
             pdf_width = pdf_page.bounding_box()["width"]
 
@@ -518,14 +520,14 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             document.hover()
             page.keyboard.press("Control+=")
             page.wait_for_function(
-                "width => parseFloat(document.querySelector('.stx-pdf-page')?.style.width) > width",
+                "width => parseFloat(document.querySelector('.lp-pdf-page-slot')?.style.width) > width",
                 arg=pdf_width,
             )
             check(thumbnail.bounding_box()["width"] == thumbnail_width, "thumbnail.bounding_box()['width'] == thumbnail_width")
             page.keyboard.press("Control+0")
             page.wait_for_function(
                 """width => {
-                    const page = document.querySelector('.stx-pdf-page');
+                    const page = document.querySelector('.lp-pdf-page-slot');
                     return page && Math.abs(page.getBoundingClientRect().width - width) < 1;
                 }""",
                 arg=pdf_width,

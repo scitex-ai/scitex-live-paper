@@ -238,13 +238,24 @@ class PagedPdfViewer {
 
   getScale() { return this.scale; }
 
-  async setScale(scale) {
-    if (!(scale > 0) || !this.doc) return;
+  /**
+   * Resize every slot to `scale` now, synchronously, and start rendering the
+   * visible pages without waiting for them. A caller that keeps the reading
+   * position corrects the scroll right after this, before anything is
+   * awaited, so a jump the reader makes meanwhile is never undone.
+   */
+  resize(scale) {
+    if (!(scale > 0) || !this.doc) return false;
     if (Math.abs(scale - this.scale) > 1e-4) {
       this.scale = scale;
       this.sizeSlots();
     }
-    await this.pump();
+    void this.pump();
+    return true;
+  }
+
+  async setScale(scale) {
+    if (this.resize(scale)) await this.pump();
   }
 
   async fitWidth() {
