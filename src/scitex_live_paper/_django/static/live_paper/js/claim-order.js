@@ -173,7 +173,9 @@ export function figureName(figure) {
  * A claim as the reader names it. A figure claim (`api/claims` adds
  * `figure: {label, caption?, number?}`) reads as its name and caption title,
  * e.g. "Figure 1 — MNIST classification.", never as the raw
- * `\ref{fig:01_overview}` it states; any other claim reads as its value.
+ * `\ref{fig:01_overview}` it states; any other claim reads as its `label`
+ * (what a writer claim is plus its value) when the bundle supplies one, else
+ * as its value.
  */
 export function claimText(claim) {
   const figure = claim?.figure;
@@ -181,5 +183,5 @@ export function claimText(claim) {
     const name = figureName(figure);
     return figure.caption ? `${name} — ${captionTitle(figure.caption)}` : name;
   }
-  return claim?.claim_value || null;
+  return claim?.label || claim?.claim_value || null;
 }

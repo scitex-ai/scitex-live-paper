@@ -8,6 +8,10 @@ Reads an accepted manuscript bundle directory laid out as:
       dag.mmd            # mermaid source string (from the claim registry)
       figz/              # figure blobs (figz / pltz)
       provenance.yaml    # hash-linked artefacts
+      manuscript.pdf-anchors.json  # OPTIONAL claim positions written by
+                         # scitex-writer (legacy name: pdf-anchors.json);
+                         # applied when its pdf_sha256 matches
+                         # manuscript.pdf (see _pdf_anchors)
       state.yaml         # OPTIONAL render-time lifecycle metadata
                          # (preprint / accepted / published, journal,
                          # DOI, pinned re-verify commit). Absent →
@@ -44,12 +48,13 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ._pdf_anchors import read_pdf_anchors
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
-    from ._types import PaperState, PaperStage
+    from ._types import PaperStage, PaperState
 
-__all__ = ["Bundle", "Claim", "SelfProof", "load", "BundleError", "BundleMissingError"]
+__all__ = ["Bundle", "BundleError", "BundleMissingError", "Claim", "SelfProof", "load"]
 
 
 # Keys ``state.yaml`` may carry. Anything else is preserved verbatim
@@ -70,12 +75,10 @@ _STATE_TYPED_FIELDS = frozenset(
 
 #: Stages the loader accepts in ``state.yaml``. Mirrors
 #: :data:`scitex_live_paper.PaperStage` — keep in sync.
-_VALID_STAGES = frozenset(
-    {"draft", "preprint", "in_review", "accepted", "published"}
-)
+_VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
 
 
-def _default_paper_state() -> "PaperState":
+def _default_paper_state() -> PaperState:
     """Return :class:`PaperState` default (``stage="preprint"``).
 
     Lazy import so :mod:`bundle` stays importable without forcing
@@ -141,7 +144,7 @@ class Claim:
     extras: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Claim":
+    def from_dict(cls, data: dict[str, Any]) -> Claim:
         """Lenient deserialiser. Tolerates unknown keys (stashed in ``extras``).
 
         Raises
@@ -151,7 +154,9 @@ class Claim:
             ``claim_type``) is missing.
         """
         if not isinstance(data, dict):
-            raise BundleError(f"claim entry must be a mapping, got {type(data).__name__}")
+            raise BundleError(
+                f"claim entry must be a mapping, got {type(data).__name__}"
+            )
         for required in ("claim_id", "file_path", "claim_type"):
             if required not in data:
                 raise BundleError(f"claim entry missing required field: {required!r}")
@@ -173,6 +178,28 @@ class Claim:
 
             typed["claim_value"] = display_value(value)
         return cls(**typed, extras=extras)
+
+    @property
+    def label(self) -> str:
+        """Human-readable one-line label: what the number is, then its value.
+
+        A scitex-writer claim stores the bare value in ``claim_value``
+        (``"7"``) and what it means in ``metadata`` (``context``,
+        ``value.display``, ``value.unit``; schema ``scitex-writer-claim/*``).
+        A list of bare numbers is unreadable, so when that metadata is
+        present the label is ``"<context>: <display> <unit>"``. Otherwise
+        ``claim_value`` (then ``claim_id``) is used unchanged. Read-only:
+        nothing is added to the claim.
+        """
+        meta = self.extras.get("metadata")
+        if isinstance(meta, dict) and isinstance(meta.get("context"), str):
+            value = meta.get("value") if isinstance(meta.get("value"), dict) else {}
+            shown = value.get("display", self.claim_value)
+            unit = value.get("unit") or ""
+            if shown is not None and str(shown) != "":
+                return f"{meta['context']}: {shown} {unit}".rstrip()
+            return meta["context"]
+        return self.claim_value or self.claim_id
 
 
 @dataclass
@@ -204,6 +231,13 @@ class Bundle:
         Hosts can override at render/mount time via
         :class:`scitex_live_paper.BundleContext.paper_state`; the value
         here is the bundle's own default.
+    pdf_anchors_path
+        The PDF anchors sidecar whose anchors were applied to the claims
+        (``manuscript.pdf-anchors.json`` or ``pdf-anchors.json``, see
+        :mod:`scitex_live_paper._pdf_anchors`), else ``None``.
+    pdf_anchors
+        The validated ``{claim_id: {"page", "bbox"}}`` map read from that
+        sidecar (empty when none was usable).
     self_proof
         Optional reproduction receipt from ``self-proof.json``
         (:class:`SelfProof`). ``None`` when absent or malformed.
@@ -216,8 +250,27 @@ class Bundle:
     manuscript_path: Path
     figz_dir: Path
     schema_version: str | None = None
-    paper_state: "PaperState" = field(default_factory=_default_paper_state)
+    paper_state: PaperState = field(default_factory=_default_paper_state)
+    pdf_anchors_path: Path | None = None
+    pdf_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
     self_proof: SelfProof | None = None
+
+    def producing_script(self, claim: Claim) -> str | None:
+        """The script that produced *claim*'s source file, if recorded.
+
+        ``claim.source_file`` is the data file the value was read from (a
+        script output or a config file), not the script. The producing
+        script is recorded per session in ``provenance.yaml``
+        (``sessions[<source_session>].script``); claims without a session
+        (configuration constants) have none.
+        """
+        sessions = self.provenance.get("sessions")
+        if not claim.source_session or not isinstance(sessions, dict):
+            return None
+        record = sessions.get(claim.source_session)
+        if isinstance(record, dict) and isinstance(record.get("script"), str):
+            return record["script"]
+        return None
 
 
 def _resolve_manuscript(root: Path) -> Path:
@@ -253,15 +306,45 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
         if not isinstance(raw["claims"], list):
             raise BundleError("claims.json: 'claims' key must hold a list")
         entries = raw["claims"]
-        schema_version = raw.get("schema")
+        # The upstream claim registry's exporter writes the version
+        # as "schema_version" (e.g. "1.5"); older bundles use "schema". A
+        # numeric schema_version (1.5) is read as its string form; "schema"
+        # keeps its string-only contract.
+        key = "schema" if "schema" in raw else "schema_version"
+        schema_version = raw.get(key)
+        if (
+            key == "schema_version"
+            and isinstance(schema_version, (int, float))
+            and not isinstance(schema_version, bool)
+        ):
+            schema_version = str(schema_version)
         if schema_version is not None and not isinstance(schema_version, str):
-            raise BundleError("claims.json: 'schema' must be a string when present")
+            raise BundleError(f"claims.json: {key!r} must be a string when present")
     else:
         raise BundleError(
             "claims.json: top level must be a list or a {'claims': [...]} object"
         )
 
     return [Claim.from_dict(entry) for entry in entries], schema_version
+
+
+def _apply_pdf_anchors(
+    root: Path, manuscript_path: Path, claims: list[Claim]
+) -> tuple[Path | None, dict[str, dict[str, Any]]]:
+    """Anchor claims from the bundle's PDF anchors sidecar.
+
+    The sidecar is read by :func:`scitex_live_paper._pdf_anchors.read_pdf_anchors`
+    (filename precedence, size cap, link refusal, PDF hash and box checks
+    are documented there). Its anchors were measured on the exact PDF bytes,
+    so an anchor from it replaces any inline ``claim.anchor`` for that claim;
+    claims it does not cover keep their inline anchor. Returns the sidecar
+    path (``None`` when none was usable) and the applied anchors.
+    """
+    sidecar, anchors = read_pdf_anchors(root, manuscript_path)
+    for claim in claims:
+        if claim.claim_id in anchors:
+            claim.extras["anchor"] = dict(anchors[claim.claim_id])
+    return sidecar, anchors
 
 
 def _load_dag(path: Path) -> str:
@@ -286,7 +369,7 @@ def _load_provenance(path: Path) -> dict[str, Any]:
     return parsed
 
 
-def _load_paper_state(path: Path) -> "PaperState":
+def _load_paper_state(path: Path) -> PaperState:
     """Parse ``state.yaml`` into :class:`PaperState`; absent → preprint default.
 
     The ``state.yaml`` schema is intentionally tiny — a flat mapping of
@@ -342,7 +425,14 @@ def _load_paper_state(path: Path) -> "PaperState":
     import datetime as _datetime  # noqa: WPS433 — local: only this branch needs it
 
     kwargs: dict[str, Any] = {"stage": stage}
-    for key in ("journal", "doi", "accepted_at", "pinned_commit", "version", "built_at"):
+    for key in (
+        "journal",
+        "doi",
+        "accepted_at",
+        "pinned_commit",
+        "version",
+        "built_at",
+    ):
         if key not in parsed:
             continue
         value = parsed[key]
@@ -389,6 +479,7 @@ def load(path: str | Path) -> Bundle:
 
     manuscript_path = _resolve_manuscript(root)
     claims, schema_version = _load_claims(root / "claims.json")
+    pdf_anchors_path, pdf_anchors = _apply_pdf_anchors(root, manuscript_path, claims)
     dag = _load_dag(root / "dag.mmd")
     provenance = _load_provenance(root / "provenance.yaml")
     paper_state = _load_paper_state(root / "state.yaml")
@@ -403,5 +494,7 @@ def load(path: str | Path) -> Bundle:
         figz_dir=figz_dir,
         schema_version=schema_version,
         paper_state=paper_state,
+        pdf_anchors_path=pdf_anchors_path,
+        pdf_anchors=pdf_anchors,
         self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
     )
