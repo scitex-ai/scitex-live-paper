@@ -20,6 +20,7 @@ claims.json (see ``scitex_live_paper.bundle``).
 
 from __future__ import annotations
 
+import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -148,12 +149,19 @@ def render_viewer(
             f"viewer expects a PDF manuscript, got {bundle.manuscript_path.suffix!r} "
             f"(.tex bundles need an upstream LaTeX → PDF step)"
         )
-    manuscript_dest = _copy_into(
-        out_dir, "manuscript.pdf", bundle.manuscript_path
-    )
-    claims_dest = _copy_into(
-        out_dir, "claims.json", bundle.root / "claims.json"
-    )
+    manuscript_dest = _copy_into(out_dir, "manuscript.pdf", bundle.manuscript_path)
+    claims_dest = _copy_into(out_dir, "claims.json", bundle.root / "claims.json")
+    # Anchors the loader read from the bundle's PDF anchors sidecar
+    # (scitex_live_paper._pdf_anchors). claims.json itself is copied
+    # unchanged, so they travel in a separate {claim_id: anchor} map that
+    # viewer.js applies over any inline claim.anchor.
+    anchors = dict(bundle.pdf_anchors)
+    anchors_url = ""
+    if anchors:
+        (out_dir / "claim-anchors.json").write_text(
+            json.dumps(anchors, indent=1), encoding="utf-8"
+        )
+        anchors_url = "claim-anchors.json"
 
     # 3. Render the HTML template.
     env = _jinja_env()
@@ -162,6 +170,7 @@ def render_viewer(
         title=title or "Live Paper — Viewer",
         pdf_url="manuscript.pdf",
         claims_url="claims.json",
+        anchors_url=anchors_url,
         pdfjs_url=f"./pdfjs/{_PDFJS_MAIN}",
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",

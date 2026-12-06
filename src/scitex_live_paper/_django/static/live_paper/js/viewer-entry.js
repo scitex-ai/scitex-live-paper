@@ -1113,7 +1113,7 @@ function claimText(claim) {
     const name = figureName(figure);
     return figure.caption ? `${name} \u2014 ${captionTitle(figure.caption)}` : name;
   }
-  return claim?.claim_value || null;
+  return claim?.label || claim?.claim_value || null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
@@ -2324,6 +2324,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
   const links = claim.links || {};
   const rows = [
     ["source", claim.source_file, links.source_file],
+    ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
     ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]

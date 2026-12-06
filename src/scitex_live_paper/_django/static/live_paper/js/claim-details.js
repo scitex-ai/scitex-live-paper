@@ -83,6 +83,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   const links = claim.links || {};
   const rows = [
     ["source", claim.source_file, links.source_file],
+    ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
     ["location", claim.file_path && claim.line_number != null

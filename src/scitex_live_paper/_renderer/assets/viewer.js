@@ -153,6 +153,24 @@ async function bootstrap() {
     return;
   }
 
+  // Anchors read from the bundle's PDF anchors sidecar (see
+  // scitex_live_paper._pdf_anchors). They were measured on these exact PDF
+  // bytes, so they replace an inline claim.anchor for the same claim.
+  const anchorsUrl = host.dataset.anchorsUrl;
+  if (anchorsUrl) {
+    try {
+      const resp = await fetch(anchorsUrl);
+      if (resp.ok) {
+        const anchors = await resp.json();
+        claims = claims.map((c) =>
+          anchors[c?.claim_id] ? { ...c, anchor: anchors[c.claim_id] } : c
+        );
+      }
+    } catch {
+      /* no overlays from the sidecar; the PDF still renders */
+    }
+  }
+
   const byPage = groupClaimsByPage(claims);
   const scale = 1.25;
 

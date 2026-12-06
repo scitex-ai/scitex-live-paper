@@ -16,6 +16,35 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.10] - 2026-12-07
+
+### Fixed
+
+Found by building the live paper of a real scitex-writer + scitex-clew
+project:
+
+- Claims of writer-built papers had no PDF overlays: the loader now reads
+  scitex-writer's `manuscript.pdf-anchors.json`. One shared reader
+  (`scitex_live_paper._pdf_anchors`) now serves `bundle.load()`, the static
+  viewer and the Django handlers (it replaces the Django-only reader). It
+  accepts `<manuscript>.pdf-anchors.json` first, then `pdf-anchors.json`, and
+  uses the first that passes its checks: not a symlink, a regular file of at
+  most 1 MiB, `pdf_sha256` matching the PDF, and each box with a page >= 1 and
+  finite `x0 < x1`, `y0 < y1`. A sidecar anchor replaces an inline
+  `claim.anchor` for the same claim (it is tied to the exact PDF bytes);
+  claims it does not cover keep their inline anchor.
+- The Django claims API now sends `label`. A claim with no metadata and no
+  value is labelled with its `claim_id`, so the sidebar and detail pane show
+  the claim id where they used to fall back to `file_path`.
+- `claims.json` from `scitex_clew.export_claims_json` carries `schema_version`,
+  not `schema`; the loader now reads it.
+- Writer claims listed as bare numbers (`7`): `Claim.label` reads the claim's
+  `metadata.context` / `value.display` / `value.unit` ("Submissions to GPU
+  resource types: 7"); sidebar, detail pane and overlay titles use it.
+- The claims page labelled `source_file` (a data file) as "Producing script".
+  It is now "Source file", and the producing script comes from
+  `provenance.yaml` (`Bundle.producing_script`), also in the Django detail pane.
+
 ## [0.5.9] - 2026-12-06
 
 ### Added
