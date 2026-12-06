@@ -22,6 +22,26 @@
   background: var(--lp-pdf-placeholder);
 }
 
+/* The preview raster (a soft copy of the page) fills the slot; the sharp page
+   (the SDK's render box) paints over it once it is rendered. Both share the
+   raster's dark-theme filter. */
+.live-paper-pdf .lp-pdf-page-preview,
+.live-paper-pdf .lp-pdf-page-render {
+  position: absolute;
+  inset: 0;
+}
+
+.live-paper-pdf .lp-pdf-page-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--lp-pdf-raster-filter);
+}
+
+@media print {
+  .live-paper-pdf .lp-pdf-page-preview { filter: none; }
+}
+
 /* Jumps (page rail, bookmarks, PDF links) land at once: a smooth scroll
    across the paper would paint every page it passes on the way. */
 .lp-reader-document {

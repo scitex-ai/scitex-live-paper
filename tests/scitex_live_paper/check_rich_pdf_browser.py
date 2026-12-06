@@ -181,7 +181,7 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.wait_for_selector("#viewer [data-stx-pdf-layer=text]")
         assert page.locator("#viewer .lp-pdf-page-slot").count() == 2
         page.get_by_role(
-            "button", name="Trace evidence for Native claim", exact=True
+            "button", name="Trace evidence for Native claim (verified)", exact=True
         ).click()
         assert page.evaluate("nativeEvents[0].id") == "native-claim"
         feed_button = page.get_by_role("button", name="native-claim", exact=True)
@@ -195,7 +195,7 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
             )
             == "true"
         )
-        page.get_by_role("button", name="Trace evidence for Native claim", exact=True).click()
+        page.get_by_role("button", name="Trace evidence for Native claim (verified)", exact=True).click()
         native_dialog = page.get_by_role("dialog", name="PDF comments")
         native_dialog.get_by_role("textbox", name="Comment").fill("Native adapter note")
         native_dialog.get_by_role("button", name="Post comment").click()

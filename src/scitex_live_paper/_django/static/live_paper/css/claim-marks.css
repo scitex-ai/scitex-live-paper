@@ -1,0 +1,195 @@
+/* Claim marks on the PDF and in the claim pane share ONE palette: the
+ * bundle's own legend (claims.json `display_palette` / `display_groups`, the
+ * colours the writer uses in its compiled PDF). Four groups: verified (green),
+ * suspect (amber: registered, unsourced, not yet confirmed), failed (red:
+ * mismatch, missing), exception (purple). viewer.js copies the bundle's
+ * colours into `--lp-group-*`; the defaults below are the writer's.
+ *
+ * The kind of evidence is told by the mark's SHAPE, its state by the COLOUR:
+ * a value or sentence is a tint with a solid underline, a figure a frame, a
+ * citation an underlined link. Loaded after viewer.css and pdf-provider.css,
+ * whose mark rules these replace. Pure CSS on existing elements: nothing runs
+ * per scroll.
+ *
+ * The old marks were a 30 % grey tint blended with `multiply`: on the dark
+ * (inverted) page multiply against a near-black page is near black, and the
+ * claim pane showed "registered" in grey while the writer's PDF showed amber.
+ */
+#live-paper-root {
+  --lp-group-verified: #2da44e;
+  --lp-group-suspect: #d29922;
+  --lp-group-failed: #cf222e;
+  --lp-group-exception: #8250df;
+  --lp-mark-verified: var(--lp-group-verified);
+  --lp-mark-suspect: var(--lp-group-suspect);
+  --lp-mark-failed: var(--lp-group-failed);
+  --lp-mark-exception: var(--lp-group-exception);
+  --lp-mark-tint: 22%;
+  --lp-mark-blend: multiply;
+  /* The claim pane (badges, card edges) uses the same groups. */
+  --lp-status-verified: var(--lp-group-verified);
+  --lp-status-frozen: var(--lp-group-verified);
+  --lp-status-suspect: var(--lp-group-suspect);
+  --lp-status-registered: var(--lp-group-suspect);
+  --lp-status-unsourced: var(--lp-group-suspect);
+  --lp-status-not_found: var(--lp-group-suspect);
+  --lp-status-mismatch: var(--lp-group-failed);
+  --lp-status-missing: var(--lp-group-failed);
+  --lp-status-exception: var(--lp-group-exception);
+}
+
+/* The dark page is the light page inverted; marks sit above it unfiltered, so
+   they take lighter tints of the same hues and no multiply (which would
+   blacken them). */
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+#live-paper-root[data-pdf-theme="dark"] {
+  --lp-mark-verified: color-mix(in srgb, var(--lp-group-verified) 75%, white);
+  --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
+  --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
+  --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
+  --lp-mark-tint: 30%;
+  --lp-mark-blend: normal;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+    --lp-mark-verified: color-mix(in srgb, var(--lp-group-verified) 75%, white);
+    --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
+    --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
+    --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
+    --lp-mark-tint: 30%;
+    --lp-mark-blend: normal;
+  }
+}
+
+/* Status -> group, for claims and citations alike. */
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key]) {
+  --lp-rich-mark: var(--lp-mark-suspect);
+  --lp-citation-mark: var(--lp-mark-suspect);
+}
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key]):is([data-status="verified"], [data-status="frozen"]) {
+  --lp-rich-mark: var(--lp-mark-verified);
+  --lp-citation-mark: var(--lp-mark-verified);
+}
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key]):is([data-status="mismatch"], [data-status="missing"], [data-status="failed"], [data-status="stub"]) {
+  --lp-rich-mark: var(--lp-mark-failed);
+  --lp-citation-mark: var(--lp-mark-failed);
+}
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key])[data-status="exception"] {
+  --lp-rich-mark: var(--lp-mark-exception);
+  --lp-citation-mark: var(--lp-mark-exception);
+}
+
+/* A value or sentence: a tint plus a solid underline. */
+.pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"] {
+  background: color-mix(in srgb, var(--lp-rich-mark) var(--lp-mark-tint), transparent);
+  box-shadow: inset 0 -2px var(--lp-rich-mark);
+  outline: 1px solid color-mix(in srgb, var(--lp-rich-mark) 55%, transparent);
+  mix-blend-mode: var(--lp-mark-blend);
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"]:hover,
+.pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][aria-expanded="true"],
+.pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][aria-current="true"] {
+  background: color-mix(in srgb, var(--lp-rich-mark) calc(var(--lp-mark-tint) + 16%), transparent);
+  outline: 2px solid var(--lp-rich-mark);
+}
+
+/* A figure or table: a frame, thicker on its leading edge. */
+.pdf-viewer-host .lp-rich-overlay[data-appearance="region"] {
+  border: 2px solid var(--lp-rich-mark);
+  border-inline-start-width: 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--lp-rich-mark) 8%, transparent);
+}
+
+/* A citation: its link, underlined in its state's colour. */
+.pdf-viewer-host [data-stx-pdf-layer="links"] > a[data-citation-key] {
+  background: color-mix(in srgb, var(--lp-citation-mark) var(--lp-mark-tint), transparent);
+  box-shadow: inset 0 -2px var(--lp-citation-mark);
+  mix-blend-mode: var(--lp-mark-blend);
+}
+
+/* Touch: a one-line mark's hit area reaches past it, so a finger finds it;
+   the visible mark keeps its size. */
+@media (pointer: coarse) {
+  .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"]::before,
+  .pdf-viewer-host [data-stx-pdf-layer="links"] > a[data-citation-key]::before {
+    content: "";
+    position: absolute;
+    inset: -8px -4px;
+  }
+}
+
+/* The key in the reader toolbar: the same colours and shapes. */
+.lp-claim-legend {
+  position: relative;
+}
+.lp-claim-legend > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  list-style: none;
+}
+.lp-claim-legend > summary::-webkit-details-marker {
+  display: none;
+}
+.lp-claim-legend-swatch {
+  flex: none;
+  display: inline-block;
+  inline-size: 12px;
+  block-size: 10px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--swatch) 35%, transparent);
+  box-shadow: inset 0 -2px var(--swatch);
+}
+.lp-claim-legend-swatch[data-shape="figure"] {
+  background: transparent;
+  box-shadow: none;
+  border: 2px solid var(--swatch);
+  border-inline-start-width: 4px;
+}
+.lp-claim-legend ul {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: min(20rem, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  color: var(--lp-fg);
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px #0004;
+}
+/* On a phone the key button sits at the right edge: open the list leftwards. */
+@container (max-width: 750px) {
+  .lp-claim-legend ul {
+    inset-inline-start: auto;
+    inset-inline-end: 0;
+  }
+}
+.lp-claim-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 3px;
+  font-size: 0.875rem;
+}
+.lp-claim-legend li.lp-claim-legend-kinds {
+  margin-block-start: 6px;
+  padding-block-start: 8px;
+  border-block-start: 1px solid var(--lp-border);
+  color: var(--lp-muted);
+}
+.lp-claim-legend [data-group="verified"] { --swatch: var(--lp-group-verified); }
+.lp-claim-legend [data-group="suspect"] { --swatch: var(--lp-group-suspect); }
+.lp-claim-legend [data-group="failed"] { --swatch: var(--lp-group-failed); }
+.lp-claim-legend [data-group="exception"] { --swatch: var(--lp-group-exception); }
+.lp-claim-legend .lp-claim-legend-kinds { --swatch: var(--lp-muted); }
+
+@media print {
+  .lp-claim-legend { display: none !important; }
+}
