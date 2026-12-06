@@ -10,9 +10,11 @@ tags: [scitex-live-paper-quick-start]
 A bundle is a **directory** containing `manuscript.pdf` (or `.tex`) and
 `claims.json`; optional `dag.mmd`, `provenance.yaml`, `state.yaml` and `figz/`
 carry graph, provenance, lifecycle and figures. Claims mirror the upstream claim registry's fields.
-A scitex-writer project can ship `manuscript.pdf-anchors.json` beside the PDF:
-claims without an `anchor` get the writer's position when its `pdf_sha256`
-matches the PDF. `provenance.yaml` `sessions[<source_session>].script` is shown
+A scitex-writer project can ship `manuscript.pdf-anchors.json` beside the PDF
+(the older name `pdf-anchors.json` is also read; the writer's name is tried
+first). When its `pdf_sha256` matches the PDF, its positions are used for the
+claims it lists, replacing any inline `anchor`. Symlinked, oversized (> 1 MiB)
+or stale sidecars and invalid boxes are ignored. `provenance.yaml` `sessions[<source_session>].script` is shown
 as each claim's producing script (`source_file` is the data file it was read from).
 
 An optional `self-proof.json` is a reproduction receipt written by the paper

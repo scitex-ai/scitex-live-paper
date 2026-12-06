@@ -149,20 +149,13 @@ def render_viewer(
             f"viewer expects a PDF manuscript, got {bundle.manuscript_path.suffix!r} "
             f"(.tex bundles need an upstream LaTeX → PDF step)"
         )
-    manuscript_dest = _copy_into(
-        out_dir, "manuscript.pdf", bundle.manuscript_path
-    )
-    claims_dest = _copy_into(
-        out_dir, "claims.json", bundle.root / "claims.json"
-    )
-    # Anchors the loader resolved from scitex-writer's pdf-anchors.json
-    # sidecar (claims.json itself is copied unchanged, so they travel in a
-    # separate {claim_id: anchor} map that viewer.js merges).
-    anchors = {
-        c.claim_id: c.extras["anchor"]
-        for c in bundle.claims
-        if bundle.pdf_anchors_path is not None and "anchor" in c.extras
-    }
+    manuscript_dest = _copy_into(out_dir, "manuscript.pdf", bundle.manuscript_path)
+    claims_dest = _copy_into(out_dir, "claims.json", bundle.root / "claims.json")
+    # Anchors the loader read from the bundle's PDF anchors sidecar
+    # (scitex_live_paper._pdf_anchors). claims.json itself is copied
+    # unchanged, so they travel in a separate {claim_id: anchor} map that
+    # viewer.js applies over any inline claim.anchor.
+    anchors = dict(bundle.pdf_anchors)
     anchors_url = ""
     if anchors:
         (out_dir / "claim-anchors.json").write_text(

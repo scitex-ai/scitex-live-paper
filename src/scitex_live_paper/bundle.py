@@ -9,8 +9,9 @@ Reads an accepted manuscript bundle directory laid out as:
       figz/              # figure blobs (figz / pltz)
       provenance.yaml    # hash-linked artefacts
       manuscript.pdf-anchors.json  # OPTIONAL claim positions written by
-                         # scitex-writer; applied when its pdf_sha256
-                         # matches manuscript.pdf
+                         # scitex-writer (legacy name: pdf-anchors.json);
+                         # applied when its pdf_sha256 matches
+                         # manuscript.pdf (see _pdf_anchors)
       state.yaml         # OPTIONAL render-time lifecycle metadata
                          # (preprint / accepted / published, journal,
                          # DOI, pinned re-verify commit). Absent →
@@ -40,7 +41,6 @@ the claim registry that produces claims.json** — never invent fields here.
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -48,6 +48,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ._pdf_anchors import read_pdf_anchors
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
@@ -231,9 +232,12 @@ class Bundle:
         :class:`scitex_live_paper.BundleContext.paper_state`; the value
         here is the bundle's own default.
     pdf_anchors_path
-        scitex-writer's ``manuscript.pdf-anchors.json`` when its anchors
-        were applied to the claims (see :func:`_apply_pdf_anchors`), else
-        ``None``.
+        The PDF anchors sidecar whose anchors were applied to the claims
+        (``manuscript.pdf-anchors.json`` or ``pdf-anchors.json``, see
+        :mod:`scitex_live_paper._pdf_anchors`), else ``None``.
+    pdf_anchors
+        The validated ``{claim_id: {"page", "bbox"}}`` map read from that
+        sidecar (empty when none was usable).
     self_proof
         Optional reproduction receipt from ``self-proof.json``
         (:class:`SelfProof`). ``None`` when absent or malformed.
@@ -248,6 +252,7 @@ class Bundle:
     schema_version: str | None = None
     paper_state: PaperState = field(default_factory=_default_paper_state)
     pdf_anchors_path: Path | None = None
+    pdf_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
     self_proof: SelfProof | None = None
 
     def producing_script(self, claim: Claim) -> str | None:
@@ -323,44 +328,23 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
     return [Claim.from_dict(entry) for entry in entries], schema_version
 
 
-def _apply_pdf_anchors(manuscript_path: Path, claims: list[Claim]) -> Path | None:
-    """Anchor claims from scitex-writer's ``<manuscript>.pdf-anchors.json``.
+def _apply_pdf_anchors(
+    root: Path, manuscript_path: Path, claims: list[Claim]
+) -> tuple[Path | None, dict[str, dict[str, Any]]]:
+    """Anchor claims from the bundle's PDF anchors sidecar.
 
-    scitex-writer writes, beside every compiled PDF, where each printed
-    claim sits (schema ``scitex-writer.pdf-anchors/v1``: ``pdf_sha256`` and
-    ``anchors[<claim_id>] = {page, bbox, ...}``, PDF points from the
-    bottom-left corner, the same convention as ``claim.anchor``). Without
-    reading it no claim of a writer-built paper gets an overlay.
-
-    A claim that already carries an ``anchor`` keeps it. The sidecar is used
-    only when its ``pdf_sha256`` matches the manuscript bytes: anchors of a
-    different build would box the wrong text, so a stale or unreadable
-    sidecar is ignored (returns None). Returns the sidecar path when applied.
+    The sidecar is read by :func:`scitex_live_paper._pdf_anchors.read_pdf_anchors`
+    (filename precedence, size cap, link refusal, PDF hash and box checks
+    are documented there). Its anchors were measured on the exact PDF bytes,
+    so an anchor from it replaces any inline ``claim.anchor`` for that claim;
+    claims it does not cover keep their inline anchor. Returns the sidecar
+    path (``None`` when none was usable) and the applied anchors.
     """
-    sidecar = manuscript_path.with_name(manuscript_path.name + "-anchors.json")
-    if manuscript_path.suffix != ".pdf" or not sidecar.is_file():
-        return None
-    try:
-        data = json.loads(sidecar.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return None
-    if not isinstance(data, dict) or not isinstance(data.get("anchors"), dict):
-        return None
-    digest = hashlib.sha256(manuscript_path.read_bytes()).hexdigest()
-    if data.get("pdf_sha256") != digest:
-        return None
+    sidecar, anchors = read_pdf_anchors(root, manuscript_path)
     for claim in claims:
-        if "anchor" in claim.extras:
-            continue
-        anchor = data["anchors"].get(claim.claim_id)
-        if (
-            isinstance(anchor, dict)
-            and isinstance(anchor.get("page"), int)
-            and isinstance(anchor.get("bbox"), list)
-            and len(anchor["bbox"]) == 4
-        ):
-            claim.extras["anchor"] = {"page": anchor["page"], "bbox": anchor["bbox"]}
-    return sidecar
+        if claim.claim_id in anchors:
+            claim.extras["anchor"] = dict(anchors[claim.claim_id])
+    return sidecar, anchors
 
 
 def _load_dag(path: Path) -> str:
@@ -495,7 +479,7 @@ def load(path: str | Path) -> Bundle:
 
     manuscript_path = _resolve_manuscript(root)
     claims, schema_version = _load_claims(root / "claims.json")
-    pdf_anchors_path = _apply_pdf_anchors(manuscript_path, claims)
+    pdf_anchors_path, pdf_anchors = _apply_pdf_anchors(root, manuscript_path, claims)
     dag = _load_dag(root / "dag.mmd")
     provenance = _load_provenance(root / "provenance.yaml")
     paper_state = _load_paper_state(root / "state.yaml")
@@ -511,5 +495,6 @@ def load(path: str | Path) -> Bundle:
         schema_version=schema_version,
         paper_state=paper_state,
         pdf_anchors_path=pdf_anchors_path,
+        pdf_anchors=pdf_anchors,
         self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
     )
