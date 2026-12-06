@@ -105,7 +105,9 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.goto("http://rich.test/?working_dir=fixture")
         page.add_style_tag(content=css.read_text())
         page.wait_for_function("window.ready===true")
-        assert page.locator("#viewer canvas").count() == 4
+        # Two page rasters. scitex-sdk >= 0.5.8 creates a page's pen overlay
+        # canvas only when pen input or a mark needs it (read mode has none).
+        assert page.locator("#viewer canvas").count() == 2
         editable = page.get_by_role("button", name="Editable claim", exact=True)
         assert editable.locator(".lp-rich-comment-count").inner_text() == "✎1"
         editable.click()
@@ -132,8 +134,13 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.evaluate("window.refuse=true")
         dialog.get_by_role("textbox", name="Comment").fill("Rejected text")
         dialog.get_by_role("button", name="Post comment").click()
-        dialog.get_by_text("Could not post your comment. Your draft is still here.").wait_for()
-        assert dialog.get_by_role("textbox", name="Comment").input_value() == "Rejected text"
+        dialog.get_by_text(
+            "Could not post your comment. Your draft is still here."
+        ).wait_for()
+        assert (
+            dialog.get_by_role("textbox", name="Comment").input_value()
+            == "Rejected text"
+        )
         assert page.evaluate("commentFeed.length") == 2
         page.evaluate("window.refuse=false;window.policyDenied=true")
         denied = page.evaluate(
@@ -195,7 +202,9 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
             )
             == "true"
         )
-        page.get_by_role("button", name="Trace evidence for Native claim (verified)", exact=True).click()
+        page.get_by_role(
+            "button", name="Trace evidence for Native claim (verified)", exact=True
+        ).click()
         native_dialog = page.get_by_role("dialog", name="PDF comments")
         native_dialog.get_by_role("textbox", name="Comment").fill("Native adapter note")
         native_dialog.get_by_role("button", name="Post comment").click()

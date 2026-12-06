@@ -10,10 +10,25 @@ except ImportError as exc:  # pragma: no cover - defensive
         "(or `pip install click>=8.0`)"
     ) from exc
 
+import json
+
 from scitex_live_paper import bundle as bundle_module
+from scitex_live_paper._pdf_anchors import pdf_anchor_issues
+from scitex_live_paper.evidence.citations import (
+    CITATION_REPORT,
+    citation_report_issues,
+    stream_sha256,
+)
+
 from .spec import spec_command_kwargs
 
-__all__ = ["validate_cmd", "_validate_bundle", "_KNOWN_CLAIM_STATUSES", "_looks_hex", "register"]
+__all__ = [
+    "_KNOWN_CLAIM_STATUSES",
+    "_looks_hex",
+    "_validate_bundle",
+    "register",
+    "validate_cmd",
+]
 
 
 # The status strings carried in claims.json (palette v1.3;
@@ -32,14 +47,18 @@ __all__ = ["validate_cmd", "_validate_bundle", "_KNOWN_CLAIM_STATUSES", "_looks_
 # ingest (the way "partial" is) would be wrong: "partial" was a rename
 # with no surviving concept, whereas "unsourced" is a distinct state
 # the operator still needs to read.
-_KNOWN_CLAIM_STATUSES = frozenset({
-    "registered",
-    "verified",
-    "suspect",
-    "mismatch",
-    "missing",
-    "unsourced",
-})
+_KNOWN_CLAIM_STATUSES = frozenset(
+    {
+        "registered",
+        "verified",
+        "suspect",
+        "mismatch",
+        "missing",
+        "unsourced",
+    }
+)
+
+
 @click.command(
     "validate",
     **spec_command_kwargs(
@@ -48,7 +67,9 @@ _KNOWN_CLAIM_STATUSES = frozenset({
             "On top of bundle.load()'s syntactic checks, validate runs "
             "claim integrity (duplicate claim_ids, known lifecycle "
             "statuses, hex-shaped source_hashes) and PaperState sanity "
-            "(accepted/published stages need a pinned_commit). Reports "
+            "(accepted/published stages need a pinned_commit), and checks "
+            "the optional PDF anchors and citation-verification.json "
+            "sidecars against the contract when present. Reports "
             "every issue as <file>: <reason>; exits 0 on clean, non-zero "
             "(issue count) otherwise.",
         ),
@@ -103,7 +124,7 @@ def validate_cmd(bundle_path: str) -> None:
     raise click.exceptions.Exit(code=min(len(issues), 125))
 
 
-def _validate_bundle(bundle: "bundle_module.Bundle") -> list[str]:
+def _validate_bundle(bundle: bundle_module.Bundle) -> list[str]:
     """Run every check and return a list of "<file>: <reason>" strings."""
     issues: list[str] = []
 
@@ -137,7 +158,28 @@ def _validate_bundle(bundle: "bundle_module.Bundle") -> list[str]:
             "verification badge will show but re-verify is ungated"
         )
 
+    issues.extend(pdf_anchor_issues(bundle.root, bundle.manuscript_path))
+    issues.extend(_citation_issues(bundle))
     return issues
+
+
+def _citation_issues(bundle: bundle_module.Bundle) -> list[str]:
+    """``citation-verification.json`` contract violations (absent → none)."""
+    report_path = bundle.root / CITATION_REPORT
+    if not report_path.is_file():
+        return []
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [f"{CITATION_REPORT}: not readable JSON ({exc})"]
+    digest = None
+    if bundle.manuscript_path.suffix.lower() == ".pdf":
+        with bundle.manuscript_path.open("rb") as stream:
+            digest = stream_sha256(stream)
+    return [
+        f"{CITATION_REPORT}: {issue}"
+        for issue in citation_report_issues(report, digest)
+    ]
 
 
 def _looks_hex(value: str) -> bool:

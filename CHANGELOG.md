@@ -16,6 +16,33 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.13] - 2026-12-07
+
+### Added
+
+Figure frames and citation verdicts have a written contract, so a writer can
+supply them without viewer changes:
+
+- The PDF anchors sidecar may carry `figures` (keyed by figure id: figrecipe's
+  recipe id for a figrecipe figure) and `anchors[<id>].kind` (`claim` or
+  `figure`). A writer puts each figure's box in `anchors` under the figure id,
+  so a figure claim registered under that id is framed. JSON Schema:
+  `scitex_live_paper/evidence/pdf-anchors.schema.json`.
+- `citation-verification.json` may carry a top-level `checker`
+  (`name`, `version`, `state: checked|unchecked`, `offline`, `reason`) and a
+  per-verdict `match` (`doi`, `identifier`, `metadata`, `unresolved`,
+  `not_found`, `placeholder`, `not_in_bib`, `unchecked`). A build that could
+  not check its citations writes `state: unchecked` with every verdict
+  `unknown`, instead of no file. JSON Schema:
+  `scitex_live_paper/evidence/citation-verification.schema.json`.
+- `scitex-live-paper validate` reports a PDF anchors sidecar or
+  `citation-verification.json` that a reader would ignore (bound to another
+  PDF, malformed, states outside the contract, a figure without an anchor).
+  Absent sidecars are not issues.
+
+All fields are optional additions within v1; existing bundles and readers are
+unaffected.
+
 ## [0.5.12] - 2026-12-07
 
 ### Fixed

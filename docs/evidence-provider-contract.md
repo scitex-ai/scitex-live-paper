@@ -340,6 +340,33 @@ The reader checks the PDF digest before applying the verdicts. Optional
 An optional `claim_id` points to an existing claim-specific Clew retrieval
 graph. Include it only when that graph traces the same citation.
 
+The file's JSON Schema ships as
+`scitex_live_paper/evidence/citation-verification.schema.json`. Two optional
+fields, added within v1, record how the verdicts were reached:
+
+- `checker` (top level): `{"name", "version"?, "state", "offline"?, "reason"?}`.
+  `state` is `checked` or `unchecked`. A build that could not check its
+  citations (the checker is not installed, or no bibliography was found)
+  still writes the file, with `"state": "unchecked"`, a `reason`, and every
+  verdict `"status": "unknown"`, so the file says so instead of being absent.
+- `match` (per verdict): `doi`, `identifier`, `metadata`, `unresolved`,
+  `not_found`, `placeholder`, `not_in_bib` or `unchecked`.
+
+`scitex-live-paper validate` reports a file whose digest does not match the
+PDF, or whose states are outside the contract.
+
+### Figure frames in the PDF reader
+
+A figure claim (`claim_type: "figure"`) is drawn as a frame around its anchor.
+Anchors come from the PDF anchors sidecar and are keyed by `claim_id`. A
+writer that knows where each figure is printed adds an optional `figures` map
+to the sidecar, keyed by figure id (figrecipe's recipe id for a figrecipe
+figure), and writes the same box into `anchors` under that id with
+`"kind": "figure"`. A figure claim registered with the figure id as its
+`claim_id` is then framed, and its `figure_id` names the image in `figz/`.
+The sidecar's JSON Schema ships as
+`scitex_live_paper/evidence/pdf-anchors.schema.json`.
+
 A sentence uses Clew's existing `text` claim type. An incoming edge to the
 claim node can carry `"relation": "author_interpretation"` when the author
 uses the result as the basis for an interpretation. Claims that can be

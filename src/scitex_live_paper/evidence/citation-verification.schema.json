@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scitex.ai/schemas/scitex-live-paper/citation-verification/v1.json",
+  "title": "scitex-live-paper citation-verification v1",
+  "description": "Per-citation verdicts for a bundle's manuscript.pdf, keyed by BibTeX key. Readers apply them only when pdf_sha256 matches the bundled PDF. 'match', 'checker' and 'checked_at' are optional fields added within v1; readers that do not know them ignore them.",
+  "type": "object",
+  "required": ["schema", "pdf_sha256", "citations"],
+  "properties": {
+    "schema": {"const": "scitex-live-paper/citation-verification/v1"},
+    "pdf_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "checked_at": {"type": "string", "description": "ISO-8601 time the verdicts were computed."},
+    "checker": {
+      "type": "object",
+      "description": "The tool that produced the verdicts, and whether it ran. state 'unchecked' means no verdict was computed: every status is then 'unknown'.",
+      "required": ["state"],
+      "properties": {
+        "name": {"type": "string"},
+        "version": {"type": "string"},
+        "state": {"enum": ["checked", "unchecked"]},
+        "offline": {"type": "boolean"},
+        "reason": {"type": "string"}
+      }
+    },
+    "citations": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["status"],
+        "properties": {
+          "status": {"enum": ["verified", "stub", "unverified", "unknown"]},
+          "match": {
+            "enum": ["doi", "identifier", "metadata", "unresolved", "not_found", "placeholder", "not_in_bib", "unchecked"],
+            "description": "How the verdict was reached."
+          },
+          "doi": {"type": "string"},
+          "source_id": {"type": "string"},
+          "link": {"type": "string"},
+          "reason": {"type": "string"},
+          "resolver_source": {"type": "string"},
+          "provenance": {"type": "string"},
+          "claim_id": {"type": "string"}
+        }
+      }
+    }
+  }
+}
