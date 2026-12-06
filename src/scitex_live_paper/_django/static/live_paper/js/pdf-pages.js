@@ -1,40 +1,58 @@
 /**
  * Virtualized page list over the SDK page renderer.
  *
- * The SDK renderer (`createPdfViewer`) renders EVERY page of the document it
- * loads, one after another, and renders them all again on each zoom or fit,
- * emptying its container while it does. On a 16-page paper that is seconds of
- * main-thread work on a laptop and about a minute on a phone, and each refit
- * throws the reader back to page 1.
+ * The SDK renderer (`createPdfViewer`) is the only raster / text / link
+ * renderer; this list hands it one page at a time. Every page gets a slot
+ * sized from its viewport, so the scroll height, the page rail and claim
+ * navigation work at once. Three things keep scrolling smooth:
  *
- * This keeps the SDK as the only raster / text / link renderer but hands it
- * one page at a time. Every page gets a slot sized from its viewport, so the
- * scroll height, the page rail and claim navigation work at once. A page is
- * mounted — an SDK renderer over a one-page view of the loaded document — only
- * while its slot is within `margin` viewports of the visible area, nearest
- * first and one at a time, and it is released when it leaves. A zoom resizes
- * the slots in place (the scroll position stays) and re-renders only the
- * mounted pages.
+ * - Nothing renders while the reader scrolls. Previews (small chunks) start
+ *   once a scroll has rested for `REST_MS`; sharp pages (raster plus a text
+ *   layer of hundreds of runs) and releases (removing those runs) wait until
+ *   the reader has SETTLED for `SETTLE_MS`, so the pauses between flicks stay
+ *   free. A page caught mid-render holds its next chunk until the scroll rests
+ *   again (PDF.js `onContinue`).
+ * - Every slot gets a PREVIEW: a raster of the page at a fraction of its CSS
+ *   size, drawn once (nearest pages first, in the pauses between scrolls) and
+ *   kept for the life of the document; a zoom only stretches it. A fling
+ *   therefore shows the pages it passes (soft for a moment, then sharp)
+ *   instead of empty boxes, at a few MB per paper.
+ * - Sharp pages (an SDK renderer with its text and link layers) are mounted
+ *   for the pages within `margin` viewports of the visible area and kept until
+ *   they are `keep` viewports away, so reading back and forth re-renders
+ *   nothing.
+ *
+ * Work order at rest: sharp visible pages, previews of the kept pages, sharp
+ * neighbours, then the remaining previews.
  *
  * `createPagedPdfViewer(createPdfViewer)` returns a factory with the SDK
  * factory's signature and API, plus one extra hook: `onPageLayout(page,
  * viewport, surface)` reports every page's slot geometry as soon as it is laid
  * out; `onPageRender` still fires when a page's SDK layers are on screen.
  */
-export function createPagedPdfViewer(createPdfViewer, { margin = 0.5 } = {}) {
+
+/** Preview raster size as a fraction of the slot's CSS size, and its cap. */
+export const PREVIEW_RATIO = 0.75;
+const PREVIEW_MAX_PIXELS = 600_000;
+/** A scroll counts as rested after this long without a scroll event... */
+const REST_MS = 120;
+/** ...and the reader as settled (no flick coming) after this long. */
+const SETTLE_MS = 300;
+
+export function createPagedPdfViewer(createPdfViewer, { margin = 1, keep = 1.5 } = {}) {
   if (typeof createPdfViewer !== "function") throw new TypeError("SDK PDF factory required");
-  return (options) => new PagedPdfViewer(createPdfViewer, options, margin);
+  return (options) => new PagedPdfViewer(createPdfViewer, options, margin, keep);
 }
 
 class PagedPdfViewer {
-  constructor(factory, options, margin) {
+  constructor(factory, options, margin, keep) {
     this.factory = factory;
     this.options = options;
     this.container = options.container;
     this.hooks = options.hooks ?? {};
     this.runtime = options.pdfjs;
     this.scale = options.scale ?? null;
-    this.margin = margin;
+    this.margins = { visible: 0, near: margin, kept: keep };
     this.interactive = true;
     this.tool = options.tool;
     this.marks = [];
@@ -43,7 +61,9 @@ class PagedPdfViewer {
     this.pages = [];
     this.slots = [];
     this.live = new Map();
-    this.near = new Set();
+    this.retired = new Set();
+    this.zones = { visible: new Set(), near: new Set(), kept: new Set() };
+    this.observers = [];
     this.running = null;
     this.lastScroll = -Infinity;
     this.destroyed = false;
@@ -87,6 +107,7 @@ class PagedPdfViewer {
     return width > 0 && Number.isFinite(scale) ? scale : null;
   }
 
+  /** One slot per page: a preview canvas (once drawn) under the SDK's render box. */
   layout() {
     const fragment = document.createDocumentFragment();
     this.slots = this.pages.map((_page, index) => {
@@ -94,8 +115,11 @@ class PagedPdfViewer {
       element.className = "lp-pdf-page-slot";
       element.dataset.page = String(index + 1);
       Object.assign(element.style, { position: "relative", margin: "0 auto" });
+      const render = document.createElement("div");
+      render.className = "lp-pdf-page-render";
+      element.append(render);
       fragment.append(element);
-      return { element };
+      return { element, render, preview: null };
     });
     this.container.replaceChildren(fragment);
     this.sizeSlots();
@@ -116,65 +140,153 @@ class PagedPdfViewer {
     });
   }
 
+  /** Track which slots are visible, near (render) and kept, per scroll container. */
   observe() {
-    this.observer?.disconnect();
-    this.near.clear();
-    const scroller = scrollParent(this.container);
+    for (const observer of this.observers) observer.disconnect();
+    for (const zone of Object.values(this.zones)) zone.clear();
+    const scroller = this.scroller = scrollParent(this.container);
     this.listeners?.abort();
     this.listeners = new AbortController();
     (scroller ?? window).addEventListener("scroll", () => { this.lastScroll = performance.now(); },
       { passive: true, signal: this.listeners.signal });
-    this.observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const page = Number(entry.target.dataset.page);
-        if (entry.isIntersecting) this.near.add(page);
-        else this.near.delete(page);
-      }
-      for (const page of [...this.live.keys()]) {
-        if (!this.near.has(page)) this.release(page);
-      }
-      void this.pump();
-    }, { root: scroller, rootMargin: `${this.margin * 100}% 0px` });
-    for (const slot of this.slots) this.observer.observe(slot.element);
+    // Seed the zones from the layout now: the observers report a frame later,
+    // and the first page must not wait for them.
+    const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+    const rects = this.slots.map((slot) => slot.element.getBoundingClientRect());
+    this.observers = Object.entries(this.margins).map(([name, margin]) => {
+      const zone = this.zones[name];
+      const reach = (view.bottom - view.top) * margin;
+      rects.forEach((rect, index) => {
+        if (rect.bottom >= view.top - reach && rect.top <= view.bottom + reach) zone.add(index + 1);
+      });
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const page = Number(entry.target.dataset.page);
+          if (entry.isIntersecting) zone.add(page);
+          else zone.delete(page);
+        }
+        if (name === "kept") {
+          // Released once the reader settles, not in the middle of a fling.
+          for (const page of this.live.keys()) {
+            if (!zone.has(page)) this.retired.add(page);
+          }
+        }
+        void this.pump();
+      }, { root: scroller, rootMargin: `${margin * 100}% 0px` });
+      for (const slot of this.slots) observer.observe(slot.element);
+      return observer;
+    });
   }
 
-  /**
-   * Render pages near the viewport, nearest first, one at a time. While the
-   * reader is flinging through the paper, wait for the scroll to rest: the
-   * pages flown past are never rendered, and the scroll keeps the main thread.
-   */
+  /** Do the next piece of page work whenever the reader is not scrolling. */
   pump() {
     if (this.running) return this.running;
     const epoch = this.epoch;
     this.running = (async () => {
       for (;;) {
-        await this.scrollRest();
-        const page = this.nextPage();
-        if (!page || epoch !== this.epoch || this.destroyed) break;
-        await this.mount(page);
+        await this.scrollRest(REST_MS);
+        const job = epoch === this.epoch && !this.destroyed ? this.nextJob() : null;
+        if (!job) break;
+        if (job.heavy && performance.now() - this.lastScroll < SETTLE_MS) {
+          await this.scrollRest(SETTLE_MS);
+          continue; // the reader may have moved on: choose again
+        }
+        await job.run();
       }
     })().finally(() => { this.running = null; });
     return this.running;
   }
 
-  async scrollRest(quiet = 120) {
+  async scrollRest(quiet) {
     for (let wait = quiet - (performance.now() - this.lastScroll); wait > 0;
       wait = quiet - (performance.now() - this.lastScroll)) {
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
 
-  nextPage() {
-    const pending = [...this.near].filter((page) => this.live.get(page)?.scale !== this.scale);
-    if (pending.length < 2) return pending[0];
-    const scroller = scrollParent(this.container);
+  nextJob() {
+    const { visible, near, kept } = this.zones;
+    const blurred = (page) => this.live.get(page)?.scale !== this.scale;
+    const bare = (page) => !this.slots[page - 1]?.preview;
+    const every = this.slots.map((_slot, index) => index + 1);
+    const choose = (pages, test) => this.nearest([...pages].filter(test));
+    const sharpen = (page) => page && { heavy: true, run: () => this.mount(page) };
+    const preview = (page) => page && { heavy: false, run: () => this.drawPreview(page) };
+    for (const page of this.retired) {
+      if (kept.has(page) || !this.live.has(page)) this.retired.delete(page);
+    }
+    const retiring = this.retired.values().next().value;
+    return sharpen(choose(visible, blurred))
+      || (retiring && { heavy: true, run: () => this.release(retiring) })
+      || preview(choose(kept, bare))
+      || sharpen(choose(near, blurred))
+      || preview(choose(every, bare))
+      || null;
+  }
+
+  /** The page among `pages` whose slot is nearest the middle of the visible area. */
+  nearest(pages) {
+    if (pages.length < 2) return pages[0];
+    const scroller = this.scroller;
     const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight };
     const middle = (bounds.top + bounds.bottom) / 2;
     const distance = (page) => {
       const rect = this.slots[page - 1].element.getBoundingClientRect();
       return Math.abs((rect.top + rect.bottom) / 2 - middle);
     };
-    return pending.sort((a, b) => distance(a) - distance(b))[0];
+    return pages.sort((a, b) => distance(a) - distance(b))[0];
+  }
+
+  /** A preview canvas sized for the slot's current CSS box. */
+  previewCanvas(page) {
+    const { width, height } = this.slots[page - 1].viewport;
+    const ratio = Math.min(PREVIEW_RATIO, Math.sqrt(PREVIEW_MAX_PIXELS / (width * height)));
+    const canvas = document.createElement("canvas");
+    canvas.className = "lp-pdf-page-preview";
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
+    canvas.setAttribute("aria-hidden", "true");
+    return { canvas, ratio };
+  }
+
+  showPreview(page, canvas) {
+    const slot = this.slots[page - 1];
+    if (!slot || slot.preview) return;
+    slot.preview = canvas;
+    slot.element.prepend(canvas);
+  }
+
+  /** Draw a page's preview with PDF.js, holding each chunk while the reader scrolls. */
+  async drawPreview(page) {
+    const epoch = this.epoch;
+    const proxy = this.pages[page - 1];
+    const { canvas, ratio } = this.previewCanvas(page);
+    const task = proxy.render({
+      canvasContext: canvas.getContext("2d"),
+      viewport: proxy.getViewport({ scale: this.scale * ratio }),
+    });
+    task.onContinue = (proceed) => {
+      if (performance.now() - this.lastScroll < REST_MS) void this.scrollRest().then(proceed);
+      else proceed();
+    };
+    try {
+      await task.promise;
+    } catch (error) {
+      if (error?.name !== "RenderingCancelledException") console.warn("[pdf-pages] preview " + page + " failed", error);
+      if (this.slots[page - 1] && !this.slots[page - 1].preview) this.slots[page - 1].preview = "failed";
+      return;
+    }
+    if (epoch === this.epoch && !this.destroyed) this.showPreview(page, canvas);
+  }
+
+  /** A sharp page just rendered: take its preview from it rather than drawing one. */
+  previewFrom(page, surface) {
+    if (this.slots[page - 1]?.preview) return;
+    const source = surface?.element?.querySelector("canvas");
+    if (!source?.width) return;
+    const { canvas } = this.previewCanvas(page);
+    canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+    this.showPreview(page, canvas);
   }
 
   async mount(page) {
@@ -189,12 +301,18 @@ class PagedPdfViewer {
       const renderer = this.factory({
         ...this.options,
         src: undefined,
-        container: this.slots[page - 1].element,
+        container: this.slots[page - 1].render,
         pdfjs: this.pageRuntime(page),
         scale,
+        // This list decides when the page renders and when it goes: the
+        // one-page renderer draws its page at once and keeps it.
+        eager: true,
         hooks: {
           ...this.hooks,
-          onPageRender: (_one, viewport, surface) => this.hooks.onPageRender?.(page, viewport, surface),
+          onPageRender: (_one, viewport, surface) => {
+            this.previewFrom(page, surface);
+            this.hooks.onPageRender?.(page, viewport, surface);
+          },
           onPenInput: (input) => this.hooks.onPenInput?.({ ...input, page }),
           onRegionSelect: (region) => this.hooks.onRegionSelect?.({ ...region, page }),
           onMarksChange: undefined,
@@ -215,6 +333,7 @@ class PagedPdfViewer {
   }
 
   release(page) {
+    this.retired.delete(page);
     const live = this.live.get(page);
     if (!live) return;
     this.live.delete(page);
@@ -242,7 +361,8 @@ class PagedPdfViewer {
    * Resize every slot to `scale` now, synchronously, and start rendering the
    * visible pages without waiting for them. A caller that keeps the reading
    * position corrects the scroll right after this, before anything is
-   * awaited, so a jump the reader makes meanwhile is never undone.
+   * awaited, so a jump the reader makes meanwhile is never undone. Previews
+   * stretch with their slots; sharp pages re-render.
    */
   resize(scale) {
     if (!(scale > 0) || !this.doc) return false;
@@ -294,11 +414,11 @@ class PagedPdfViewer {
   }
 
   teardown() {
-    this.observer?.disconnect();
-    this.observer = null;
+    for (const observer of this.observers) observer.disconnect();
+    this.observers = [];
     this.listeners?.abort();
     for (const page of [...this.live.keys()]) this.release(page);
-    this.near.clear();
+    for (const zone of Object.values(this.zones)) zone.clear();
     this.slots = [];
   }
 

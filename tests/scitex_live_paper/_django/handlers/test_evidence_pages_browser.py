@@ -276,7 +276,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             const element = document.querySelector('[data-overlay-id="value"]');
             if (!element) return false;
             const style = getComputedStyle(element);
-            const verified = style.getPropertyValue("--lp-status-verified").trim();
+            const verified = style.getPropertyValue("--lp-mark-verified").trim();
             return Boolean(verified) && style.getPropertyValue("--lp-rich-mark").trim() === verified;
         }""").json_value()
         overlay.scroll_into_view_if_needed()
@@ -542,7 +542,8 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         reference = document.locator(".lp-bibliography-highlight", has_text="Second page destination")
         reference.wait_for(state="visible")
         check(reference.get_attribute("data-status") == "verified", "reference.get_attribute('data-status') == 'verified'")
-        check("rgb(46, 160, 67)" in reference.evaluate("node => getComputedStyle(node).boxShadow"), "'rgb(46, 160, 67)' in reference.evaluate('node => getComputedStyle(node).boxShadow')")
+        # Marked in the legend's verified green (claim-marks.css; lighter on a dark page).
+        check(reference.evaluate("node => { const probe = document.createElement('i'); probe.style.color = 'var(--lp-mark-verified)'; node.append(probe); const green = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(node).boxShadow.includes(green); }"), "reference box-shadow uses --lp-mark-verified")
         navigation_toggle.click()
         reference.evaluate("node => node.click()")
         citation_pane = inspector.get_by_role("region", name="Citation evidence")

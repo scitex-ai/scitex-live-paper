@@ -1000,19 +1000,23 @@ function bindPdfContextMenu({
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-pages.js
-function createPagedPdfViewer(createPdfViewer, { margin = 0.5 } = {}) {
+var PREVIEW_RATIO = 0.75;
+var PREVIEW_MAX_PIXELS = 6e5;
+var REST_MS = 120;
+var SETTLE_MS = 300;
+function createPagedPdfViewer(createPdfViewer, { margin = 1, keep = 1.5 } = {}) {
   if (typeof createPdfViewer !== "function") throw new TypeError("SDK PDF factory required");
-  return (options) => new PagedPdfViewer(createPdfViewer, options, margin);
+  return (options) => new PagedPdfViewer(createPdfViewer, options, margin, keep);
 }
 var PagedPdfViewer = class {
-  constructor(factory, options, margin) {
+  constructor(factory, options, margin, keep) {
     this.factory = factory;
     this.options = options;
     this.container = options.container;
     this.hooks = options.hooks ?? {};
     this.runtime = options.pdfjs;
     this.scale = options.scale ?? null;
-    this.margin = margin;
+    this.margins = { visible: 0, near: margin, kept: keep };
     this.interactive = true;
     this.tool = options.tool;
     this.marks = [];
@@ -1021,7 +1025,9 @@ var PagedPdfViewer = class {
     this.pages = [];
     this.slots = [];
     this.live = /* @__PURE__ */ new Map();
-    this.near = /* @__PURE__ */ new Set();
+    this.retired = /* @__PURE__ */ new Set();
+    this.zones = { visible: /* @__PURE__ */ new Set(), near: /* @__PURE__ */ new Set(), kept: /* @__PURE__ */ new Set() };
+    this.observers = [];
     this.running = null;
     this.lastScroll = -Infinity;
     this.destroyed = false;
@@ -1059,6 +1065,7 @@ var PagedPdfViewer = class {
     const scale = width / page.getViewport({ scale: 1 }).width;
     return width > 0 && Number.isFinite(scale) ? scale : null;
   }
+  /** One slot per page: a preview canvas (once drawn) under the SDK's render box. */
   layout() {
     const fragment = document.createDocumentFragment();
     this.slots = this.pages.map((_page, index) => {
@@ -1066,8 +1073,11 @@ var PagedPdfViewer = class {
       element2.className = "lp-pdf-page-slot";
       element2.dataset.page = String(index + 1);
       Object.assign(element2.style, { position: "relative", margin: "0 auto" });
+      const render = document.createElement("div");
+      render.className = "lp-pdf-page-render";
+      element2.append(render);
       fragment.append(element2);
-      return { element: element2 };
+      return { element: element2, render, preview: null };
     });
     this.container.replaceChildren(fragment);
     this.sizeSlots();
@@ -1086,10 +1096,11 @@ var PagedPdfViewer = class {
       });
     });
   }
+  /** Track which slots are visible, near (render) and kept, per scroll container. */
   observe() {
-    this.observer?.disconnect();
-    this.near.clear();
-    const scroller = scrollParent(this.container);
+    for (const observer of this.observers) observer.disconnect();
+    for (const zone of Object.values(this.zones)) zone.clear();
+    const scroller = this.scroller = scrollParent(this.container);
     this.listeners?.abort();
     this.listeners = new AbortController();
     (scroller ?? window).addEventListener(
@@ -1099,55 +1110,129 @@ var PagedPdfViewer = class {
       },
       { passive: true, signal: this.listeners.signal }
     );
-    this.observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        const page = Number(entry.target.dataset.page);
-        if (entry.isIntersecting) this.near.add(page);
-        else this.near.delete(page);
-      }
-      for (const page of [...this.live.keys()]) {
-        if (!this.near.has(page)) this.release(page);
-      }
-      void this.pump();
-    }, { root: scroller, rootMargin: `${this.margin * 100}% 0px` });
-    for (const slot of this.slots) this.observer.observe(slot.element);
+    const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+    const rects = this.slots.map((slot) => slot.element.getBoundingClientRect());
+    this.observers = Object.entries(this.margins).map(([name, margin]) => {
+      const zone = this.zones[name];
+      const reach = (view.bottom - view.top) * margin;
+      rects.forEach((rect, index) => {
+        if (rect.bottom >= view.top - reach && rect.top <= view.bottom + reach) zone.add(index + 1);
+      });
+      const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          const page = Number(entry.target.dataset.page);
+          if (entry.isIntersecting) zone.add(page);
+          else zone.delete(page);
+        }
+        if (name === "kept") {
+          for (const page of this.live.keys()) {
+            if (!zone.has(page)) this.retired.add(page);
+          }
+        }
+        void this.pump();
+      }, { root: scroller, rootMargin: `${margin * 100}% 0px` });
+      for (const slot of this.slots) observer.observe(slot.element);
+      return observer;
+    });
   }
-  /**
-   * Render pages near the viewport, nearest first, one at a time. While the
-   * reader is flinging through the paper, wait for the scroll to rest: the
-   * pages flown past are never rendered, and the scroll keeps the main thread.
-   */
+  /** Do the next piece of page work whenever the reader is not scrolling. */
   pump() {
     if (this.running) return this.running;
     const epoch = this.epoch;
     this.running = (async () => {
       for (; ; ) {
-        await this.scrollRest();
-        const page = this.nextPage();
-        if (!page || epoch !== this.epoch || this.destroyed) break;
-        await this.mount(page);
+        await this.scrollRest(REST_MS);
+        const job = epoch === this.epoch && !this.destroyed ? this.nextJob() : null;
+        if (!job) break;
+        if (job.heavy && performance.now() - this.lastScroll < SETTLE_MS) {
+          await this.scrollRest(SETTLE_MS);
+          continue;
+        }
+        await job.run();
       }
     })().finally(() => {
       this.running = null;
     });
     return this.running;
   }
-  async scrollRest(quiet = 120) {
+  async scrollRest(quiet) {
     for (let wait = quiet - (performance.now() - this.lastScroll); wait > 0; wait = quiet - (performance.now() - this.lastScroll)) {
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   }
-  nextPage() {
-    const pending = [...this.near].filter((page) => this.live.get(page)?.scale !== this.scale);
-    if (pending.length < 2) return pending[0];
-    const scroller = scrollParent(this.container);
+  nextJob() {
+    const { visible, near, kept } = this.zones;
+    const blurred = (page) => this.live.get(page)?.scale !== this.scale;
+    const bare = (page) => !this.slots[page - 1]?.preview;
+    const every = this.slots.map((_slot, index) => index + 1);
+    const choose = (pages, test) => this.nearest([...pages].filter(test));
+    const sharpen = (page) => page && { heavy: true, run: () => this.mount(page) };
+    const preview = (page) => page && { heavy: false, run: () => this.drawPreview(page) };
+    for (const page of this.retired) {
+      if (kept.has(page) || !this.live.has(page)) this.retired.delete(page);
+    }
+    const retiring = this.retired.values().next().value;
+    return sharpen(choose(visible, blurred)) || retiring && { heavy: true, run: () => this.release(retiring) } || preview(choose(kept, bare)) || sharpen(choose(near, blurred)) || preview(choose(every, bare)) || null;
+  }
+  /** The page among `pages` whose slot is nearest the middle of the visible area. */
+  nearest(pages) {
+    if (pages.length < 2) return pages[0];
+    const scroller = this.scroller;
     const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight };
     const middle = (bounds.top + bounds.bottom) / 2;
     const distance = (page) => {
       const rect = this.slots[page - 1].element.getBoundingClientRect();
       return Math.abs((rect.top + rect.bottom) / 2 - middle);
     };
-    return pending.sort((a, b) => distance(a) - distance(b))[0];
+    return pages.sort((a, b) => distance(a) - distance(b))[0];
+  }
+  /** A preview canvas sized for the slot's current CSS box. */
+  previewCanvas(page) {
+    const { width, height } = this.slots[page - 1].viewport;
+    const ratio = Math.min(PREVIEW_RATIO, Math.sqrt(PREVIEW_MAX_PIXELS / (width * height)));
+    const canvas = document.createElement("canvas");
+    canvas.className = "lp-pdf-page-preview";
+    canvas.width = Math.max(1, Math.round(width * ratio));
+    canvas.height = Math.max(1, Math.round(height * ratio));
+    canvas.setAttribute("aria-hidden", "true");
+    return { canvas, ratio };
+  }
+  showPreview(page, canvas) {
+    const slot = this.slots[page - 1];
+    if (!slot || slot.preview) return;
+    slot.preview = canvas;
+    slot.element.prepend(canvas);
+  }
+  /** Draw a page's preview with PDF.js, holding each chunk while the reader scrolls. */
+  async drawPreview(page) {
+    const epoch = this.epoch;
+    const proxy = this.pages[page - 1];
+    const { canvas, ratio } = this.previewCanvas(page);
+    const task = proxy.render({
+      canvasContext: canvas.getContext("2d"),
+      viewport: proxy.getViewport({ scale: this.scale * ratio })
+    });
+    task.onContinue = (proceed) => {
+      if (performance.now() - this.lastScroll < REST_MS) void this.scrollRest().then(proceed);
+      else proceed();
+    };
+    try {
+      await task.promise;
+    } catch (error) {
+      if (error?.name !== "RenderingCancelledException") console.warn("[pdf-pages] preview " + page + " failed", error);
+      if (this.slots[page - 1] && !this.slots[page - 1].preview) this.slots[page - 1].preview = "failed";
+      return;
+    }
+    if (epoch === this.epoch && !this.destroyed) this.showPreview(page, canvas);
+  }
+  /** A sharp page just rendered: take its preview from it rather than drawing one. */
+  previewFrom(page, surface) {
+    if (this.slots[page - 1]?.preview) return;
+    const source = surface?.element?.querySelector("canvas");
+    if (!source?.width) return;
+    const { canvas } = this.previewCanvas(page);
+    canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+    this.showPreview(page, canvas);
   }
   async mount(page) {
     const scale = this.scale;
@@ -1161,12 +1246,18 @@ var PagedPdfViewer = class {
       const renderer = this.factory({
         ...this.options,
         src: void 0,
-        container: this.slots[page - 1].element,
+        container: this.slots[page - 1].render,
         pdfjs: this.pageRuntime(page),
         scale,
+        // This list decides when the page renders and when it goes: the
+        // one-page renderer draws its page at once and keeps it.
+        eager: true,
         hooks: {
           ...this.hooks,
-          onPageRender: (_one, viewport, surface) => this.hooks.onPageRender?.(page, viewport, surface),
+          onPageRender: (_one, viewport, surface) => {
+            this.previewFrom(page, surface);
+            this.hooks.onPageRender?.(page, viewport, surface);
+          },
           onPenInput: (input) => this.hooks.onPenInput?.({ ...input, page }),
           onRegionSelect: (region) => this.hooks.onRegionSelect?.({ ...region, page }),
           onMarksChange: void 0
@@ -1185,6 +1276,7 @@ var PagedPdfViewer = class {
     }
   }
   release(page) {
+    this.retired.delete(page);
     const live = this.live.get(page);
     if (!live) return;
     this.live.delete(page);
@@ -1215,7 +1307,8 @@ var PagedPdfViewer = class {
    * Resize every slot to `scale` now, synchronously, and start rendering the
    * visible pages without waiting for them. A caller that keeps the reading
    * position corrects the scroll right after this, before anything is
-   * awaited, so a jump the reader makes meanwhile is never undone.
+   * awaited, so a jump the reader makes meanwhile is never undone. Previews
+   * stretch with their slots; sharp pages re-render.
    */
   resize(scale) {
     if (!(scale > 0) || !this.doc) return false;
@@ -1259,11 +1352,11 @@ var PagedPdfViewer = class {
     for (const live of this.live.values()) live.renderer.setPalette?.(palette);
   }
   teardown() {
-    this.observer?.disconnect();
-    this.observer = null;
+    for (const observer of this.observers) observer.disconnect();
+    this.observers = [];
     this.listeners?.abort();
     for (const page of [...this.live.keys()]) this.release(page);
-    this.near.clear();
+    for (const zone of Object.values(this.zones)) zone.clear();
     this.slots = [];
   }
   destroy() {
@@ -2923,11 +3016,17 @@ function toOverlay(claim) {
     page: anchor.page,
     bbox: anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id),
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + markMeaning(claim.status) + ")",
     status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
+}
+function markMeaning(status) {
+  if (status === "verified" || status === "frozen") return "verified";
+  if (["mismatch", "missing", "failed"].includes(status)) return "failed";
+  if (status === "exception") return "exception";
+  return "suspect";
 }
 function toComment(comment) {
   const { claim_id, ...region } = comment.target || {};
@@ -3902,6 +4001,22 @@ function bindClaimDeepLinks(ids, open) {
   };
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-legend.js
+var GROUPS = ["verified", "suspect", "failed", "exception"];
+var HEX = /^#?([0-9a-f]{6})$/i;
+function applyClaimLegend(rootEl, legend) {
+  const palette = legend?.display_palette ?? {};
+  const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
+  for (const group of GROUPS) {
+    const entry = statuses.find((item) => item?.status === group);
+    const hex = HEX.exec(String(palette[group] ?? entry?.color ?? ""))?.[1];
+    if (hex) rootEl.style.setProperty(`--lp-group-${group}`, "#" + hex);
+    const label = typeof entry?.label === "string" ? entry.label.trim() : "";
+    const row = rootEl.querySelector(`.lp-claim-legend li[data-group="${group}"] > span:last-child`);
+    if (row && label) row.textContent = label.charAt(0).toUpperCase() + label.slice(1);
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -3929,14 +4044,29 @@ async function boot(rootEl) {
   const eventLog = createEventLog();
   bindEventLog(rootEl, eventLog);
   rootEl._livePaperEventLog = eventLog;
+  preloadPdf(withBundleContext(apiBase + "pdf?doc_type=manuscript"));
+  const workerPort = startPdfWorker();
+  const factoryUrl = rootEl.dataset.pdfFactory;
+  const modules = Promise.all([
+    factoryUrl ? import(factoryUrl) : Promise.reject(new Error("SDK PDF factory URL missing")),
+    import(pdfjsUrl)
+  ]);
+  modules.catch(() => {
+  });
+  const pingRequest = fetchJson(apiBase + "ping");
+  const dashboardRequest = fetchOrNull(apiBase + "dashboard");
+  pingRequest.catch(() => {
+  });
+  dashboardRequest.catch(() => {
+  });
   let pdfjs;
   let createPdfViewer;
   try {
-    const factoryUrl = rootEl.dataset.pdfFactory;
-    if (!factoryUrl) throw new Error("SDK PDF factory URL missing");
-    ({ createPdfViewer } = await import(factoryUrl));
-    pdfjs = await import(pdfjsUrl);
+    let factory;
+    [factory, pdfjs] = await modules;
+    ({ createPdfViewer } = factory);
     pdfjs.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;
+    if (workerPort && !pdfjs.GlobalWorkerOptions.workerPort) pdfjs.GlobalWorkerOptions.workerPort = workerPort;
   } catch (err) {
     console.error("[live-paper] PDF.js failed to load", err);
     renderError("PDF.js bundle not available at " + pdfjsUrl);
@@ -3945,11 +4075,11 @@ async function boot(rootEl) {
   let bundleInfo = null;
   let claimsPayload = null;
   try {
-    const ping = await fetchJson(apiBase + "ping");
+    const ping = await pingRequest;
     if (!ping || ping.ok !== true) {
       throw new Error("ping returned non-ok: " + JSON.stringify(ping));
     }
-    const dash = await fetchOrNull(apiBase + "dashboard");
+    const dash = await dashboardRequest;
     if (dash && dash.bundle && dash.claims) {
       bundleInfo = dash.bundle;
       claimsPayload = dash.claims;
@@ -3958,6 +4088,7 @@ async function boot(rootEl) {
       claimsPayload = await fetchJson(apiBase + "claims");
     }
     setStatus(bundleInfo);
+    applyClaimLegend(rootEl, claimsPayload?.legend);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
     renderReReviewBadge(rootEl, bundleInfo);
     rootEl._livePaperBundle = bundleInfo;
@@ -4126,6 +4257,21 @@ async function boot(rootEl) {
     if (overlay) viewer.goToClaim(overlay);
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
+}
+function preloadPdf(href) {
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "fetch";
+  link.crossOrigin = "anonymous";
+  link.href = href;
+  document.head.append(link);
+}
+function startPdfWorker() {
+  try {
+    return new Worker(pdfjsWorkerUrl, { type: "module" });
+  } catch {
+    return null;
+  }
 }
 function isNarrowReader(rootEl) {
   const style = getComputedStyle(rootEl);

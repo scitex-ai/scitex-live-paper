@@ -18,9 +18,17 @@ export function toOverlay(claim) {
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   return { id: claim.claim_id, page: anchor.page, bbox: anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id), status: claim.status,
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + markMeaning(claim.status) + ")",
+    status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
+}
+/** The legend group a claim status is coloured as (css/claim-marks.css, the toolbar key). */
+export function markMeaning(status) {
+  if (status === "verified" || status === "frozen") return "verified";
+  if (["mismatch", "missing", "failed"].includes(status)) return "failed";
+  if (status === "exception") return "exception";
+  return "suspect";
 }
 export function toComment(comment) {
   const { claim_id, ...region } = comment.target || {};

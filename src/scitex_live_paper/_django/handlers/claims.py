@@ -31,6 +31,7 @@ from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
 from ..services import get_request_bundle_state
 from ._citation_verification import read_citation_verification
+from ._claim_legend import read_claim_legend
 
 __all__ = ["handle_claims"]
 
@@ -45,6 +46,11 @@ def handle_claims(request) -> Mapping[str, Any]:
           "re_verify_enabled": <bool>,        # from PaperState — gates the
                                               # Re-verify button visibility
           "pinned_commit": <str | null>,      # what re-verify pins against
+          "legend": {                         # the registry's palette, or {}
+            "display_palette": {"<group>": "<hex>"},
+            "display_groups": {"<status>": "<group>"},
+            "statuses": [{"status", "label", "color"}]
+          },
           "claims": [
             {
               "claim_id":      "...",
@@ -91,6 +97,7 @@ def handle_claims(request) -> Mapping[str, Any]:
     return {
         "claim_count": len(bundle.claims),
         "citation_verification": read_citation_verification(bundle),
+        "legend": read_claim_legend(bundle),
         "re_verify_enabled": bundle.paper_state.re_verify_enabled,
         "pinned_commit": bundle.paper_state.pinned_commit,
         "claims": [

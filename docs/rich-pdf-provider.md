@@ -57,9 +57,13 @@ It enables SDK text/link layers and supplies its already-loaded PDF.js runtime.
 It wraps the SDK factory in `createPagedPdfViewer` (`pdf-pages.js`): every page
 gets a slot sized from its viewport at once (reported through the extra
 `onPageLayout(page, viewport, surface)` hook, so page jumps and notes reach any
-page), and the SDK renderer is handed one page at a time, only while the page is
-within half a viewport of the visible area. `onPageRender` still fires when a
-page's layers are on screen. A zoom or refit resizes the slots in place.
+page). Every slot gets a soft preview raster (drawn once, in the pauses between
+scrolls), so a fling never meets an empty page; the SDK renderer draws a sharp
+page, with its text and link layers, for the pages within one viewport of the
+visible area once the reader settles, and keeps it until it is 1.5 viewports
+away. Nothing renders during a scroll. `onPageRender` still fires when a page's
+layers are on screen. A zoom or refit resizes the slots in place (previews
+stretch, sharp pages re-render).
 `viewer-entry.js` bundles the native adapter's local import graph, so the
 content-hashed template entry cannot load stale unversioned helper modules.
 Rebuild with `npm ci && npm run build:frontend`.
