@@ -1,0 +1,59 @@
+/* Project files the host app can open (host-links.js): the claim's source
+   and location in the Selected claim pane. They open the host's file page
+   in a new tab; without host links the paths stay plain <code>. */
+.lp-host-file-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lp-host-file-link code {
+  color: var(--lp-link, var(--color-accent, currentColor));
+}
+
+/* The figure port's image, in its popup and in the Selected claim pane. */
+.lp-evidence-popup .lp-figure-image,
+.lp-claim-figure .lp-figure-image {
+  display: block;
+  max-inline-size: 100%;
+  block-size: auto;
+  background: #fff;
+}
+
+.lp-claim-figure-link {
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lp-link, var(--color-accent, currentColor));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* A figure claim's figure in the Selected claim pane (claim-details.js):
+   the figure port's fragment with its provenance below; the image opens
+   the popup. */
+.lp-claim-figure {
+  margin: 0.75rem 0;
+}
+
+.lp-claim-figure .lp-evidence-body {
+  cursor: zoom-in;
+}
+
+.lp-claim-figure .lp-evidence-body:focus-visible {
+  outline: 2px solid var(--lp-link, var(--color-accent, currentColor));
+  outline-offset: 2px;
+}
+
+.lp-claim-figure-name {
+  font-weight: 600;
+  margin-block-end: 0.35rem;
+}
+
+.lp-claim-figure .lp-evidence-provenance {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+}

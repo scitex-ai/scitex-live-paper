@@ -9,11 +9,14 @@ imports a consumer; the checks import only the neutral surface.
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Tuple
+from collections.abc import Mapping
+from typing import Any, Tuple
 
 from .protocols import (
     CLAIM_GRAPH_PORT,
+    EVIDENCE_PORT,
     FIGURE_PORT,
+    GRAPH_RENDER_PORT,
     PORT_NAMES,
     SNIPPET_PORT,
 )
@@ -23,10 +26,12 @@ RENDER_METHOD = {
     FIGURE_PORT: "render_figure",
     SNIPPET_PORT: "render_snippet",
     CLAIM_GRAPH_PORT: "render_claim_graph",
+    EVIDENCE_PORT: "evidence_report",
+    GRAPH_RENDER_PORT: "render_graph",
 }
 
 
-def check_entry_point(entry: Any) -> Tuple[str, str, Any]:
+def check_entry_point(entry: Any) -> tuple[str, str, Any]:
     """Validate an entry-point payload per the :func:`discover` contract."""
     port = entry.port
     assert port in PORT_NAMES, f"unknown port {port!r}"
@@ -49,5 +54,6 @@ def check_figure_fragment(
     provenance = fragment["provenance"]
     assert isinstance(provenance, list) and provenance
     for link in provenance:
-        assert link["label"] and link["href"]
+        # A label-only entry (empty href) records a fact, e.g. a hash.
+        assert link["label"] and isinstance(link.get("href", ""), str)
     return fragment

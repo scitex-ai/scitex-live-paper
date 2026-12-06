@@ -11,25 +11,18 @@ for the API, data-empty-reason for the empty state, status block for
 the boot payload). extra_js mounts the header component first, then
 mermaid vendor + the viewer orchestrator module.
 
-The claim model callout stays: the engine consumes scitex-clew's
-claim model and never defines it.
+The claim model callout stays: the engine consumes the claim model
+carried in claims.json and never defines it.
 {% endcomment %}
-{% block extra_css %}<meta name="live-paper-csrf-token" content="{{ csrf_token }}"><link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/app-header.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/viewer.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/pdf-provider.css' %}">{% endblock %}
+{% block extra_css %}<meta name="live-paper-csrf-token" content="{{ csrf_token }}"><link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/app-header.css' %}"><link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/form-controls.css' %}"><link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/content-tabs.css' %}"><link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/context-menu.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/viewer.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/self-proof.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/stage-notice.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/evidence-links.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/evidence-panel.css' %}"><link rel="stylesheet" href="{% app_static 'live_paper/css/pdf-provider.css' %}">{% endblock %}
 {% block scitex_app_content %}
   <div data-stx-app-header
        data-app-title="SciTeX Live Paper"
        data-app-version="{{ app_version }}">
     {% scitex_project_picker scope="project" view_scope=view_scope view_project=view_project %}
   </div>
-  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-empty-reason="{{ empty_reason }}">
-    <section class="live-paper-status">
-      <p id="live-paper-loading">Loading bundle info…</p>
-      <div id="live-paper-bundle-header" hidden></div>
-      <details id="live-paper-bundle-diagnostics" hidden>
-        <summary>Bundle diagnostics</summary>
-        <pre id="live-paper-bundle-info">{}</pre>
-      </details>
-    </section>
+  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-context-menu="{% app_static 'scitex_sdk/ui/js/app/context-menu.js' %}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-empty-reason="{{ empty_reason }}" data-empty-title="{{ empty_title }}" data-empty-action-label="{{ empty_action_label }}" data-empty-action-url="{{ empty_action_url }}">
+    {% include "live_paper/reader_workspace.html" %}
   </main>
 {% endblock %}
 {% block extra_js %}

@@ -1,28 +1,114 @@
-/* Minimal CSS for the live-paper SPA shell. Replaced by scitex-ui shell when mounted on hub (M3). */
-:root {
-  --lp-bg: #1e1e2e;
-  --lp-fg: #e0e0e0;
-  --lp-muted: #a0a0b0;
-  --lp-accent: #7c5cbf;
-}
-
-* {
+/* The host owns the page shell. The reader owns its document and evidence panes. */
+#live-paper-root {
+  --lp-bg: var(--bg-primary, #faf9f6);
+  color-scheme: light dark;
+  --lp-surface: var(--workspace-bg-secondary, var(--bg-surface, light-dark(#ffffff, #161b22)));
+  --lp-raised: var(--workspace-bg-tertiary, var(--bg-muted, light-dark(#f0eeea, #21262d)));
+  --lp-fg: var(--text-primary, light-dark(#202733, #e6edf3));
+  --lp-muted: var(--text-secondary, light-dark(#526070, #aab5c2));
+  --lp-border: var(--workspace-border-default, var(--border-default, light-dark(#d6dce1, #30363d)));
+  --lp-accent: var(--text-link, light-dark(#285876, #79b6ef));
   box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  font-family:
-    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background: var(--lp-bg);
+  container-type: inline-size;
+  width: 100%;
+  margin-inline: auto;
+  padding: clamp(12px, 2vw, 28px);
   color: var(--lp-fg);
   line-height: 1.5;
 }
 
-#live-paper-root {
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 32px 24px;
+[data-theme="light"] #live-paper-root { color-scheme: light; }
+[data-theme="dark"] #live-paper-root { color-scheme: dark; }
+
+#live-paper-root:has(.lp-reader-workspace) {
+  display: flex;
+  flex-direction: column;
+  block-size: var(--lp-reader-height, 100dvh);
+  overflow: clip;
+}
+
+.live-paper-embed {
+  margin: 0;
+  color-scheme: light dark;
+  background: var(--bg-primary, light-dark(#faf9f6, #0d1117));
+  font-family: system-ui, sans-serif;
+}
+
+.lp-reader-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 30%);
+  gap: clamp(16px, 2vw, 28px);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-block-size: 0;
+}
+
+.lp-reader-document,
+.lp-reader-workspace > .live-paper-claims {
+  min-width: 0;
+}
+
+.lp-reader-document {
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  background: var(--lp-raised);
+  border: 1px solid var(--lp-border);
+  border-radius: 8px;
+  padding: clamp(6px, 1vw, 16px);
+}
+
+.live-paper-status {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-block-end: 16px;
+}
+
+.lp-reader-actions {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 0.875rem;
+}
+
+.lp-share:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.lp-share input {
+  max-inline-size: 100%;
+}
+
+.lp-reader-actions a {
+  color: var(--lp-accent);
+}
+
+.lp-reader-actions .lp-reader-evidence-toggle {
+  display: none;
+}
+
+.lp-reader-workspace:has(> .live-paper-claims[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container (max-width: 750px) {
+  .lp-reader-workspace {
+    position: relative;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #live-paper-root:has(.live-paper-claims:not([hidden])) .lp-reader-evidence-toggle {
+    display: inline-flex;
+  }
 }
 
 /* Header chrome comes from the canonical SDK AppHeader (stats
@@ -74,7 +160,7 @@ body {
 }
 
 .live-paper-status pre {
-  background: #313145;
+  background: var(--lp-raised);
   color: var(--lp-fg);
   padding: 12px 16px;
   border-radius: 6px;
@@ -84,10 +170,11 @@ body {
 /* Beta-1 bundle header: rendered status replacing the raw JSON dump.
  * Flat surfaces only (no gradients / gloss) per the curly-highlight rule. */
 .lp-bundle-header {
-  background: #2a2a3a;
+  background: var(--lp-surface);
   border-radius: 6px;
   padding: 12px 16px;
-  margin: 12px 0;
+  margin: 0;
+  border: 1px solid var(--lp-border);
   border-left: 4px solid var(--lp-accent);
   overflow-wrap: break-word;
 }
@@ -112,7 +199,7 @@ body {
 }
 
 #live-paper-bundle-diagnostics {
-  margin: 8px 0;
+  margin: 0;
   font-size: 0.85em;
   color: var(--lp-muted);
 }
@@ -131,7 +218,89 @@ body {
  * ────────────────────────────────────────────────────────────────── */
 
 .live-paper-pdf {
-  margin-top: 24px;
+  margin: 0;
+}
+
+/* The renderer gives each page an explicit size. Keep that space while
+ * Chromium skips layout and paint for pages far from the viewport. */
+.lp-toolbar-icon {
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+
+.lp-toolbar-icon-button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 32px;
+}
+
+.lp-pdf-theme {
+  inline-size: auto;
+}
+
+.lp-pdf-theme-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp-pdf-theme-label[hidden] {
+  display: none;
+}
+
+/* Scope the PDF appearance to raster canvases. Text, links, and claim marks
+   live on independent layers and retain their original interaction and colors. */
+#live-paper-root {
+  --lp-pdf-raster-filter: none;
+  --lp-pdf-watermark-color: #526070;
+  --lp-pdf-dark-filter: invert(0.89) hue-rotate(180deg);
+}
+
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+#live-paper-root[data-pdf-theme="dark"] {
+  --lp-pdf-raster-filter: var(--lp-pdf-dark-filter);
+  --lp-pdf-watermark-color: #bdc7d3;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+    --lp-pdf-raster-filter: var(--lp-pdf-dark-filter);
+    --lp-pdf-watermark-color: #bdc7d3;
+  }
+}
+
+.live-paper-pdf .stx-pdf-page > canvas:first-child,
+#live-paper-navigation .rpdf-nav-pages canvas {
+  filter: var(--lp-pdf-raster-filter);
+}
+
+@media print {
+  .lp-pdf-theme-label { display: none !important; }
+  .live-paper-pdf .stx-pdf-page > canvas:first-child { filter: none; }
+}
+
+.live-paper-pdf .stx-pdf-page {
+  content-visibility: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-reader-document {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Native PDF citation and reference links remain separate from evidence marks. */
+.live-paper-pdf [data-stx-pdf-layer="links"] > a {
+  background: #3282d14d;
+  box-shadow: inset 0 -2px #2364a3;
+  border-radius: 2px;
+}
+
+.live-paper-pdf [data-stx-pdf-layer="links"] > a:is(:hover, :focus-visible) {
+  background: #3282d15c;
+  outline: 2px solid #2364a3;
+  outline-offset: 1px;
 }
 
 .pdf-page {
@@ -225,13 +394,14 @@ body {
 
 /* ──────────────────────────────────────────────────────────────────
  * M2 — claims sidebar + Re-verify button
- * Status colours mirror scitex-clew's VerificationStatus palette
- * (green / orange / red / grey). Hosts can override via
+ * Status colours follow the status strings carried in claims.json
+ * (green / orange / red / grey) plus the provider-neutral evidence
+ * states returned by re-verify. Hosts can override via
  * `--lp-status-*` custom properties.
  * ────────────────────────────────────────────────────────────────── */
 
 :root {
-  /* Claim-status palette (clew palette v1.3, clew 0.7.0):
+  /* Claim-status palette for the status strings in claims.json (v1.3):
    * verified→green, suspect→amber, mismatch→red, missing→dark red
    * (own canonical hue a40e26, distinct from mismatch),
    * registered/not_found→grey. Legacy "partial" is normalized to
@@ -243,12 +413,19 @@ body {
   --lp-status-missing: #a40e26;
   --lp-status-registered: #6e7681;
   --lp-status-not_found: #6e7681;
-  /* clew 1.4 "unsourced" folds into the amber bucket. Aliased, not a
+  /* v1.4 "unsourced" folds into the amber bucket. Aliased, not a
    * literal, so it tracks suspect through any future hue change — and
    * so this stays correct even though the dark theme's suspect hex
    * need not equal the static renderer's. */
   --lp-status-unsourced: var(--lp-status-suspect);
-  /* Transient client-side UI states (NOT clew statuses). */
+  /* Evidence states (provider-neutral contract), colour-blind-safe hues.
+   * "unassessed" = no evidence provider was available. */
+  --lp-status-supported: var(--lp-status-verified);
+  --lp-status-not_supported: #b34700;
+  --lp-status-not_checkable: #7a5400;
+  --lp-status-no_evidence_graph: #4d4d4d;
+  --lp-status-unassessed: #6e7681;
+  /* Transient client-side UI states (NOT claims.json statuses). */
   --lp-status-error: #f85149;
   --lp-status-verifying: #58a6ff;
   --lp-status-fallback: #a0a0b0;
@@ -258,17 +435,74 @@ body {
 }
 
 .live-paper-claims {
-  display: block;
-  margin: 24px 0;
   padding: 16px;
-  background: #2a2a3a;
-  border-radius: 6px;
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
+  border-radius: 8px;
+}
+
+.live-paper-claims[hidden] {
+  display: none;
 }
 
 .lp-claims-header {
-  font-weight: 600;
+  color: var(--lp-fg);
+  font-size: 1.125rem;
+  margin: 0 0 4px;
+}
+
+.lp-claims-summary {
+  color: var(--lp-muted);
+  font-size: 0.875rem;
+  margin: 0 0 16px;
+}
+
+.lp-claim-filters:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-block: 8px;
+}
+
+.lp-claim-filters input {
+  min-inline-size: 0;
+}
+
+.lp-claim-type-tabs > .stx-content-tabs__tab {
+  font-size: 0.8rem;
+  padding-inline: 8px;
+}
+
+.lp-claim-type-tabs > [hidden] {
+  display: none;
+}
+
+.lp-claim-filter-status {
+  margin-block: 0 8px;
+  color: var(--lp-muted);
+  font-size: 0.85rem;
+}
+
+.lp-claim-filter-status:empty {
+  margin-block: 0;
+}
+
+.lp-claims-list .scitex-rich-pdf-feed > li > button {
+  max-width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
   color: var(--lp-accent);
-  margin-bottom: 12px;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
+.lp-claims-list .scitex-rich-pdf-feed > li > button:hover {
+  background: var(--lp-raised);
 }
 
 .lp-claims-list {
@@ -284,9 +518,27 @@ body {
   gap: 8px 12px;
   padding: 10px 12px;
   margin-bottom: 6px;
-  background: #313145;
+  background: var(--lp-raised);
   border-radius: 4px;
   border-left: 3px solid var(--lp-status-registered);
+}
+
+/* Apply the claim feed palette to Rich PDF's shared highlight and region styles. */
+.pdf-viewer-host .lp-rich-overlay[data-appearance] {
+  --lp-rich-mark: var(--lp-status-registered);
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="verified"] {
+  --lp-rich-mark: var(--lp-status-verified);
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="suspect"],
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="unsourced"] {
+  --lp-rich-mark: var(--lp-status-suspect);
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="mismatch"] {
+  --lp-rich-mark: var(--lp-status-mismatch);
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="missing"] {
+  --lp-rich-mark: var(--lp-status-missing);
 }
 
 .lp-claim[data-status="verified"] {
@@ -309,6 +561,21 @@ body {
 }
 .lp-claim[data-status="unsourced"] {
   border-left-color: var(--lp-status-unsourced);
+}
+.lp-claim[data-status="supported"] {
+  border-left-color: var(--lp-status-supported);
+}
+.lp-claim[data-status="not_supported"] {
+  border-left-color: var(--lp-status-not_supported);
+}
+.lp-claim[data-status="not_checkable"] {
+  border-left-color: var(--lp-status-not_checkable);
+}
+.lp-claim[data-status="no_evidence_graph"] {
+  border-left-color: var(--lp-status-no_evidence_graph);
+}
+.lp-claim[data-status="unassessed"] {
+  border-left-color: var(--lp-status-unassessed);
 }
 .lp-claim[data-status="verifying"] {
   border-left-color: var(--lp-status-verifying);
@@ -368,6 +635,21 @@ body {
 .lp-claim-status[data-status="unsourced"] {
   background: var(--lp-status-unsourced);
 }
+.lp-claim-status[data-status="supported"] {
+  background: var(--lp-status-supported);
+}
+.lp-claim-status[data-status="not_supported"] {
+  background: var(--lp-status-not_supported);
+}
+.lp-claim-status[data-status="not_checkable"] {
+  background: var(--lp-status-not_checkable);
+}
+.lp-claim-status[data-status="no_evidence_graph"] {
+  background: var(--lp-status-no_evidence_graph);
+}
+.lp-claim-status[data-status="unassessed"] {
+  background: var(--lp-status-unassessed);
+}
 .lp-claim-status[data-status="verifying"] {
   background: var(--lp-status-verifying);
 }
@@ -411,7 +693,7 @@ body {
 .lp-re-review-badge {
   display: block;
   padding: 12px 16px;
-  background: #2a2a3a;
+  background: var(--lp-surface);
   border-radius: 6px;
   border-left: 4px solid var(--lp-status-stale);
 }
@@ -469,7 +751,7 @@ body {
 
 .lp-claim-detail {
   margin-top: 16px;
-  background: #313145;
+  background: var(--lp-raised);
   border-radius: 6px;
   padding: 12px 16px;
   color: var(--lp-fg);
@@ -483,6 +765,7 @@ body {
 }
 
 .lp-claim-detail-id {
+  overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--lp-muted);
 }
@@ -519,7 +802,8 @@ body {
 
 .lp-claim-dag {
   margin-top: 8px;
-  background: #fff;
+  background: var(--lp-surface);
+  border: 1px solid var(--lp-border);
   border-radius: 4px;
   padding: 8px;
   overflow-x: auto;
@@ -527,13 +811,13 @@ body {
 
 .lp-claim-dag-loading,
 .lp-claim-dag-empty {
-  color: #666;
+  color: var(--lp-muted);
   font-size: 12px;
   margin: 4px;
 }
 
 .lp-claim-dag-source {
-  color: #222;
+  color: var(--lp-fg);
   font-size: 11px;
   white-space: pre-wrap;
   margin: 4px;
@@ -608,7 +892,7 @@ body {
   max-width: min(380px, calc(100vw - 48px));
   max-height: calc(100vh - 48px);
   overflow: auto;
-  background: #2a2a3a;
+  background: var(--lp-surface);
   color: var(--lp-fg);
   border: 1px solid var(--lp-accent);
   border-radius: 6px;
@@ -675,12 +959,29 @@ body {
     display: none !important;
   }
 
+  .lp-reader-workspace {
+    display: block;
+  }
+
+  .lp-reader-document {
+    overflow: visible;
+    border: 0;
+    padding: 0;
+  }
+
   .pdf-page {
     box-shadow: none;
     margin: 0;
   }
 
-  #live-paper-root {
+  .live-paper-pdf .stx-pdf-page {
+    content-visibility: visible;
+  }
+
+  #live-paper-root:has(.lp-reader-workspace) {
+    display: block;
+    block-size: auto;
+    overflow: visible;
     max-width: none;
     padding: 0;
   }
@@ -730,70 +1031,543 @@ body {
   font-size: 12px;
 }
 
-.lp-comments-title {
-  margin: 12px 0 4px 0;
-  font-size: 13px;
-  font-weight: 600;
+#lp-comments-panel .rpdf-discussion {
+  --border-color: var(--lp-border);
+  --text-secondary: var(--lp-muted);
 }
 
-.lp-comments-list {
+@container (min-width: 751px) {
+  .lp-reader-workspace > .live-paper-claims {
+    min-block-size: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@container (max-width: 750px) {
+  .lp-reader-workspace > .live-paper-claims:not([data-drawer-open], :has(.lp-claim-detail)),
+  .lp-reader-workspace > .live-paper-claims[data-document-focused] {
+    display: none;
+  }
+
+  .lp-reader-workspace > .live-paper-claims:is([data-drawer-open], :has(.lp-claim-detail)) {
+    position: absolute;
+    /* Above the manuscript format tabs (z-index 4), which the drawer covers
+       on short screens. */
+    z-index: 5;
+    inset-inline: 0;
+    inset-block-end: 0;
+    /* Leave the manuscript format tabs (PDF / HTML) reachable above it. */
+    box-sizing: border-box;
+    max-block-size: min(calc(100% - 4rem), 56dvh, 460px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--lp-raised);
+    border: 1px solid var(--lp-border);
+    border-radius: 8px 8px 0 0;
+  }
+
+}
+
+/* Keep the mark aligned with the PDF glyphs while making it easier to hit. */
+#live-paper-pdf .lp-rich-overlay[data-appearance="highlight"]::after {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+
+#live-paper-pdf .lp-rich-overlay:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 1px;
+}
+
+.lp-claim-graph-title {
+  color: #202733;
+  font-size: 0.9rem;
+  margin: 4px 0 8px;
+}
+
+.lp-claim-graph-link {
+  color: #285876;
+}
+
+.lp-claim-references {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.lp-comments-item {
-  margin: 6px 0;
-  padding: 6px 8px;
-  border: 1px solid var(--lp-border);
+.lp-claim-references button {
+  border: 1px solid #bcc8d4;
   border-radius: 4px;
-}
-
-.lp-comments-head {
-  display: flex;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--lp-muted);
-}
-
-.lp-comment-author {
-  font-weight: 600;
-}
-
-.lp-comment-body {
-  margin: 4px 0 0 0;
-  font-size: 13px;
-}
-
-.lp-comments-form {
-  margin-top: 8px;
-}
-
-.lp-comments-input {
-  width: 100%;
-  font: inherit;
-  font-size: 13px;
-}
-
-.lp-comments-form-row {
-  display: flex;
-  gap: 8px;
-  margin-top: 6px;
-}
-
-.lp-comments-author {
-  flex: 1;
-  font: inherit;
-  font-size: 12px;
-}
-
-.lp-comments-submit {
-  font: inherit;
-  font-size: 12px;
+  margin-block-end: 4px;
+  padding: 4px 8px;
+  background: #f6f9fd;
+  color: #23445f;
+  overflow-wrap: anywhere;
+  text-align: start;
   cursor: pointer;
 }
 
-.lp-comments-error {
-  color: #cf222e;
-  font-size: 12px;
+.lp-claim-references button[aria-pressed="true"] {
+  outline: 2px solid #1769aa;
+}
+
+#live-paper-root .lp-claim-dag-svg .node {
+  --lp-dag-node-stroke: var(--lp-muted);
+}
+
+#live-paper-root .lp-claim-dag-svg .node.run { --lp-dag-node-stroke: var(--lp-accent); }
+#live-paper-root .lp-claim-dag-svg .node.author_source { --lp-dag-node-stroke: #258773; }
+#live-paper-root .lp-claim-dag-svg .node.supported { --lp-dag-node-stroke: var(--lp-status-verified); }
+#live-paper-root .lp-claim-dag-svg .node.not_checkable { --lp-dag-node-stroke: var(--lp-status-suspect); }
+#live-paper-root .lp-claim-dag-svg .node:is(.not_supported, .failing) { --lp-dag-node-stroke: var(--lp-status-mismatch); }
+
+#live-paper-root .lp-claim-dag-svg .node > :is(rect, polygon, path, circle) {
+  fill: color-mix(in srgb, var(--lp-dag-node-stroke) 12%, var(--lp-surface)) !important;
+  stroke: var(--lp-dag-node-stroke) !important;
+}
+
+#live-paper-root .lp-claim-dag-svg svg text {
+  fill: var(--lp-fg) !important;
+}
+
+#live-paper-root .lp-claim-dag-svg .edgeLabel .labelBkg {
+  fill: var(--lp-surface) !important;
+}
+
+#live-paper-root .lp-claim-dag-svg .flowchart-link {
+  stroke: var(--lp-muted) !important;
+}
+
+#live-paper-root .lp-claim-dag-svg svg marker path {
+  stroke: var(--lp-muted) !important;
+  fill: var(--lp-muted) !important;
+}
+
+#live-paper-root .lp-claim-dag-svg .node[role="button"] {
+  cursor: pointer;
+}
+
+.lp-claim-dag-svg[data-evidence-state="supported"] {
+  --lp-graph-accent: var(--lp-status-verified);
+}
+
+.lp-claim-dag-svg[data-evidence-state="not_supported"] {
+  --lp-graph-accent: var(--lp-status-mismatch);
+}
+
+.lp-claim-dag-svg[data-evidence-state="not_checkable"] {
+  --lp-graph-accent: var(--lp-status-suspect);
+}
+
+#live-paper-root .lp-claim-dag-svg :is(.lp-source-highlight, .node[role="button"]:focus-visible) > :is(rect, polygon, path, circle) {
+  stroke: var(--lp-graph-accent, var(--lp-accent)) !important;
+  stroke-width: 4px !important;
+}
+
+.lp-evidence-preview-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+:is(.lp-rich-preview, .lp-claim-detail) .lp-claim-dag-svg {
+  max-block-size: 42vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.lp-graph-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 6px;
+}
+
+.lp-graph-controls summary { cursor: pointer; }
+
+.lp-claim-dag-svg[data-can-pan] {
+  cursor: grab;
+}
+
+.lp-claim-dag-svg[data-panning] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+:is(.lp-rich-preview, .lp-claim-detail) .lp-claim-dag-svg svg {
+  display: block;
+  width: calc(100% * var(--lp-graph-zoom, 1));
+  max-width: none !important; /* Mermaid writes an inline max-width. */
+  height: auto;
+}
+
+.lp-claim-trace-status {
+  margin-block: 4px;
+  font-size: 0.85rem;
+}
+
+.lp-claim-trace-status[data-state="supported"] {
+  color: var(--lp-status-verified);
+}
+
+.lp-claim-trace-status[data-state="not_supported"] {
+  color: var(--lp-status-mismatch);
+}
+
+.lp-claim-trace-status[data-state="not_checkable"] {
+  color: var(--lp-status-suspect);
+}
+
+.lp-source-preview {
+  margin-block-start: 12px;
+  border-block-start: 1px solid var(--border-color, #a4afbd);
+  padding-block-start: 8px;
+}
+
+.lp-source-preview-status {
+  display: block;
+  font-size: 0.78rem;
+}
+
+.lp-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block: 8px;
+}
+
+.lp-source-preview pre {
+  background: #f6f8fa;
+  color: #24292f;
+  border: 1px solid var(--lp-border);
+  border-radius: 4px;
+  padding: 8px 10px;
+  overflow: auto;
+  max-block-size: 13rem;
+  white-space: pre;
+}
+
+.lp-source-preview pre > code {
+  color: inherit;
+  background: transparent;
+}
+
+/* The Hub highlighter sets global token colors, so scope the light palette. */
+[data-theme="light"] .lp-source-preview pre [class^="hljs-"] {
+  color: inherit !important;
+}
+
+[data-theme="light"]
+  .lp-source-preview pre :is(.hljs-attr, .hljs-number, .hljs-literal, .hljs-symbol, .hljs-params) {
+  color: #0550ae !important;
+}
+
+[data-theme="light"]
+  .lp-source-preview pre :is(.hljs-string, .hljs-link) {
+  color: #0a6335 !important;
+}
+
+[data-theme="light"]
+  .lp-source-preview pre :is(.hljs-keyword, .hljs-built_in, .hljs-type, .hljs-title, .hljs-section, .hljs-name, .hljs-tag) {
+  color: #6a2da8 !important;
+}
+
+[data-theme="light"] .lp-source-preview pre .hljs-comment {
+  color: #53606c !important;
+}
+
+[data-theme="dark"] .lp-source-preview pre {
+  background: #20262e;
+  color: #e6edf3;
+}
+
+.lp-source-preview img {
+  display: block;
+  max-inline-size: 100%;
+  max-block-size: 14rem;
+  object-fit: contain;
+}
+
+.lp-verification-banner {
+  background: var(--lp-surface);
+  padding: 6px 12px;
+  border: 1px solid var(--lp-border);
+  border-radius: 6px;
+  margin-block-end: 12px;
+}
+
+.lp-trace-summary {
+  color: var(--lp-fg);
+  font-size: .84rem;
+}
+
+.lp-trace-summary .lp-trace-verified {
+  color: var(--color-success, var(--lp-status-verified));
+}
+
+.lp-trace-summary[data-needs-inspection="true"] .lp-trace-inspect {
+  color: var(--color-warning, var(--lp-status-suspect));
+}
+
+.lp-claims-tabs {
+  position: sticky;
+  inset-block-start: -16px;
+  z-index: 2;
+  margin: -16px -16px 12px;
+  border-radius: 8px 8px 0 0;
+}
+
+#lp-selection-panel:has(.lp-claim-detail) > .lp-selection-empty {
+  display: none;
+}
+
+@media print {
+  .lp-verification-banner,
+  .live-paper-pdf [data-stx-pdf-layer="links"] {
+    display: none !important;
+  }
+}
+
+.lp-archive-preview {
+  max-block-size: 12rem;
+  overflow: auto;
+}
+
+.lp-archive-preview button {
+  overflow-wrap: anywhere;
+}
+
+/* Keep the pointer target in place while a graph or file preview is loading. */
+.lp-rich-preview:has(.lp-evidence-preview-title) {
+  block-size: min(35rem, calc(100vh - 16px));
+}
+
+.lp-pdf-download:not([hidden]) {
+  display: inline-flex;
+}
+
+#live-paper-download-pdf {
+  gap: 6px;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+
+.lp-pdf-variants {
+  position: relative;
+  z-index: 6;
+}
+
+.lp-pdf-variants > summary {
+  display: flex;
+  padding-inline: 10px;
+  border-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+  list-style: none;
+}
+
+.lp-pdf-variants > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-pdf-variants-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(100% + 4px);
+  display: grid;
+  min-inline-size: min(220px, 70vw);
+  padding: 4px;
+  border: 1px solid var(--lp-border);
+  border-radius: 6px;
+  background: var(--lp-surface);
+  box-shadow: 0 4px 12px #0002;
+}
+
+.lp-pdf-variants-menu button {
+  color: var(--lp-fg);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  text-align: start;
+}
+
+.lp-pdf-variants-menu button:not(:disabled):is(:hover, :focus-visible) {
+  background: var(--lp-raised);
+}
+
+.lp-pdf-variants-menu button:disabled {
+  opacity: .55;
+}
+
+#live-paper-navigation {
+  --rpdf-nav-surface: var(--lp-surface);
+  --rpdf-nav-text: var(--lp-fg);
+  --rpdf-nav-border: var(--lp-border);
+  --rpdf-nav-hover: var(--lp-raised);
+}
+
+.lp-reader-workspace:has(> #live-paper-navigation:not([hidden])) {
+  --lp-nav-width: minmax(130px, 16%);
+  grid-template-columns: var(--lp-nav-width) minmax(0, 1fr) minmax(270px, 30%);
+}
+
+.lp-reader-workspace:has(> #live-paper-navigation[data-collapsed]) {
+  --lp-nav-width: 36px;
+}
+
+.lp-reader-workspace:has(> #live-paper-navigation:not([hidden])):has(> .live-paper-claims[hidden]) {
+  grid-template-columns: var(--lp-nav-width) minmax(0, 1fr);
+}
+
+@container (max-width: 750px) {
+  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden])) {
+    --lp-nav-width: max(85px, 23%);
+    grid-template-columns: var(--lp-nav-width) minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .lp-reader-workspace:has(> #live-paper-navigation[data-collapsed]) {
+    --lp-nav-width: 34px;
+  }
+
+  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden])) > .live-paper-claims {
+    inset-inline-start: calc(var(--lp-nav-width) + 8px);
+  }
+}
+
+#live-paper-root[data-paper-stage="preprint"] .stx-pdf-page::after {
+  content: "Preprint";
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 4px;
+  inset-inline-end: 8px;
+  color: var(--lp-pdf-watermark-color);
+  opacity: 0.8;
+  font-size: clamp(8px, 1.1vw, 13px);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+@media print {
+  #live-paper-navigation { display: none !important; }
+}
+
+.live-paper-pdf .lp-bibliography-highlight,
+.live-paper-pdf [data-citation-key],
+.lp-citation-status {
+  --lp-citation-mark: var(--lp-status-registered);
+}
+
+.live-paper-pdf [data-citation-key][data-status="verified"],
+.lp-citation-status[data-status="verified"] {
+  --lp-citation-mark: var(--lp-status-verified);
+}
+
+.live-paper-pdf [data-citation-key][data-status="unverified"],
+.lp-citation-status[data-status="unverified"] {
+  --lp-citation-mark: var(--lp-status-suspect);
+}
+
+.live-paper-pdf [data-citation-key][data-status="stub"],
+.lp-citation-status[data-status="stub"] {
+  --lp-citation-mark: var(--lp-status-mismatch);
+}
+
+.live-paper-pdf .lp-bibliography-highlight,
+.live-paper-pdf [data-stx-pdf-layer="links"] > a[data-citation-key] {
+  background: color-mix(in srgb, var(--lp-citation-mark) 30%, transparent);
+  box-shadow: inset 0 -2px var(--lp-citation-mark);
+}
+
+.live-paper-pdf .lp-bibliography-highlight:is(:hover, :focus-visible),
+.live-paper-pdf [data-stx-pdf-layer="links"] > a[data-citation-key]:is(:hover, :focus-visible) {
+  outline: 2px solid var(--lp-citation-mark);
+  outline-offset: 1px;
+}
+
+.lp-citation-status {
+  border-inline-start: 3px solid var(--lp-citation-mark);
+  padding-inline-start: 8px;
+}
+
+.lp-manuscript-pane,
+.lp-format-panel {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.lp-format-panel,
+.lp-format-panel > .lp-reader-document,
+.lp-format-panel > iframe {
+  flex: 1;
+}
+
+.lp-format-panel[hidden],
+#live-paper-root[data-manuscript-format="html"] .lp-pdf-theme-label {
+  display: none;
+}
+
+.lp-format-tabs {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 4;
+  background: var(--lp-bg);
+}
+
+.lp-format-panel > iframe {
+  inline-size: 100%;
+  min-block-size: 0;
+  border: 1px solid var(--lp-border);
+  border-radius: 8px;
+  background: var(--lp-surface);
+}
+
+@media print {
+  .lp-format-tabs { display: none; }
+}
+
+.lp-statistics-selection:empty { display: none; }
+.lp-statistics-selection { margin-block: 12px; }
+.lp-stats-card { margin-block: 8px; }
+.lp-stats-card h3 { margin-block: 8px; font-size: 1.05rem; }
+.lp-stats-card h4 { margin-block: 10px 4px; font-size: 0.95rem; }
+.lp-stats-card p { margin-block: 4px; }
+.lp-stats-table-scroll { overflow: auto; }
+.lp-stats-card table { width: 100%; border-collapse: collapse; }
+.lp-stats-card :is(td, th) { padding: 4px 6px; border-bottom: 1px solid var(--lp-border); text-align: start; }
+.lp-stats-card td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
+.lp-stats-card figure { margin: 8px 0; }
+.lp-stats-card img { max-width: 100%; height: auto; }
+.lp-stats-reported-line { font-family: ui-serif, Georgia, serif; }
+.lp-stats-card details { margin-block: 6px; }
+.lp-stats-card summary { cursor: pointer; font-weight: 600; }
+
+/* The SDK portals the menu to body, including in the standalone embed. */
+.rpdf-context-menu {
+  --bg-surface: var(--workspace-bg-secondary, #fff);
+  --text-primary: var(--workspace-text-primary, #17191c);
+  --text-secondary: var(--text-primary);
+  --border-default: var(--workspace-border-default, #d6dce1);
+}
+
+[data-theme="dark"] .rpdf-context-menu {
+  --bg-surface: var(--workspace-bg-secondary, #20252c);
+  --text-primary: var(--workspace-text-primary, #e6edf3);
+  --border-default: var(--workspace-border-default, #414953);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .rpdf-context-menu {
+    --bg-surface: var(--workspace-bg-secondary, #20252c);
+    --text-primary: var(--workspace-text-primary, #e6edf3);
+    --border-default: var(--workspace-border-default, #414953);
+  }
 }

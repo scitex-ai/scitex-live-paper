@@ -21,7 +21,9 @@ The whole shape mirrors ``scitex_writer._django`` (which mirrors
 from __future__ import annotations
 
 import json
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
 
 import scitex_logging as slogging
 
@@ -44,6 +46,7 @@ from scitex_live_paper.ports._registry import PortNotFound
 
 from ..bundle import BundleMissingError
 from . import services
+from ._evidence_request import manuscript_url
 from .handlers import HANDLERS
 from .handlers.ports import handle_port
 
@@ -53,6 +56,7 @@ def _package_version() -> str:
     import scitex_live_paper
 
     return getattr(scitex_live_paper, "__version__", "0.0.0+local")
+
 
 log = slogging.getLogger(__name__)
 
@@ -88,7 +92,7 @@ def viewer_page(request) -> HttpResponse:
     Two template variants:
 
     - ``live_paper/viewer.html`` — full standalone page with header
-      chrome (subtitle, scitex-clew boundary callout, status pre block).
+      chrome (subtitle, claim-model boundary callout, status pre block).
     - ``live_paper/viewer_embed.html`` — minimal page with no chrome.
       Used when host apps iframe the viewer into their own chrome.
 
@@ -118,10 +122,7 @@ def viewer_page(request) -> HttpResponse:
     embed = _is_embed_mode(request) or (
         context is not None and context.options.embed_mode
     )
-    template = (
-        "live_paper/viewer_embed.html" if embed
-        else "live_paper/viewer.html"
-    )
+    template = "live_paper/viewer_embed.html" if embed else "live_paper/viewer.html"
 
     if context is not None and context.api_base:
         # Templates render ``/{{ api_base }}`` so api_base should be
@@ -134,6 +135,8 @@ def viewer_page(request) -> HttpResponse:
     # A trusted host resolver may bind an authorized request-local SDK view.
     # It is display context only; resource GETs do not remember navigation.
     view_selection = getattr(request, "live_paper_view_selection", None)
+    # Host guidance for the empty state (BundleNotFound title / action).
+    guidance = getattr(request, "live_paper_empty_guidance", None) or {}
     html = render_to_string(
         template,
         {
@@ -142,6 +145,7 @@ def viewer_page(request) -> HttpResponse:
             # app identity. All other shell slots carry defaults.
             "app_label": "SciTeX Live Paper",
             "app_name": "live-paper",
+            "panes": {"ai": "unused", "files": "unused", "viewer": "unused"},
             # Canonical AppHeader identity (stats pattern): product
             # name + installed version, read off the package at call
             # time so the header never drifts from the release.
@@ -151,16 +155,39 @@ def viewer_page(request) -> HttpResponse:
             # renders guidance instead of booting RPCs. Empty string
             # when a bundle resolved — the attribute is always
             # present so the contract is stable.
-            "empty_reason": getattr(
-                request, "live_paper_empty_reason", None
-            )
-            or "",
+            "empty_reason": getattr(request, "live_paper_empty_reason", None) or "",
+            "empty_title": guidance.get("title") or "",
+            "empty_action_label": guidance.get("action_label") or "",
+            "empty_action_url": guidance.get("action_url") or "",
             "view_scope": getattr(view_selection, "scope", None),
             "view_project": getattr(view_selection, "id", None) or "",
+            "manuscript_url": manuscript_url(request, inline=True),
+            "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
+            "stage_notice": _stage_notice(context),
         },
         request=request,
     )
     return HttpResponse(html)
+
+
+def _stage_notice(context) -> str:
+    """The bundle's reader notice ("Work in progress · Not peer-reviewed · ...").
+
+    Only for a bundle that states its lifecycle in ``state.yaml``: a bundle
+    that says nothing gets no notice rather than an assumed stage. Read from
+    an in-memory or directory bundle; a resolver-backed source is not
+    loaded twice for this line.
+    """
+    source = getattr(context, "source", None)
+    if source is None or source.resolver is not None:
+        return ""
+    try:
+        bundle = source.load()
+    except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
+        return ""
+    if not (Path(bundle.root) / "state.yaml").is_file():
+        return ""
+    return bundle.paper_state.reader_notice() or ""
 
 
 @csrf_exempt
@@ -177,7 +204,7 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
     :class:`PortNotFound`.
     """
     if endpoint == "api/port" or endpoint.startswith("api/port/"):
-        rest = endpoint[len("api/port/"):]
+        rest = endpoint[len("api/port/") :]
         parts = rest.split("/", 1)
         if len(parts) != 2 or not parts[0] or not parts[1]:
             return JsonResponse(

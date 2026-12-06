@@ -17,15 +17,18 @@ present — hosts keep theirs, standalone gets one for free.
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
+
+from scitex_live_paper import BundleContext, BundleSource
 
 from ...ports import FigzFigureAdapter, Registry
 from ...ports._registry import PortNotFound
+from .._host_links import host_file_links
 from ..services import get_request_bundle_state, resolve_bundle_path
-from scitex_live_paper import BundleContext, BundleSource
 
 
-def _standalone_context_from_env() -> "BundleContext | None":
+def _standalone_context_from_env() -> BundleContext | None:
     """Ephemeral port context over the env-pinned bundle, or None.
 
     The SDK ``run_standalone`` server (and any host that skips the
@@ -46,6 +49,7 @@ def _standalone_context_from_env() -> "BundleContext | None":
         source=BundleSource.from_directory(bundle_path),
         renderers=Registry(),
     )
+
 
 _PORT_METHODS = {
     "figure": "render_figure",
@@ -98,9 +102,7 @@ def handle_port(request, port: str, target: str) -> Mapping[str, Any]:
     adapter = registry.resolve(port)
     method = getattr(adapter, method_name, None)
     if method is None:
-        raise PortNotFound(
-            f"adapter for port {port!r} has no {method_name}()"
-        )
+        raise PortNotFound(f"adapter for port {port!r} has no {method_name}()")
     state = get_request_bundle_state(request)
     options = request.GET.dict()
     result = method(state.bundle, target, options)
@@ -109,4 +111,30 @@ def handle_port(request, port: str, target: str) -> Mapping[str, Any]:
             f"port {port!r} adapter returned {type(result).__name__}, "
             "expected a JSON-plain mapping"
         )
-    return result
+    return _link_provenance(request, state.bundle, result)
+
+
+def _link_provenance(request, bundle, fragment: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Resolve provenance ``path`` entries to the host's file pages.
+
+    An entry naming a project file (``path``) gets the host's file-page URL
+    as its ``href`` when the host links files and the file is inside the
+    authorized root, and an empty ``href`` (shown as text) otherwise. The
+    ``path`` itself never reaches the browser as a link.
+    """
+    items = fragment.get("provenance")
+    if not isinstance(items, list) or not any(
+        isinstance(item, Mapping) and item.get("path") for item in items
+    ):
+        return fragment
+    link = host_file_links(request, bundle)
+    resolved = []
+    for item in items:
+        if not isinstance(item, Mapping) or not item.get("path"):
+            resolved.append(item)
+            continue
+        entry = {key: value for key, value in item.items() if key != "path"}
+        urls = link(item["path"]) if link is not None else None
+        entry["href"] = urls["file"] if urls and urls.get("file") else ""
+        resolved.append(entry)
+    return {**fragment, "provenance": resolved}

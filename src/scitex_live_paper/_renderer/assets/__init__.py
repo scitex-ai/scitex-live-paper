@@ -1,12 +1,7 @@
-"""Vendored static assets for the M1 renderer (PDF.js + CSS + JS overlay).
+"""First-party static assets for the renderer (CSS + JS overlay).
 
-Files here are committed verbatim from upstream releases. They are *not*
-distributed via CDN; the CLI (see issue #7) will copy these into the
-output site directory.
-
-Sources
--------
-- ``pdfjs/`` — `pdfjs-dist` v4.7.76 (Apache-2.0).
-  Origin: https://github.com/mozilla/pdf.js
-- ``viewer.css`` / ``viewer.js`` — first-party, this repo's licence.
+The CLI copies these into the output site directory; nothing is served from
+a CDN. Third-party bundles (PDF.js, Mermaid) are not here: they ship once,
+under ``_django/static/live_paper/``, and the renderer copies them from
+there (see :mod:`scitex_live_paper._vendor`).
 """

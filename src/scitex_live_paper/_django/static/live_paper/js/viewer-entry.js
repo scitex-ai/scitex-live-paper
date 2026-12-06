@@ -43,38 +43,10 @@ function hideLoading(rootEl) {
 function setStatus(payload) {
   hideLoading();
   const header = document.getElementById("live-paper-bundle-header");
-  const diagnostics = document.getElementById(
-    "live-paper-bundle-diagnostics"
-  );
-  const pre = document.getElementById("live-paper-bundle-info");
-  if (pre) {
-    pre.textContent = JSON.stringify(payload, null, 2);
-  }
-  if (diagnostics) diagnostics.hidden = false;
-  if (!header) return;
+  if (!header || !payload?.error) return;
   header.hidden = false;
-  header.textContent = "";
-  if (payload && payload.error) {
-    header.className = "lp-bundle-header lp-bundle-error";
-    header.textContent = "Couldn't load bundle info: " + payload.error;
-    return;
-  }
-  header.className = "lp-bundle-header";
-  const ps = payload && payload.paper_state || {};
-  const title = document.createElement("strong");
-  title.className = "lp-bundle-title";
-  title.textContent = ps.header_label || ps.stage || "Live paper";
-  header.appendChild(title);
-  const meta = document.createElement("span");
-  meta.className = "lp-bundle-meta";
-  const parts = [];
-  if (ps.journal) parts.push(ps.journal);
-  if (ps.doi) parts.push(ps.doi);
-  if (payload && payload.manuscript) parts.push(payload.manuscript);
-  if (payload && payload.claim_count != null)
-    parts.push(payload.claim_count + " claims");
-  meta.textContent = parts.join(" \xB7 ");
-  header.appendChild(meta);
+  header.className = "lp-bundle-header lp-bundle-error";
+  header.textContent = "Couldn't load manuscript information: " + payload.error;
 }
 function ensurePdfContainer(rootEl) {
   let host = document.getElementById("live-paper-pdf");
@@ -94,6 +66,7 @@ function ensureClaimsSidebar(rootEl) {
     host.className = "live-paper-claims";
     rootEl.appendChild(host);
   }
+  host.hidden = false;
   return host;
 }
 function renderError(message) {
@@ -109,6 +82,58 @@ function cssEscape(value) {
   return String(value).replace(/(["\\])/g, "\\$1");
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/share.js
+function bindShare(root2) {
+  const share = root2.querySelector(".lp-share");
+  const page = new URL(location.href);
+  const project = root2.dataset.viewProject || page.searchParams.get("project");
+  if (page.searchParams.has("working_dir") && !root2.dataset.viewProject) return;
+  const button = share.querySelector("button");
+  const status = share.querySelector('[role="status"]');
+  const input = share.querySelector("input");
+  share.hidden = false;
+  button.addEventListener("click", async () => {
+    const link = new URL(page.pathname, page.origin);
+    if (project) link.searchParams.set("project", project);
+    link.searchParams.set("shared", "1");
+    const panel = root2.querySelector("#lp-selection-panel:not([hidden])");
+    const claim = panel?.closest("#live-paper-claims").dataset.pinnedClaim;
+    if (claim) link.searchParams.set("claim", claim);
+    input.hidden = true;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      status.textContent = claim ? "Claim link copied." : "Paper link copied.";
+    } catch {
+      input.value = link.href;
+      input.hidden = false;
+      input.focus();
+      input.select();
+      status.textContent = "Copy the selected link.";
+    }
+  });
+  return status;
+}
+function openSharedClaim(root2, claims, status) {
+  const params = new URL(location.href).searchParams;
+  const claim = params.get("claim");
+  if (params.get("shared") !== "1" || !claim) return;
+  if (!claims.some((entry) => entry.claim_id === claim)) {
+    if (status) status.textContent = "This claim is unavailable in the current paper.";
+    return;
+  }
+  const anchor = root2.querySelector('[data-overlay-id="' + CSS.escape(claim) + '"]');
+  if (anchor) {
+    anchor.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    anchor.click();
+  } else {
+    root2.dispatchEvent(new CustomEvent("live-paper:claim", { bubbles: true, detail: { id: claim } }));
+  }
+  const toggle = root2.querySelector(".lp-reader-evidence-toggle");
+  if (getComputedStyle(toggle).display !== "none" && toggle.getAttribute("aria-expanded") === "false") {
+    toggle.click();
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-provider.js
 function createRichPdfViewer(options) {
   const { container, createPdfViewer, ports = {}, rendererOptions = {} } = options;
@@ -122,11 +147,14 @@ function createRichPdfViewer(options) {
   const pages = /* @__PURE__ */ new Map();
   const layers = /* @__PURE__ */ new Map();
   let popup = null;
+  let selectedOverlayId = null;
+  const feed = createFeed(options.feedContainer, chooseFeedEntry, ports.feed?.renderEntry);
   const emit = (event) => ports.events?.emit?.({ documentId: current?.id ?? null, ...event });
   const allow = (action, target) => {
     const canonical = target?.overlayId ? overlays.find((item) => item.id === target.overlayId) : null;
     return Boolean(current && !current.readonly && !disposed && !target?.readonly && !canonical?.readonly && ports.policy?.canMutate?.({ document: current, action, target }) !== false);
   };
+  const preview = ports.preview && createOverlayPreview(container, ports.preview);
   const hooks = rendererOptions.hooks ?? {};
   const renderer = createPdfViewer({
     ...rendererOptions,
@@ -157,25 +185,25 @@ function createRichPdfViewer(options) {
       }
     }
   });
-  function setOverlays(values) {
-    overlays = Array.isArray(values) ? [...values] : [];
+  function setOverlays(values2) {
+    overlays = Array.isArray(values2) ? [...values2] : [];
     repaint();
   }
-  function setComments(values) {
-    comments = Array.isArray(values) ? [...values] : [];
+  function setComments(values2) {
+    comments = Array.isArray(values2) ? [...values2] : [];
     repaint();
   }
   function repaint() {
     for (const page of pages.keys()) paint(page);
   }
-  function rectStyle(element, surface, bbox) {
+  function rectStyle(element2, surface, bbox) {
     const [x0, y0, x1, y1] = surface.pdfToViewportRect(bbox);
-    Object.assign(element.style, { position: "absolute", left: `${Math.min(x0, x1)}px`, top: `${Math.min(y0, y1)}px`, width: `${Math.abs(x1 - x0)}px`, height: `${Math.abs(y1 - y0)}px`, pointerEvents: "auto" });
+    Object.assign(element2.style, { position: "absolute", left: `${Math.min(x0, x1)}px`, top: `${Math.min(y0, y1)}px`, width: `${Math.abs(x1 - x0)}px`, height: `${Math.abs(y1 - y0)}px`, pointerEvents: "auto" });
   }
   function paint(page) {
     const surface = pages.get(page);
     if (!surface?.element.isConnected || disposed) return;
-    layers.get(page)?.remove();
+    const previousLayer = layers.get(page);
     const layer = document.createElement("div");
     layer.className = "lp-rich-overlays";
     Object.assign(layer.style, { position: "absolute", inset: "0", pointerEvents: "none", zIndex: "4" });
@@ -187,8 +215,13 @@ function createRichPdfViewer(options) {
       button.className = "lp-rich-overlay";
       button.dataset.overlayId = overlay.id;
       button.dataset.status = overlay.status ?? "";
+      if (overlay.appearance) button.dataset.appearance = overlay.appearance;
+      if (overlay.id === selectedOverlayId) button.setAttribute("aria-current", "true");
       button.setAttribute("aria-label", overlay.label || `Overlay ${overlay.id}`);
-      button.title = overlay.label || overlay.id;
+      if (preview) {
+        button.setAttribute("aria-haspopup", "dialog");
+        button.setAttribute("aria-expanded", "false");
+      } else button.title = overlay.label || overlay.id;
       rectStyle(button, surface, overlay.bbox);
       const count = comments.filter((comment) => comment.target?.overlayId === overlay.id).length;
       if (count) {
@@ -197,7 +230,25 @@ function createRichPdfViewer(options) {
         badge.textContent = `\u270E${count}`;
         button.append(badge);
       }
-      button.addEventListener("click", () => selectTarget({ overlayId: overlay.id, page, bbox: overlay.bbox, readonly: overlay.readonly }, button, overlay));
+      const target = { overlayId: overlay.id, page, bbox: overlay.bbox, readonly: overlay.readonly };
+      button.addEventListener("click", () => {
+        if (preview) {
+          selectOverlay(overlay.id);
+          feed?.selectOverlay(overlay.id);
+          preview.show(button, overlay, true);
+          emit({ type: "overlay-select", target, overlay });
+        } else selectTarget(target, button, overlay);
+      });
+      for (const type of ["pointerenter", "focus"]) {
+        button.addEventListener(type, (event) => {
+          if (event.pointerType === "touch") return;
+          preview?.show(button, overlay);
+          emit({ type: "overlay-preview", overlay });
+        });
+      }
+      for (const type of ["pointerleave", "blur"]) {
+        button.addEventListener(type, () => preview?.leave(button));
+      }
       layer.append(button);
     }
     for (const comment of comments.filter((item) => !item.target?.overlayId && item.target?.page === page && validBox(item.target.bbox))) {
@@ -212,10 +263,38 @@ function createRichPdfViewer(options) {
       button.addEventListener("click", () => selectTarget(comment.target, button));
       layer.append(button);
     }
+    preview?.reanchor(previousLayer, layer);
+    previousLayer?.remove();
+  }
+  function selectOverlay(overlayId) {
+    selectedOverlayId = overlayId ?? null;
+    for (const layer of layers.values()) {
+      for (const element2 of layer.querySelectorAll("[data-overlay-id]")) {
+        if (element2.dataset.overlayId === selectedOverlayId) {
+          element2.setAttribute("aria-current", "true");
+        } else {
+          element2.removeAttribute("aria-current");
+        }
+      }
+    }
+  }
+  function chooseFeedEntry(entry) {
+    preview?.close();
+    const overlay = overlays.find((item) => item.id === entry.overlayId);
+    selectOverlay(overlay?.id);
+    if (overlay && ports.feed?.navigate) {
+      ports.feed.navigate(overlay);
+    } else {
+      const anchor = [...layers.get(overlay?.page)?.children ?? []].find((element2) => element2.dataset.overlayId === entry.overlayId);
+      anchor?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+    emit({ type: "feed-select", entry, overlay: overlay ?? null });
   }
   function selectTarget(target, anchor, overlay = null) {
     if (disposed || !current) return;
     popup?.remove();
+    selectOverlay(target.overlayId);
+    feed?.selectOverlay(target.overlayId);
     emit({ type: "overlay-select", target, overlay });
     const panel = document.createElement("section");
     panel.className = "lp-rich-comments";
@@ -230,46 +309,13 @@ function createRichPdfViewer(options) {
       anchor?.focus();
     });
     panel.append(close);
-    for (const comment of comments.filter((item) => sameTarget(item.target, target))) {
-      const row = document.createElement("p");
-      row.className = "lp-rich-comment";
-      row.textContent = [comment.author, comment.body].filter(Boolean).join(": ");
-      panel.append(row);
-    }
-    if (ports.comments?.create) {
-      const form = document.createElement("form");
-      const input = document.createElement("textarea");
-      input.setAttribute("aria-label", "New PDF comment");
-      input.required = true;
-      const submit = document.createElement("button");
-      submit.type = "submit";
-      submit.textContent = "Add comment";
-      const status = document.createElement("p");
-      status.setAttribute("role", "status");
-      if (!allow("comment-create", target)) {
-        input.disabled = true;
-        submit.disabled = true;
-        status.textContent = "Comments are read-only for this target.";
-      }
-      form.append(input, submit, status);
-      panel.append(form);
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        submit.disabled = true;
-        status.textContent = "Saving comment\u2026";
-        try {
-          await createComment(target, input.value);
-          if (!panel.isConnected) return;
-          status.textContent = "Comment saved.";
-          input.value = "";
-          selectTarget(target, anchor, overlay);
-        } catch (error) {
-          if (panel.isConnected) status.textContent = error.message || "Comment could not be saved.";
-        } finally {
-          if (panel.isConnected) submit.disabled = !allow("comment-create", target);
-        }
-      });
-    }
+    const targetComments = comments.filter((item) => sameTarget(item.target, target));
+    const title = target.overlayId ? "Overlay comments" : `Page ${target.page} comments`;
+    void renderPdfDiscussion(panel, {
+      title,
+      load: () => targetComments,
+      post: ports.comments?.create && allow("comment-create", target) ? (body) => createComment(target, body) : void 0
+    });
     (options.commentsContainer || container).append(panel);
     popup = panel;
     emit({ type: "comments-open", target });
@@ -297,20 +343,33 @@ function createRichPdfViewer(options) {
     if (!current || disposed) return;
     const token = sequence;
     const document2 = current;
-    const values = await Promise.allSettled([ports.overlays?.list?.(document2) ?? overlays, ports.comments?.list?.(document2) ?? comments]);
+    const requests = [
+      Promise.resolve().then(() => ports.overlays?.list?.(document2) ?? overlays),
+      Promise.resolve().then(() => ports.comments?.list?.(document2) ?? comments),
+      Promise.resolve().then(() => feed && ports.feed?.list?.(document2))
+    ];
+    const values2 = await Promise.allSettled(requests);
     if (disposed || token !== sequence) return;
-    if (values[0].status === "fulfilled") overlays = [...values[0].value || []];
-    else emit({ type: "port-error", port: "overlays", error: values[0].reason });
-    if (values[1].status === "fulfilled") comments = [...values[1].value || []];
-    else emit({ type: "port-error", port: "comments", error: values[1].reason });
+    if (values2[0].status === "fulfilled") overlays = [...values2[0].value || []];
+    else emit({ type: "port-error", port: "overlays", error: values2[0].reason });
+    if (values2[1].status === "fulfilled") comments = [...values2[1].value || []];
+    else emit({ type: "port-error", port: "comments", error: values2[1].reason });
+    if (values2[2].status === "rejected") {
+      emit({ type: "port-error", port: "feed", error: values2[2].reason });
+    } else if (values2[2].value != null) {
+      feed?.setEntries(values2[2].value);
+    }
     repaint();
   }
   async function load(key) {
     if (disposed) throw new Error("PDF provider has been destroyed");
     const token = ++sequence;
+    preview?.close();
     popup?.remove();
     popup = null;
     current = null;
+    selectedOverlayId = null;
+    feed?.reset();
     for (const layer of layers.values()) layer.remove();
     layers.clear();
     pages.clear();
@@ -333,12 +392,201 @@ function createRichPdfViewer(options) {
     disposed = true;
     sequence++;
     popup?.remove();
+    preview?.close();
+    feed?.destroy();
     for (const layer of layers.values()) layer.remove();
     layers.clear();
     pages.clear();
     renderer.destroy();
   }
-  return { renderer, load, refresh, setOverlays, setComments, selectTarget, createComment, destroy };
+  return {
+    renderer,
+    load,
+    refresh,
+    setOverlays,
+    setComments,
+    setFeedFilter: (filter) => feed?.setFilter(filter),
+    selectOverlay,
+    selectTarget,
+    createComment,
+    destroy
+  };
+}
+async function renderPdfDiscussion(container, { title = "Comments", load, post, targetControl, labelTarget }) {
+  const doc = container.ownerDocument;
+  function element2(tag, text, className) {
+    const node = doc.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  const section = element2("section", "", "rpdf-discussion");
+  section.setAttribute("aria-label", title);
+  const heading = element2("h3", title);
+  const status = element2("p", "Loading comments\u2026");
+  status.setAttribute("role", "status");
+  const list = element2("ul", "", "rpdf-discussion-list");
+  section.append(heading, status, list);
+  container.append(section);
+  function show(comment) {
+    const item = element2("li");
+    const info = [labelTarget?.(comment.target), comment.author || "Anonymous"].filter(Boolean);
+    const byline = element2("p", info.join(" \xB7 "), "rpdf-discussion-byline");
+    if (comment.createdAt) {
+      const time = element2("time", " \xB7 " + comment.createdAt.replace("T", " ").slice(0, 16) + " UTC");
+      time.dateTime = comment.createdAt;
+      byline.append(time);
+    }
+    item.append(byline, element2("p", comment.body, "rpdf-discussion-text"));
+    list.append(item);
+  }
+  try {
+    for (const comment of await load()) show(comment);
+    status.textContent = list.childElementCount ? "" : "No comments yet.";
+  } catch {
+    status.textContent = "Comments are unavailable. Reopen the discussion to try again.";
+    return;
+  }
+  if (!post) return;
+  const form = element2("form");
+  if (targetControl) form.append(targetControl);
+  const label = element2("label", "Comment");
+  const input = element2("textarea", "", "stx-textarea");
+  input.required = true;
+  input.rows = 3;
+  label.append(input);
+  const submit = element2("button", "Post comment", "stx-button stx-button--primary");
+  submit.type = "submit";
+  const feedback = element2("p");
+  feedback.setAttribute("role", "status");
+  form.append(label, submit, feedback);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (!text || submit.disabled) return;
+    submit.disabled = true;
+    input.readOnly = true;
+    feedback.textContent = "Posting comment\u2026";
+    try {
+      show(await post(text));
+      status.textContent = "";
+      input.value = "";
+      feedback.textContent = "Comment posted.";
+    } catch {
+      feedback.textContent = "Could not post your comment. Your draft is still here.";
+    } finally {
+      input.readOnly = false;
+      submit.disabled = false;
+    }
+  });
+  section.append(form);
+}
+function createOverlayPreview(container, port) {
+  let active = null;
+  let timer;
+  let restoringFocus = false;
+  function close(restore = false) {
+    clearTimeout(timer);
+    if (!active) return;
+    const { anchor, panel, listeners } = active;
+    active = null;
+    listeners.abort();
+    anchor.setAttribute("aria-expanded", "false");
+    panel.remove();
+    if (restore && anchor.isConnected) {
+      restoringFocus = true;
+      anchor.focus({ preventScroll: true });
+      restoringFocus = false;
+    }
+  }
+  function leave(anchor) {
+    clearTimeout(timer);
+    if (!active || active.anchor !== anchor || active.pinned) return;
+    timer = setTimeout(() => close(), 180);
+  }
+  function show(anchor, overlay, pin = false) {
+    if (restoringFocus) return;
+    clearTimeout(timer);
+    if (active?.anchor === anchor) {
+      if (pin) {
+        active.pinned = true;
+        active.panel.focus({ preventScroll: true });
+      }
+      return;
+    }
+    if (active?.pinned && !pin) return;
+    close();
+    const panel = document.createElement("section");
+    panel.className = "lp-rich-preview";
+    panel.setAttribute("popover", "manual");
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", overlay.label || "PDF evidence");
+    panel.tabIndex = -1;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "lp-rich-preview-close";
+    button.setAttribute("aria-label", "Close evidence preview");
+    button.textContent = "\xD7";
+    button.addEventListener("click", () => close(true));
+    const content = document.createElement("div");
+    panel.append(button, content);
+    container.append(panel);
+    panel.showPopover?.();
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    active = { anchor, panel, listeners, pinned: pin, place };
+    anchor.setAttribute("aria-expanded", "true");
+    function place() {
+      const rect = active?.anchor.getBoundingClientRect();
+      if (!rect) return;
+      const margin = 8;
+      const horizontal = rect.right + panel.offsetWidth + margin <= innerWidth ? rect.right + margin : rect.left - panel.offsetWidth - margin;
+      const hasSideRoom = horizontal >= margin && rect.width < innerWidth / 2;
+      const left = hasSideRoom ? horizontal : rect.left;
+      const top = hasSideRoom ? rect.top : rect.bottom + margin;
+      panel.style.left = Math.max(margin, Math.min(left, innerWidth - panel.offsetWidth - margin)) + "px";
+      panel.style.top = Math.max(margin, Math.min(top, innerHeight - panel.offsetHeight - margin)) + "px";
+    }
+    const resize = new ResizeObserver(place);
+    resize.observe(panel);
+    signal.addEventListener("abort", () => resize.disconnect(), { once: true });
+    panel.addEventListener("pointerenter", () => clearTimeout(timer));
+    panel.addEventListener("pointerleave", () => leave(active?.anchor));
+    panel.addEventListener("focusin", () => clearTimeout(timer));
+    panel.addEventListener("focusout", (event) => {
+      if (!panel.contains(event.relatedTarget) && event.relatedTarget !== active?.anchor) leave(active?.anchor);
+    });
+    document.addEventListener("scroll", place, { capture: true, signal });
+    window.addEventListener("resize", place, { signal });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close(active.pinned || panel.contains(document.activeElement));
+      }
+    }, { signal });
+    document.addEventListener("pointerdown", (event) => {
+      if (!active?.anchor.contains(event.target) && !panel.contains(event.target)) close();
+    }, { signal });
+    port.render(content, overlay, signal);
+    place();
+    if (pin) panel.focus({ preventScroll: true });
+  }
+  function reanchor(previousLayer, newLayer) {
+    if (!active || !previousLayer?.contains(active.anchor)) return;
+    const { anchor } = active;
+    const replacement = [...newLayer.children].find(
+      (element2) => element2.dataset.overlayId === anchor.dataset.overlayId
+    );
+    if (!replacement) {
+      close();
+      return;
+    }
+    active.anchor = replacement;
+    replacement.setAttribute("aria-expanded", "true");
+    if (document.activeElement === anchor) replacement.focus({ preventScroll: true });
+    active.place();
+  }
+  return { show, leave, close, reanchor };
 }
 function validBox(box) {
   return Array.isArray(box) && box.length === 4 && box.every(Number.isFinite);
@@ -347,10 +595,634 @@ function sameTarget(left, right) {
   if (left?.overlayId || right?.overlayId) return Boolean(left?.overlayId && left.overlayId === right?.overlayId);
   return left?.page === right?.page && JSON.stringify(left?.bbox) === JSON.stringify(right?.bbox);
 }
+function createFeed(container, choose, renderEntry) {
+  if (!container) return null;
+  const list = container.ownerDocument.createElement("ul");
+  list.className = "scitex-rich-pdf-feed";
+  container.append(list);
+  let rows = [];
+  let selected = null;
+  let filter = null;
+  function updateVisibility() {
+    for (const row of rows) row.element.hidden = filter ? !filter(row.entry) : false;
+  }
+  function select(row, scroll = false) {
+    selected?.button.removeAttribute("aria-current");
+    selected = row ?? null;
+    selected?.button.setAttribute("aria-current", "true");
+    if (scroll && selected && !selected.element.hidden) selected.element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  function setEntries(entries) {
+    const selectedId = selected?.entry.id;
+    select(null);
+    rows = entries.map((entry) => {
+      const element2 = list.ownerDocument.createElement("li");
+      const button = list.ownerDocument.createElement("button");
+      button.type = "button";
+      button.textContent = entry.label;
+      const row = { entry, element: element2, button };
+      button.addEventListener("click", () => {
+        select(row);
+        choose(entry);
+      });
+      element2.append(button);
+      const content = renderEntry?.(entry);
+      if (content) element2.append(content);
+      return row;
+    });
+    updateVisibility();
+    list.replaceChildren(...rows.map((row) => row.element));
+    select(rows.find((row) => row.entry.id === selectedId));
+  }
+  return {
+    setEntries,
+    setFilter(nextFilter) {
+      filter = nextFilter;
+      updateVisibility();
+    },
+    selectOverlay(overlayId) {
+      if (overlayId != null) select(rows.find((row) => row.entry.overlayId === overlayId), true);
+    },
+    reset() {
+      setEntries([]);
+    },
+    destroy() {
+      list.remove();
+    }
+  };
+}
+function createPdfNavigation({
+  container,
+  toggle: externalToggle,
+  pdfjs,
+  onDocument,
+  initiallyOpen = !externalToggle
+}) {
+  const controls = document.createElement("div");
+  controls.className = "rpdf-nav-controls";
+  const content = document.createElement("div");
+  content.className = "rpdf-nav-content";
+  container.classList.add("rpdf-navigation");
+  container.hidden = false;
+  const titlebar = document.createElement("div");
+  titlebar.className = "rpdf-nav-titlebar";
+  const title = document.createElement("span");
+  title.textContent = "Pages & bookmarks";
+  const toggle = control("", () => setOpen(container.hasAttribute("data-collapsed")));
+  toggle.className = "rpdf-nav-toggle";
+  content.id = container.id + "-content";
+  toggle.setAttribute("aria-controls", content.id);
+  titlebar.append(title, toggle);
+  if (externalToggle) container.replaceChildren(controls, content);
+  else container.replaceChildren(titlebar, controls, content);
+  const pagePanel = document.createElement("div");
+  const bookmarkPanel = document.createElement("div");
+  content.append(pagePanel, bookmarkPanel);
+  const pageTab = control("Pages", () => select("pages"));
+  const bookmarkTab = control("Bookmarks", () => select("bookmarks"));
+  controls.append(pageTab, bookmarkTab);
+  let generation = 0;
+  let observer;
+  let ready = false;
+  let destination;
+  const surfaces = /* @__PURE__ */ new Map();
+  const events = new AbortController();
+  function control(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", action);
+    return button;
+  }
+  function select(view) {
+    const pages = view === "pages";
+    pagePanel.hidden = !pages;
+    bookmarkPanel.hidden = pages;
+    pageTab.setAttribute("aria-pressed", String(pages));
+    bookmarkTab.setAttribute("aria-pressed", String(!pages));
+    content.scrollTop = 0;
+  }
+  function setOpen(open) {
+    if (externalToggle) {
+      container.hidden = !open;
+      externalToggle.setAttribute("aria-expanded", String(open));
+      return;
+    }
+    container.toggleAttribute("data-collapsed", !open);
+    title.hidden = controls.hidden = content.hidden = !open;
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.textContent = open ? "\u2039" : "\u203A";
+    toggle.title = open ? "Minimize PDF navigation" : "Expand PDF navigation";
+    toggle.setAttribute("aria-label", toggle.title);
+  }
+  externalToggle?.addEventListener("click", () => setOpen(container.hidden), { signal: events.signal });
+  container.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || container.hasAttribute("data-collapsed")) return;
+    setOpen(false);
+    (externalToggle || toggle).focus();
+    event.stopPropagation();
+  }, { signal: events.signal });
+  select("pages");
+  setOpen(initiallyOpen);
+  function choose(target) {
+    destination = target;
+    jump();
+  }
+  function jump() {
+    if (!destination) return;
+    const surface = surfaces.get(destination.page);
+    if (!surface?.element.isConnected) return;
+    const scrollRoot = surface.element.ownerDocument.scrollingElement;
+    const scroller = closestScrollContainer(surface.element) || scrollRoot;
+    if (destination.bbox && scroller) {
+      const [, y0, , y1] = surface.pdfToViewportRect(destination.bbox);
+      const y = Math.min(y0, y1);
+      const inset = Math.max(12, (scroller.clientHeight - Math.abs(y1 - y0)) / 2);
+      const scrollerTop = scroller === scrollRoot ? 0 : scroller.getBoundingClientRect().top;
+      scroller.scrollTo({
+        top: scroller.scrollTop + surface.element.getBoundingClientRect().top - scrollerTop + y - inset,
+        behavior: "instant"
+      });
+    } else if (scroller) {
+      const [, offset] = Number.isFinite(destination.top) ? surface.pdfToViewportPoint(destination.left ?? 0, destination.top) : [0, 0];
+      const top = scroller.scrollTop + surface.element.getBoundingClientRect().top - (scroller === scrollRoot ? 0 : scroller.getBoundingClientRect().top);
+      scroller.scrollTo({ top: top + offset - 12 });
+    } else {
+      surface.element.scrollIntoView({ block: "start" });
+    }
+    if (ready) destination = null;
+  }
+  function renderPages(pdf, current) {
+    const list = document.createElement("ol");
+    list.className = "rpdf-nav-pages";
+    observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        const page = Number(entry.target.dataset.page);
+        void renderThumbnail(pdf, page, entry.target, () => current === generation).catch(() => {
+        });
+      }
+    }, { root: content, rootMargin: "100px 0px" });
+    for (let page = 1; page <= pdf.numPages; page += 1) {
+      const row = document.createElement("li");
+      const button = control("Page " + page, () => choose({ page }));
+      const canvas = document.createElement("canvas");
+      canvas.width = 112;
+      canvas.height = 146;
+      canvas.dataset.page = String(page);
+      canvas.setAttribute("aria-hidden", "true");
+      button.prepend(canvas);
+      row.append(button);
+      list.append(row);
+      observer.observe(canvas);
+    }
+    pagePanel.replaceChildren(list);
+  }
+  async function documentReady(pdf, current) {
+    if (current !== generation) return;
+    renderPages(pdf, current);
+    const items = await pdf.getOutline();
+    const list = await renderPdfOutline(pdf, items ?? [], choose);
+    if (current !== generation) return;
+    bookmarkPanel.replaceChildren(list);
+    if (!list.childElementCount) bookmarkPanel.textContent = "This PDF has no bookmarks.";
+  }
+  const runtime = {
+    ...pdfjs,
+    getDocument(...args) {
+      const task = pdfjs.getDocument(...args);
+      const current = ++generation;
+      ready = false;
+      destination = null;
+      surfaces.clear();
+      observer?.disconnect();
+      pagePanel.textContent = "Loading pages\u2026";
+      bookmarkPanel.textContent = "Loading bookmarks\u2026";
+      task.promise.then((pdf) => {
+        void documentReady(pdf, current).catch(() => {
+          if (current === generation) bookmarkPanel.textContent = "Bookmarks unavailable.";
+        });
+        if (current === generation && onDocument) onDocument(pdf);
+      }, () => {
+        if (current !== generation) return;
+        pagePanel.textContent = "Pages unavailable.";
+        bookmarkPanel.textContent = "Bookmarks unavailable.";
+      });
+      return task;
+    }
+  };
+  return {
+    runtime,
+    goTo: choose,
+    pageRendered(page, surface) {
+      surfaces.set(page, surface);
+      if (destination?.page === page) jump();
+    },
+    finishRender() {
+      ready = true;
+      jump();
+    },
+    destroy() {
+      generation += 1;
+      events.abort();
+      observer?.disconnect();
+      surfaces.clear();
+      container.replaceChildren();
+      container.hidden = true;
+    }
+  };
+}
+function closestScrollContainer(element2) {
+  for (let parent = element2.parentElement; parent; parent = parent.parentElement) {
+    if (["auto", "scroll"].includes(getComputedStyle(parent).overflowY)) return parent;
+  }
+  return null;
+}
+async function renderThumbnail(pdf, number2, canvas, isCurrent) {
+  const page = await pdf.getPage(number2);
+  if (!isCurrent() || !canvas.isConnected) return;
+  const view = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: Math.min(112 / view.width, 146 / view.height) });
+  canvas.width = Math.ceil(viewport.width);
+  canvas.height = Math.ceil(viewport.height);
+  await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+}
+async function renderPdfOutline(pdf, items, choose) {
+  const list = document.createElement("ul");
+  list.className = "rpdf-nav-bookmarks";
+  for (const item of items) {
+    const dest = typeof item.dest === "string" ? await pdf.getDestination(item.dest) : item.dest;
+    const row = document.createElement("li");
+    const target = await pdfOutlineTarget(pdf, dest);
+    const title = document.createElement(target ? "button" : "span");
+    title.textContent = item.title;
+    if (target) {
+      title.type = "button";
+      title.addEventListener("click", () => choose(target));
+    }
+    row.append(title);
+    if (item.items?.length) row.append(await renderPdfOutline(pdf, item.items, choose));
+    list.append(row);
+  }
+  return list;
+}
+async function pdfOutlineTarget(pdf, dest) {
+  if (!Array.isArray(dest)) return null;
+  const [ref, mode, left, top] = dest;
+  try {
+    const index = Number.isInteger(ref) ? ref : ref ? await pdf.getPageIndex(ref) : -1;
+    if (index < 0 || index >= pdf.numPages) return null;
+    return {
+      page: index + 1,
+      left: mode?.name === "XYZ" ? left : null,
+      top: mode?.name === "XYZ" ? top : mode?.name === "FitH" ? left : null
+    };
+  } catch {
+    return null;
+  }
+}
+function bindPdfContextMenu({
+  ContextMenu,
+  container,
+  scrollContainer = container,
+  canOpen = () => true,
+  items = () => [],
+  pan = true,
+  copy = true,
+  zoom
+}) {
+  const pdf = container;
+  const reader = scrollContainer;
+  const doc = reader.ownerDocument;
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let opener;
+  let commands;
+  const menu = new ContextMenu({
+    items: () => commands,
+    onOpen() {
+      const element2 = doc.body.lastElementChild;
+      element2.classList.add("rpdf-context-menu");
+      element2.setAttribute("aria-label", "PDF page actions");
+      element2.querySelector("[role=menuitem]:not(:disabled)")?.focus({ preventScroll: true });
+    },
+    onClose() {
+      if (doc.activeElement === doc.body) opener?.focus({ preventScroll: true });
+    }
+  });
+  function open(target, x, y, point) {
+    if (!canOpen() || target.closest("a[href]")) return false;
+    menu.close();
+    const selection = doc.getSelection();
+    const text = selection?.anchorNode && pdf.contains(selection.anchorNode) && pdf.contains(selection.focusNode) ? selection.toString() : "";
+    commands = [];
+    if (copy && text.trim() && doc.defaultView.navigator.clipboard) {
+      commands.push({ label: "Copy text", onSelect: () => {
+        void doc.defaultView.navigator.clipboard.writeText(text).catch(() => doc.execCommand("copy"));
+      } });
+    }
+    commands.push(...items(target, point));
+    if (pan) {
+      if (commands.length) commands.push({ kind: "divider" });
+      const hand = reader.hasAttribute("data-pdf-pan");
+      commands.push(
+        { label: "Hand tool", disabled: hand, onSelect: () => {
+          selection?.removeAllRanges();
+          reader.setAttribute("data-pdf-pan", "");
+        } },
+        { label: "Select text", disabled: !hand, onSelect: () => reader.removeAttribute("data-pdf-pan") }
+      );
+    }
+    if (zoom) {
+      if (commands.length) commands.push({ kind: "divider" });
+      commands.push(
+        { label: "Zoom in", shortcut: "Ctrl + +", onSelect: () => zoom("in", point) },
+        { label: "Zoom out", shortcut: "Ctrl + \u2212", onSelect: () => zoom("out", point) },
+        { label: "Fit width", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) }
+      );
+    }
+    if (!commands.length) return false;
+    opener = target.closest("button") || reader;
+    menu.openAt(x, y, target);
+    return true;
+  }
+  pdf.addEventListener("contextmenu", (event) => {
+    const point = { x: event.clientX, y: event.clientY };
+    if (event.target.closest(".stx-pdf-page") && open(event.target, point.x, point.y, point)) {
+      event.preventDefault();
+    }
+  }, { signal });
+  reader.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    const { left, bottom } = event.target.getBoundingClientRect();
+    const y = Math.min(bottom, reader.getBoundingClientRect().bottom) - 8;
+    if (open(event.target, left + 8, y)) event.preventDefault();
+  }, { signal });
+  let drag;
+  reader.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || !reader.hasAttribute("data-pdf-pan")) return;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: reader.scrollLeft,
+      top: reader.scrollTop
+    };
+    reader.setPointerCapture(event.pointerId);
+    reader.setAttribute("data-pdf-panning", "");
+    event.preventDefault();
+  }, { signal, capture: true });
+  reader.addEventListener("pointermove", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    reader.scrollTo({
+      left: drag.left + drag.x - event.clientX,
+      top: drag.top + drag.y - event.clientY,
+      behavior: "instant"
+    });
+  }, { signal });
+  reader.addEventListener("lostpointercapture", () => {
+    drag = null;
+    reader.removeAttribute("data-pdf-panning");
+  }, { signal });
+  reader.addEventListener("click", (event) => {
+    if (!reader.hasAttribute("data-pdf-pan") || event.detail === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }, { signal, capture: true });
+  return () => {
+    listeners.abort();
+    reader.removeAttribute("data-pdf-pan");
+    reader.removeAttribute("data-pdf-panning");
+    menu.destroy();
+  };
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
+var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+function evidenceIndex(packet) {
+  const index = /* @__PURE__ */ new Map();
+  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.supported ?? []]) {
+    if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
+  }
+  return index;
+}
+function inspectionOrder(packet) {
+  return (packet?.needs_inspection ?? []).map((entry) => entry.claim_id);
+}
+function anchorOf(claim) {
+  const anchor = claim?.anchor ?? claim?.extras?.anchor;
+  if (!Number.isInteger(anchor?.page) || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
+  return anchor;
+}
+function readingOrder(claims) {
+  const placed = claims.map((claim, position) => ({ claim, position, anchor: anchorOf(claim) }));
+  placed.sort((a, b) => {
+    if (!a.anchor || !b.anchor) return (a.anchor ? 0 : 1) - (b.anchor ? 0 : 1) || a.position - b.position;
+    return a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] || a.anchor.bbox[0] - b.anchor.bbox[0] || a.position - b.position;
+  });
+  return placed.map((item) => item.claim.claim_id);
+}
+function listOrder(claims, index) {
+  const reading = new Map(readingOrder(claims).map((id, at) => [id, at]));
+  const rank = (claim) => {
+    const state = index.get(claim.claim_id)?.state;
+    const at = STATE_ORDER.indexOf(state);
+    return at < 0 ? STATE_ORDER.length : at;
+  };
+  return [...claims].sort((a, b) => rank(a) - rank(b) || reading.get(a.claim_id) - reading.get(b.claim_id));
+}
+function step(order, id, delta) {
+  if (!order.length) return null;
+  const at = order.indexOf(id);
+  if (at < 0) return delta > 0 ? order[0] : order[order.length - 1];
+  const next = at + delta;
+  return next >= 0 && next < order.length ? order[next] : null;
+}
+function nextInspection(order, id) {
+  if (!order.length) return null;
+  const next = order[(order.indexOf(id) + 1) % order.length];
+  return next === id ? null : next;
+}
+function positionText(readingIds, inspectionIds, id) {
+  const reading = readingIds.indexOf(id);
+  const inspection = inspectionIds.indexOf(id);
+  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
+  const need = inspection >= 0 ? `${inspection + 1} of ${inspectionIds.length} needing inspection` : `${inspectionIds.length} need inspection`;
+  return `${where} \xB7 ${need}`;
+}
+function claimHash(id) {
+  return "#claim-" + encodeURIComponent(id);
+}
+function claimIdFromHash(hash, ids) {
+  if (typeof hash !== "string" || !hash.startsWith("#claim-")) return null;
+  let id = hash.slice(7);
+  try {
+    id = decodeURIComponent(id);
+  } catch {
+  }
+  return ids.includes(id) ? id : null;
+}
+var SHORT_STATE = {
+  supported: "Supported",
+  not_supported: "Not supported",
+  not_checkable: "Not checkable",
+  no_evidence_graph: "No graph"
+};
+function shortStateLabel(entry) {
+  const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
+  return entry?.symbol ? `${entry.symbol} ${name}` : name;
+}
+var FRACTION_KEYS = [["n", "N"], ["k", "n"], ["numerator", "denominator"], ["count", "total"]];
+function scalarText(value) {
+  if (value === null || value === void 0) return "null";
+  if (typeof value === "number" || typeof value === "string" || typeof value === "boolean") return String(value);
+  return displayValue(value) ?? "";
+}
+function displayValue(value, statedText) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const keys = Object.keys(value);
+    if (keys.length === 1 && keys[0] === "value") return displayValue(value.value, statedText);
+    if (!keys.length) return null;
+    const parts = keys.map((key) => scalarText(value[key]));
+    if (typeof statedText === "string" && parts.every((part) => part && statedText.includes(part))) {
+      return statedText.trim();
+    }
+    for (const [top, bottom] of FRACTION_KEYS) {
+      if (keys.length === 2 && keys.includes(top) && keys.includes(bottom)) {
+        return `${scalarText(value[top])}/${scalarText(value[bottom])}`;
+      }
+    }
+    return keys.map((key) => `${key} = ${scalarText(value[key])}`).join(", ");
+  }
+  if (Array.isArray(value)) return value.map(scalarText).join(", ");
+  if (value === null || value === void 0) return null;
+  return scalarText(value);
+}
+function captionTitle(caption) {
+  const found = /^(.+?[.!?])(\s|$)/.exec(caption);
+  return found ? found[1] : caption;
+}
+function figureName(figure) {
+  if (!figure) return null;
+  return Number.isInteger(figure.number) ? `Figure ${figure.number}` : figure.label || null;
+}
+function claimText(claim) {
+  const figure = claim?.figure;
+  if (figure?.label) {
+    const name = figureName(figure);
+    return figure.caption ? `${name} \u2014 ${captionTitle(figure.caption)}` : name;
+  }
+  return claim?.label || claim?.claim_value || null;
+}
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
 function pickAnchor(claim) {
   return claim?.anchor ?? claim?.extras?.anchor ?? null;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/bibliography-highlights.js
+function createBibliographyHighlights(citations = {}, onSelect) {
+  const pages = /* @__PURE__ */ new Map();
+  let references = /* @__PURE__ */ new Map();
+  let activeDocument;
+  function select(key, goToReference) {
+    onSelect?.(key, Object.hasOwn(citations, key) ? citations[key] : { status: "unknown" }, goToReference);
+  }
+  function mark(node, key) {
+    node.dataset.citationKey = key;
+    node.dataset.status = Object.hasOwn(citations, key) ? citations[key].status : "unknown";
+    node.title = key + " \xB7 " + node.dataset.status;
+  }
+  return {
+    documentLoaded(pdf) {
+      activeDocument = pdf;
+      pages.clear();
+      references = /* @__PURE__ */ new Map();
+      void pdf.getDestinations().then(async (destinations) => {
+        const resolved = /* @__PURE__ */ new Map();
+        for (const [name, dest] of Object.entries(destinations ?? {})) {
+          if (!name.startsWith("cite.") || !Array.isArray(dest)) continue;
+          const [ref, mode, left, top] = dest;
+          if (mode?.name !== "XYZ" || !Number.isFinite(left) || !Number.isFinite(top)) continue;
+          const index = Number.isInteger(ref) ? ref : await pdf.getPageIndex(ref).catch(() => -1);
+          if (index < 0 || index >= pdf.numPages) continue;
+          const page = resolved.get(index + 1) ?? [];
+          page.push({ left, top, key: name.slice(5) });
+          resolved.set(index + 1, page);
+        }
+        if (pdf !== activeDocument) return;
+        references = resolved;
+        for (const [page, surface] of pages) markReferences(surface, references.get(page), mark, select);
+      }).catch((error) => console.warn("[pdf-viewer] bibliography destinations unavailable", error));
+    },
+    pageRendered(page, surface) {
+      pages.set(page, surface);
+      markReferences(surface, references.get(page), mark, select);
+      const pdf = activeDocument;
+      if (!surface.element.querySelector('[data-stx-pdf-layer="links"]') || !pdf) return;
+      void pdf.getPage(page).then((proxy) => proxy.getAnnotations({ intent: "display" })).then((annotations) => {
+        if (pdf === activeDocument && pages.get(page) === surface) {
+          markCitationLinks(surface, annotations, mark, select);
+        }
+      }).catch((error) => console.warn("[pdf-viewer] citation links unavailable", error));
+    }
+  };
+}
+function markReferences(surface, references, mark, select) {
+  if (!references?.length) return;
+  const origin = surface.element.getBoundingClientRect();
+  const spans = [...surface.element.querySelectorAll('[data-stx-pdf-layer="text"] span')].filter((span) => !span.childElementCount && span.textContent.trim()).map((span) => ({ span, bounds: span.getBoundingClientRect() }));
+  for (const reference of references) {
+    const [x, y] = surface.pdfToViewportPoint(reference.left, reference.top);
+    const start = spans.find(
+      ({ bounds }) => Math.abs(bounds.left - origin.x - x) < bounds.height * 0.7 && Math.abs(bounds.top - origin.y - y) < bounds.height * 0.65
+    );
+    if (!start) continue;
+    for (const { span, bounds } of spans) {
+      if (bounds.left >= start.bounds.left - 1 && Math.abs(bounds.top - start.bounds.top) < start.bounds.height * 0.45) {
+        span.classList.add("lp-bibliography-highlight");
+        mark(span, reference.key);
+        if (span === start.span) {
+          span.setAttribute("role", "button");
+          span.setAttribute("aria-label", "Inspect reference " + reference.key + " (" + span.dataset.status + ")");
+          span.tabIndex = 0;
+          span.onkeydown = (event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            select(reference.key);
+          };
+        }
+        span.onclick = () => {
+          if (window.getSelection()?.isCollapsed !== false) select(reference.key);
+        };
+      }
+    }
+  }
+}
+function markCitationLinks(surface, annotations, mark, select) {
+  const links = [...surface.element.querySelectorAll('[data-stx-pdf-layer="links"] > a')];
+  for (const annotation of annotations) {
+    let inspect = function(event) {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      select(key, () => {
+        link.removeEventListener("click", inspect, true);
+        link.click();
+        link.addEventListener("click", inspect, true);
+      });
+    };
+    if (annotation.subtype !== "Link" || typeof annotation.dest !== "string" || !annotation.dest.startsWith("cite.") || !Array.isArray(annotation.rect)) continue;
+    const [x0, y0, x1, y1] = surface.pdfToViewportRect(annotation.rect);
+    const rect = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)];
+    const link = links.find((item) => !item.dataset.citationKey && ["left", "top", "width", "height"].every((prop, index) => Math.abs(parseFloat(item.style[prop]) - rect[index]) < 0.5));
+    if (!link) continue;
+    const key = annotation.dest.slice(5);
+    mark(link, key);
+    link.setAttribute("aria-label", "Inspect citation " + key + " (" + link.dataset.status + ")");
+    link.addEventListener("click", inspect, true);
+  }
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/comments.js
@@ -361,17 +1233,12 @@ function el(tag, className, text) {
   return node;
 }
 async function fetchComments(apiBase) {
-  try {
-    const res = await fetch(withBundleContext(apiBase + "comments"), {
-      headers: { Accept: "application/json" }
-    });
-    const body = await res.json().catch(() => ({}));
-    if (!res.ok) return [];
-    return Array.isArray(body.comments) ? body.comments : [];
-  } catch (err) {
-    console.warn("[live-paper] comments fetch failed:", err);
-    return [];
-  }
+  const res = await fetch(withBundleContext(apiBase + "comments"), {
+    headers: { Accept: "application/json" }
+  });
+  if (!res.ok) throw new Error("Comments unavailable");
+  const body = await res.json();
+  return Array.isArray(body.comments) ? body.comments : [];
 }
 async function postComment(apiBase, { body, target, author, kind }) {
   const comment = { body, target };
@@ -391,91 +1258,1362 @@ async function postComment(apiBase, { body, target, author, kind }) {
   }
   return payload.comment;
 }
-async function renderCommentSection(containerEl, claimId, apiBase) {
-  containerEl.innerHTML = "";
-  const section = el("div", "lp-comments");
-  section.appendChild(el("p", "lp-comments-loading", "Loading comments\u2026"));
-  containerEl.appendChild(section);
+function showComments(panel, { apiBase, page, note, claimId, onComments }) {
+  const targetControl = el("label", null, "Attach to");
+  const select = el("select", "stx-select");
+  if (note) select.add(new Option(`PDF page ${page} \xB7 note location`, "note"));
+  if (page) select.add(new Option(`PDF page ${page}`, "page"));
+  if (claimId) select.add(new Option(`Claim \xB7 ${claimId}`, "claim"));
+  targetControl.append(select);
   let comments = [];
-  try {
-    comments = (await fetchComments(apiBase)).filter(
-      (c) => c?.target?.claim_id === claimId
-    );
-  } catch (err) {
-    section.innerHTML = "";
-    section.appendChild(el("p", "lp-comments-empty", "Comments unavailable."));
-    return section;
+  function toDiscussion(comment) {
+    const { created_at, target, ...rest } = comment;
+    return {
+      ...rest,
+      createdAt: created_at,
+      target: target.claim_id ? { overlayId: target.claim_id } : target
+    };
   }
-  section.innerHTML = "";
-  section.appendChild(el("h3", "lp-comments-title", `Comments (${comments.length})`));
-  if (comments.length === 0) {
-    section.appendChild(
-      el("p", "lp-comments-empty", "No comments yet \u2014 add the first below.")
-    );
-  } else {
-    const list = el("ul", "lp-comments-list");
-    for (const c of comments) {
-      const item = el("li", "lp-comments-item");
-      const head = el("div", "lp-comments-head");
-      head.appendChild(el("span", "lp-comment-author", c.author || "anonymous"));
-      if (c.created_at) head.appendChild(el("span", "lp-comment-ts", String(c.created_at).slice(0, 16).replace("T", " ")));
-      item.appendChild(head);
-      item.appendChild(el("p", "lp-comment-body", c.body || ""));
-      list.appendChild(item);
-    }
-    section.appendChild(list);
-  }
-  const form = el("form", "lp-comments-form");
-  const input = el("textarea", "lp-comments-input");
-  input.rows = 2;
-  input.placeholder = "Add a comment on this claim\u2026";
-  input.setAttribute("aria-label", "New comment");
-  const row = el("div", "lp-comments-form-row");
-  const author = el("input", "lp-comments-author");
-  author.placeholder = "name (optional)";
-  author.setAttribute("aria-label", "Author name");
-  const submit = el("button", "lp-comments-submit", "Comment");
-  submit.type = "submit";
-  row.appendChild(author);
-  row.appendChild(submit);
-  form.appendChild(input);
-  form.appendChild(row);
-  const error = el("p", "lp-comments-error");
-  error.hidden = true;
-  form.appendChild(error);
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    error.hidden = true;
-    const text = input.value.trim();
-    if (!text) return;
-    submit.disabled = true;
-    try {
-      await postComment(apiBase, {
-        body: text,
-        target: { claim_id: claimId },
-        author: author.value.trim() || void 0
-      });
-      await renderCommentSection(containerEl, claimId, apiBase);
-    } catch (err) {
-      error.textContent = String(err && err.message || err);
-      error.hidden = false;
-    } finally {
-      submit.disabled = false;
+  panel.replaceChildren();
+  return renderPdfDiscussion(panel, {
+    load: async () => {
+      comments = await fetchComments(apiBase);
+      onComments(comments);
+      return comments.map(toDiscussion);
+    },
+    post: select.options.length ? async (body) => {
+      const target = select.value === "claim" ? { claim_id: claimId } : select.value === "note" ? note : { page };
+      const entry = await postComment(apiBase, { body, target });
+      comments.push(entry);
+      onComments(comments);
+      return toDiscussion(entry);
+    } : void 0,
+    targetControl,
+    labelTarget: (target) => {
+      if (target.overlayId) return `Claim \xB7 ${target.overlayId}`;
+      if (target.page) return `PDF page ${target.page}` + (target.bbox ? " \xB7 note location" : "");
+      return "Quoted passage";
     }
   });
-  section.appendChild(form);
-  return section;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/host-links.js
+function hostUrl(url) {
+  if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//") || url.includes("\\")) {
+    return null;
+  }
+  return url;
+}
+function provenanceUrl(href) {
+  const local = hostUrl(href);
+  if (local) return local;
+  if (typeof href !== "string" || !/^https?:\/\//i.test(href)) return null;
+  try {
+    return new URL(href).href;
+  } catch {
+    return null;
+  }
+}
+function filePathElement(doc, path, links) {
+  const code = doc.createElement("code");
+  code.textContent = String(path);
+  const url = hostUrl(links?.file);
+  if (!url) return code;
+  const anchor = doc.createElement("a");
+  anchor.className = "lp-host-file-link";
+  anchor.href = url;
+  anchor.target = "_blank";
+  anchor.rel = "noopener";
+  anchor.title = "Open in the project browser";
+  anchor.append(code);
+  return anchor;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/port-events.js
+function bindPortEvents(rootEl, apiBase) {
+  rootEl.addEventListener("click", (event) => {
+    const hit = event.target.closest("[data-lp-port]");
+    if (!hit || !rootEl.contains(hit)) return;
+    const port = hit.getAttribute("data-lp-port");
+    const target = hit.getAttribute("data-lp-target");
+    if (!port || !target) return;
+    rootEl.dispatchEvent(
+      new CustomEvent("live-paper:evidence-request", {
+        bubbles: true,
+        detail: { port, target }
+      })
+    );
+  });
+  rootEl.addEventListener("live-paper:evidence-request", (event) => {
+    const { port, target } = event.detail || {};
+    if (!port || !target) return;
+    fetchPortFragment(apiBase, port, target).then((body) => {
+      rootEl.dispatchEvent(
+        new CustomEvent("live-paper:evidence-response", {
+          bubbles: true,
+          detail: { port, target, fragment: body }
+        })
+      );
+      renderEvidencePopup(rootEl, body);
+    }).catch((err) => {
+      renderEvidencePopup(rootEl, {
+        title: port + ":" + target,
+        html: '<p class="lp-evidence-error">Evidence unavailable.</p>',
+        provenance: [],
+        _error: String(err)
+      });
+    });
+  });
+}
+async function fetchPortFragment(apiBase, port, target, { signal } = {}) {
+  const url = apiBase + "port/" + encodeURIComponent(port) + "/" + encodeURIComponent(target);
+  const response = await fetch(withBundleContext(url), { headers: { Accept: "application/json" }, signal });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error || "port request failed: " + response.status);
+  return body;
+}
+function renderEvidencePopup(rootEl, fragment) {
+  closeEvidencePopup(rootEl);
+  const popup = document.createElement("div");
+  popup.className = "lp-evidence-popup";
+  popup.setAttribute("role", "dialog");
+  const title = document.createElement("div");
+  title.className = "lp-evidence-title";
+  title.textContent = fragment.title || "evidence";
+  popup.appendChild(title);
+  appendFragment(popup, fragment);
+  const close = document.createElement("button");
+  close.className = "lp-evidence-close";
+  close.type = "button";
+  close.textContent = "Close";
+  close.addEventListener("click", () => closeEvidencePopup(rootEl));
+  popup.appendChild(close);
+  rootEl.appendChild(popup);
+  return popup;
+}
+function appendFragment(container, fragment) {
+  const body = document.createElement("div");
+  body.className = "lp-evidence-body";
+  body.innerHTML = fragment.html || "";
+  container.appendChild(body);
+  const provenance = Array.isArray(fragment.provenance) ? fragment.provenance : [];
+  if (provenance.length > 0) {
+    const list = document.createElement("ul");
+    list.className = "lp-evidence-provenance";
+    for (const link of provenance) {
+      const item = document.createElement("li");
+      const url = provenanceUrl(link.href);
+      const entry = document.createElement(url ? "a" : "span");
+      if (url) {
+        entry.href = url;
+        entry.target = "_blank";
+        entry.rel = "noopener";
+      }
+      entry.textContent = link.label || link.href || "(provenance)";
+      item.appendChild(entry);
+      list.appendChild(item);
+    }
+    container.appendChild(list);
+  } else {
+    const note = document.createElement("p");
+    note.className = "lp-evidence-no-provenance";
+    note.textContent = fragment._error || "No provenance links.";
+    container.appendChild(note);
+  }
+  return body;
+}
+function closeEvidencePopup(rootEl) {
+  const open = rootEl.querySelector(":scope > .lp-evidence-popup");
+  if (open) open.remove();
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/statistics-preview.js
+var MISSING = "\u2014";
+function element(tag, text) {
+  const node = document.createElement(tag);
+  if (text !== void 0) node.textContent = text;
+  return node;
+}
+function number(value) {
+  if (typeof value !== "number" || !Number.isFinite(value)) return MISSING;
+  return value !== 0 && Math.abs(value) < 1e-3 ? value.toExponential(3) : Number(value.toPrecision(5)).toString();
+}
+function effect(row) {
+  if (typeof row.effect_size !== "number") return MISSING;
+  const result = [row.effect_size_metric, number(row.effect_size)].filter(Boolean).join(" ");
+  const interval = Array.isArray(row.effect_ci) ? row.effect_ci.map(number).join(" \u2013 ") : "";
+  return interval ? result + " [" + interval + "]" : result;
+}
+function resultTable(rows) {
+  const wrap = element("div");
+  wrap.className = "lp-stats-table-scroll";
+  const table = element("table");
+  const header = table.createTHead().insertRow();
+  const hasInterval = rows.some((row) => Array.isArray(row?.ci));
+  const headers = ["Test", "Role", "Statistic", "df", "p", "Effect size"];
+  if (hasInterval) headers.push("Confidence interval");
+  for (const label of headers) {
+    const heading = element("th", label);
+    heading.scope = "col";
+    header.append(heading);
+  }
+  const body = table.createTBody();
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const values2 = [
+      row.method || row.label || row.test_method || row.test || MISSING,
+      typeof row.role === "string" && row.role ? row.role[0].toUpperCase() + row.role.slice(1) : MISSING,
+      number(row.statistic),
+      Array.isArray(row.df) ? row.df.map(number).join(", ") : number(row.df),
+      number(row.p_value ?? row.pvalue),
+      effect(row)
+    ];
+    if (hasInterval) values2.push(Array.isArray(row.ci) ? row.ci.map(number).join(" \u2013 ") : MISSING);
+    const tr = body.insertRow();
+    for (const value of values2) tr.insertCell().textContent = value;
+  }
+  wrap.append(table);
+  return wrap;
+}
+function appendApa(node, segments, plain) {
+  if (!Array.isArray(segments) || !segments.length) {
+    node.textContent = plain;
+    return;
+  }
+  for (const segment of segments) {
+    if (typeof segment?.text !== "string") continue;
+    const tag = { sym: "i", sup: "sup", sub: "sub" }[segment.kind];
+    node.append(tag ? element(tag, segment.text) : segment.text);
+  }
+}
+function detailedResult(row, open) {
+  const rows = row.apa_table ?? row.apa?.table;
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const detail = element("details");
+  detail.open = open;
+  detail.append(element("summary", row.method || row.label || row.test_method || row.test));
+  const table = element("table");
+  const body = table.createTBody();
+  for (const row2 of rows) {
+    if (typeof row2?.label_plain !== "string" || typeof row2.value_plain !== "string") continue;
+    const tr = body.insertRow();
+    const label = element("th");
+    label.scope = "row";
+    const value = element("td");
+    appendApa(label, row2.label, row2.label_plain);
+    appendApa(value, row2.value, row2.value_plain);
+    tr.append(label, value);
+  }
+  detail.append(table);
+  return detail;
+}
+function renderStatistics(panel, data, loadPlot) {
+  if (!data || typeof data !== "object") return;
+  const card = element("section");
+  card.className = "lp-stats-card";
+  card.setAttribute("aria-label", "SciTeX Stats");
+  card.append(element("h3", "SciTeX Stats"));
+  if (data.missing_effect_sizes?.length) {
+    const incomplete = element("p", "Incomplete report \xB7 effect size required for " + data.missing_effect_sizes.join(", "));
+    incomplete.setAttribute("role", "status");
+    card.append(incomplete);
+  }
+  const comparisons = Object.values(data.comparisons || {});
+  for (const study of comparisons) {
+    if (!study || !Array.isArray(study.results) || !study.results.length) continue;
+    const group = element("section");
+    if (study.title) group.append(element("h4", study.title));
+    if (study.note) group.append(element("p", study.note));
+    const first = study.results[0] || {};
+    const alpha = study.alpha ?? first.alpha;
+    const power = study.power ?? first.power;
+    const beta = study.beta ?? first.beta;
+    const thresholds = ["\u03B1 " + number(alpha), "\u03B2 " + (Number.isFinite(beta) ? number(beta) : "not estimated")];
+    if (Number.isFinite(power)) thresholds.push("Power " + number(power));
+    group.append(element("p", thresholds.join(" \xB7 ")), resultTable(study.results));
+    for (const row of study.results) {
+      const line = row?.apa_plain ?? row?.apa?.plain;
+      if (typeof line === "string" && line) {
+        const report = element("p");
+        appendApa(report, row.apa_segments ?? row.apa?.segments, line);
+        report.className = "lp-stats-reported-line";
+        group.append(report);
+      }
+    }
+    for (const [index, row] of study.results.entries()) {
+      if (!row || typeof row !== "object") continue;
+      const details = detailedResult(row, index === 0);
+      if (details) group.append(details);
+    }
+    const check = study.assumptions;
+    if (Number.isFinite(check?.min_expected)) {
+      group.append(element(
+        "p",
+        "Expected counts \xB7 minimum " + number(check.min_expected) + " \xB7 " + check.cells_below + " of " + check.cells + " below " + number(check.threshold)
+      ));
+    } else if (Number.isFinite(first.expected_min)) {
+      group.append(element("p", "Minimum expected count \xB7 " + number(first.expected_min)));
+    }
+    const checks = study.checks;
+    if (Array.isArray(checks?.normality?.samples)) {
+      for (const sample of checks.normality.samples) {
+        if (!sample || !Number.isFinite(sample.p)) continue;
+        group.append(element(
+          "p",
+          "Shapiro\u2013Wilk \xB7 " + sample.sample + " \xB7 W " + number(sample.W) + " \xB7 p " + number(sample.p)
+        ));
+      }
+    }
+    const variance = checks?.equal_variance?.brown_forsythe;
+    if (Number.isFinite(variance?.p)) {
+      group.append(element("p", "Brown\u2013Forsythe \xB7 F " + number(variance.statistic) + " \xB7 p " + number(variance.p)));
+    }
+    if (study.agreement) group.append(element("p", study.agreement));
+    if (typeof study.visual === "string" && loadPlot) {
+      const plot = element("figure");
+      loadPlot(study.visual, plot, study.title, study.visual_sha256);
+      group.append(plot);
+    }
+    card.append(group);
+  }
+  panel.append(card);
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
+var FAILURE_MARK = "\u26A0";
+var NODE_GROUPS = [
+  ["process", "Runs"],
+  ["input", "Input files"],
+  ["output", "Output files"]
+];
+function el2(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== void 0 && text !== null) node.textContent = text;
+  return node;
+}
+function present(value) {
+  return value !== null && value !== void 0;
+}
+function format(value) {
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
+}
+function same(a, b) {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return a === b;
+  }
+}
+function navigation(entry, ctx) {
+  const group = el2("div", "lp-claim-nav");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Claim navigation");
+  const choices = [
+    ["\u2190 Previous claim", "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
+    ["Next claim \u2192", "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
+    [
+      FAILURE_MARK + " Next needing inspection",
+      "lp-next-inspection",
+      nextInspection(ctx.inspectionOrder, entry.claim_id)
+    ]
+  ];
+  for (const [label, className, target] of choices) {
+    const button = el2("button", "stx-button " + className, label);
+    button.type = "button";
+    if (target === null) button.disabled = true;
+    else {
+      button.dataset.targetClaim = target;
+      button.addEventListener("click", () => ctx.navigate(target));
+    }
+    group.append(button);
+  }
+  return group;
+}
+function values(entry, sourceLinks, figure) {
+  const source = entry.source || {};
+  const list = el2("dl", "lp-claim-values");
+  const row = (term, ...description) => {
+    const dd = el2("dd");
+    dd.append(...description);
+    list.append(el2("dt", null, term), dd);
+    return dd;
+  };
+  const absent = (text) => el2("span", "lp-value-absent", text);
+  const code = (value) => el2("code", null, format(value));
+  const shown = (value) => el2("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  const stated = figure ? el2("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
+  row("Stated value", stated);
+  if (source.value_reported) {
+    const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
+    const dd = row(
+      "Source value",
+      shown(source.value),
+      differs ? el2("strong", null, " \u2260 differs from the stated value") : ""
+    );
+    if (differs) dd.className = "lp-value-differs";
+  } else {
+    row("Source value", absent("not reported by the evidence provider"));
+  }
+  row("Source", source.file ? filePathElement(document, source.file, sourceLinks) : absent("none linked"));
+  row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
+  const where = entry.location || {};
+  if (where.file) row("In the text", code(where.file + (where.line ? ":" + where.line : "")));
+  const verdict = entry.provider_status;
+  if (verdict?.name) {
+    row("Provider verdict", code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
+  }
+  return list;
+}
+function broke(entry) {
+  const failing = entry.failing_nodes || [];
+  const box = el2("div", "lp-claim-evidence-broke");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Where the evidence broke");
+  box.append(el2("p", null, `Where the evidence broke (${failing.length} node${failing.length === 1 ? "" : "s"}):`));
+  const list = el2("ul", "lp-failing-nodes");
+  for (const node of failing) {
+    const item = el2("li");
+    item.dataset.failure = node.failure || "";
+    item.append(
+      el2("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
+      " " + (node.kind || "node") + " ",
+      el2("code", null, node.label),
+      node.detail ? " \xB7 " + node.detail : ""
+    );
+    list.append(item);
+  }
+  box.append(list);
+  return box;
+}
+function nodeList(graph) {
+  const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
+  const box = el2("div", "lp-graph-node-groups");
+  for (const [kind, title] of NODE_GROUPS) {
+    const group = nodes.filter((node) => node.kind === kind);
+    if (!group.length) continue;
+    box.append(el2("h4", null, `${title} (${group.length})`));
+    const list = el2("ul", "lp-graph-node-list");
+    list.dataset.kind = kind;
+    for (const node of group) {
+      const item = el2("li");
+      const script = kind === "process" && typeof node.script?.file === "string" ? node.script.file : null;
+      item.append(el2("code", null, script || node.label));
+      if (script && script !== node.label) item.append(" \xB7 " + node.label);
+      if (typeof node.hash === "string") item.append(el2("span", "lp-node-hash", " " + node.hash.replace(/^sha256:/i, "").slice(0, 8)));
+      if (node.external) item.append(" (external)");
+      if (node.failure) item.append(el2("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
+      list.append(item);
+    }
+    box.append(list);
+  }
+  return box.childElementCount ? box : null;
+}
+function renderEvidenceSummary(pane, entry, ctx) {
+  const box = el2("section", "lp-evidence-summary");
+  box.setAttribute("aria-label", "Evidence assessment");
+  const state = el2("p", "lp-claim-status lp-evidence-state", `${entry.symbol ?? ""} ${entry.label ?? entry.state}`.trim());
+  state.dataset.status = entry.state;
+  box.append(
+    state,
+    el2("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
+    navigation(entry, ctx)
+  );
+  const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
+  if (quoted) {
+    const quote = el2("p", "lp-claim-quote");
+    quote.append(el2("q", null, quoted));
+    box.append(quote);
+  }
+  const reason = el2("p", "lp-claim-reason");
+  reason.append(el2("strong", null, "Reason: "), entry.reason ?? "");
+  box.append(reason, el2("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+  if (Array.isArray(entry.details) && entry.details.length) {
+    const checks = el2("ul", "lp-claim-checks");
+    checks.setAttribute("aria-label", "Provider checks");
+    for (const detail of entry.details) checks.append(el2("li", null, format(detail)));
+    box.append(el2("h3", null, "Checks"), checks);
+  }
+  if (entry.failing_nodes?.length) box.append(broke(entry));
+  pane.append(box);
+  return box;
+}
+function renderGraphNodes(pane, entry) {
+  const nodes = nodeList(entry.graph);
+  const box = el2("section", "lp-graph-nodes");
+  box.setAttribute("aria-label", "Evidence graph nodes");
+  if (nodes) box.append(el2("h3", null, "Runs and files in the minimal graph"), nodes);
+  else if (entry.graph_error) box.append(el2("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
+  else return null;
+  pane.append(box);
+  return box;
+}
+
+// src/scitex_live_paper/_renderer/assets/graph-controls.js
+var zoomScopes = /* @__PURE__ */ new WeakMap();
+var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
+function bindScopedZoom(surface, zoom, signal) {
+  if (!surface || signal?.aborted) return;
+  const doc = surface.ownerDocument;
+  let scope = zoomScopes.get(doc);
+  if (!scope) {
+    const listeners = new AbortController();
+    scope = { handlers: /* @__PURE__ */ new WeakMap(), count: 0, listeners };
+    zoomScopes.set(doc, scope);
+    let pointer;
+    const listenerOptions = { capture: true, signal: listeners.signal };
+    const track = (event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+    };
+    doc.addEventListener("pointermove", track, listenerOptions);
+    doc.addEventListener("pointerdown", track, listenerOptions);
+    doc.addEventListener("pointerout", (event) => {
+      if (event.relatedTarget === null) pointer = null;
+    }, listenerOptions);
+    doc.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+      const action = zoomKeys[event.key];
+      if (!action) return;
+      let target = pointer === void 0 ? doc.activeElement : pointer && doc.elementFromPoint(pointer.x, pointer.y);
+      for (; target; target = target.parentElement) {
+        const handler = scope.handlers.get(target);
+        if (!handler) continue;
+        if (handler(action, pointer) !== false) event.preventDefault();
+        return;
+      }
+    }, listenerOptions);
+  }
+  scope.handlers.set(surface, zoom);
+  scope.count += 1;
+  signal?.addEventListener("abort", () => {
+    scope.handlers.delete(surface);
+    scope.count -= 1;
+    if (scope.count === 0) {
+      scope.listeners.abort();
+      zoomScopes.delete(doc);
+    }
+  }, { once: true });
+}
+function graphControls(viewport, signal) {
+  const controls = document.createElement("div");
+  controls.className = "lp-graph-controls";
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", "Evidence graph controls");
+  viewport.tabIndex = 0;
+  viewport.setAttribute("role", "region");
+  viewport.setAttribute("aria-label", "Evidence graph viewport");
+  let zoom = 1;
+  const step2 = 0.25;
+  const minimum = 0.5;
+  const maximum = 4;
+  function button(label, text, action) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "stx-button";
+    control.setAttribute("aria-label", label);
+    control.title = label;
+    control.textContent = text;
+    control.addEventListener("click", action);
+    return control;
+  }
+  const out = button("Zoom out of evidence graph", "\u2212", () => resize(zoom - step2));
+  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step2));
+  const reset = button("Reset evidence graph zoom", "Reset zoom", () => resize(1, true));
+  const percent = document.createElement("output");
+  controls.append(out, inside, reset, percent, downloadMenu(viewport));
+  function updatePan() {
+    viewport.toggleAttribute(
+      "data-can-pan",
+      viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight
+    );
+  }
+  function resize(next, resetPosition = false, point) {
+    const previous = zoom;
+    zoom = Math.max(minimum, Math.min(maximum, next));
+    const bounds = point && viewport.getBoundingClientRect();
+    const centerX = bounds ? point.x - bounds.left : viewport.clientWidth / 2;
+    const centerY = bounds ? point.y - bounds.top : viewport.clientHeight / 2;
+    const x = (viewport.scrollLeft + centerX) * zoom / previous - centerX;
+    const y = (viewport.scrollTop + centerY) * zoom / previous - centerY;
+    viewport.style.setProperty("--lp-graph-zoom", String(zoom));
+    viewport.scrollTo({
+      left: resetPosition ? 0 : x,
+      top: resetPosition ? 0 : y,
+      behavior: "instant"
+    });
+    out.disabled = zoom <= minimum;
+    inside.disabled = zoom >= maximum;
+    percent.textContent = Math.round(zoom * 100) + "%";
+    updatePan();
+  }
+  function shortcut(action, point) {
+    if (action === "reset") resize(1, true);
+    else resize(zoom + (action === "in" ? step2 : -step2), false, point);
+  }
+  bindScopedZoom(viewport, shortcut, signal);
+  bindScopedZoom(controls, (action) => shortcut(action), signal);
+  resize(1);
+  const observer = new ResizeObserver(updatePan);
+  observer.observe(viewport);
+  signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
+  let drag;
+  viewport.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || !viewport.hasAttribute("data-can-pan") || event.target.closest('button, [role="button"], a')) return;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: viewport.scrollLeft,
+      top: viewport.scrollTop
+    };
+    viewport.focus({ preventScroll: true });
+    viewport.setPointerCapture(event.pointerId);
+    viewport.setAttribute("data-panning", "");
+    event.preventDefault();
+  });
+  viewport.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    viewport.scrollTo({
+      left: drag.left + drag.x - event.clientX,
+      top: drag.top + drag.y - event.clientY,
+      behavior: "instant"
+    });
+  });
+  viewport.addEventListener("lostpointercapture", () => {
+    drag = null;
+    viewport.removeAttribute("data-panning");
+  });
+  return controls;
+}
+function downloadMenu(viewport) {
+  const menu = document.createElement("details");
+  const title = document.createElement("summary");
+  title.textContent = "Download graph";
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  menu.append(title);
+  for (const format2 of ["svg", "png"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "stx-button";
+    button.textContent = format2.toUpperCase();
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        const graph = graphElement(viewport);
+        let blob;
+        if (format2 === "svg") {
+          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
+        } else {
+          const canvas = await graphCanvas(graph);
+          blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        }
+        if (!blob) throw new Error("Empty graph image");
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "evidence-graph." + format2;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 3e4);
+        menu.open = false;
+        title.focus({ preventScroll: true });
+      } catch {
+        status.textContent = "Graph download failed. Try again.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+    menu.append(button);
+  }
+  menu.append(status);
+  return menu;
+}
+function graphElement(root2) {
+  return root2?.querySelector("img.lp-graph-image, svg") || null;
+}
+function isImage(graph) {
+  return graph?.tagName === "IMG";
+}
+function imageSvg(img) {
+  const comma = img.src.indexOf(",");
+  const head = img.src.slice(0, comma);
+  const data = img.src.slice(comma + 1);
+  if (!head.endsWith(";base64")) return decodeURIComponent(data);
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function graphSize(svg) {
+  if (isImage(svg)) {
+    if (!svg.naturalWidth || !svg.naturalHeight) throw new Error("Evidence graph is not ready.");
+    return { width: svg.naturalWidth, height: svg.naturalHeight };
+  }
+  const view = svg?.viewBox.baseVal;
+  if (!view?.width || !view.height) throw new Error("Evidence graph is not ready.");
+  return view;
+}
+function graphSvg(svg, scale = 1) {
+  if (isImage(svg)) return imageSvg(svg);
+  const view = graphSize(svg);
+  const copy = svg.cloneNode(true);
+  copy.removeAttribute("style");
+  copy.setAttribute("width", Math.max(1, Math.ceil(view.width * scale)));
+  copy.setAttribute("height", Math.max(1, Math.ceil(view.height * scale)));
+  return new XMLSerializer().serializeToString(copy);
+}
+async function graphCanvas(svg) {
+  const view = graphSize(svg);
+  const scale = Math.min(2, 3800 / Math.max(view.width, view.height));
+  let image = svg;
+  if (!isImage(svg)) {
+    image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  }
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = isImage(svg) ? Math.ceil(view.width * scale) : image.naturalWidth;
+  canvas.height = isImage(svg) ? Math.ceil(view.height * scale) : image.naturalHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to render the evidence graph.");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
+// src/scitex_live_paper/_renderer/assets/graph-figure.js
+(function() {
+  "use strict";
+  var PRESSED = "3px solid #1769aa";
+  var HOVER = "2px solid rgba(23, 105, 170, 0.55)";
+  function pct(value, total) {
+    return (100 * value / total).toFixed(3) + "%";
+  }
+  function outline(button) {
+    var pressed = button.getAttribute("aria-pressed") === "true";
+    button.style.outline = pressed ? PRESSED : button.dataset.hover ? HOVER : "";
+  }
+  function build(drawing, options) {
+    var opts = options || {};
+    var root2 = document.createElement("div");
+    root2.className = "lp-graph-figure";
+    root2.style.position = "relative";
+    root2.style.width = "calc(100% * var(--lp-graph-zoom, 1))";
+    root2.style.maxWidth = "calc(" + drawing.width + "px * var(--lp-graph-zoom, 1))";
+    root2.style.aspectRatio = drawing.width + " / " + drawing.height;
+    root2.style.background = "#ffffff";
+    root2.dataset.engine = drawing.engine || "";
+    var img = document.createElement("img");
+    img.className = "lp-graph-image";
+    img.src = drawing.src;
+    img.alt = opts.alt || "Minimal evidence graph";
+    img.width = Math.round(drawing.width);
+    img.height = Math.round(drawing.height);
+    img.style.display = "block";
+    img.style.width = "100%";
+    img.style.height = "auto";
+    img.draggable = false;
+    root2.appendChild(img);
+    var buttons = [];
+    (drawing.nodes || []).forEach(function(node) {
+      var box = node.box;
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "lp-graph-node";
+      button.dataset.nodeId = node.id;
+      button.dataset.nodeIndex = String(node.index);
+      button.setAttribute("aria-label", node.label);
+      button.setAttribute("aria-pressed", "false");
+      button.title = node.label;
+      button.style.position = "absolute";
+      button.style.left = pct(box[0], drawing.width);
+      button.style.top = pct(box[1], drawing.height);
+      button.style.width = pct(box[2], drawing.width);
+      button.style.height = pct(box[3], drawing.height);
+      button.style.margin = "0";
+      button.style.padding = "0";
+      button.style.border = "0";
+      button.style.borderRadius = "6px";
+      button.style.background = "transparent";
+      button.style.cursor = "pointer";
+      button.style.outlineOffset = "2px";
+      button.addEventListener("pointerenter", function() {
+        button.dataset.hover = "1";
+        outline(button);
+      });
+      button.addEventListener("pointerleave", function() {
+        delete button.dataset.hover;
+        outline(button);
+      });
+      new MutationObserver(function() {
+        outline(button);
+      }).observe(button, { attributes: true, attributeFilter: ["aria-pressed"] });
+      if (opts.onSelect) {
+        button.addEventListener("click", function() {
+          opts.onSelect(node, button);
+        });
+      }
+      if (opts.onPreview) {
+        button.addEventListener("focus", function() {
+          opts.onPreview(node, button);
+        });
+      }
+      root2.appendChild(button);
+      buttons.push(button);
+    });
+    return { root: root2, buttons };
+  }
+  function press(buttons, selected) {
+    buttons.forEach(function(button) {
+      button.setAttribute("aria-pressed", String(button === selected));
+    });
+  }
+  window.LivePaperGraphFigure = { build, press };
+})();
+
+// src/scitex_live_paper/_django/static/live_paper/js/evidence-graph.js
+var graphSequence = 0;
+function el3(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== void 0 && text !== null) node.textContent = text;
+  return node;
+}
+function previewButton(label, action) {
+  const button = el3("button", null, label);
+  button.type = "button";
+  button.addEventListener("click", action);
+  return button;
+}
+var graphLayouts = /* @__PURE__ */ new Map();
+var maxLayouts = 32;
+function invalidateEvidenceGraphs() {
+  graphLayouts.clear();
+}
+function cachedLayout(hash, render) {
+  const hit = graphLayouts.get(hash);
+  if (hit) {
+    graphLayouts.delete(hash);
+    graphLayouts.set(hash, hit);
+    return hit;
+  }
+  const rendered = Promise.resolve().then(render).catch((error) => {
+    if (graphLayouts.get(hash) === rendered) graphLayouts.delete(hash);
+    throw error;
+  });
+  graphLayouts.set(hash, rendered);
+  if (graphLayouts.size > maxLayouts) graphLayouts.delete(graphLayouts.keys().next().value);
+  return rendered;
+}
+async function bundleGraph(body) {
+  if (!window.mermaid) return el3("pre", "lp-claim-dag-source", body.mermaid);
+  const render = () => {
+    window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
+    return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
+  };
+  const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
+  const wrap = el3("div", "lp-claim-dag-svg");
+  wrap.innerHTML = svg;
+  return wrap;
+}
+async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
+  let body;
+  try {
+    const selector = new URLSearchParams({ claim_id: claimId });
+    const url = withBundleContext(apiBase + "dag?" + selector);
+    const res = await fetch(url, {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal
+    });
+    body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || "dag request failed: " + res.status);
+    if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
+  } catch (err) {
+    if (signal?.aborted) return;
+    dagBox.replaceChildren(el3(
+      "p",
+      "lp-claim-dag-empty",
+      String(err && err.message || "Evidence graph unavailable.")
+    ));
+    return;
+  }
+  if (signal?.aborted) return;
+  const claimScope = body.scope === "claim";
+  if (!claimScope && !body.mermaid) {
+    dagBox.replaceChildren(el3("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
+    return;
+  }
+  try {
+    let wrap;
+    let buttons = [];
+    if (claimScope && body.drawing) {
+      const figure = window.LivePaperGraphFigure.build(body.drawing, { alt: "Evidence graph of claim " + claimId });
+      wrap = el3("div", "lp-claim-dag-svg");
+      wrap.append(figure.root);
+      buttons = figure.buttons;
+    } else if (claimScope) {
+      wrap = el3(
+        "p",
+        "lp-claim-dag-empty",
+        "No drawing of this graph is available; its sources are listed below."
+      );
+    } else {
+      wrap = await bundleGraph(body);
+    }
+    if (signal?.aborted) return;
+    const heading = el3("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
+    if (body.provider) heading.append(" (" + body.provider + ")");
+    wrap.dataset.evidenceState = body.state || "";
+    dagBox.replaceChildren(heading);
+    if (selectReference && body.reason) {
+      const status = el3("p", "lp-claim-trace-status", body.state === "supported" ? "Recorded trace verified" : body.reason);
+      status.dataset.state = body.state;
+      dagBox.append(status);
+    }
+    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
+    dagBox.append(wrap);
+    if (claimScope) {
+      let updateGraphLink = function() {
+        const theme = document.documentElement.dataset.theme;
+        if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);
+        else graphPage.searchParams.delete("theme");
+        link.href = withBundleContext(graphPage.href);
+      };
+      const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
+      graphPage.searchParams.set("claim_id", claimId);
+      const link = el3("a", "lp-claim-graph-link", "Open full evidence graph");
+      updateGraphLink();
+      link.addEventListener("click", updateGraphLink);
+      dagBox.append(link);
+      bindReferences(dagBox, buttons, body.references, selectReference);
+      onReferences?.(body.references);
+    }
+  } catch (err) {
+    if (signal?.aborted) return;
+    dagBox.replaceChildren(el3(
+      "p",
+      "lp-claim-dag-empty",
+      "DAG render failed (" + String(err && err.message || err) + ")."
+    ));
+  }
+}
+function bindReferences(dagBox, buttons, references, selectReference) {
+  if (!Array.isArray(references) || !references.length) return;
+  const entries = references.map((reference) => ({
+    reference,
+    node: buttons.find((button) => button.dataset.nodeIndex === String(reference.index))
+  }));
+  let activeReference;
+  let pinnedReference = false;
+  let hoverTimer;
+  const fallback = entries.length > 6 || entries.some(({ node }) => !node);
+  const list = fallback ? el3("ul", "lp-claim-references") : null;
+  function activate(entry, pin = false) {
+    if (pinnedReference && !pin) return;
+    if (pin) pinnedReference = true;
+    const { reference, node } = entry;
+    if (activeReference === reference.id) return;
+    activeReference = reference.id;
+    for (const other of entries) {
+      const selected = other === entry;
+      other.node?.setAttribute("aria-pressed", String(selected));
+      other.node?.classList.toggle("lp-source-highlight", selected);
+      other.button?.setAttribute("aria-pressed", String(selected));
+    }
+    if (selectReference) selectReference(reference);
+    else node?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  for (const entry of entries) {
+    const { reference, node } = entry;
+    const role = { input: "Input", output: "Output", process: "Run" }[reference.kind];
+    const label = (role ? role + " " : "") + (reference.script_file || reference.label);
+    const select = () => activate(entry, true);
+    const preview = () => activate(entry);
+    node?.addEventListener("click", select);
+    if (list) {
+      const item = el3("li");
+      entry.button = previewButton(label, select);
+      entry.button.setAttribute("aria-pressed", "false");
+      item.append(entry.button);
+      list.append(item);
+    }
+    if (!selectReference) continue;
+    for (const control of [node, entry.button].filter(Boolean)) {
+      control.addEventListener("pointerenter", () => {
+        clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+          if (control.isConnected) preview();
+        }, 80);
+      });
+      control.addEventListener("pointerleave", () => clearTimeout(hoverTimer));
+      control.addEventListener("focus", preview);
+    }
+  }
+  if (list) {
+    const details = el3("details");
+    if (!buttons.length) details.open = true;
+    details.append(el3("summary", null, "Browse sources"), list);
+    dagBox.append(details);
+  }
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
+var detailRequests = /* @__PURE__ */ new WeakMap();
+function el4(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== void 0 && text !== null) node.textContent = text;
+  return node;
+}
+function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf, evidence } = {}) {
+  const selection = sidebarEl.querySelector("#lp-selection-panel");
+  sidebarEl.querySelector("#lp-selection-tab").click();
+  const active = selection.querySelector(".lp-claim-detail");
+  if (!refresh && active?.dataset.claimId === claim.claim_id) return active;
+  removeClaimDetail(sidebarEl);
+  const pane = el4("div", "lp-claim-detail");
+  pane.dataset.claimId = claim.claim_id;
+  pane.setAttribute("role", "region");
+  pane.setAttribute("aria-label", "Claim detail");
+  const header = el4("div", "lp-claim-detail-header");
+  header.appendChild(el4("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  const close = el4("button", "lp-claim-detail-close", "Close");
+  close.type = "button";
+  close.addEventListener("click", () => closeClaimDetail(sidebarEl));
+  header.appendChild(close);
+  pane.appendChild(header);
+  pane.appendChild(el4(
+    "p",
+    "lp-claim-detail-value",
+    claimText(claim) || claim.file_path || "(no value)"
+  ));
+  const controller = new AbortController();
+  detailRequests.set(pane, controller);
+  const figureId = claim.figure_id ?? claim.extras?.figure_id;
+  if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
+  const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
+  if (relation === "author_interpretation") {
+    pane.append(el4("p", "lp-claim-detail-status", "Author interpretation"));
+  }
+  const entry = evidence?.entry;
+  if (entry) {
+    const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure });
+  } else {
+    const status = el4(
+      "p",
+      "lp-claim-detail-status",
+      "status: " + (claim.status || "registered")
+    );
+    status.dataset.status = claim.status || "registered";
+    pane.appendChild(status);
+  }
+  if (goToPdf) {
+    const jump = el4("button", "stx-button", "Show in PDF");
+    jump.type = "button";
+    jump.addEventListener("click", goToPdf);
+    pane.append(jump);
+  }
+  const prov = el4("ul", "lp-claim-detail-provenance");
+  const links = claim.links || {};
+  const rows = [
+    ["source", claim.source_file, links.source_file],
+    ["script", claim.producing_script],
+    ["hash", claim.source_hash],
+    ["session", claim.source_session],
+    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
+  ];
+  for (const [label, value, fileLinks] of rows) {
+    if (!value) continue;
+    const item = el4("li");
+    item.appendChild(el4("span", "lp-claim-detail-prov-label", label + ": "));
+    item.appendChild(filePathElement(document, value, fileLinks));
+    prov.appendChild(item);
+  }
+  if (figureId) {
+    const item = el4("li");
+    item.appendChild(el4("span", "lp-claim-detail-prov-label", "figure: "));
+    const show = el4("button", "lp-claim-figure-link", String(figureId));
+    show.type = "button";
+    show.addEventListener("click", () => show.dispatchEvent(new CustomEvent(
+      "live-paper:evidence-request",
+      { bubbles: true, detail: { port: "figure", target: String(figureId) } }
+    )));
+    item.appendChild(show);
+    prov.appendChild(item);
+  }
+  pane.appendChild(prov);
+  pane.ownerDocument.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
+  }, { signal: controller.signal });
+  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
+  if (entry) renderGraphNodes(pane, entry);
+  selection.append(pane);
+  sidebarEl.scrollTop = 0;
+  return pane;
+}
+function claimFigure(claim, figureId, apiBase, signal) {
+  const box = el4("figure", "lp-claim-figure");
+  box.dataset.figureId = figureId;
+  box.setAttribute("aria-busy", "true");
+  box.append(el4("p", "lp-claim-figure-loading", "Loading figure\u2026"));
+  fetchPortFragment(apiBase, "figure", figureId, { signal }).then((fragment) => {
+    if (signal.aborted) return;
+    box.replaceChildren();
+    const name = figureName(claim.figure);
+    if (name) box.append(el4("figcaption", "lp-claim-figure-name", name));
+    const image = appendFragment(box, fragment);
+    image.tabIndex = 0;
+    image.setAttribute("role", "button");
+    image.setAttribute("aria-label", "Open " + (name || "the figure") + " with its provenance");
+    const open = () => image.dispatchEvent(new CustomEvent(
+      "live-paper:evidence-request",
+      { bubbles: true, detail: { port: "figure", target: figureId } }
+    ));
+    image.addEventListener("click", open);
+    image.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
+    });
+  }).catch((error) => {
+    if (signal.aborted) return;
+    box.replaceChildren(el4(
+      "p",
+      "lp-claim-figure-error",
+      "Figure unavailable: " + (error.message || "the figure port did not answer")
+    ));
+  }).finally(() => box.removeAttribute("aria-busy"));
+  return box;
+}
+function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
+  delete sidebar.dataset.pinnedClaim;
+  removeClaimDetail(sidebar);
+  sidebar.querySelector("#lp-selection-tab").click();
+  const pane = el4("div", "lp-claim-detail");
+  pane.setAttribute("role", "region");
+  pane.setAttribute("aria-label", "Citation evidence");
+  pane.append(el4("h3", "lp-evidence-preview-title", key));
+  const badge = el4("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
+  badge.dataset.status = citation.status;
+  pane.append(badge);
+  if (citation.reason) pane.append(el4("p", "", citation.reason));
+  if (citation.resolver_source) pane.append(el4("p", "", "Scholar provider \xB7 " + citation.resolver_source));
+  if (citation.provenance) pane.append(el4("p", "", citation.provenance));
+  if (citation.doi) pane.append(el4("p", "", "DOI \xB7 " + citation.doi));
+  if (citation.link) {
+    try {
+      const url = new URL(citation.link);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        const source = el4("a", "stx-button", "Open source");
+        source.href = url.href;
+        source.target = "_blank";
+        source.rel = "noopener noreferrer";
+        pane.append(source);
+      }
+    } catch {
+    }
+  }
+  if (goToReference) {
+    const jump = el4("button", "stx-button", "Go to bibliography entry");
+    jump.type = "button";
+    jump.addEventListener("click", goToReference);
+    pane.append(jump);
+  }
+  if (citation.claim_id) {
+    const controller = new AbortController();
+    detailRequests.set(pane, controller);
+    renderEvidenceDetails(pane, { claim_id: citation.claim_id }, apiBase, controller.signal, true);
+  } else {
+    pane.append(el4("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
+  }
+  const close = el4("button", "stx-button", "Close");
+  close.type = "button";
+  close.addEventListener("click", () => closeClaimDetail(sidebar));
+  pane.append(close);
+  sidebar.querySelector("#lp-selection-panel").append(pane);
+  sidebar.scrollTop = 0;
+}
+function removeClaimDetail(sidebarEl) {
+  const open = sidebarEl.querySelector("#lp-selection-panel > .lp-claim-detail");
+  if (open) {
+    detailRequests.get(open)?.abort();
+    open.remove();
+  }
+}
+function closeClaimDetail(sidebarEl) {
+  delete sidebarEl.dataset.pinnedClaim;
+  removeClaimDetail(sidebarEl);
+  sidebarEl.querySelector("#lp-all-claims-tab").click();
+}
+function renderEvidencePreview(panel, claim, apiBase, signal) {
+  panel.append(el4("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
+  renderEvidenceDetails(panel, claim, apiBase, signal);
+}
+function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
+  const graph = el4("div", "lp-claim-dag");
+  graph.append(el4("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+  panel.append(graph);
+  const preview = el4("div", "lp-source-preview");
+  preview.setAttribute("aria-live", "polite");
+  preview.hidden = true;
+  panel.append(preview);
+  const requests = /* @__PURE__ */ new WeakMap();
+  let references = [];
+  const statistics = claim.claim_type === "statistic" && el4("div", "lp-statistics-selection");
+  if (statistics) panel.insertBefore(statistics, graph);
+  renderDagPane(graph, claim.claim_id, apiBase, {
+    signal,
+    selectReference: (reference) => load(reference),
+    onReferences(nodes) {
+      references = nodes || [];
+      if (statistics) {
+        const source = references.find((node) => node.label === claim.source_file);
+        if (source) load(source, { destination: statistics });
+      }
+    },
+    requireClaim
+  });
+  function previewUrl(reference, member) {
+    const url = new URL("../preview.json", new URL(apiBase, location.href));
+    url.searchParams.set("claim_id", claim.claim_id);
+    url.searchParams.set("node_id", reference.node_id);
+    if (member !== void 0) url.searchParams.set("member", member);
+    return withBundleContext(url.href);
+  }
+  function loadPlot(file, name, target, title, checksum, requestSignal) {
+    if (typeof file !== "string" || !/^[\w.-]+\.(png|jpe?g)$/i.test(name)) return;
+    const path = file.slice(0, file.lastIndexOf("/") + 1) + name;
+    const reference = references.find((item) => item.label === path);
+    if (!reference) return;
+    fetch(previewUrl(reference), { signal: requestSignal }).then(async (response) => {
+      if (!response.ok) return;
+      const image = await response.json();
+      if (image.kind !== "image" || requestSignal.aborted) return;
+      const recorded = image.hash?.replace(/^sha256:/i, "").toLowerCase();
+      if (typeof checksum === "string" && (!recorded || !checksum.startsWith(recorded))) return;
+      renderSourceContent(target, { ...image, file: title || name });
+    }).catch(() => {
+    });
+  }
+  function load(reference, { member, destination = preview } = {}) {
+    requests.get(destination)?.abort();
+    const current = new AbortController();
+    requests.set(destination, current);
+    const requestSignal = AbortSignal.any([signal, current.signal]);
+    destination.hidden = false;
+    destination.replaceChildren(el4("p", null, "Loading evidence\u2026"));
+    fetch(previewUrl(reference, member), {
+      signal: requestSignal,
+      headers: { Accept: "application/json" }
+    }).then(async (response) => {
+      const result = await response.json();
+      if (current.signal.aborted || signal.aborted) return;
+      if (!response.ok) {
+        destination.replaceChildren(
+          el4("code", null, reference.script_file || reference.label),
+          el4("p", null, result.error || "File preview unavailable.")
+        );
+        appendSourceLinks(destination, result.links, { current: true });
+        return;
+      }
+      if (result.kind === "statistics") {
+        destination.replaceChildren();
+        renderStatistics(
+          destination,
+          result.statistics,
+          (name, target, title, checksum) => {
+            if (!result.member) loadPlot(result.file, name, target, title, checksum, requestSignal);
+          }
+        );
+        appendSourceLinks(destination, result.links);
+        if (result.member) {
+          destination.append(previewButton("Archive contents", () => load(reference)));
+        }
+        return;
+      }
+      destination.replaceChildren(
+        el4("code", null, result.file),
+        el4("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
+      );
+      appendSourceLinks(destination, result.links);
+      if (result.member) {
+        const back = previewButton("Archive contents", () => load(reference));
+        destination.append(el4("p", null, result.member), back);
+      }
+      renderSourceContent(destination, result, (options) => load(reference, { ...options, destination }));
+    }).catch((error) => {
+      if (!current.signal.aborted && !signal.aborted) {
+        destination.replaceChildren(
+          el4("code", null, reference.script_file || reference.label),
+          el4("p", null, error.message || "File preview unavailable.")
+        );
+      }
+    });
+  }
+}
+function appendSourceLinks(preview, links, { current = false } = {}) {
+  const actions = el4("div", "lp-source-actions");
+  const choices = [
+    [links?.file, current ? "Open current file" : "Open file"],
+    [links?.folder, "Open containing folder"]
+  ];
+  for (const [link, label] of choices) {
+    const url = hostUrl(link);
+    if (!url) continue;
+    const action = el4("a", "stx-button", label);
+    action.href = url;
+    action.target = "_blank";
+    action.rel = "noopener";
+    actions.append(action);
+  }
+  if (actions.childElementCount) preview.append(actions);
+}
+function renderSourceContent(panel, result, load) {
+  if (result.kind === "image") {
+    const image = el4("img");
+    image.src = `data:${result.media_type};base64,${result.data}`;
+    image.alt = result.file;
+    panel.append(image);
+  } else if (result.kind === "text") {
+    const code = el4("code", result.language ? "language-" + result.language : null, result.text);
+    const block = el4("pre");
+    block.append(code);
+    panel.append(block);
+    if (result.language) window.hljs?.highlightElement(code);
+  } else if (result.kind === "archive") {
+    const list = el4("ul", "lp-archive-preview");
+    for (const item of result.members) {
+      const row = el4("li");
+      row.append(previewButton(item.name, () => load({ member: item.id })));
+      list.append(row);
+    }
+    panel.append(el4("p", null, "First archive entries"), list);
+  } else if (result.kind === "metadata") {
+    const size = result.size.toLocaleString();
+    const identity = el4("details");
+    identity.append(el4("summary", null, "Recorded hash"), el4("code", null, result.hash));
+    panel.append(el4("p", null, `${result.description} \xB7 ${size} bytes`), identity);
+  }
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-viewer.js
 function toOverlay(claim) {
   const anchor = pickAnchor(claim);
-  if (!anchor || !Number.isInteger(anchor.page) || !Array.isArray(anchor.bbox)) return null;
+  if (!Number.isInteger(anchor?.page) || anchor.page < 1 || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
+  const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   return {
     id: claim.claim_id,
     page: anchor.page,
     bbox: anchor.bbox,
-    label: claim.label || claim.claim_value || claim.claim_id,
+    appearance: figure ? "region" : "highlight",
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id),
     status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
@@ -496,13 +2634,28 @@ var PDFViewer = class {
     this.apiBase = options.apiBase;
     this.claims = [];
     this.comments = [];
+    this.pageSurfaces = /* @__PURE__ */ new Map();
+    const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
+    this.navigation = createPdfNavigation({
+      ...options.navigation,
+      pdfjs: options.pdfjs,
+      onDocument: bibliography.documentLoaded
+    });
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
+      feedContainer: options.feedContainer,
       createPdfViewer: options.createPdfViewer,
       rendererOptions: {
-        pdfjs: options.pdfjs,
+        pdfjs: this.navigation.runtime,
         workerSrc: options.workerSrc,
+        hooks: {
+          onPageRender: (page, viewport, surface) => {
+            this.pageSurfaces.set(page, { viewport, surface });
+            this.navigation.pageRendered(page, surface);
+            bibliography.pageRendered(page, surface);
+          }
+        },
         textLayer: true,
         linkLayer: true
       },
@@ -512,6 +2665,19 @@ var PDFViewer = class {
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript") + "&t=" + Date.now())
         }) },
         overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
+        feed: options.feedContainer && {
+          list: () => this.claims.map((claim) => ({
+            id: claim.claim_id,
+            label: claim.claim_id,
+            overlayId: toOverlay(claim)?.id,
+            data: claim
+          })),
+          renderEntry: (entry) => options.renderFeedEntry(entry.data),
+          navigate: (overlay) => {
+            options.showPdf?.();
+            this.navigation.goTo(overlay);
+          }
+        },
         comments: {
           list: () => this.comments.map(toComment),
           create: async (_document, target, body) => {
@@ -521,16 +2687,45 @@ var PDFViewer = class {
             return toComment(comment);
           }
         },
+        preview: options.inlineEvidence && { render: (panel, overlay, signal2) => {
+          const claim = this.claims.find((claim2) => claim2.claim_id === overlay.id);
+          if (claim) renderEvidencePreview(panel, claim, this.apiBase, signal2);
+        } },
         events: { emit: (event) => {
-          if (event.type === "overlay-select" && event.overlay) {
-            this.container.dispatchEvent(new CustomEvent("live-paper:claim", { bubbles: true, detail: { id: event.overlay.id } }));
-            if (event.overlay.target?.figureId) this.container.dispatchEvent(new CustomEvent("live-paper:evidence-request", { bubbles: true, detail: { port: "figure", target: event.overlay.target.figureId } }));
+          const fromFeed = event.type === "feed-select";
+          const fromOverlay = !options.inlineEvidence && event.overlay && (event.type === "overlay-select" || event.type === "overlay-preview");
+          if (fromFeed || fromOverlay) {
+            this.container.dispatchEvent(new CustomEvent("live-paper:claim", {
+              bubbles: true,
+              detail: {
+                id: fromFeed ? event.entry.id : event.overlay.id,
+                preview: event.type === "overlay-preview"
+              }
+            }));
+          }
+          if (fromOverlay && event.type === "overlay-select" && event.overlay.target?.figureId) {
+            this.container.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
+              bubbles: true,
+              detail: { port: "figure", target: event.overlay.target.figureId }
+            }));
           }
           this.container.dispatchEvent(new CustomEvent("live-paper:pdf", { bubbles: true, detail: event }));
         } }
       }
     });
+    this.zoomListeners = new AbortController();
+    const { signal } = this.zoomListeners;
+    const manuscript = this.container.closest(".lp-reader-document") || this.container;
+    bindScopedZoom(manuscript, (action, point) => this.zoomAt(action, point), signal);
+    const navigation2 = options.navigation.container;
+    bindScopedZoom(navigation2, (action) => zoomNavigation(navigation2, action), signal);
+    options.bindClaimFilters?.(this.provider.setFeedFilter);
     this.provider.renderer.setInteractive(false);
+    if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
+  }
+  goToClaim(overlay) {
+    this.provider.selectOverlay(overlay.id);
+    this.navigation.goTo(overlay);
   }
   setClaims(claims) {
     this.claims = claims || [];
@@ -541,15 +2736,106 @@ var PDFViewer = class {
     this.provider.setComments(this.comments.map(toComment));
   }
   async load(docType = "manuscript") {
+    this.loaded = false;
+    this.pageSurfaces.clear();
     try {
       await this.provider.load(docType);
       await this.provider.renderer.fitWidth();
+      this.navigation.finishRender();
+      this.loaded = true;
+      this.watchFitWidth();
       return true;
     } catch (error) {
       console.warn("[pdf-viewer] load failed:", error);
       this.renderPlaceholder("No PDF available.");
       return false;
     }
+  }
+  watchFitWidth() {
+    this.resizeObserver?.disconnect();
+    let width = this.container.clientWidth;
+    this.resizeObserver = new ResizeObserver(() => {
+      const next = this.container.clientWidth;
+      if (next <= 0 || Math.abs(next - width) < 2) return;
+      width = next;
+      clearTimeout(this.resizeTimer);
+      if (this.manualZoom === void 0) {
+        this.resizeTimer = setTimeout(() => this.queueZoom(null), 180);
+      }
+    });
+    this.resizeObserver.observe(this.container);
+  }
+  noteTarget(page, point) {
+    const view = this.pageSurfaces.get(page);
+    if (!view?.surface.element.isConnected || !point) return null;
+    const { viewport, surface } = view;
+    const rect = surface.element.getBoundingClientRect();
+    const x = Math.max(0, Math.min(viewport.width - 1, (point.x - rect.left) * viewport.width / rect.width));
+    const y = Math.max(0, Math.min(viewport.height - 1, (point.y - rect.top) * viewport.height / rect.height));
+    const a = surface.viewportToPdfPoint(x, y);
+    const b = surface.viewportToPdfPoint(x + 1, y + 1);
+    return { page, bbox: [
+      Math.min(a[0], b[0]),
+      Math.min(a[1], b[1]),
+      Math.max(a[0], b[0]),
+      Math.max(a[1], b[1])
+    ] };
+  }
+  currentPage() {
+    const viewport = readerScroller(this.container).getBoundingClientRect();
+    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const visible = pages.findIndex((page) => page.getBoundingClientRect().bottom > viewport.top);
+    return visible >= 0 ? visible + 1 : pages.length ? 1 : null;
+  }
+  zoomAt(action, point) {
+    if (!this.loaded) return false;
+    clearTimeout(this.resizeTimer);
+    if (action === "reset") {
+      this.manualZoom = void 0;
+    } else {
+      const current = this.manualZoom ?? this.provider.renderer.getScale();
+      const factor = action === "in" ? 1.2 : 1 / 1.2;
+      const minimum = Math.min(current, 0.25);
+      const maximum = Math.max(current, 4);
+      this.manualZoom = Math.max(minimum, Math.min(maximum, current * factor));
+    }
+    this.queueZoom(this.manualZoom ?? null, point);
+  }
+  async queueZoom(scale, point) {
+    this.pendingZoom = { scale, point };
+    if (this.zooming) return;
+    this.zooming = true;
+    try {
+      while (this.pendingZoom && !this.zoomListeners.signal.aborted) {
+        const next = this.pendingZoom;
+        this.pendingZoom = null;
+        const renderer = this.provider.renderer;
+        if (next.scale !== null && next.scale === renderer.getScale()) continue;
+        await this.keepPosition(() => next.scale === null ? renderer.fitWidth() : renderer.setScale(next.scale), next.point);
+      }
+    } catch (error) {
+      console.warn("[pdf-viewer] zoom failed:", error);
+    } finally {
+      this.zooming = false;
+    }
+  }
+  async keepPosition(action, point) {
+    const scroller = readerScroller(this.container);
+    const bounds = scroller.getBoundingClientRect();
+    const y = point?.y ?? Math.max(0, bounds.top);
+    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const index = pages.findIndex((page) => page.getBoundingClientRect().bottom > y);
+    const before = pages[index]?.getBoundingClientRect();
+    const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
+    const fractionX = before && point && point.x >= before.left && point.x <= before.right ? (point.x - before.left) / before.width : null;
+    await action();
+    const after = this.container.querySelectorAll(".stx-pdf-page")[index]?.getBoundingClientRect();
+    if (!before || !after) return;
+    scroller.scrollBy({
+      top: after.top - before.top + fractionY * (after.height - before.height),
+      left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
+      behavior: "instant"
+    });
   }
   clear() {
     this.container.replaceChildren();
@@ -574,124 +2860,177 @@ var PDFViewer = class {
     return Math.round(this.provider.renderer.getScale() * 100);
   }
   destroy() {
+    clearTimeout(this.resizeTimer);
+    this.resizeObserver?.disconnect();
+    this.zoomListeners.abort();
+    this.pageSurfaces.clear();
+    this.stopEvidencePane?.();
+    this.stopContextMenu?.();
+    this.navigation.destroy();
     this.provider.destroy();
   }
 };
-
-// src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
-function el2(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== void 0 && text !== null) node.textContent = text;
-  return node;
+function readerScroller(container) {
+  for (let node = container.parentElement; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return container.ownerDocument.scrollingElement;
 }
-function renderClaimDetail(sidebarEl, claim, apiBase) {
-  closeClaimDetail(sidebarEl);
-  const pane = el2("div", "lp-claim-detail");
-  pane.setAttribute("role", "dialog");
-  pane.setAttribute("aria-label", "Claim detail");
-  const header = el2("div", "lp-claim-detail-header");
-  header.appendChild(el2("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
-  const close = el2("button", "lp-claim-detail-close", "Close");
-  close.type = "button";
-  close.addEventListener("click", () => closeClaimDetail(sidebarEl));
-  header.appendChild(close);
-  pane.appendChild(header);
-  pane.appendChild(el2(
-    "p",
-    "lp-claim-detail-value",
-    claim.label || claim.claim_value || claim.file_path || "(no value)"
-  ));
-  const status = el2(
-    "p",
-    "lp-claim-detail-status",
-    "status: " + (claim.status || "registered")
-  );
-  status.dataset.status = claim.status || "registered";
-  pane.appendChild(status);
-  const prov = el2("ul", "lp-claim-detail-provenance");
-  const rows = [
-    ["source", claim.source_file],
-    ["script", claim.producing_script],
-    ["hash", claim.source_hash],
-    ["session", claim.source_session],
-    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path]
-  ];
-  for (const [label, value] of rows) {
-    if (!value) continue;
-    const item = el2("li");
-    item.appendChild(el2("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(el2("code", null, String(value)));
-    prov.appendChild(item);
-  }
-  if (claim.extras && claim.extras.figure_id) {
-    const item = el2("li");
-    item.appendChild(el2("span", "lp-claim-detail-prov-label", "figure: "));
-    item.appendChild(el2("code", null, String(claim.extras.figure_id)));
-    prov.appendChild(item);
-  }
-  pane.appendChild(prov);
-  const dagBox = el2("div", "lp-claim-dag");
-  dagBox.appendChild(el2("p", "lp-claim-dag-loading", "Loading DAG\u2026"));
-  pane.appendChild(dagBox);
-  renderDagPane(dagBox, claim.claim_id, apiBase);
-  try {
-    const commentsBox = el2("div", "lp-claim-comments-slot");
-    pane.appendChild(commentsBox);
-    void renderCommentSection(commentsBox, claim.claim_id, apiBase);
-  } catch (err) {
-    console.warn("[live-paper] comments section failed:", err);
-  }
-  sidebarEl.appendChild(pane);
-  return pane;
+function zoomNavigation(container, action) {
+  if (container.hasAttribute("data-collapsed")) return false;
+  const list = container.querySelector(".rpdf-nav-content > :not([hidden]) > :is(.rpdf-nav-pages, .rpdf-nav-bookmarks)");
+  if (!list) return false;
+  const zoom = Number(list.style.zoom || 1);
+  list.style.zoom = String(action === "reset" ? 1 : Math.max(0.5, Math.min(3, zoom + (action === "in" ? 0.2 : -0.2))));
 }
-function closeClaimDetail(sidebarEl) {
-  const open = sidebarEl.querySelector(":scope > .lp-claim-detail");
-  if (open) open.remove();
-}
-async function renderDagPane(dagBox, claimId, apiBase) {
-  let body = {};
-  try {
-    const res = await fetch(withBundleContext(apiBase + "dag"), { headers: { Accept: "application/json" } });
-    body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || "dag request failed: " + res.status);
-  } catch (err) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el2(
-      "p",
-      "lp-claim-dag-empty",
-      "DAG unavailable (" + String(err && err.message || err) + ")."
-    ));
-    return;
-  }
-  if (!body.mermaid) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el2("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
-    return;
-  }
-  if (!window.mermaid) {
-    dagBox.innerHTML = "";
-    const pre = el2("pre", "lp-claim-dag-source", body.mermaid);
-    dagBox.appendChild(pre);
-    return;
-  }
-  try {
-    if (typeof window.mermaid.initialize === "function") {
-      window.mermaid.initialize({ startOnLoad: false });
+function bindEvidencePane(container) {
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let lastScroll = -Infinity;
+  let hover;
+  function select(anchor, preview) {
+    if (!preview) {
+      for (const current of container.querySelectorAll('.lp-rich-overlay[aria-current="true"]')) {
+        current.removeAttribute("aria-current");
+      }
+      anchor.setAttribute("aria-current", "true");
     }
-    const { svg } = await window.mermaid.render("lp-dag-" + String(claimId || "x"), body.mermaid);
-    dagBox.innerHTML = "";
-    const wrap = el2("div", "lp-claim-dag-svg");
-    wrap.innerHTML = svg;
-    dagBox.appendChild(wrap);
-  } catch (err) {
-    dagBox.innerHTML = "";
-    dagBox.appendChild(el2(
-      "p",
-      "lp-claim-dag-empty",
-      "DAG render failed (" + String(err && err.message || err) + ")."
-    ));
+    container.dispatchEvent(new CustomEvent("live-paper:claim", {
+      bubbles: true,
+      detail: { id: anchor.dataset.overlayId, preview }
+    }));
   }
+  container.ownerDocument.addEventListener("scroll", (event) => {
+    if (!event.target.contains?.(container)) return;
+    lastScroll = performance.now();
+    clearTimeout(hover);
+  }, { capture: true, passive: true, signal });
+  container.addEventListener("pointerenter", (event) => {
+    const anchor = event.target;
+    if (!anchor.matches?.(".lp-rich-overlay") || container.closest("[data-pdf-pan]")) return;
+    event.stopImmediatePropagation();
+    if (event.pointerType === "touch" || performance.now() - lastScroll < 120) return;
+    clearTimeout(hover);
+    hover = setTimeout(() => {
+      if (anchor.isConnected) select(anchor, true);
+    }, 160);
+  }, { capture: true, signal });
+  container.addEventListener("pointerleave", (event) => {
+    if (event.target.matches?.(".lp-rich-overlay")) clearTimeout(hover);
+  }, { capture: true, signal });
+  container.addEventListener("focus", (event) => {
+    if (event.target.matches?.(".lp-rich-overlay")) event.stopImmediatePropagation();
+  }, { capture: true, signal });
+  container.addEventListener("click", (event) => {
+    const anchor = event.target.closest?.(".lp-rich-overlay");
+    if (!anchor) return;
+    event.stopImmediatePropagation();
+    clearTimeout(hover);
+    select(anchor, false);
+  }, { capture: true, signal });
+  return () => {
+    clearTimeout(hover);
+    listeners.abort();
+  };
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-downloads.js
+function bindPdfDownloads(root2, claims, original) {
+  const options = root2.querySelector(".lp-pdf-download");
+  if (!options) return;
+  const status = options.querySelector("[role='status']");
+  const menu = options.querySelector("details");
+  const buttons = [...options.querySelectorAll("button")];
+  function graphSelection() {
+    const detail = root2.querySelector(".lp-claim-detail");
+    const svg = detail?.querySelector(".lp-claim-dag-svg :is(img.lp-graph-image, svg)");
+    return svg ? { svg, claim: detail.dataset.claimId } : null;
+  }
+  const withGraph = options.querySelector('[data-pdf-export="graph"]');
+  let busy = false;
+  function update() {
+    withGraph.disabled = busy || !graphSelection();
+  }
+  const sidebar = root2.querySelector(".live-paper-claims");
+  if (sidebar) new MutationObserver(update).observe(sidebar, { childList: true, subtree: true });
+  for (const button of buttons) {
+    button.addEventListener("click", async () => {
+      if (busy) return;
+      const graph = button === withGraph ? graphSelection() : null;
+      if (button === withGraph && !graph) return;
+      const style = getComputedStyle(root2);
+      const marks = claims.map(toOverlay).filter(Boolean).map((mark) => ({
+        ...mark,
+        color: pdfColor(style, mark.status)
+      }));
+      const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
+      busy = true;
+      buttons.forEach((control) => {
+        control.disabled = true;
+      });
+      status.textContent = "Preparing PDF\u2026";
+      try {
+        const module = await import(options.dataset.exportSrc || new URL("./pdf-export-entry.js", import.meta.url).href);
+        const response = await fetch(original);
+        if (!response.ok) throw new Error("Original PDF could not be downloaded.");
+        const bytes = await module.exportReaderPdf(await response.arrayBuffer(), marks, graphCopy);
+        const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = graph ? "manuscript-with-evidence-graph.pdf" : "manuscript-highlighted.pdf";
+        link.click();
+        menu.open = false;
+        setTimeout(() => URL.revokeObjectURL(url), 3e4);
+        status.textContent = "";
+      } catch (error) {
+        status.textContent = error.message || "PDF export failed.";
+      } finally {
+        busy = false;
+        buttons.forEach((control) => {
+          control.disabled = false;
+        });
+        update();
+      }
+    });
+  }
+  update();
+  options.hidden = false;
+}
+function pdfColor(style, status) {
+  const allowed = ["verified", "suspect", "unsourced", "mismatch", "missing", "registered"];
+  const token = allowed.includes(status) ? status : "registered";
+  const hex = style.getPropertyValue("--lp-status-" + token).trim();
+  const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
+  return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-context-menu.js
+function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
+  const pdf = viewer.container;
+  return bindPdfContextMenu({
+    ContextMenu,
+    container: pdf,
+    scrollContainer: pdf.closest(".lp-reader-document") || pdf,
+    canOpen: () => viewer.loaded,
+    zoom: (action, point) => viewer.zoomAt(action, point),
+    items(target, point) {
+      const index = [...pdf.querySelectorAll(".stx-pdf-page")].indexOf(target.closest(".stx-pdf-page"));
+      const page = index >= 0 ? index + 1 : viewer.currentPage();
+      if (!page) return [];
+      const note = index >= 0 && viewer.noteTarget(page, point);
+      const overlay = target.closest(".lp-rich-overlay");
+      const entries = [];
+      if (overlay) entries.push({ label: "View claim evidence", onSelect: () => {
+        revealSidebar();
+        overlay.click();
+      } });
+      entries.push({
+        label: note ? "Add note here" : "Comment on this page",
+        onSelect: () => commentOnPage(page, note)
+      });
+      return entries;
+    }
+  });
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/reverify-all.js
@@ -736,6 +3075,7 @@ async function reverifyAllClaims(btn, pinnedCommit, apiBase) {
       _markAllClaimRowsAsError();
       return;
     }
+    btn.dispatchEvent(new CustomEvent("live-paper:evidence-updated", { bubbles: true }));
     for (const result of payload.results) {
       _applyResultToRow(result);
     }
@@ -792,49 +3132,145 @@ function _markAllClaimRowsAsError() {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claims-sidebar.js
-function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
+function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PURE__ */ new Map()) {
   if (!claimsPayload || !Array.isArray(claimsPayload.claims)) return;
   const sidebar = ensureClaimsSidebar(rootEl);
-  sidebar.innerHTML = "";
-  const header = document.createElement("div");
-  header.className = "lp-claims-header";
-  header.textContent = claimsPayload.claim_count + " claim" + (claimsPayload.claim_count === 1 ? "" : "s");
-  sidebar.appendChild(header);
+  sidebar.hidden = false;
+  bindClaimTabs(sidebar);
+  const allClaims = sidebar.querySelector("#lp-all-claims-panel");
+  const count = claimsPayload.claims.length;
+  sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
+  if (!count) {
+    const message = document.createElement("p");
+    message.className = "lp-no-claims";
+    message.textContent = "No claims yet. Register a claim to link a number to its data and code.";
+    allClaims.append(message);
+  }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
   const pinnedCommit = claimsPayload.pinned_commit || null;
   if (reVerifyEnabled) {
-    sidebar.appendChild(renderReverifyAllButton(apiBase, pinnedCommit));
+    allClaims.append(renderReverifyAllButton(apiBase, pinnedCommit));
   }
-  const list = document.createElement("ul");
-  list.className = "lp-claims-list";
-  for (const claim of claimsPayload.claims) {
-    list.appendChild(renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit));
-  }
-  sidebar.appendChild(list);
+  const container = document.createElement("div");
+  container.className = "lp-claims-list";
+  allClaims.querySelector("#lp-claim-type-results").append(container);
+  return {
+    feedContainer: container,
+    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id))
+  };
 }
-function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
-  const li = document.createElement("li");
+var claimTypes = /* @__PURE__ */ new Set(["sentence", "value", "statistic", "table", "figure"]);
+function normalize(text) {
+  return String(text ?? "").normalize("NFKC").toLowerCase().trim();
+}
+function filterType(claim) {
+  const type = normalize(claim.claim_type);
+  if (type === "text") return "sentence";
+  return claimTypes.has(type) ? type : "other";
+}
+function bindClaimFilters(panel, claims, setFilter) {
+  if (!claims.length) return;
+  const controls = panel.querySelector(".lp-claim-filters");
+  const search = controls.querySelector("input");
+  const tabList = controls.querySelector(".lp-claim-type-tabs");
+  const results = panel.querySelector("#lp-claim-type-results");
+  const status = results.querySelector(".lp-claim-filter-status");
+  const index = claims.map((claim) => ({
+    id: claim.claim_id,
+    type: filterType(claim),
+    text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
+  }));
+  tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
+  let type = "all";
+  bindTabs(tabList, (tab) => {
+    type = tab.dataset.claimType;
+    results.setAttribute("aria-labelledby", tab.id);
+    update();
+  });
+  function update() {
+    const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+    if (type === "all" && !terms.length) {
+      setFilter(null);
+      status.textContent = "";
+      return;
+    }
+    const matched = new Set(index.filter(
+      (entry) => (type === "all" || type === entry.type) && terms.every((term) => entry.text.includes(term))
+    ).map((entry) => entry.id));
+    setFilter((entry) => matched.has(entry.id));
+    status.textContent = matched.size ? `${matched.size} of ${claims.length} claims` : "No claims match these filters.";
+  }
+  search.addEventListener("input", update);
+  controls.hidden = false;
+  update();
+}
+function bindClaimTabs(sidebar) {
+  bindTabs(sidebar.querySelector(".lp-claims-tabs"), (selected, refresh) => {
+    const commentsWasHidden = sidebar.querySelector("#lp-comments-panel").hidden;
+    for (const tab of sidebar.querySelectorAll(".lp-claims-tabs > [role='tab']")) {
+      sidebar.querySelector("#" + tab.getAttribute("aria-controls")).hidden = tab !== selected;
+    }
+    sidebar.scrollTop = 0;
+    if (commentsWasHidden && selected.id === "lp-comments-tab") {
+      sidebar.dispatchEvent(new CustomEvent("live-paper:comments-tab", { bubbles: true }));
+    }
+    if (refresh && selected.id === "lp-selection-tab") {
+      sidebar.dispatchEvent(new CustomEvent("live-paper:selection-tab", { bubbles: true }));
+    }
+  });
+}
+function bindTabs(tabList, onSelect) {
+  const tabs = [...tabList.querySelectorAll(":scope > [role='tab']:not([hidden])")];
+  function select(tab, refresh) {
+    for (const button of tabs) {
+      const active = button === tab;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+    onSelect(tab, refresh);
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", (event) => select(tab, event.isTrusted));
+    tab.addEventListener("keydown", (event) => {
+      const direction = { ArrowLeft: -1, ArrowRight: 1 };
+      if (!(event.key in direction) && !["Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + direction[event.key] + tabs.length) % tabs.length;
+      select(tabs[next], true);
+      tabs[next].focus();
+    });
+  });
+}
+function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
+  const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
   li.dataset.status = claim.status || "registered";
   li.classList.add("lp-claim-selectable");
   li.addEventListener("click", function(event) {
     if (event.target.closest("button")) return;
-    const sidebar = li.closest(".live-paper-claims");
-    if (sidebar) renderClaimDetail(sidebar, claim, apiBase);
+    li.dispatchEvent(new CustomEvent("live-paper:claim", {
+      bubbles: true,
+      detail: { id: claim.claim_id, preview: false }
+    }));
   });
-  const idSpan = document.createElement("span");
-  idSpan.className = "lp-claim-id";
-  idSpan.textContent = claim.claim_id;
-  li.appendChild(idSpan);
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
-  valueSpan.textContent = claim.label || claim.claim_value || claim.file_path || "(no value)";
+  valueSpan.textContent = claimText(claim) || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  statusBadge.dataset.status = claim.status || "registered";
-  statusBadge.textContent = claim.status || "registered";
+  if (entry) {
+    li.dataset.evidenceState = entry.state;
+    statusBadge.dataset.status = entry.state;
+    statusBadge.textContent = shortStateLabel(entry);
+    const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
+  } else {
+    statusBadge.dataset.status = claim.status || "registered";
+    statusBadge.textContent = claim.status || "registered";
+  }
   li.appendChild(statusBadge);
   if (reVerifyEnabled) {
     const btn = document.createElement("button");
@@ -869,6 +3305,7 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
       body: JSON.stringify(body)
     });
     const payload = await res.json();
+    if (res.ok) rowEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated", { bubbles: true }));
     let nextStatus;
     let statusNote = "";
     if (res.status === 200 && payload.ok === true) {
@@ -958,93 +3395,6 @@ function ensureReReviewBadgeHost(rootEl) {
   return host;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/port-events.js
-function bindPortEvents(rootEl, apiBase) {
-  rootEl.addEventListener("click", (event) => {
-    const hit = event.target.closest("[data-lp-port]");
-    if (!hit || !rootEl.contains(hit)) return;
-    const port = hit.getAttribute("data-lp-port");
-    const target = hit.getAttribute("data-lp-target");
-    if (!port || !target) return;
-    rootEl.dispatchEvent(
-      new CustomEvent("live-paper:evidence-request", {
-        bubbles: true,
-        detail: { port, target }
-      })
-    );
-  });
-  rootEl.addEventListener("live-paper:evidence-request", (event) => {
-    const { port, target } = event.detail || {};
-    if (!port || !target) return;
-    const url = apiBase + "port/" + encodeURIComponent(port) + "/" + encodeURIComponent(target);
-    fetch(withBundleContext(url), { headers: { Accept: "application/json" } }).then(async (response) => {
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(body.error || "port request failed: " + response.status);
-      }
-      rootEl.dispatchEvent(
-        new CustomEvent("live-paper:evidence-response", {
-          bubbles: true,
-          detail: { port, target, fragment: body }
-        })
-      );
-      renderEvidencePopup(rootEl, body);
-    }).catch((err) => {
-      renderEvidencePopup(rootEl, {
-        title: port + ":" + target,
-        html: '<p class="lp-evidence-error">Evidence unavailable.</p>',
-        provenance: [],
-        _error: String(err)
-      });
-    });
-  });
-}
-function renderEvidencePopup(rootEl, fragment) {
-  closeEvidencePopup(rootEl);
-  const popup = document.createElement("div");
-  popup.className = "lp-evidence-popup";
-  popup.setAttribute("role", "dialog");
-  const title = document.createElement("div");
-  title.className = "lp-evidence-title";
-  title.textContent = fragment.title || "evidence";
-  popup.appendChild(title);
-  const body = document.createElement("div");
-  body.className = "lp-evidence-body";
-  body.innerHTML = fragment.html || "";
-  popup.appendChild(body);
-  const provenance = Array.isArray(fragment.provenance) ? fragment.provenance : [];
-  if (provenance.length > 0) {
-    const list = document.createElement("ul");
-    list.className = "lp-evidence-provenance";
-    for (const link of provenance) {
-      const item = document.createElement("li");
-      const anchor = document.createElement("a");
-      anchor.href = link.href || "#";
-      anchor.textContent = link.label || link.href || "(link)";
-      item.appendChild(anchor);
-      list.appendChild(item);
-    }
-    popup.appendChild(list);
-  } else {
-    const note = document.createElement("p");
-    note.className = "lp-evidence-no-provenance";
-    note.textContent = fragment._error || "No provenance links.";
-    popup.appendChild(note);
-  }
-  const close = document.createElement("button");
-  close.className = "lp-evidence-close";
-  close.type = "button";
-  close.textContent = "Close";
-  close.addEventListener("click", () => closeEvidencePopup(rootEl));
-  popup.appendChild(close);
-  rootEl.appendChild(popup);
-  return popup;
-}
-function closeEvidencePopup(rootEl) {
-  const open = rootEl.querySelector(":scope > .lp-evidence-popup");
-  if (open) open.remove();
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/event-log.js
 function createEventLog() {
   return [];
@@ -1057,45 +3407,6 @@ function recordEvent(log, kind, payload) {
   };
   log.push(entry);
   return entry;
-}
-function exportSidecar(log, meta) {
-  return {
-    schema: "scitex-live-paper.event-log/v1",
-    exported_at: (/* @__PURE__ */ new Date()).toISOString(),
-    bundle: meta && meta.bundle || null,
-    events: Array.isArray(log) ? log.slice() : []
-  };
-}
-function downloadSidecar(log, meta, filename) {
-  const sidecar = exportSidecar(log, meta);
-  const blob = new Blob([JSON.stringify(sidecar, null, 2)], {
-    type: "application/json"
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename || "live-paper-events.json";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1e3);
-  return sidecar;
-}
-async function persistSidecar(log, meta, options) {
-  const apiBase = options && options.apiBase || "/api/";
-  const sidecar = exportSidecar(log, meta);
-  const response = await fetch(withBundleContext(apiBase + "event-log"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(sidecar)
-  });
-  if (!response.ok) {
-    throw new Error(
-      "persistSidecar failed: HTTP " + response.status
-    );
-  }
-  const receipt = await response.json();
-  return { sidecar, receipt };
 }
 function bindEventLog(rootEl, log, meta) {
   const kinds = [
@@ -1116,74 +3427,149 @@ function bindEventLog(rootEl, log, meta) {
   };
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/archive.js
-function renderArchiveButton(rootEl, apiBase) {
-  const host = rootEl.querySelector(".live-paper-header") || rootEl;
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "lp-archive-button";
-  btn.textContent = "Archive event log";
-  btn.addEventListener("click", () => {
-    void archiveEventLog(btn, rootEl, apiBase);
-  });
-  const status = document.createElement("span");
-  status.className = "lp-archive-status";
-  status.setAttribute("aria-live", "polite");
-  host.appendChild(btn);
-  host.appendChild(status);
-  return btn;
-}
-async function archiveEventLog(btn, rootEl, apiBase) {
-  const status = rootEl.querySelector(".lp-archive-status") || btn.parentElement.querySelector(".lp-archive-status");
-  const log = rootEl._livePaperEventLog || [];
-  const meta = { bundle: rootEl._livePaperBundle || null };
-  const count = Array.isArray(log) ? log.length : 0;
-  btn.disabled = true;
-  try {
-    const { receipt } = await persistSidecar(log, meta, { apiBase });
-    if (status) {
-      status.textContent = "Archived " + count + " events (server: " + receipt.filename + ")";
-    }
-  } catch (err) {
-    try {
-      downloadSidecar(log, meta);
-    } catch (dlErr) {
-      if (status) {
-        status.textContent = "Archive failed: " + String(err);
-      }
-      btn.disabled = false;
-      return;
-    }
-    if (status) {
-      status.textContent = "Saved " + count + " events (download \u2014 server persist failed: " + String(err) + ")";
-    }
-  }
-  btn.disabled = false;
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/empty-state.js
+var DEFAULT_TITLE = "No paper yet";
+var DEFAULT_HELP = "Open a paper from your project to read it here.";
 function isMissingPaper(reason) {
   return /no paper selected|bundle not found|bundle path|not pinned/i.test(
     String(reason || "")
   );
 }
+function isSameOriginPath(url) {
+  const text = String(url || "");
+  return text.startsWith("/") && !text.startsWith("//") && !text.startsWith("/\\");
+}
+function emptyGuidance(rootEl) {
+  const data = rootEl && rootEl.dataset || {};
+  const url = data.emptyActionUrl || "";
+  const label = data.emptyActionLabel || "";
+  return {
+    title: data.emptyTitle || "",
+    actionLabel: label && isSameOriginPath(url) ? label : "",
+    actionUrl: label && isSameOriginPath(url) ? url : ""
+  };
+}
 function renderEmptyState(rootEl, reason) {
   const host = rootEl.querySelector(".live-paper-status") || rootEl;
+  const guidance = emptyGuidance(rootEl);
   const panel = document.createElement("section");
   panel.className = "lp-empty-state";
   const title = document.createElement("h2");
-  title.textContent = "No paper selected";
+  title.textContent = guidance.title || DEFAULT_TITLE;
+  panel.appendChild(title);
   const detail = document.createElement("p");
   detail.className = "lp-empty-reason";
-  detail.textContent = String(reason || "No bundle is attached to this view.");
-  const help = document.createElement("p");
-  help.className = "lp-empty-help";
-  help.textContent = "Open a paper from your workspace file browser, or append '?working_dir=/absolute/path/to/bundle' to this URL.";
-  panel.appendChild(title);
-  panel.appendChild(detail);
-  panel.appendChild(help);
+  detail.textContent = guidance.title ? String(reason || "") : DEFAULT_HELP;
+  if (detail.textContent) panel.appendChild(detail);
+  if (guidance.actionUrl) {
+    const action = document.createElement("a");
+    action.className = "stx-button stx-button--primary lp-empty-action";
+    action.href = guidance.actionUrl;
+    action.textContent = guidance.actionLabel;
+    panel.appendChild(action);
+  }
   host.appendChild(panel);
   return panel;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/trace-banner.js
+function reviewPacketUrl(apiBase) {
+  return new URL("../review.json", new URL(apiBase, location.href)).href;
+}
+async function fetchReviewPacket(apiBase) {
+  const packet = await fetchOrNull(reviewPacketUrl(apiBase));
+  return packet?.counts ? packet : null;
+}
+function stateChips(packet) {
+  const chips = document.createElement("span");
+  chips.className = "lp-trace-states";
+  chips.setAttribute("aria-label", "Claims by evidence state");
+  for (const [state, label] of Object.entries(packet.states || {})) {
+    const chip = document.createElement("span");
+    chip.className = "lp-support-badge lp-trace-state";
+    chip.dataset.support = state;
+    chip.dataset.count = String(packet.counts?.[state] ?? 0);
+    chip.textContent = `${packet.symbols?.[state] ?? ""} ${label}: ${packet.counts?.[state] ?? 0}`.trim();
+    chips.append(chip);
+  }
+  return chips;
+}
+function renderTraceSummary(rootEl, apiBase, packet) {
+  if (!packet?.counts) return;
+  const banner = rootEl.querySelector("#live-paper-trace-status");
+  if (!banner) return;
+  const summary = document.createElement("a");
+  summary.className = "lp-trace-summary";
+  summary.href = withBundleContext(reviewPacketUrl(apiBase));
+  const total = packet.supported.length + packet.needs_inspection.length;
+  if (total === 0) return;
+  const provider = packet.provider?.name;
+  const label = typeof provider === "string" && provider ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces` : "Calculation traces";
+  const verified = document.createElement("strong");
+  verified.className = "lp-trace-verified";
+  verified.textContent = packet.counts.supported + " verified";
+  const inspect = document.createElement("strong");
+  inspect.className = "lp-trace-inspect";
+  inspect.textContent = packet.needs_inspection.length + " to inspect";
+  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
+  summary.append(label, " \xB7 ", verified, " \xB7 ", inspect);
+  const receipt = selfProofElement(packet.self_proof);
+  banner.replaceChildren(summary, stateChips(packet), ...receipt ? [receipt] : []);
+  banner.hidden = false;
+}
+function selfProofElement(receipt) {
+  if (!receipt?.claims || !receipt.date) return null;
+  const line = document.createElement("span");
+  line.className = "lp-trace-self-proof";
+  line.dataset.verdict = receipt.verdict;
+  if (receipt.verdict === "FAIL") {
+    const first = receipt.failures?.[0] ?? "no failure detail recorded";
+    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
+  } else {
+    const { ok, committed } = receipt.claims;
+    line.textContent = `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
+  }
+  const commit = receipt.source?.commit;
+  if (commit) {
+    const ref = receipt.source.ref ? ` (${receipt.source.ref})` : "";
+    line.title = `commit ${commit.slice(0, 7)}${ref}`;
+  }
+  return line;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-navigation.js
+function createClaimEvidence(claims, packet) {
+  const known = new Set(claims.map((claim) => claim.claim_id));
+  const evidence = {
+    index: evidenceIndex(packet),
+    reading: readingOrder(claims),
+    inspection: [],
+    ordered: claims,
+    update(next) {
+      const index = evidenceIndex(next);
+      evidence.index.clear();
+      for (const [id, entry] of index) evidence.index.set(id, entry);
+      evidence.inspection = inspectionOrder(next).filter((id) => known.has(id));
+      evidence.ordered = listOrder(claims, evidence.index);
+    }
+  };
+  evidence.update(packet);
+  return evidence;
+}
+function bindClaimDeepLinks(ids, open) {
+  const fromHash = () => {
+    const id = claimIdFromHash(location.hash, ids);
+    if (id !== null) open(id);
+    return id;
+  };
+  window.addEventListener("hashchange", fromHash);
+  return {
+    openFromHash: fromHash,
+    record(id) {
+      if (claimIdFromHash(location.hash, ids) === id) return;
+      history.replaceState(history.state, "", claimHash(id));
+    }
+  };
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
@@ -1207,15 +3593,12 @@ async function boot(rootEl) {
     renderEmptyState(rootEl, emptyReason);
     return;
   }
+  bindReaderLayout(rootEl);
+  bindPdfTheme(rootEl);
   bindPortEvents(rootEl, apiBase);
   const eventLog = createEventLog();
   bindEventLog(rootEl, eventLog);
   rootEl._livePaperEventLog = eventLog;
-  try {
-    renderArchiveButton(rootEl, apiBase);
-  } catch (err) {
-    console.warn("[live-paper] archive button render failed", err);
-  }
   let pdfjs;
   let createPdfViewer;
   try {
@@ -1245,6 +3628,7 @@ async function boot(rootEl) {
       claimsPayload = await fetchJson(apiBase + "claims");
     }
     setStatus(bundleInfo);
+    rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
     renderReReviewBadge(rootEl, bundleInfo);
     rootEl._livePaperBundle = bundleInfo;
   } catch (err) {
@@ -1256,26 +3640,94 @@ async function boot(rootEl) {
       setStatus({ error: String(err) });
     }
   }
+  const packet = bundleInfo ? await fetchReviewPacket(apiBase) : null;
+  renderTraceSummary(rootEl, apiBase, packet);
+  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
+  if (claimsPayload) claimsPayload.claims = evidence.ordered;
+  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+    navigateToClaim(id);
+    showEvidenceDrawer(rootEl);
+  });
+  let sidebarOptions;
   if (claimsPayload) {
     try {
-      renderClaimsSidebar(rootEl, claimsPayload, apiBase);
+      sidebarOptions = renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence.index);
     } catch (err) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
+  rootEl.addEventListener("live-paper:evidence-updated", async () => {
+    invalidateEvidenceGraphs();
+    closeClaimDetail(ensureClaimsSidebar(rootEl));
+    const next = await fetchReviewPacket(apiBase);
+    if (next) {
+      evidence.update(next);
+      renderTraceSummary(rootEl, apiBase, next);
+    }
+  });
+  function navigateToClaim(id) {
+    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id } }));
+    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
+    const overlay = claim && toOverlay(claim);
+    if (overlay && rootEl.dataset.manuscriptFormat !== "html") viewer.goToClaim(overlay);
+  }
+  function showClaim(sidebar, claim, refresh) {
+    const overlay = toOverlay(claim);
+    renderClaimDetail(sidebar, claim, apiBase, {
+      refresh,
+      goToPdf: overlay && (() => {
+        showPdf();
+        hideEvidenceDrawer(rootEl)?.focus({ preventScroll: true });
+        viewer.goToClaim(overlay);
+      }),
+      evidence: {
+        entry: evidence.index.get(claim.claim_id),
+        readingOrder: evidence.reading,
+        inspectionOrder: evidence.inspection,
+        navigate: navigateToClaim
+      }
+    });
+  }
+  rootEl.addEventListener("live-paper:selection-tab", (event) => {
+    const sidebar = event.target;
+    const id = sidebar.querySelector(".lp-claim-detail")?.dataset.claimId;
+    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
+    if (claim) showClaim(sidebar, claim, true);
+  });
   rootEl.addEventListener("live-paper:claim", (event) => {
     const id = event && event.detail ? event.detail.id : null;
     const claims = claimsPayload && Array.isArray(claimsPayload.claims) ? claimsPayload.claims : [];
     const claim = claims.find((c) => c && c.claim_id === id);
     if (!claim) return;
     try {
-      renderClaimDetail(ensureClaimsSidebar(rootEl), claim, apiBase);
+      const sidebar = ensureClaimsSidebar(rootEl);
+      if (event.detail?.preview && (sidebar.dataset.pinnedClaim || !sidebar.querySelector("#lp-comments-panel").hidden)) return;
+      if (!event.detail?.preview) {
+        sidebar.removeAttribute("data-document-focused");
+        sidebar.dataset.pinnedClaim = id;
+        links.record(id);
+      }
+      showClaim(sidebar, claim, !event.detail?.preview);
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
   });
   const pdfContainer = ensurePdfContainer(rootEl);
+  const navigation2 = rootEl.querySelector("#live-paper-navigation");
+  const showPdf = bindManuscriptFormats(rootEl, navigation2);
   const viewer = new PDFViewer({
+    ...sidebarOptions,
+    showPdf,
+    evidencePane: true,
+    citationVerification: claimsPayload?.citation_verification,
+    onCitationSelect(key, citation, goToReference) {
+      const sidebar = ensureClaimsSidebar(rootEl);
+      showEvidenceDrawer(rootEl);
+      renderCitationDetail(sidebar, key, citation, apiBase, goToReference);
+    },
+    navigation: {
+      container: navigation2
+    },
     container: pdfContainer,
     pdfjs,
     createPdfViewer,
@@ -1290,7 +3742,141 @@ async function boot(rootEl) {
   } catch (err) {
     console.warn("[live-paper] comments boot fetch failed", err);
   }
+  let commentTarget;
+  function openComments(sidebar, { page, note, focus }) {
+    const panel = sidebar.querySelector("#lp-comments-panel");
+    const ready = showComments(panel, {
+      apiBase,
+      page,
+      note,
+      claimId: sidebar.querySelector("#lp-selection-panel .lp-claim-detail")?.dataset.claimId,
+      onComments: (comments) => viewer.setComments(comments)
+    });
+    if (focus) void ready.then(() => {
+      if (!panel.hidden) panel.querySelector("textarea")?.focus();
+    });
+  }
+  rootEl.addEventListener("live-paper:comments-tab", (event) => {
+    openComments(event.target, commentTarget ?? { page: viewer.currentPage() });
+  });
+  const download = rootEl.querySelector("#live-paper-download-pdf");
+  if (bundleInfo && download) {
+    download.href = withBundleContext(apiBase + "pdf?download=1");
+    bindPdfDownloads(rootEl, viewer.claims, download.href);
+  }
+  const menuUrl = rootEl.dataset.pdfContextMenu;
+  if (menuUrl) {
+    import(menuUrl).then(({ ContextMenu }) => {
+      viewer.stopContextMenu = bindPdfContextMenu2(ContextMenu, viewer, {
+        revealSidebar: () => showEvidenceDrawer(rootEl),
+        commentOnPage(page, note) {
+          const sidebar = ensureClaimsSidebar(rootEl);
+          showEvidenceDrawer(rootEl);
+          const tab = sidebar.querySelector("#lp-comments-tab");
+          if (tab.getAttribute("aria-selected") === "true") {
+            openComments(sidebar, { page, note, focus: true });
+          } else {
+            commentTarget = { page, note, focus: true };
+            tab.click();
+            commentTarget = null;
+          }
+          tab.focus({ preventScroll: true });
+        }
+      });
+    }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
+  }
   await viewer.load();
+  const shareStatus = bindShare(rootEl);
+  openSharedClaim(rootEl, viewer.claims, shareStatus);
+  if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
+}
+function showEvidenceDrawer(rootEl) {
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  if (getComputedStyle(toggle).display !== "none" && toggle.getAttribute("aria-expanded") === "false") {
+    toggle.click();
+  }
+}
+function hideEvidenceDrawer(rootEl) {
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  if (getComputedStyle(toggle).display === "none") return null;
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  sidebar.removeAttribute("data-drawer-open");
+  sidebar.setAttribute("data-document-focused", "");
+  toggle.setAttribute("aria-expanded", "false");
+  return toggle;
+}
+function bindManuscriptFormats(rootEl, navigation2) {
+  const tabs = rootEl.querySelector(".lp-format-tabs");
+  if (!tabs) return () => {
+  };
+  const pdfTab = tabs.querySelector("#lp-format-pdf");
+  const pdf = rootEl.querySelector("#lp-format-panel-pdf");
+  const html = rootEl.querySelector("#lp-format-panel-html");
+  const frame = html.querySelector("iframe");
+  bindTabs(tabs, (selected) => {
+    const showPdf = selected === pdfTab;
+    rootEl.dataset.manuscriptFormat = showPdf ? "pdf" : "html";
+    pdf.hidden = navigation2.hidden = !showPdf;
+    html.hidden = showPdf;
+    if (!showPdf) {
+      hideEvidenceDrawer(rootEl);
+      if (!frame.hasAttribute("src")) frame.src = frame.dataset.src;
+    }
+  });
+  window.addEventListener("message", (event) => {
+    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow || typeof event.data?.id !== "string") return;
+    if (event.data.type === "live-paper:html-claim") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+    } else if (event.data.type === "live-paper:html-figure") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
+        detail: { port: "figure", target: event.data.id }
+      }));
+    }
+  });
+  return () => {
+    if (pdf.hidden) pdfTab.click();
+  };
+}
+function bindPdfTheme(rootEl) {
+  const picker = rootEl.querySelector(".lp-pdf-theme");
+  const key = "live-paper.pdf-theme";
+  let saved;
+  try {
+    saved = localStorage.getItem(key);
+  } catch {
+  }
+  if (saved === "light" || saved === "dark") picker.value = saved;
+  rootEl.dataset.pdfTheme = picker.value;
+  picker.closest("label").hidden = false;
+  picker.addEventListener("change", () => {
+    rootEl.dataset.pdfTheme = picker.value;
+    try {
+      localStorage.setItem(key, picker.value);
+    } catch {
+    }
+  });
+}
+function bindReaderLayout(rootEl) {
+  const header = rootEl.previousElementSibling;
+  const shell = rootEl.closest("#main-content");
+  const fitReader = () => {
+    const top = rootEl.getBoundingClientRect().top;
+    const bottom = shell?.getBoundingClientRect().bottom;
+    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
+    if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
+  };
+  const observer = new ResizeObserver(fitReader);
+  if (shell) observer.observe(shell);
+  if (header) observer.observe(header);
+  window.addEventListener("resize", fitReader);
+  fitReader();
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  toggle.addEventListener("click", () => {
+    sidebar.removeAttribute("data-document-focused");
+    const open = sidebar.toggleAttribute("data-drawer-open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
 }
 function movePickerIntoHeaderSlot(rootEl) {
   const headerRoot = rootEl.previousElementSibling;
@@ -1312,6 +3898,3 @@ function movePickerIntoHeaderSlot(rootEl) {
   observer.observe(headerRoot, { childList: true, subtree: true });
 }
 window.LivePaperPDFViewer = PDFViewer;
-export {
-  movePickerIntoHeaderSlot
-};

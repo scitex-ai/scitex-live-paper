@@ -13,7 +13,7 @@ Importable from the top-level package::
         BundleSource, BundleContext, PaperState, RendererOptions,
     )
 
-Schema authorship boundary is unchanged: ``scitex-clew`` owns the
+Schema authorship boundary is unchanged: the claim registry that produced claims.json owns the
 claim model, ``scitex-writer`` owns the bundle layout, this package
 just renders. ``PaperState`` is *render-time* state — what label to
 show in the header, which re-verify commit to pin against — not a
@@ -22,14 +22,13 @@ claim-model extension.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import (
     TYPE_CHECKING,
     Any,
-    Callable,
     Literal,
-    Mapping,
     Optional,
     Union,
 )
@@ -97,7 +96,38 @@ class BundleNotFound(BundleResolverError):
     Mapped to HTTP ``404`` by :func:`mount`. The resolver raises this
     when the URL kwargs (e.g. ``paper_id``) don't match any bundle
     the host knows about.
+
+    The viewer page shows a friendly empty state instead (HTTP 200).
+    A host that knows the reader's next step says so, in its own words:
+
+    - ``title`` -- the empty state's heading (default: "No paper yet");
+    - ``action_label`` + ``action_url`` -- one primary button. The URL
+      must be a same-origin path (``/...``); anything else is dropped.
+
+    The exception message is the empty state's explanation line.
     """
+
+    def __init__(
+        self,
+        message: str = "",
+        *,
+        title: str = "",
+        action_label: str = "",
+        action_url: str = "",
+    ) -> None:
+        super().__init__(message)
+        self.title = title
+        self.action_label = action_label
+        self.action_url = action_url if _is_same_origin_path(action_url) else ""
+
+
+def _is_same_origin_path(url: str) -> bool:
+    """``/path`` but not ``//host`` or ``/\\host`` (protocol-relative)."""
+    return (
+        isinstance(url, str)
+        and url.startswith("/")
+        and not url.startswith(("//", "/\\"))
+    )
 
 
 class BundleAccessDenied(BundleResolverError):
@@ -119,11 +149,11 @@ class BundleAccessDenied(BundleResolverError):
 #: (in the bundle's ``state.yaml`` once that lands in PR #5) or
 #: supplied by the host app at mount/render time. Host override wins.
 PaperStage = Literal[
-    "draft",         # writer's editable preview — no badge, claims in-flux
-    "preprint",      # public preprint — claims vs HEAD
-    "in_review",     # under review at <journal> — claims pinned
-    "accepted",      # green/orange/red badge, re-verify vs pinned_commit
-    "published",     # <journal> · DOI <doi>, full status
+    "draft",  # writer's editable preview — no badge, claims in-flux
+    "preprint",  # public preprint — claims vs HEAD
+    "in_review",  # under review at <journal> — claims pinned
+    "accepted",  # green/orange/red badge, re-verify vs pinned_commit
+    "published",  # <journal> · DOI <doi>, full status
 ]
 
 
@@ -137,10 +167,34 @@ class PaperState:
     """
 
     stage: PaperStage = "preprint"
-    journal: Optional[str] = None
-    doi: Optional[str] = None
-    accepted_at: Optional[str] = None  # ISO-8601
-    pinned_commit: Optional[str] = None
+    journal: str | None = None
+    doi: str | None = None
+    accepted_at: str | None = None  # ISO-8601
+    pinned_commit: str | None = None
+    version: str | None = None  # the paper's own version label, e.g. "paper-v0.1"
+    built_at: str | None = None  # ISO-8601 date the bundle was built
+
+    def reader_notice(self) -> str | None:
+        """One line telling a reader what this version of the paper is.
+
+        Shown above the manuscript for a paper that has not passed peer
+        review (``draft``, ``preprint``, ``in_review``), with the paper's
+        ``version`` and ``built_at`` date when the bundle states them. None
+        from ``accepted`` onward: the header label says it there.
+        """
+        status = {
+            "draft": "Work in progress",
+            "preprint": "Preprint",
+            "in_review": "Under review",
+        }.get(self.stage)
+        if status is None:
+            return None
+        parts = [status, "Not peer-reviewed"]
+        if self.version:
+            parts.append(self.version)
+        if self.built_at:
+            parts.append(f"built {self.built_at[:10]}")
+        return " · ".join(parts)
 
     def header_label(self) -> str:
         """Operator-facing label for the page header.
@@ -174,7 +228,9 @@ class PaperState:
     @property
     def re_verify_enabled(self) -> bool:
         """Re-verify is M2 surface; gated on a pinned commit being available."""
-        return self.stage in {"accepted", "published"} and self.pinned_commit is not None
+        return (
+            self.stage in {"accepted", "published"} and self.pinned_commit is not None
+        )
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -217,19 +273,19 @@ class BundleSource:
     hand it in — the renderer never reaches back into host internals.
     """
 
-    directory: Optional[Path] = None
-    bundle: Optional["Bundle"] = None
-    resolver: Optional[BundleResolver] = None
+    directory: Path | None = None
+    bundle: Bundle | None = None
+    resolver: BundleResolver | None = None
 
     # ── Constructors ──────────────────────────────────────────────
 
     @classmethod
-    def from_directory(cls, path: Union[str, Path]) -> "BundleSource":
+    def from_directory(cls, path: str | Path) -> BundleSource:
         """Source backed by a local filesystem bundle directory."""
         return cls(directory=Path(path).expanduser().resolve())
 
     @classmethod
-    def from_bundle(cls, bundle: "Bundle") -> "BundleSource":
+    def from_bundle(cls, bundle: Bundle) -> BundleSource:
         """Source backed by an already-loaded :class:`Bundle`.
 
         Used by host apps that maintain their own bundle in memory
@@ -239,7 +295,7 @@ class BundleSource:
         return cls(bundle=bundle)
 
     @classmethod
-    def from_resolver(cls, resolver: BundleResolver) -> "BundleSource":
+    def from_resolver(cls, resolver: BundleResolver) -> BundleSource:
         """Source backed by a callable that returns a :class:`Bundle` on demand.
 
         The resolver is invoked once per :meth:`load`. Hosts can wrap
@@ -249,7 +305,7 @@ class BundleSource:
 
     # ── Resolution ────────────────────────────────────────────────
 
-    def load(self) -> "Bundle":
+    def load(self) -> Bundle:
         """Materialise the :class:`Bundle` this source points at.
 
         Lazy in the directory case (calls :func:`bundle.load`), eager
@@ -310,16 +366,21 @@ class BundleContext:
     source: BundleSource
     paper_state: PaperState = field(default_factory=PaperState)
     api_base: str = "/api/"
-    options: "RendererOptions" = field(default=None)  # type: ignore[assignment]
+    options: RendererOptions = field(default=None)  # type: ignore[assignment]
     #: M4 paper-level re-review verdict — fed by
     #: ``scitex-agentic-journal`` at mount time and surfaced through
     #: ``bundle-info`` to the SPA. ``None`` → SPA hides the badge.
-    re_review_badge: Optional["ReReviewBadge"] = None
+    re_review_badge: ReReviewBadge | None = None
     #: Injected port adapters for ``api/port/...`` dispatch. Hosts
     #: hand a populated :class:`ports.Registry` inside the
     #: resolver-built context — ``mount()`` needs no signature
     #: change. ``None`` → port endpoints 404 ("no adapters registered").
-    renderers: Optional["Registry"] = None
+    renderers: Registry | None = None
+    #: Optional provider-neutral evidence snapshot supplied by the authorized host.
+    evidence_report: Mapping[str, Any] | None = None
+    #: Authorized root for manuscript resources; defaults to the bundle root.
+    #: Report metadata never supplies filesystem authority.
+    resource_root: Path | None = None
 
     def __post_init__(self) -> None:
         # ``RendererOptions`` carries renderer-display knobs; default to
@@ -328,7 +389,7 @@ class BundleContext:
             # frozen-dataclass workaround
             object.__setattr__(self, "options", RendererOptions())
 
-    def load_bundle(self) -> "Bundle":
+    def load_bundle(self) -> Bundle:
         """Materialise the underlying :class:`Bundle` (calls :meth:`source.load`)."""
         return self.source.load()
 
@@ -341,12 +402,12 @@ class BundleContext:
 #: The four lifecycle stages the paper-level re-review badge flexes for.
 #: Authored by ``scitex-agentic-journal`` (post-review verdict) and
 #: handed in via :class:`BundleContext.re_review_badge`. Distinct from
-#: the *per-claim* status (owned by ``scitex-clew``).
+#: the *per-claim* status (carried in ``claims.json``).
 ReReviewStatus = Literal[
-    "verified",       # green — agentic re-review found no issues
-    "concerns",       # amber — re-review flagged caveats / weaknesses
-    "contradicted",   # red — re-review contradicted at least one claim
-    "stale",          # grey — no recent re-review (default until first run)
+    "verified",  # green — agentic re-review found no issues
+    "concerns",  # amber — re-review flagged caveats / weaknesses
+    "contradicted",  # red — re-review contradicted at least one claim
+    "stale",  # grey — no recent re-review (default until first run)
 ]
 
 
@@ -356,7 +417,7 @@ class ReReviewBadge:
 
     Distinct from :class:`PaperState` (lifecycle stage owned by this
     package's render-time metadata) and from each claim's per-status
-    verification chip (owned upstream by ``scitex-clew``). This badge
+    verification chip (carried upstream in ``claims.json``). This badge
     summarises the agentic re-review pass *at the paper level* — a
     single rolled-up verdict the operator sees above the claims sidebar.
 
@@ -383,10 +444,10 @@ class ReReviewBadge:
     """
 
     status: ReReviewStatus
-    last_reviewed_at: Optional[str] = None
-    reviewer: Optional[str] = None
-    log_url: Optional[str] = None
-    notes: Optional[str] = None
+    last_reviewed_at: str | None = None
+    reviewer: str | None = None
+    log_url: str | None = None
+    notes: str | None = None
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -421,7 +482,7 @@ class RendererOptions:
         through to their own templates without our explicit schema.
     """
 
-    title: Optional[str] = None
+    title: str | None = None
     embed_mode: bool = False
     theme: RendererTheme = "auto"
     extra: Mapping[str, Any] = field(default_factory=dict)

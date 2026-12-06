@@ -4,8 +4,8 @@ Reads an accepted manuscript bundle directory laid out as:
 
     bundle/
       manuscript.pdf     (or .tex)
-      claims.json        # schema OWNED by scitex-clew (read-only here)
-      dag.mmd            # mermaid source string (from clew)
+      claims.json        # schema OWNED upstream by the claim registry (read-only here)
+      dag.mmd            # mermaid source string (from the claim registry)
       figz/              # figure blobs (figz / pltz)
       provenance.yaml    # hash-linked artefacts
       manuscript.pdf-anchors.json  # OPTIONAL claim positions written by
@@ -15,13 +15,18 @@ Reads an accepted manuscript bundle directory laid out as:
                          # (preprint / accepted / published, journal,
                          # DOI, pinned re-verify commit). Absent →
                          # defaults to ``PaperState(stage="preprint")``.
+      self-proof.json    # OPTIONAL reproduction receipt from the paper
+                         # project's ``make self-proof`` (every claim
+                         # re-derived from a fresh clone). Absent or
+                         # malformed → ``Bundle.self_proof is None``
+                         # (see :mod:`scitex_live_paper._self_proof`).
 
 Boundary
 --------
 `scitex-live-paper` is a **thin consumer** of the claim model. We mirror
 the fields we need to *render* — id / type / status / hash / source link
 — and stash everything else under ``Claim.extras`` so forward-compatible
-fields added by ``scitex-clew`` flow through untouched.
+fields added by the claim registry that produced claims.json flow through untouched.
 
 The ``state.yaml`` convention is owned by **this** package (render-time
 metadata — header label, re-verify pin) and does not extend or modify
@@ -30,7 +35,7 @@ time via :class:`scitex_live_paper.BundleContext`; the value here is
 the bundle's own default.
 
 If a feature requires a new claim field, **open the upstream issue against
-``scitex-clew``** — never invent fields here.
+the claim registry that produces claims.json** — never invent fields here.
 """
 
 from __future__ import annotations
@@ -43,10 +48,12 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-if TYPE_CHECKING:  # pragma: no cover - import cycle guard
-    from ._types import PaperState, PaperStage
+from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 
-__all__ = ["Bundle", "Claim", "load", "BundleError", "BundleMissingError"]
+if TYPE_CHECKING:  # pragma: no cover - import cycle guard
+    from ._types import PaperStage, PaperState
+
+__all__ = ["Bundle", "BundleError", "BundleMissingError", "Claim", "SelfProof", "load"]
 
 
 # Keys ``state.yaml`` may carry. Anything else is preserved verbatim
@@ -60,17 +67,17 @@ _STATE_TYPED_FIELDS = frozenset(
         "doi",
         "accepted_at",
         "pinned_commit",
+        "version",
+        "built_at",
     }
 )
 
 #: Stages the loader accepts in ``state.yaml``. Mirrors
 #: :data:`scitex_live_paper.PaperStage` — keep in sync.
-_VALID_STAGES = frozenset(
-    {"draft", "preprint", "in_review", "accepted", "published"}
-)
+_VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
 
 
-def _default_paper_state() -> "PaperState":
+def _default_paper_state() -> PaperState:
     """Return :class:`PaperState` default (``stage="preprint"``).
 
     Lazy import so :mod:`bundle` stays importable without forcing
@@ -93,8 +100,8 @@ class BundleMissingError(BundleError):
     """
 
 
-# Fields we deserialise into typed slots. Anything else from clew's
-# Claim.to_dict() flows through into ``Claim.extras`` so future schema
+# Fields we deserialise into typed slots. Anything else in the
+# upstream claim record flows through into ``Claim.extras`` so future schema
 # additions do not break the renderer.
 _CLAIM_TYPED_FIELDS = frozenset(
     {
@@ -115,10 +122,10 @@ _CLAIM_TYPED_FIELDS = frozenset(
 
 @dataclass
 class Claim:
-    """A traceable assertion, mirrored from ``scitex_clew.Claim``.
+    """A traceable assertion, mirrored from a ``claims.json`` record.
 
     This dataclass **mirrors** the upstream shape; it does not define or
-    extend it. Unknown fields are preserved in ``extras`` so a clew
+    extend it. Unknown fields are preserved in ``extras`` so an upstream
     schema bump does not require a release here.
     """
 
@@ -136,7 +143,7 @@ class Claim:
     extras: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Claim":
+    def from_dict(cls, data: dict[str, Any]) -> Claim:
         """Lenient deserialiser. Tolerates unknown keys (stashed in ``extras``).
 
         Raises
@@ -146,19 +153,29 @@ class Claim:
             ``claim_type``) is missing.
         """
         if not isinstance(data, dict):
-            raise BundleError(f"claim entry must be a mapping, got {type(data).__name__}")
+            raise BundleError(
+                f"claim entry must be a mapping, got {type(data).__name__}"
+            )
         for required in ("claim_id", "file_path", "claim_type"):
             if required not in data:
                 raise BundleError(f"claim entry missing required field: {required!r}")
         typed = {k: v for k, v in data.items() if k in _CLAIM_TYPED_FIELDS}
         extras = {k: v for k, v in data.items() if k not in _CLAIM_TYPED_FIELDS}
-        # clew 0.7.0 (palette v1.3) renamed the claim status "partial" to
+        # claims.json status palette v1.3 renamed the claim status "partial" to
         # "suspect" — same semantic state (source verified, chain not).
-        # clew's own read path normalizes legacy rows at read time; a
-        # pre-0.7.0 claims.json is a serialized snapshot, so we apply the
-        # same normalization at ingest (confirmed with the clew owner).
+        # The upstream registry normalizes legacy rows at read time; a
+        # pre-v1.3 claims.json is a serialized snapshot, so we apply the
+        # same normalization at ingest.
         if typed.get("status") == "partial":
             typed["status"] = "suspect"
+        # claim_value is display text. A structured value (a multi-value
+        # claim such as {"n": 51, "N": 51}) is shown the way a manuscript
+        # states it ("51/51"), never as a Python or JSON repr.
+        value = typed.get("claim_value")
+        if value is not None and not isinstance(value, str):
+            from scitex_live_paper._renderer._values import display_value
+
+            typed["claim_value"] = display_value(value)
         return cls(**typed, extras=extras)
 
     @property
@@ -217,6 +234,9 @@ class Bundle:
         scitex-writer's ``manuscript.pdf-anchors.json`` when its anchors
         were applied to the claims (see :func:`_apply_pdf_anchors`), else
         ``None``.
+    self_proof
+        Optional reproduction receipt from ``self-proof.json``
+        (:class:`SelfProof`). ``None`` when absent or malformed.
     """
 
     root: Path
@@ -226,8 +246,9 @@ class Bundle:
     manuscript_path: Path
     figz_dir: Path
     schema_version: str | None = None
-    paper_state: "PaperState" = field(default_factory=_default_paper_state)
+    paper_state: PaperState = field(default_factory=_default_paper_state)
     pdf_anchors_path: Path | None = None
+    self_proof: SelfProof | None = None
 
     def producing_script(self, claim: Claim) -> str | None:
         """The script that produced *claim*'s source file, if recorded.
@@ -264,7 +285,7 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
     """Parse ``claims.json`` leniently.
 
     Accepts either:
-      - a bare list ``[{...}, {...}]`` (clew's natural collection shape), or
+      - a bare list ``[{...}, {...}]`` (the natural collection shape), or
       - a wrapper ``{"schema": "...", "claims": [{...}, ...]}``.
     """
     if not path.exists():
@@ -280,7 +301,7 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
         if not isinstance(raw["claims"], list):
             raise BundleError("claims.json: 'claims' key must hold a list")
         entries = raw["claims"]
-        # scitex-clew's own exporter (export_claims_json) writes the version
+        # The upstream claim registry's exporter writes the version
         # as "schema_version" (e.g. "1.5"); older bundles use "schema". A
         # numeric schema_version (1.5) is read as its string form; "schema"
         # keeps its string-only contract.
@@ -364,7 +385,7 @@ def _load_provenance(path: Path) -> dict[str, Any]:
     return parsed
 
 
-def _load_paper_state(path: Path) -> "PaperState":
+def _load_paper_state(path: Path) -> PaperState:
     """Parse ``state.yaml`` into :class:`PaperState`; absent → preprint default.
 
     The ``state.yaml`` schema is intentionally tiny — a flat mapping of
@@ -378,6 +399,8 @@ def _load_paper_state(path: Path) -> "PaperState":
        doi: 10.1038/s41586-...     # optional
        accepted_at: 2026-06-01...  # optional ISO-8601 string
        pinned_commit: abc123...    # optional, for M2 re-verify
+       version: paper-v0.1         # optional, the paper's own version label
+       built_at: 2026-12-03        # optional ISO-8601 date the bundle was built
 
     Unknown keys are ignored (forward-compatible). Malformed values
     raise :class:`BundleError` with a clear message — never silently
@@ -418,7 +441,14 @@ def _load_paper_state(path: Path) -> "PaperState":
     import datetime as _datetime  # noqa: WPS433 — local: only this branch needs it
 
     kwargs: dict[str, Any] = {"stage": stage}
-    for key in ("journal", "doi", "accepted_at", "pinned_commit"):
+    for key in (
+        "journal",
+        "doi",
+        "accepted_at",
+        "pinned_commit",
+        "version",
+        "built_at",
+    ):
         if key not in parsed:
             continue
         value = parsed[key]
@@ -481,4 +511,5 @@ def load(path: str | Path) -> Bundle:
         schema_version=schema_version,
         paper_state=paper_state,
         pdf_anchors_path=pdf_anchors_path,
+        self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
     )

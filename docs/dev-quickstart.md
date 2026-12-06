@@ -7,9 +7,10 @@ renderer running end-to-end.
 
 > **Before you read this, read the [README](../README.md).** The
 > README pins the **boundary**: `scitex-live-paper` is a thin
-> consumer of the claim model — the `Claim` / `VerificationStatus` /
-> DAG schema is owned upstream by
-> [`scitex-clew`](https://github.com/ywatanabe1989/scitex-clew). This
+> consumer of the claim model — the `Claim` / status / DAG schema is
+> owned upstream by the claim registry that produces `claims.json`,
+> and evidence states come from an evidence provider through the
+> [evidence-provider contract](evidence-provider-contract.md). This
 > doc deliberately does **not** re-document those schemas.
 
 ---
@@ -24,9 +25,9 @@ cd scitex-live-paper
 git switch develop
 python -m venv .venv && source .venv/bin/activate
 pip install -e '.[test]'
-# To exercise the M2 live re-verify path end-to-end, also pull
-# scitex-clew (the upstream owner of `verify_claim()`):
-# pip install -e '.[test,django,clew]'
+# To exercise the M2 live re-verify path end-to-end, add Django and
+# install any package that implements the evidence-provider contract:
+# pip install -e '.[test,django]'
 ```
 
 The `[project.scripts]` entry registers a console script, so:
@@ -132,8 +133,8 @@ file-level contract.
 ```
 bundle/
 ├── manuscript.pdf      (or manuscript.tex — PDF preferred in M1)
-├── claims.json         # claim list — schema owned by scitex-clew
-├── dag.mmd             # mermaid DAG source — owned by scitex-clew
+├── claims.json         # claim list — schema owned by the upstream claim registry
+├── dag.mmd             # mermaid DAG source — owned by the upstream claim registry
 ├── figz/               # figure blobs (figz / pltz)  — owned by scitex-writer
 ├── manuscript.pdf-anchors.json  # optional claim positions — owned by scitex-writer
 └── provenance.yaml     # hash-linked artefacts; sessions[<id>].script names
@@ -144,17 +145,17 @@ bundle/
 
 | File             | Schema authority      | Where to read                                                                                       |
 |------------------|-----------------------|-----------------------------------------------------------------------------------------------------|
-| `claims.json`    | **`scitex-clew`**     | [scitex-clew README](https://github.com/ywatanabe1989/scitex-clew#readme) — `Claim`, `VerificationStatus` |
-| `dag.mmd`        | **`scitex-clew`**     | same as above — `clew.dag()` output, mermaid-formatted                                              |
+| `claims.json`    | **bundle producer** (the provenance tool that exported the bundle) | that producer's own documentation — claim records and verification statuses |
+| `dag.mmd`        | **bundle producer**   | same as above — its provenance graph, mermaid-formatted                                             |
 | `figz/`          | **`scitex-writer`**   | [scitex-writer README](https://github.com/ywatanabe1989/scitex-writer#readme) — figure blob layout  |
-| `provenance.yaml`| **`scitex-clew`**     | session / file / hash graph backing each claim's source link                                        |
+| `provenance.yaml`| **bundle producer**   | session / file / hash graph backing each claim's source link                                        |
 
 The in-tree loader (`scitex_live_paper.bundle`) deserialises only the
 fields the renderer needs (`claim_id`, `file_path`, `claim_type`,
 `status`, source hashes, anchors, …) and stashes every other key
-under `Claim.extras`. **Forward-compatible** by design: if `clew`
+under `Claim.extras`. **Forward-compatible** by design: if the producer
 adds a field, it flows through untouched. If the renderer needs to
-*use* a new field, open the upstream issue against `scitex-clew`
+*use* a new field, open the upstream issue against the bundle producer
 first — never invent or extend the claim shape here.
 
 ### Fixture as living spec
@@ -163,7 +164,7 @@ first — never invent or extend the claim shape here.
 canonical minimum bundle: 3 claims (`verified` / `stale` /
 `registered`), a toy mermaid DAG, a placeholder PDF. Its
 [README](../tests/scitex_live_paper/fixtures/bundle-min/README.md) restates the
-boundary: when `clew` bumps the claim schema, refresh the fixture —
+boundary: when the producer bumps the claim schema, refresh the fixture —
 do **not** extend the loader.
 
 ---

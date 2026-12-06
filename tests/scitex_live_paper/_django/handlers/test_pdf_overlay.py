@@ -435,20 +435,14 @@ def test_archive_status_is_live_region():
 # ---------------------------------------------------------------------------
 
 
-def test_viewer_imports_archive_module():
+def test_reader_toolbar_omits_archive_action():
     # Arrange
+    # The simplified reader toolbar offers the split PDF downloads instead
+    # of the Archive event-log action (archive.js stays a reusable module).
     # Act
     text = _module_file("viewer.js").read_text(encoding="utf-8")
     # Assert
-    assert 'from "./archive.js"' in text
-
-
-def test_viewer_calls_render_archive_button():
-    # Arrange
-    # Act
-    text = _module_file("viewer.js").read_text(encoding="utf-8")
-    # Assert
-    assert "renderArchiveButton" in text
+    assert "renderArchiveButton" not in text
 
 
 def test_viewer_stashes_bundle_for_archive():
@@ -533,12 +527,13 @@ def test_empty_state_panel_has_stable_class():
     assert "lp-empty-state" in text
 
 
-def test_empty_state_guides_to_working_dir():
-    # Arrange
+def test_empty_state_renders_the_host_action():
+    # Arrange — the host names the next step (BundleNotFound action_*);
+    # the panel never tells a reader to type a server path.
     # Act
     text = _module_file("empty-state.js").read_text(encoding="utf-8")
     # Assert
-    assert "?working_dir=" in text
+    assert "emptyActionUrl" in text
 
 
 def test_viewer_imports_empty_state_module():

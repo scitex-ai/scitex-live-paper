@@ -8,7 +8,9 @@ from scitex_live_paper.bundle import Bundle, load as load_bundle
 from scitex_live_paper.ports import figure_fragment
 from scitex_live_paper.ports.protocols import (
     CLAIM_GRAPH_PORT,
+    EVIDENCE_PORT,
     FIGURE_PORT,
+    GRAPH_RENDER_PORT,
     PORT_NAMES,
     SNIPPET_PORT,
     ClaimGraphPort,
@@ -31,13 +33,16 @@ class StaticFigure:
         )
 
 
-def test_three_ports_named():
+def test_five_ports_named():
     # Arrange
     names = PORT_NAMES
     # Act
-    expected = (FIGURE_PORT, SNIPPET_PORT, CLAIM_GRAPH_PORT)
+    expected = (FIGURE_PORT, SNIPPET_PORT, CLAIM_GRAPH_PORT, EVIDENCE_PORT, GRAPH_RENDER_PORT)
     # Assert
-    assert (names, set(names)) == (expected, {"figure", "snippet", "claim-graph"})
+    assert (names, set(names)) == (
+        expected,
+        {"figure", "snippet", "claim-graph", "evidence", "graph-render"},
+    )
 
 
 def test_adapter_satisfies_figure_protocol_structurally():

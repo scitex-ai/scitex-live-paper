@@ -1,0 +1,250 @@
+"""The review packet: the ONE payload every view is rendered from.
+
+Built from a validated evidence report. The human view (needs-inspection
+list, highlighted paper, per-claim graph pages) and the machine adapter
+(``export-review`` CLI, MCP tools) all read this dict, so they cannot
+disagree. Only registered claims appear; nothing is said about other text.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+from ._contract import validate_report
+from ._states import (
+    FAILURE_SYMBOL,
+    INSPECTION_ORDER,
+    LABELS,
+    SUPPORTED,
+    SYMBOLS,
+    failure_label,
+)
+
+__all__ = [
+    "PACKET_SCHEMA",
+    "PACKET_SCHEMA_VERSION",
+    "SCOPE",
+    "build_review_packet",
+    "failing_nodes",
+    "find_claim",
+    "iter_entries",
+    "review_text",
+    "self_proof_line",
+]
+
+PACKET_SCHEMA = "scitex-live-paper.review-packet"
+#: 1.1.0 adds ``failing_nodes`` per entry (from report node ``failure``).
+#: 1.2.0 adds ``source.value`` + ``source.value_reported`` (report 1.2.0).
+#: 1.3.0 adds top-level ``self_proof`` (the bundle's reproduction receipt or null).
+#: 1.4.0 adds top-level ``project_name`` and ``external`` on each entry's
+#: ``location`` / ``source`` (report 1.3.0); ``project_root`` is null when the
+#: report omits it, as 1.3.0 providers do.
+PACKET_SCHEMA_VERSION = "1.4.0"
+
+SCOPE = (
+    "Registered claims only. Text that is not a registered claim is not "
+    "assessed: it may or may not be supported; no graph connects it."
+)
+
+
+def _position(entry: Mapping[str, Any]) -> tuple:
+    loc = entry.get("location") or {}
+    return (str(loc.get("file") or ""), loc.get("line") or 0, entry["claim_id"])
+
+
+def failing_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """The nodes of *graph* the provider marked as where the evidence broke.
+
+    In graph order; each carries the node's id/kind/label plus the failure
+    kind, its plain-language label, and the provider's one-line detail.
+    """
+    out: list[dict[str, Any]] = []
+    for n in (graph or {}).get("nodes") or []:
+        failure = n.get("failure")
+        if not failure:
+            continue
+        out.append(
+            {
+                "id": n["id"],
+                "kind": n["kind"],
+                "label": n["label"],
+                "failure": failure["kind"],
+                "failure_label": failure_label(failure["kind"]),
+                "detail": failure.get("detail"),
+            }
+        )
+    return out
+
+
+def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str, Any]:
+    state = claim["state"]
+    loc = claim.get("location") or {}
+    src = claim.get("source") or {}
+    entry = {
+        "claim_id": claim["claim_id"],
+        "location": {
+            "file": loc.get("file"),
+            "line": loc.get("line"),
+            "label": loc.get("label"),
+            "external": loc.get("external"),
+        },
+        "claim_type": claim.get("claim_type"),
+        "stated_text": claim.get("stated_text"),
+        "stated_value": claim.get("stated_value"),
+        "state": state,
+        "label": LABELS[state],
+        "symbol": SYMBOLS[state],
+        "reason": claim["reason"],
+        "needs_inspection": state != SUPPORTED,
+        "source": {
+            "file": src.get("file"),
+            "external": src.get("external"),
+            "locator": src.get("locator"),
+            # A source value of null is a value; only an absent key means
+            # the provider did not read one.
+            "value": src.get("value"),
+            "value_reported": "value" in src,
+        },
+        "details": list(claim.get("details") or []),
+        "provider_status": claim.get("provider_status"),
+        "graph": claim.get("graph"),
+        "failing_nodes": failing_nodes(claim.get("graph")),
+        "graph_error": claim.get("graph_error"),
+        "graph_url": graph_urls.get(claim["claim_id"]),
+    }
+    if isinstance(claim.get("evidence_relation"), str):
+        entry["evidence_relation"] = claim["evidence_relation"]
+    return entry
+
+
+def build_review_packet(
+    report: Mapping[str, Any],
+    graph_urls: Mapping[str, str] | None = None,
+    *,
+    self_proof: Any = None,
+) -> dict[str, Any]:
+    """Order *report*'s claims for review: needs inspection first, then supported.
+
+    *self_proof* is the bundle's optional reproduction receipt
+    (:class:`scitex_live_paper.bundle.SelfProof`); the packet carries its
+    ``to_dict()`` form under ``self_proof``, or ``None`` when there is none.
+    """
+    validate_report(report)
+    urls = graph_urls or {}
+    rank = {s: i for i, s in enumerate(INSPECTION_ORDER)}
+    entries = [_entry(c, urls) for c in report["claims"]]
+    needs = sorted(
+        (e for e in entries if e["needs_inspection"]),
+        key=lambda e: (rank[e["state"]], *_position(e)),
+    )
+    supported = sorted((e for e in entries if not e["needs_inspection"]), key=_position)
+    counts = {s: 0 for s in INSPECTION_ORDER}
+    for e in entries:
+        counts[e["state"]] += 1
+    return {
+        "schema": PACKET_SCHEMA,
+        "schema_version": PACKET_SCHEMA_VERSION,
+        "scope": SCOPE,
+        "provider": dict(report["provider"]),
+        "evidence_report_version": report["schema_version"],
+        "project_root": report.get("project_root"),
+        "project_name": report.get("project_name"),
+        "states": {s: LABELS[s] for s in INSPECTION_ORDER},
+        "symbols": {s: SYMBOLS[s] for s in INSPECTION_ORDER},
+        "counts": counts,
+        "needs_inspection": needs,
+        "supported": supported,
+        "self_proof": self_proof.to_dict() if self_proof is not None else None,
+    }
+
+
+def self_proof_line(receipt: Mapping[str, Any] | None) -> str | None:
+    """The one reader line for a packet's ``self_proof`` (``None`` when absent).
+
+    The PDF reader (viewer.js) words the line identically.
+    """
+    if not receipt:
+        return None
+    if receipt["verdict"] == "FAIL":
+        failures = receipt.get("failures") or []
+        first = failures[0] if failures else "no failure detail recorded"
+        return f"self-proof FAILED on {receipt['date']}: {first}"
+    claims = receipt["claims"]
+    return (
+        f"self-proof: {claims['ok']}/{claims['committed']} claims re-derived "
+        f"from a fresh checkout on {receipt['date']}"
+    )
+
+
+def iter_entries(packet: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
+    """Every claim entry of a packet, needs-inspection first."""
+    yield from packet["needs_inspection"]
+    yield from packet["supported"]
+
+
+def find_claim(packet: Mapping[str, Any], claim_id: str) -> Mapping[str, Any] | None:
+    """One claim's packet entry (state, reason, source, graph), or ``None``."""
+    return next((e for e in iter_entries(packet) if e["claim_id"] == claim_id), None)
+
+
+def _text_node_name(node: Mapping[str, Any]) -> str:
+    name = f"{node['kind']}:{node['label']}"
+    failure = node.get("failure")
+    if failure:
+        name += f" [{FAILURE_SYMBOL} {failure_label(failure['kind']).upper()}]"
+    return name
+
+
+def review_text(packet: Mapping[str, Any]) -> str:
+    """Plain-text rendering of a review packet (graphs as edge lists)."""
+    counts = ", ".join(
+        f"{packet['states'][k]}: {v}" for k, v in packet["counts"].items()
+    )
+    prov = packet["provider"]
+    out = [
+        f"Registered-claim evidence review — provider {prov.get('name')} {prov.get('version') or ''}".rstrip(),
+        f"schema {packet['schema']} v{packet['schema_version']}",
+        packet["scope"],
+        f"Counts: {counts}",
+    ]
+    receipt = self_proof_line(packet.get("self_proof"))
+    if receipt:
+        out.append(receipt)
+    out.append("")
+    for title, key in (
+        ("NEEDS INSPECTION", "needs_inspection"),
+        ("SUPPORTED", "supported"),
+    ):
+        out.append(f"== {title} ({len(packet[key])}) ==")
+        for e in packet[key]:
+            loc = e["location"]
+            status = e["provider_status"] or {}
+            raw = f" [provider: {status.get('name')}]" if status.get("name") else ""
+            out.append(
+                f"- {e['symbol']} {e['label']}: {e['claim_id']} @ {loc['file']}:{loc['line']} "
+                f'"{e["stated_text"]}" -- {e["reason"]}{raw}'
+            )
+            src = e["source"]
+            out.append(f"    source: {src['file']} locator: {src['locator']}")
+            if src.get("value_reported"):
+                out.append(
+                    f"    stated value: {e['stated_value']!r}  source value: {src['value']!r}"
+                )
+            for f in e.get("failing_nodes") or []:
+                detail = f" -- {f['detail']}" if f.get("detail") else ""
+                out.append(
+                    f"    evidence broke at: {FAILURE_SYMBOL} {f['failure_label'].upper()} "
+                    f"{f['kind']}:{f['label']}{detail}"
+                )
+            graph = e["graph"]
+            if graph is None:
+                out.append(
+                    f"    minimal graph: none ({e['graph_error'] or 'not supplied'})"
+                )
+                continue
+            names = {n["id"]: _text_node_name(n) for n in graph["nodes"]}
+            for edge in graph["edges"]:
+                out.append(f"    {names[edge['source']]} -> {names[edge['target']]}")
+        out.append("")
+    return "\n".join(out)

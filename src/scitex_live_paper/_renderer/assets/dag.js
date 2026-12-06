@@ -4,7 +4,7 @@
  *   the <pre class="mermaid"> source block on DOMContentLoaded.
  * - After mermaid finishes painting, walks the rendered <g class="node">
  *   elements and tags each with a data-lp-node-kind attribute derived
- *   from its label prefix (the clew taxonomy: Source / Input /
+ *   from its label prefix (the node taxonomy: Source / Input /
  *   Processing / Output / Claim). The renderer does NOT redefine that
  *   taxonomy — it just looks at the label text mermaid drew.
  * - Wires clicks:
@@ -14,7 +14,16 @@
  *     - Source / Processing node → open the small in-page overlay
  *                     with the script path + hash from the embedded
  *                     provenance map.
+ * - A claim's evidence graph page is not drawn here: it shows the evidence
+ *   provider's drawing (contract 1.4.0, #lp-graph-drawing) through
+ *   graph-figure.js (a classic script the page loads first), one button per
+ *   node opening the same overlay.
  */
+
+const graphTheme = new URLSearchParams(window.location.search).get("theme");
+if (graphTheme === "light" || graphTheme === "dark") {
+  document.documentElement.dataset.theme = graphTheme;
+}
 
 const PROVENANCE = (() => {
   const el = document.getElementById('lp-provenance-map');
@@ -26,7 +35,7 @@ const PROVENANCE = (() => {
   }
 })();
 
-// Label prefix → kind. Matches the clew DAG node-class taxonomy.
+// Label prefix → kind. Matches the DAG node-class taxonomy.
 const KIND_PREFIXES = [
   ['claim', 'Claim'],
   ['source', 'Source'],
@@ -35,9 +44,11 @@ const KIND_PREFIXES = [
   ['output', 'Output'],
 ];
 
+const FAILURE_MARK = '⚠';
+
 function kindFromLabel(label) {
   if (!label) return null;
-  const head = label.split(/<br\/?>|\n/, 1)[0].trim().toLowerCase();
+  const head = label.split(/<br\/?>|\n| · /, 1)[0].trim().toLowerCase();
   for (const [kind, prefix] of KIND_PREFIXES) {
     if (head === prefix.toLowerCase()) return kind;
   }
@@ -47,8 +58,17 @@ function kindFromLabel(label) {
 function labelTextOfNode(node) {
   // mermaid 10.x renders text inside <foreignObject> spans OR <text>
   // tspans depending on theme. Concatenate either to recover the label.
+  // Line breaks MUST survive: kindFromLabel keys on the first line, and
+  // htmlLabels render <br/> as an element textContent drops
+  // ("Inputdata/x" instead of "Input\ndata/x").
   const fo = node.querySelector('foreignObject');
-  if (fo && fo.textContent) return fo.textContent;
+  if (fo && fo.textContent) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = fo.innerHTML.replace(/<br\s*\/?>/gi, '\n');
+    return tmp.textContent || '';
+  }
+  const spans = node.querySelectorAll('text tspan');
+  if (spans.length) return Array.from(spans, (s) => s.textContent || '').join('\n');
   const ts = node.querySelector('text');
   return ts ? ts.textContent || '' : '';
 }
@@ -57,8 +77,16 @@ function payloadFromLabel(label) {
   // Lines are mermaid-escaped <br/> separated. The second line carries
   // the renderer's per-kind payload: source script for Source /
   // Processing, claim_id for Claim, etc.
-  const parts = label.split(/<br\/?>|\n/).map((s) => s.trim());
+  // A failing node's label ends with a "⚠ KIND" marker (evidence
+  // contract 1.1.0); it is display-only, never part of the payload.
+  const parts = label.split(FAILURE_MARK, 1)[0].split(/<br\/?>|\n/).map((s) => s.trim());
   return parts.slice(1).filter(Boolean).join(' ');
+}
+
+function failureFromLabel(label) {
+  const at = (label || '').indexOf(FAILURE_MARK);
+  if (at < 0) return null;
+  return label.slice(at + FAILURE_MARK.length).split(/<br\/?>|\n/, 1)[0].trim() || null;
 }
 
 function emitClaimEvent(id) {
@@ -94,7 +122,8 @@ function closeOverlay() {
   if (overlay) overlay.setAttribute('hidden', '');
 }
 
-function nodeClickHandler(kind, payload, shell) {
+function nodeClickHandler(kind, payload, shell, failure = null) {
+  const broke = failure ? [['Evidence broke here', failure]] : [];
   return (ev) => {
     ev.preventDefault();
     if (kind === 'claim' && payload) {
@@ -111,12 +140,26 @@ function nodeClickHandler(kind, payload, shell) {
         items: [
           ['Script', payload || '(unknown)'],
           ['Hash', hash || '(no hash recorded)'],
+          ...broke,
         ],
       });
       return;
     }
-    // Other kinds — Input / Output / unknown: show label only.
-    openOverlay({ title: 'Node', items: [['Label', payload || '(unlabeled)']] });
+    if (kind === 'input' || kind === 'output') {
+      // Per-claim evidence graphs embed {file label: hash} for files.
+      const hash = PROVENANCE[payload];
+      openOverlay({
+        title: kind === 'input' ? 'Input file' : 'Output file',
+        items: [
+          ['File', payload || '(unknown)'],
+          ['Hash', hash || '(no hash recorded)'],
+          ...broke,
+        ],
+      });
+      return;
+    }
+    // Unknown kinds: show label only.
+    openOverlay({ title: 'Node', items: [['Label', payload || '(unlabeled)'], ...broke] });
   };
 }
 
@@ -128,17 +171,62 @@ function decorateNodes(shell) {
     if (!kind) return;
     node.setAttribute('data-lp-node-kind', kind);
     const payload = payloadFromLabel(label);
-    node.addEventListener('click', nodeClickHandler(kind, payload, shell));
+    const failure = failureFromLabel(label);
+    if (failure) node.setAttribute('data-lp-failure', failure.toLowerCase());
+    node.addEventListener('click', nodeClickHandler(kind, payload, shell, failure));
     node.style.cursor = 'pointer';
   });
+}
+
+function jsonScript(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  try {
+    return JSON.parse(el.textContent || 'null');
+  } catch {
+    return null;
+  }
+}
+
+const NODE_TITLES = {
+  claim: 'Claim', process: 'Processing run', input: 'Input file', output: 'Output file',
+};
+
+/** Show the provider's drawing of a claim graph with one button per node. */
+function mountDrawing(holder, drawing, nodes) {
+  const byId = new Map((nodes || []).map((n) => [n.id, n]));
+  const figure = window.LivePaperGraphFigure.build(drawing, {
+    alt: 'Minimal evidence graph',
+    onSelect(node, button) {
+      window.LivePaperGraphFigure.press(figure.buttons, button);
+      const info = byId.get(node.id) || {};
+      const items = [[info.kind === 'process' ? 'Script or run' : 'Label', info.text || '(unlabeled)']];
+      if (info.kind !== 'claim') items.push(['Hash', info.hash || '(no hash recorded)']);
+      if (info.failure) items.push(['Evidence broke here', info.failure]);
+      openOverlay({ title: NODE_TITLES[info.kind] || 'Node', items });
+    },
+  });
+  figure.buttons.forEach((button) => {
+    const info = byId.get(button.dataset.nodeId);
+    if (!info) return;
+    button.setAttribute('data-lp-node-kind', info.kind);
+    if (info.failure) button.setAttribute('data-lp-failure', info.failure.toLowerCase());
+  });
+  holder.replaceChildren(figure.root);
 }
 
 async function bootstrap() {
   const shell = document.querySelector('.lp-dag-shell');
   if (!shell) return;
 
+  const drawing = jsonScript('lp-graph-drawing');
+  const holder = shell.querySelector('#lp-dag-source');
+  if (drawing && holder && window.LivePaperGraphFigure) {
+    mountDrawing(holder, drawing, jsonScript('lp-graph-nodes'));
+  }
+
   if (typeof mermaid !== 'undefined' && mermaid?.initialize) {
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false });
     try {
       await mermaid.run({ querySelector: 'pre.mermaid' });
     } catch (err) {
@@ -147,6 +235,17 @@ async function bootstrap() {
   }
 
   decorateNodes(shell);
+
+  const graph = shell.querySelector("#lp-dag-source");
+  if (graph?.querySelector("svg, img.lp-graph-image") && shell.dataset.graphControlsUrl) {
+    try {
+      const { graphControls } = await import(new URL(shell.dataset.graphControlsUrl, document.baseURI));
+      graph.before(graphControls(graph));
+      graph.setAttribute("data-graph-interactive", "");
+    } catch (error) {
+      console.warn("Evidence graph controls unavailable:", error);
+    }
+  }
 
   const closeBtn = document.querySelector('.lp-dag-overlay-close');
   if (closeBtn) closeBtn.addEventListener('click', closeOverlay);

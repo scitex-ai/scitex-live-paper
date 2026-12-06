@@ -14,7 +14,8 @@ This module is a **pure renderer**. It does:
   - return the path of the generated ``viewer.html``.
 
 It does **not** validate the claim schema or invent new fields — the
-claim model is owned upstream by ``scitex-clew`` (see ``scitex_live_paper.bundle``).
+claim model is owned upstream by the claim registry that wrote
+claims.json (see ``scitex_live_paper.bundle``).
 """
 
 from __future__ import annotations
@@ -33,19 +34,20 @@ except ImportError as exc:  # pragma: no cover - defensive
         "install the package (or `pip install jinja2`)"
     ) from exc
 
+from scitex_live_paper._vendor import PDFJS_DIR
 from scitex_live_paper.bundle import Bundle
 
 from ._sdk_header import copy_sdk_header_assets, header_context
 
 __all__ = ["PDFJS_VERSION", "ViewerArtifacts", "render_viewer"]
 
-# Vendored PDF.js build version (see _renderer/assets/pdfjs/README.md).
+# Vendored PDF.js build version (see _django/static/live_paper/pdfjs/README.md).
 PDFJS_VERSION = "4.7.76"
 
 _RENDERER_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _RENDERER_DIR / "assets"
 _TEMPLATES_DIR = _RENDERER_DIR / "templates"
-_PDFJS_DIR = _ASSETS_DIR / "pdfjs"
+_PDFJS_DIR = PDFJS_DIR  # the single packaged copy, shared with Django
 _VIEWER_CSS = _ASSETS_DIR / "viewer.css"
 _VIEWER_JS = _ASSETS_DIR / "viewer.js"
 _PDFJS_MAIN = "pdf.min.mjs"
@@ -79,7 +81,7 @@ class ViewerArtifacts:
 def _jinja_env() -> Environment:
     return Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html", "htm", "xml"]),
+        autoescape=select_autoescape(["html", "htm", "xml", "j2"]),
         keep_trailing_newline=True,
     )
 

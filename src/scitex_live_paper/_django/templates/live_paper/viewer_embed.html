@@ -1,5 +1,7 @@
 {% load static scitex_static %}<!doctype html>
-{# Embed-mode SPA shell — minimal, no header/footer chrome.
+{% comment %}Embed-mode SPA shell — minimal, no header/footer chrome.
+   (A block comment: Django's {# #} is single-line only, and a multi-line
+   one is printed verbatim into the host's iframe.)
 
    Renders the SAME #live-paper-root + assets as `viewer.html` so the
    frontend boots identically, but strips the standalone-page header
@@ -11,26 +13,27 @@
 
    Selection lever: query string `?embed=1` (or `?embed=true`).
    Future PR (#2): `BundleContext.options.embed_mode` plumbed through
-   the `mount(resolver=...)` middleware also triggers this template. #}
+   the `mount(resolver=...)` middleware also triggers this template.
+{% endcomment %}
 <html lang="en">
 <head>
   <meta name="live-paper-csrf-token" content="{{ csrf_token }}">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SciTeX Live Paper (embedded)</title>
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/form-controls.css' %}">
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/content-tabs.css' %}">
+  <link rel="stylesheet" href="{% app_static 'scitex_sdk/ui/css/app/context-menu.css' %}">
   <link rel="stylesheet" href="{% app_static 'live_paper/css/viewer.css' %}">
+  <link rel="stylesheet" href="{% app_static 'live_paper/css/self-proof.css' %}">
+  <link rel="stylesheet" href="{% app_static 'live_paper/css/stage-notice.css' %}">
+  <link rel="stylesheet" href="{% app_static 'live_paper/css/evidence-links.css' %}">
+  <link rel="stylesheet" href="{% app_static 'live_paper/css/evidence-panel.css' %}">
   <link rel="stylesheet" href="{% app_static 'live_paper/css/pdf-provider.css' %}">
 </head>
 <body class="live-paper-embed">
-  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-embed-mode="1" data-empty-reason="{{ empty_reason }}">
-    <section class="live-paper-status">
-      <p id="live-paper-loading">Loading bundle info…</p>
-      <div id="live-paper-bundle-header" hidden></div>
-      <details id="live-paper-bundle-diagnostics" hidden>
-        <summary>Bundle diagnostics</summary>
-        <pre id="live-paper-bundle-info">{}</pre>
-      </details>
-    </section>
+  <main id="live-paper-root"{% if view_scope %} data-view-scope="{{ view_scope }}" data-view-project="{{ view_project }}"{% endif %} data-api-base="/{{ api_base }}" data-pdf-context-menu="{% app_static 'scitex_sdk/ui/js/app/context-menu.js' %}" data-pdf-factory="{% app_static 'scitex_sdk/ui/js/app/pdf-viewer.js' %}" data-embed-mode="1" data-empty-reason="{{ empty_reason }}" data-empty-title="{{ empty_title }}" data-empty-action-label="{{ empty_action_label }}" data-empty-action-url="{{ empty_action_url }}">
+    {% include "live_paper/reader_workspace.html" %}
   </main>
   <script src="{% static 'live_paper/js/vendor/mermaid.min.js' %}"></script>
   <script type="module" src="{% app_static 'live_paper/js/viewer-entry.js' %}"></script>

@@ -5,12 +5,13 @@ Both return plain mappings; the dispatcher wraps them in ``JsonResponse``.
 ``bundle_info`` goes through :func:`scitex_live_paper._django.services.get_bundle_state`,
 which goes through ``scitex_live_paper.bundle.load()``. The handler does
 not parse ``claims.json`` directly — that would re-document the upstream
-clew schema, which is the one thing this package must never do.
+claim schema, which is the one thing this package must never do.
 """
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Mapping
+from typing import Any
 
 from ..services import get_request_bundle_state
 
@@ -30,7 +31,7 @@ def bundle_info(request) -> Mapping[str, Any]:
 
     - ``claim_count`` — number of claims in ``claims.json``
     - ``schema`` — the ``"schema"`` key carried by ``claims.json``
-      (owned by ``scitex-clew``; mirrored here, never validated)
+      (owned upstream by the claim registry; mirrored here, never validated)
     - ``manuscript`` — filename of ``manuscript.pdf`` or ``.tex``
     - ``dag_present`` — whether ``dag.mmd`` was non-empty
     - ``bundle_path`` — resolved absolute path of the loaded bundle
@@ -42,9 +43,7 @@ def bundle_info(request) -> Mapping[str, Any]:
     state = get_request_bundle_state(request)
     bundle = state.bundle
     manuscript_name = (
-        bundle.manuscript_path.name
-        if bundle.manuscript_path is not None
-        else None
+        bundle.manuscript_path.name if bundle.manuscript_path is not None else None
     )
     ps = bundle.paper_state
 
@@ -69,6 +68,8 @@ def bundle_info(request) -> Mapping[str, Any]:
             "doi": ps.doi,
             "accepted_at": ps.accepted_at,
             "pinned_commit": ps.pinned_commit,
+            "version": ps.version,
+            "built_at": ps.built_at,
             "show_verification_badge": ps.show_verification_badge,
             "re_verify_enabled": ps.re_verify_enabled,
         },

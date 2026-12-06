@@ -6,42 +6,141 @@ import { withBundleContext } from "./_utils.js";
 
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
-import { renderClaimDetail } from "./claim-details.js";
+import { claimText, shortStateLabel } from "./claim-order.js";
 
-export function renderClaimsSidebar(rootEl, claimsPayload, apiBase) {
+// `evidence` maps claim_id to the provider's review-packet entry; claims it
+// assessed show that state (supported / not supported / ...) instead of the
+// registry status.
+export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = new Map()) {
   if (!claimsPayload || !Array.isArray(claimsPayload.claims)) return;
 
   const sidebar = ensureClaimsSidebar(rootEl);
-  sidebar.innerHTML = "";
-
-  const header = document.createElement("div");
-  header.className = "lp-claims-header";
-  header.textContent =
-    claimsPayload.claim_count +
-    " claim" +
-    (claimsPayload.claim_count === 1 ? "" : "s");
-  sidebar.appendChild(header);
+  sidebar.hidden = false;
+  bindClaimTabs(sidebar);
+  const allClaims = sidebar.querySelector("#lp-all-claims-panel");
+  const count = claimsPayload.claims.length;
+  sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
+  if (!count) {
+    const message = document.createElement("p");
+    message.className = "lp-no-claims";
+    message.textContent =
+      "No claims yet. Register a claim to link a number to its data and code.";
+    allClaims.append(message);
+  }
 
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
   const pinnedCommit = claimsPayload.pinned_commit || null;
 
   // "Re-verify all" — same visibility gate as per-claim button.
   if (reVerifyEnabled) {
-    sidebar.appendChild(renderReverifyAllButton(apiBase, pinnedCommit));
+    allClaims.append(renderReverifyAllButton(apiBase, pinnedCommit));
   }
 
-  const list = document.createElement("ul");
-  list.className = "lp-claims-list";
-
-  for (const claim of claimsPayload.claims) {
-    list.appendChild(renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit));
-  }
-
-  sidebar.appendChild(list);
+  const container = document.createElement("div");
+  container.className = "lp-claims-list";
+  allClaims.querySelector("#lp-claim-type-results").append(container);
+  return {
+    feedContainer: container,
+    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id)),
+  };
 }
 
-export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
-  const li = document.createElement("li");
+const claimTypes = new Set(["sentence", "value", "statistic", "table", "figure"]);
+
+function normalize(text) {
+  return String(text ?? "").normalize("NFKC").toLowerCase().trim();
+}
+
+function filterType(claim) {
+  const type = normalize(claim.claim_type);
+  if (type === "text") return "sentence";
+  return claimTypes.has(type) ? type : "other";
+}
+
+function bindClaimFilters(panel, claims, setFilter) {
+  if (!claims.length) return;
+  const controls = panel.querySelector(".lp-claim-filters");
+  const search = controls.querySelector("input");
+  const tabList = controls.querySelector(".lp-claim-type-tabs");
+  const results = panel.querySelector("#lp-claim-type-results");
+  const status = results.querySelector(".lp-claim-filter-status");
+  const index = claims.map((claim) => ({
+    id: claim.claim_id,
+    type: filterType(claim),
+    text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
+  }));
+  tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
+  let type = "all";
+  bindTabs(tabList, (tab) => {
+    type = tab.dataset.claimType;
+    results.setAttribute("aria-labelledby", tab.id);
+    update();
+  });
+
+  function update() {
+    const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+    if (type === "all" && !terms.length) {
+      setFilter(null);
+      status.textContent = "";
+      return;
+    }
+    const matched = new Set(index.filter((entry) =>
+      (type === "all" || type === entry.type) && terms.every((term) => entry.text.includes(term))
+    ).map((entry) => entry.id));
+    setFilter((entry) => matched.has(entry.id));
+    status.textContent = matched.size
+      ? `${matched.size} of ${claims.length} claims`
+      : "No claims match these filters.";
+  }
+
+  search.addEventListener("input", update);
+  controls.hidden = false;
+  update();
+}
+
+function bindClaimTabs(sidebar) {
+  bindTabs(sidebar.querySelector(".lp-claims-tabs"), (selected, refresh) => {
+    const commentsWasHidden = sidebar.querySelector("#lp-comments-panel").hidden;
+    for (const tab of sidebar.querySelectorAll(".lp-claims-tabs > [role='tab']")) {
+      sidebar.querySelector("#" + tab.getAttribute("aria-controls")).hidden = tab !== selected;
+    }
+    sidebar.scrollTop = 0;
+    if (commentsWasHidden && selected.id === "lp-comments-tab") {
+      sidebar.dispatchEvent(new CustomEvent("live-paper:comments-tab", { bubbles: true }));
+    }
+    if (refresh && selected.id === "lp-selection-tab") {
+      sidebar.dispatchEvent(new CustomEvent("live-paper:selection-tab", { bubbles: true }));
+    }
+  });
+}
+
+export function bindTabs(tabList, onSelect) {
+  const tabs = [...tabList.querySelectorAll(":scope > [role='tab']:not([hidden])")];
+  function select(tab, refresh) {
+    for (const button of tabs) {
+      const active = button === tab;
+      button.setAttribute("aria-selected", String(active));
+      button.tabIndex = active ? 0 : -1;
+    }
+    onSelect(tab, refresh);
+  }
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", (event) => select(tab, event.isTrusted));
+    tab.addEventListener("keydown", (event) => {
+      const direction = { ArrowLeft: -1, ArrowRight: 1 };
+      if (!(event.key in direction) && !["Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+        : (index + direction[event.key] + tabs.length) % tabs.length;
+      select(tabs[next], true);
+      tabs[next].focus();
+    });
+  });
+}
+
+export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
+  const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
   li.dataset.status = claim.status || "registered";
@@ -49,25 +148,30 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
   li.addEventListener("click", function (event) {
     // Buttons (Re-verify) keep their own handlers — row click opens detail.
     if (event.target.closest("button")) return;
-    const sidebar = li.closest(".live-paper-claims");
-    if (sidebar) renderClaimDetail(sidebar, claim, apiBase);
+    li.dispatchEvent(new CustomEvent("live-paper:claim", {
+      bubbles: true, detail: { id: claim.claim_id, preview: false },
+    }));
   });
-
-  const idSpan = document.createElement("span");
-  idSpan.className = "lp-claim-id";
-  idSpan.textContent = claim.claim_id;
-  li.appendChild(idSpan);
 
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
   valueSpan.textContent =
-    claim.label || claim.claim_value || claim.file_path || "(no value)";
+    claimText(claim) || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
 
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  statusBadge.dataset.status = claim.status || "registered";
-  statusBadge.textContent = claim.status || "registered";
+  if (entry) {
+    li.dataset.evidenceState = entry.state;
+    statusBadge.dataset.status = entry.state;
+    // The list is narrow: a short state name, the full label on hover.
+    statusBadge.textContent = shortStateLabel(entry);
+    const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
+    statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
+  } else {
+    statusBadge.dataset.status = claim.status || "registered";
+    statusBadge.textContent = claim.status || "registered";
+  }
   li.appendChild(statusBadge);
 
   // Re-verify button — only visible when PaperState.re_verify_enabled
@@ -110,6 +214,7 @@ export async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
       body: JSON.stringify(body),
     });
     const payload = await res.json();
+    if (res.ok) rowEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated", { bubbles: true }));
 
     let nextStatus;
     let statusNote = "";

@@ -9,18 +9,23 @@ claims sidebar (#5).
 Boundary
 --------
 The DAG structure and the node-class taxonomy are **owned upstream by
-``scitex-clew``**. This renderer just paints what the bundle's ``dag.mmd``
-already encodes — it does not add, rewrite, or normalise nodes. If a new
-node class is needed (or an existing one needs a different colour), raise
-the change upstream in ``scitex-clew`` and refresh the fixture; the
-renderer follows.
+whoever produced** ``dag.mmd``. This renderer just paints what the
+bundle's ``dag.mmd`` already encodes — it does not add, rewrite, or
+normalise nodes. Per-claim minimal evidence graphs
+(:func:`render_claim_graph`) are not drawn here at all: the page shows the
+evidence provider's drawing (contract 1.4.0) and lays a control over each
+node.
 """
 
 from __future__ import annotations
 
+import hashlib
+import re
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Callable
 
 try:
     from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -30,25 +35,30 @@ except ImportError as exc:  # pragma: no cover - defensive
         "install the package (or `pip install jinja2`)"
     ) from exc
 
+from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
+from scitex_live_paper.evidence import claim_drawing, failure_label
 
 from ._sdk_header import copy_sdk_header_assets, header_context
+from ._values import value_presentation
 
 __all__ = [
     "MERMAID_VERSION",
     "DagArtifacts",
+    "claim_graph_filename",
+    "render_claim_graph",
     "render_dag",
     "render_html",
 ]
 
-# Vendored mermaid UMD bundle version (see assets/mermaid/README.md).
+# Vendored mermaid UMD bundle version (see _django/static/live_paper/js/vendor/README.md).
 MERMAID_VERSION = "10.9.4"
 
 _RENDERER_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _RENDERER_DIR / "assets"
 _TEMPLATES_DIR = _RENDERER_DIR / "templates"
-_MERMAID_DIR = _ASSETS_DIR / "mermaid"
-_MERMAID_MAIN = "mermaid.min.js"
+_MERMAID_DIR = MERMAID_JS.parent  # the single packaged copy, shared with Django
+_MERMAID_MAIN = MERMAID_JS.name
 _DAG_CSS = _ASSETS_DIR / "dag.css"
 _DAG_JS = _ASSETS_DIR / "dag.js"
 
@@ -66,7 +76,7 @@ class DagArtifacts:
 def _jinja_env() -> Environment:
     return Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
-        autoescape=select_autoescape(["html", "htm", "xml"]),
+        autoescape=select_autoescape(["html", "htm", "xml", "j2"]),
         keep_trailing_newline=True,
     )
 
@@ -111,20 +121,7 @@ def render_dag(
         Resolved paths so the CLI (#7) can wire ``index.html``.
     """
     out_dir = Path(out_dir).expanduser().resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "assets").mkdir(exist_ok=True)
-    (out_dir / "assets" / "mermaid").mkdir(exist_ok=True)
-
-    css_dest = _copy_into(out_dir, "assets/dag.css", _DAG_CSS)
-    js_dest = _copy_into(out_dir, "assets/dag.js", _DAG_JS)
-    # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
-    # site so the component mounts over http(s). file:// keeps the static
-    # fallback title line (module scripts don't run there — documented in
-    # docs/dev-quickstart.md).
-    copy_sdk_header_assets(out_dir)
-    mermaid_dest = _copy_into(
-        out_dir, f"assets/mermaid/{_MERMAID_MAIN}", _MERMAID_DIR / _MERMAID_MAIN
-    )
+    css_dest, js_dest, mermaid_dest = _copy_dag_assets(out_dir)
 
     # Provenance hash lookup: source_file -> source_hash. This lets the
     # DAG overlay show "script + hash" for Source / Processing nodes
@@ -135,18 +132,23 @@ def render_dag(
     template = env.get_template("dag.html.j2")
     html = template.render(
         title=title or "Live Paper — DAG",
+        subtitle=None,
+        claim=None,
         # mermaid expects the raw graph source; pass it through verbatim.
         # NB: the template wraps it in a <pre class="mermaid"> block which
         # mermaid.init() picks up on DOMContentLoaded.
-        dag_source=bundle.dag or "graph LR\n  empty[\"no dag.mmd in bundle\"]",
+        dag_source=bundle.dag or 'graph LR\n  empty["no dag.mmd in bundle"]',
         has_dag=bool(bundle.dag and bundle.dag.strip()),
         css_url="assets/dag.css",
         js_url="assets/dag.js",
+        graph_controls_url="assets/graph-controls.js",
         mermaid_url=f"assets/mermaid/{_MERMAID_MAIN}",
         mermaid_version=MERMAID_VERSION,
         viewer_url=viewer_url,
         claims_url=claims_url,
         provenance_map=provenance_map,
+        drawing=None,
+        graph_nodes=[],
         **header_context(project_label=project_label),
     )
     dag_html = out_dir / "dag.html"
@@ -160,12 +162,125 @@ def render_dag(
     )
 
 
+def _copy_dag_assets(out_dir: Path) -> tuple[Path, Path, Path]:
+    """Copy the DAG page's CSS / JS / vendored mermaid into *out_dir*."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "assets" / "mermaid").mkdir(parents=True, exist_ok=True)
+    css_dest = _copy_into(out_dir, "assets/dag.css", _DAG_CSS)
+    js_dest = _copy_into(out_dir, "assets/dag.js", _DAG_JS)
+    _copy_into(out_dir, "assets/graph-controls.js", _ASSETS_DIR / "graph-controls.js")
+    _copy_into(out_dir, "assets/graph-figure.js", _ASSETS_DIR / "graph-figure.js")
+    # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
+    # site so the component mounts over http(s). file:// keeps the static
+    # fallback title line (module scripts don't run there — documented in
+    # docs/dev-quickstart.md).
+    copy_sdk_header_assets(out_dir)
+    mermaid_dest = _copy_into(
+        out_dir, f"assets/mermaid/{_MERMAID_MAIN}", _MERMAID_DIR / _MERMAID_MAIN
+    )
+    return css_dest, js_dest, mermaid_dest
+
+
+# ---------------------------------------------------------------------------
+# Per-claim minimal evidence graph (from the evidence provider)
+# ---------------------------------------------------------------------------
+
+_SAFE_ID = re.compile(r"[^A-Za-z0-9_.-]+")
+
+
+def claim_graph_filename(claim_id: str) -> str:
+    """Site-relative file name of a claim's minimal-graph page.
+
+    Claim ids are author-chosen strings; the name keeps a readable slug and
+    adds a short digest so two ids that slug alike never collide.
+    """
+    slug = _SAFE_ID.sub("-", claim_id).strip("-")[:48] or "claim"
+    digest = hashlib.sha256(claim_id.encode("utf-8")).hexdigest()[:8]
+    return f"claim-graph-{slug}-{digest}.html"
+
+
+def _graph_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
+    """Each graph node as the page's overlay shows it (kind, text, hash, failure)."""
+    nodes = []
+    for node in (graph or {}).get("nodes") or []:
+        script = node.get("script") if isinstance(node.get("script"), Mapping) else {}
+        failure = node.get("failure") if isinstance(node.get("failure"), Mapping) else None
+        nodes.append(
+            {
+                "id": node["id"],
+                "kind": node["kind"],
+                "text": script.get("file") or node["label"],
+                "hash": script.get("hash") or node.get("hash"),
+                "failure": failure_label(failure["kind"]) if failure else None,
+            }
+        )
+    return nodes
+
+
+def render_claim_graph(
+    entry: Mapping[str, Any],
+    out_dir: str | Path,
+    *,
+    viewer_url: str = "viewer.html",
+    claims_url: str = "claims.html",
+    paper_url: str | None = None,
+    project_label: str | None = None,
+    asset_url: Callable[[str], str] | None = None,
+    renderer: Any | None = None,
+) -> Path:
+    """Render one claim's minimal evidence graph page (``claim-graph-*.html``).
+
+    *entry* is the claim's review-packet entry
+    (:func:`scitex_live_paper.evidence.build_review_packet`). The graph is
+    shown, not drawn: the evidence provider's drawing (contract 1.4.0
+    ``graph.rendering``), else one from *renderer* / the installed
+    ``graph-render`` adapter, else a list of the graph's nodes.
+    """
+    out_dir = Path(out_dir).expanduser().resolve()
+    _copy_dag_assets(out_dir)
+    _copy_into(out_dir, "assets/support.css", _ASSETS_DIR / "support.css")
+    claim_id = entry["claim_id"]
+    graph = entry.get("graph")
+    drawing = claim_drawing(entry, renderer=renderer)
+    summary = graph.get("summary") if graph else None
+
+    template = _jinja_env().get_template("dag.html.j2")
+    asset = asset_url if asset_url is not None else str
+    html = template.render(
+        title=f"Live Paper — evidence graph for {claim_id}",
+        subtitle=(
+            f"Minimal evidence graph of claim {claim_id}"
+            + (f" · {summary}" if summary else "")
+            + (f" · drawn by {drawing['engine']}" if drawing and drawing["engine"] else "")
+        ),
+        claim=entry,
+        value=value_presentation(entry),
+        support_css_url=asset("assets/support.css"),
+        paper_url=paper_url,
+        drawing=drawing,
+        graph_nodes=_graph_nodes(graph),
+        has_dag=False,
+        css_url=asset("assets/dag.css"),
+        js_url=asset("assets/dag.js"),
+        graph_controls_url=asset("assets/graph-controls.js"),
+        mermaid_url=None,
+        graph_figure_url=asset("assets/graph-figure.js"),
+        viewer_url=viewer_url,
+        claims_url=claims_url,
+        provenance_map={},
+        **header_context(project_label=project_label, asset_url=asset_url),
+    )
+    dest = out_dir / claim_graph_filename(claim_id)
+    dest.write_text(html, encoding="utf-8")
+    return dest
+
+
 def _collect_source_hashes(bundle: Bundle) -> dict[str, str]:
     """Build a ``{source_file: source_hash}`` map from the bundle.
 
     Sources of truth, in order:
       1. The claims list — each claim already carries ``source_file`` +
-         ``source_hash`` from clew.
+         ``source_hash`` from the claim registry.
       2. The provenance graph — ``sessions[<sess>].files[<path>].hash``
          shape, if present. Lenient: missing branches are skipped.
     """

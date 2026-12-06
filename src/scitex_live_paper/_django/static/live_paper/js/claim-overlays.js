@@ -15,12 +15,14 @@
 //
 // Vanilla ES module — no build step.
 
+import { claimText } from "./claim-order.js";
+
 const STATUS_CLASS = {
   verified: "lp-status-verified",
   suspect: "lp-status-suspect",
   mismatch: "lp-status-mismatch",
   missing: "lp-status-missing",
-  // clew 1.4 "unsourced" folds into the amber bucket (same as the
+  // claims.json 1.4 "unsourced" folds into the amber bucket (same as the
   // static renderer) — colour alias only, status word untouched.
   unsourced: "lp-status-suspect",
 };
@@ -57,7 +59,7 @@ export function pdfBboxToCssRect(viewport, bbox) {
 /**
  * Anchor resolution: the web API nests non-core claim fields under
  * ``extras`` (forward-compat passthrough — the loader never extends
- * the clew claim shape), so the SPA reads ``claim.anchor`` with an
+ * the upstream claim shape), so the SPA reads ``claim.anchor`` with an
  * ``extras.anchor`` fallback. Same for ``figure_id`` below.
  */
 export function pickAnchor(claim) {
@@ -78,7 +80,7 @@ export function paintClaimAnchor(overlayEl, viewport, claim) {
   el.style.top = `${rect.top}px`;
   el.style.width = `${rect.w}px`;
   el.style.height = `${rect.h}px`;
-  el.title = claim.claim_value || claim.claim_id;
+  el.title = claimText(claim) || claim.claim_id;
   el.setAttribute("aria-label", `Claim ${claim.claim_id}`);
 
   // Figure claims are port-backed evidence targets (contract §4).

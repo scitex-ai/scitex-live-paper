@@ -1,0 +1,130 @@
+/* The provider's assessment in the Selected claim pane (evidence-summary.js)
+   and the state counters in the evidence banner (trace-banner.js). Ported
+   from the v0.5.0 in-paper evidence panel. */
+
+.lp-evidence-summary {
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.lp-evidence-summary h3,
+.lp-graph-nodes h3 {
+  margin: 14px 0 4px;
+  font-size: 13px;
+}
+
+.lp-evidence-state {
+  display: inline-block;
+  margin: 0 0 6px;
+}
+
+.lp-claim-position {
+  margin: 0 0 6px;
+  color: var(--lp-muted);
+  font-size: 12px;
+}
+
+.lp-claim-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.lp-claim-nav button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lp-claim-quote {
+  font: 14px/1.6 ui-serif, Georgia, serif;
+}
+
+.lp-claim-values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 6px 0;
+}
+
+.lp-claim-values dt {
+  font-weight: 600;
+}
+
+.lp-claim-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lp-claim-values .lp-value-absent {
+  color: var(--lp-muted);
+  font-style: italic;
+}
+
+.lp-claim-values .lp-value-differs {
+  color: var(--lp-status-not_supported);
+}
+
+.lp-claim-checks,
+.lp-failing-nodes,
+.lp-graph-node-list {
+  margin: 4px 0;
+  padding-inline-start: 18px;
+  font-size: 12px;
+}
+
+.lp-claim-checks li,
+.lp-graph-node-list li {
+  overflow-wrap: anywhere;
+}
+
+.lp-graph-node-groups h4 {
+  margin: 8px 0 2px;
+  font-size: 12px;
+  color: var(--lp-muted);
+}
+
+.lp-node-hash {
+  color: var(--lp-muted);
+  font-family: ui-monospace, monospace;
+}
+
+.lp-failure-badge {
+  color: var(--lp-status-not_supported);
+  font-weight: 600;
+}
+
+/* Banner: one chip per evidence state. */
+.lp-trace-states {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin-inline-start: 10px;
+  vertical-align: middle;
+}
+
+.lp-trace-state {
+  padding: 1px 8px;
+  border: 1px solid var(--lp-border);
+  border-radius: 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.lp-trace-state[data-support="supported"] {
+  border-color: var(--lp-status-supported);
+}
+
+.lp-trace-state[data-support="not_supported"]:not([data-count="0"]) {
+  border-color: var(--lp-status-not_supported);
+  color: var(--lp-status-not_supported);
+  font-weight: 600;
+}
+
+.lp-trace-state[data-support="not_checkable"]:not([data-count="0"]) {
+  border-color: var(--lp-status-not_checkable);
+}
+
+.lp-trace-state[data-support="no_evidence_graph"]:not([data-count="0"]) {
+  border-color: var(--lp-status-no_evidence_graph);
+}

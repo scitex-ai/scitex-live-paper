@@ -34,6 +34,295 @@ project (TSUBAME technical report):
   It is now "Source file", and the producing script comes from
   `provenance.yaml` (`Bundle.producing_script`), also in the Django detail pane.
 
+## [0.5.9] - 2026-12-06
+
+### Added
+- A host can say what the reader should do next when it has no paper to
+  show. `BundleNotFound(message, title=..., action_label=..., action_url=...)`:
+  the viewer's empty state shows the title, the message and one primary
+  button. The action URL must be a same-origin path; anything else is dropped.
+
+### Changed
+- The default empty state no longer tells a reader to append
+  `?working_dir=/absolute/path` to the URL; it says "No paper yet" and asks
+  them to open a paper from their project.
+- A paper with no claims says the one step to get one: "No claims yet.
+  Register a claim to link a number to its data and code."
+
+## [0.5.8] - 2026-12-03
+
+### Added
+- A figure claim opens its figure. The Selected claim pane shows the figure
+  itself (the figure port's fragment, the same one its popup shows) with its
+  provenance links; the image opens the popup.
+- The HTML manuscript shows a scitex-writer document's figures. The writer
+  keeps each caption in `contents/figures/caption_and_media/NN_<name>.tex`
+  and never puts the float in the body; the reader now lays them out as the
+  writer compiles them: thumbnail (from the bundle's `figz/`), "Figure N."
+  and the caption, placed where the body puts `\scitexfig{NN}` or else in a
+  Figures section after the text, numbered as LaTeX numbers them (placed
+  figures first, then file-name order; panels `NNa_*` excluded). Caption
+  files no claim is located in are listed through the rooted reader
+  (`ResourceReader.names`, which follows no link).
+
+### Fixed
+- `\ref` to a figure or table reads "N" after a written "Figure"/"Table"
+  (`Figure~\ref{fig:x}` reads "Figure 1", not "Figure Figure 1"), and a
+  figure claim reads "Figure N — caption title" when `api/claims` numbers it
+  (`figure.number`); its stated value reads as the figure's name, not
+  `\ref{...}`.
+- A figure port fragment's `mime` reflects the figure it embeds: left out,
+  it is read from the fragment (inline SVG, or the `data:` image's type)
+  instead of defaulting to `image/svg+xml` for every figure.
+- A figure claim reads as its label and caption, not as the raw
+  `\ref{fig:<name>}` it states. `api/claims` adds `figure: {label, caption}`
+  for figure claims, reading the caption from the claim's own location (the
+  figure's `\label` line) through the rooted reader; the claims list, claim
+  pane, PDF overlay and evidence preview show "label — caption title", and the
+  pane quotes the full caption.
+
+## [0.5.7] - 2026-12-03
+
+### Added
+- A reader notice for a paper that has not passed peer review: a bundle whose
+  `state.yaml` states `draft`, `preprint` or `in_review` shows "Work in
+  progress · Not peer-reviewed" (or "Preprint · ...", "Under review · ...")
+  above the manuscript, with the optional new `state.yaml` fields `version`
+  and `built_at`. No notice without `state.yaml`, or from `accepted` on;
+  `api/bundle-info` reports both fields (#162).
+- The manifest declares `opens.projects_with` (a project holding
+  `data/live_paper/bundle/claims.json` or `claims.json`), so a host's
+  "Open with" menu offers Live Paper on exactly the projects it can show.
+
+### Changed
+- **Live Paper displays claim graphs; it no longer draws them.** Evidence
+  report contract 1.4.0 adds the optional `graph.rendering` (an SVG drawing
+  plus a box per node). The claim pane, the static claim-graph page and the
+  static paper panel show it as an image with one accessible button per
+  node, through one shared asset (`graph-figure.js`). A graph that arrives
+  without a drawing is drawn by an installed `graph-render` adapter (new
+  port; scitex-clew provides one) or, with none, listed as nodes.
+  `graph_to_mermaid` and Mermaid for claim graphs are removed; Mermaid
+  remains only for the bundle-wide `dag.mmd` navigator.
+- `api/dag?claim_id=` returns `drawing` (or `null`) instead of `mermaid`;
+  each reference gains `index`.
+
+### Fixed
+- The claim pane shows stated and source values as the manuscript states
+  them (`5000`, not `{"value":5000}`), by the same rule as the server-side
+  renderer.
+- The claims list shows a short state name (`✓ Supported`) so the badge no
+  longer wraps in a narrow pane; the full label and reason stay on hover.
+
+## [0.5.6] - 2026-12-03
+
+- The PDF reader line joins the release: Rich PDF 0.1.4 page and bookmark navigation, a
+  docked evidence drawer, the PDF context menu (scoped notes, evidence), a Comments tab,
+  shared claim links, claim type tabs and search, dark PDF reading, typed evidence graph
+  nodes with zoom/pan and image export, PDF/HTML in one pane, native Stats evidence
+  previews, citation verdict highlights, and split PDF downloads (#146).
+- A claim's source and location link to the host's file page in a new tab when the host
+  supplies `live_paper_evidence_links`; `api/claims` carries `links` for files inside the
+  authorized root (#154).
+- Figures the bundle ships in `figz/` appear as clickable thumbnails in the HTML manuscript
+  and open with their provenance; `\ref{fig:...}` reads "Figure N"; figure provenance links
+  go through the host link function, and a `figure_id` must be a plain file name (#155).
+- The Selected claim pane shows the provider's assessment (state, reading-order position,
+  Previous / Next / Next needing inspection, reason, stated vs source value, locator,
+  provider verdict and checks, the minimal graph's runs and files); the claims list shows
+  each claim's evidence state with needing inspection first; state counters in the banner;
+  `#claim-<id>` deep links (#156).
+
+## [0.5.5] - 2026-12-03
+
+- PDF.js and Mermaid ship once (under `_django/static/live_paper/`) instead of twice; the static
+  renderer and the evidence pages copy or serve that single copy (`scitex_live_paper._vendor`).
+  Exported sites keep the same `assets/pdfjs/` and `assets/mermaid/` paths. The wheel shrinks by ~5 MB.
+- Evidence report contract 1.3.0 (additive): `project_root` is deprecated and providers
+  should omit it; optional `project_name` (a name, never a path) and `external` on
+  `location` / `source`; paths, including those inside `details`, are project-relative,
+  and paths outside the root stay absolute. 1.2.x reports are still accepted.
+- Review packet 1.4.0 carries `project_name` and `location.external` / `source.external`;
+  `project_root` is null when the report omits it.
+- `render --evidence-root` now also roots the manuscript text, so a report without
+  `project_root` still renders `paper.html` (`render_evidence_pages(text_root=...)`).
+- Read an optional `self-proof.json` reproduction receipt from a bundle (`Bundle.self_proof`;
+  review packet 1.3.0 `self_proof`) and show it as one line under the claim summary in the PDF
+  reader and the evidence view; a FAIL verdict is shown as a warning with the first failure.
+- Compare a stated value with its source value after normalising types and the stated
+  precision (476 and "476" match); a supported claim never shows "differs".
+- Show multi-value claims as the manuscript states them (51/51), never as a dict, in the
+  paper text, the evidence panel, the graph page and the claims list.
+- Render common inline LaTeX in the reader view (arrows, %, thin spaces, dashes, emphasis,
+  bold, refs as links; environments, labels and bookmarks hidden); the source toggle still
+  shows the original text.
+- Draw a wide minimal evidence graph left-to-right in the evidence panel instead of a thin strip.
+
+## [0.5.4] - 2026-11-22
+
+- Show revision-bound PDF highlights, claim graphs, and local previews of recorded files.
+- Expose per-claim HTTP evidence and deterministic Python previews for archives and IDX windows.
+- Provide a raw PDF download and a review summary linked to the versioned review packet.
+
+## [0.5.3] - 2026-11-20
+
+- Use the released Rich PDF provider for the native synchronized claims feed. Preserve Writer’s existing frontend exports.
+- Include the shared paper workflow architecture and hosted documentation updates.
+
+## [0.5.2] - 2026-11-20
+
+### Added
+
+- Serve `paper.html`, per-claim `graph.html`, `review.json`, `review.txt` and
+  their installed assets through the same authorized Django mount as the viewer.
+  Hosts may bind a neutral evidence snapshot and an authorized resource root;
+  standalone bundles may supply `evidence-report.json`. Every link retains host
+  selectors. Reads refuse traversal, symlinks, non-regular and oversized files;
+  report metadata never selects a filesystem root. Viewer shells link to the
+  manuscript when a report is present. These GETs never rerun a provider.
+
+### Fixed
+
+- Require SDK 0.3.25 for the corrected explicit standalone project picker and
+  registered host API identity behavior.
+- Include the renderer templates/assets, Django templates/plugin manifest,
+  vendored Mermaid and PDF.js resources in both sdist and wheel. Source-tree
+  availability no longer conceals missing resources in installed packages.
+  CI builds real archives and compares every owned non-Python resource byte.
+- Pin release promotion to the already qualified immutable workflow revision
+  that uses ordinary expected-head merges and retains its CI gate.
+- Enable HTML escaping for the actual `.html.j2` renderer templates, including
+  report metadata. Draw standalone graphs with Mermaid's strict security mode;
+  mounted pages use private responses and a restrictive content security policy.
+
+## [0.5.1] - 2026-11-20
+
+### Fixed
+
+- Display a registered manuscript claim's stated value in place of its
+  `\vclaim{...}` macro, with the highlight confined to that value. Single-value
+  wrappers display as numbers in both the manuscript and its evidence panel.
+  Unsupported claims retain their stated value and verdict; unregistered text
+  remains unassessed.
+
+### Added
+
+- **Review-packet JSON Schema.** `evidence/review-packet.schema.json`
+  (`$id` `https://scitex.ai/schemas/scitex-live-paper/review-packet/1.2.0`,
+  draft 2020-12, self-contained) publishes the `scitex-live-paper.review-packet`
+  contract that was defined only in code. Shipped in the wheel next to
+  `evidence-report.schema.json`; tests validate real reference-provider
+  packets (built, rendered `review.json`, no embedded graphs) against it.
+  `jsonschema` joins the `test` extra.
+
+## [0.5.0]
+
+### Added
+
+- **Navigate the paper through its claims (`paper.html`).** Selecting a
+  registered claim's mark (click, tap, or Enter) opens an in-page
+  **evidence panel** instead of leaving the paper: state and reason, stated
+  vs source value, source and locator, provider verdict, where the evidence
+  broke, and the claim's **minimal evidence graph drawn inline** (the graph
+  page's own mermaid source, top-down; failing nodes keep the dash-dot
+  outline and `⚠ KIND` line). Selecting a graph node (click, Enter, Space,
+  or the node list beside it) shows its file, hash, run, and failure mark.
+  The panel steps to the previous/next claim (reading order) or the next
+  claim needing inspection (inspection order), opens the source node's
+  details, and links to the full graph page.
+- **Claims navigator** on `paper.html`, needs inspection first: scrolls to
+  the claim, highlights it (black outline, not a hue), and opens its panel.
+- **Deep links and history**: `paper.html#claim-<id>` opens that claim's
+  panel on load; every claim opened is a history entry, so back/forward
+  step through them. The graph pages' "Show in paper" link uses it.
+- Accessibility: a non-modal `role="dialog"` panel, focus moves into it and
+  returns to the claim on Esc/close, keyboard-operable graph nodes plus an
+  equivalent node list, state never by colour alone, 44px touch targets,
+  bottom-sheet layout on narrow screens, reduced-motion respected.
+- Static-site friendly: classic scripts (`assets/paper-panel.js`,
+  `assets/paper.js`, `assets/paper.css`) and the claims data embedded in the
+  page, so it works from `file://`; without JavaScript every mark still
+  links to its graph page and every navigator entry to its mark.
+- **Evidence contract 1.2.0**: optional `source.value`, the value the
+  provider read at the locator (backwards compatible: 1.0/1.1 reports stay
+  valid). Review packet 1.2.0 adds `source.value` + `source.value_reported`;
+  the panel and graph page show stated vs source value and say in words when
+  they differ; `review.txt` prints both.
+- CI: a `browser (chromium, py3.12)` leg runs the Playwright navigation tests
+  with `LP_REQUIRE_BROWSER=1` (a missing browser fails instead of skipping)
+  and uploads screenshots. Locally the tests skip cleanly without Playwright
+  or Chromium; `LP_SCREENSHOT_DIR` saves screenshots.
+
+### Changed
+
+- The `render` / `export-review` CLI is unchanged (no new options);
+  `paper.html` gains the panel and navigator automatically when evidence is
+  given. The embedded data comes from
+  `scitex_live_paper._renderer.paper.claims_data` (internal module).
+
+## [0.4.0]
+
+### Added
+
+- **Evidence contract 1.1.0: where the evidence broke.** A provider may
+  mark graph nodes with an optional `failure: {kind, detail}`
+  (`changed` / `missing` / `mismatched`, any other token shown verbatim).
+  Backwards compatible: every 1.0.0 report is a valid 1.1.0 report. The
+  claim graph page draws failing nodes with a dash-dot vermillion outline
+  and a `⚠ KIND` label (never colour alone), lists them above the graph,
+  and the node overlay says "Evidence broke here". The review packet
+  (now 1.1.0) adds `failing_nodes` per claim; `review.txt` prints
+  `evidence broke at:` lines and tags failing nodes in edge lists.
+
+### Changed
+
+- Docs (`dev-quickstart.md` bundle-ownership table,
+  `dev/ports-events-contract.md`, `dev/api-consistency.md`,
+  `demo/README.md`) name the bundle producer neutrally instead of a
+  specific provider package.
+
+## [0.3.0]
+
+### Added
+
+- **Evidence-provider contract** (`scitex_live_paper.evidence`,
+  `docs/evidence-provider-contract.md`). An evidence report
+  (`scitex-live-paper.evidence-report` v1.0.0, JSON Schema shipped as
+  `evidence/evidence-report.schema.json`) gives each **registered** claim one
+  of four neutral states: supported, not supported, registered but not
+  checkable, or no evidence graph. Each claim also gets a plain-language
+  reason, its source and locator, and its minimal evidence graph
+  (nodes/edges). Providers connect through the existing ports seam
+  (`scitex.livepaper.renderers` entry point, new port `evidence`,
+  `EvidencePort`) or through a report file. Text that is not a registered
+  claim is never marked.
+- Reviewer view: `paper.html` marks each registered claim in the manuscript
+  with a colour-blind-safe highlight. States also differ by underline style
+  and symbol. Hovering a mark shows its reason, and clicking opens the
+  claim's minimal-graph page (`claim-graph-*.html`). `claims.html` now opens
+  with a **Needs inspection** list (not supported, then not checkable, then
+  no evidence graph), followed by the supported claims.
+- Machine adapter: `review.json` / `review.txt` in the site, the
+  `export-review` CLI command, and the MCP tools `live_paper_evidence_review`
+  and `live_paper_evidence_claim`. All serve the same review packet
+  (`scitex-live-paper.review-packet` v1.0.0), and the human pages are rendered
+  from it, so the two cannot disagree.
+- `render --evidence-report / --evidence-provider / --evidence-root`.
+
+### Changed
+
+- live-paper is provider-neutral. It no longer imports any evidence provider
+  and has no extra for one. The Django re-verify endpoints
+  (`api/claim/verify`, `api/claims/verify`) now ask the configured evidence
+  provider (`SCITEX_LIVE_PAPER_EVIDENCE_PROVIDER`,
+  `SCITEX_LIVE_PAPER_EVIDENCE_ROOT`) and return its evidence state as
+  `status`. With no provider installed they degrade to `unassessed`
+  (fallback).
+
+### Removed
+
+- The provider-specific optional extra.
+
 ## [0.2.21]
 
 ### Fixed

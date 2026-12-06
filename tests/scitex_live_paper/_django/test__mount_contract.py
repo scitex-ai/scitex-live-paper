@@ -38,10 +38,9 @@ import pytest
 
 pytest.importorskip("django")
 
-from django.test import RequestFactory  # noqa: E402
-
-import scitex_live_paper as lp  # noqa: E402
-from scitex_live_paper import (  # noqa: E402
+import scitex_live_paper as lp
+from django.test import RequestFactory
+from scitex_live_paper import (
     BundleAccessDenied,
     BundleContext,
     BundleNotFound,
@@ -144,8 +143,6 @@ def test_distinct_from_bundle_load_error__assert_not_issubclass_lp_bundlee():
     assert not issubclass(lp.BundleError, BundleResolverError)
 
 
-
-
 # ──────────────────────────────────────────────────────────────────
 # Viewer-path: BundleResolverError → HTTP status mapping
 # ──────────────────────────────────────────────────────────────────
@@ -169,6 +166,7 @@ def test_viewer_bundle_not_found_renders_shell__assert_response_status_code_200(
     # bare-text 404. The API half keeps the machine 404.
     def resolver(request, **kw):
         raise BundleNotFound("paper 'pap-9' not in project 'proj-x'")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
@@ -179,6 +177,7 @@ def test_viewer_bundle_not_found_carries_empty_reason(rf):
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound("paper 'pap-9' not in project 'proj-x'")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
@@ -190,18 +189,18 @@ def test_viewer_bundle_not_found_shows_resolver_message(rf):
     # data-empty-reason attribute (Django autoescape).
     def resolver(request, **kw):
         raise BundleNotFound("paper 'pap-9' not in project 'proj-x'")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert b"paper &#x27;pap-9&#x27; not in project" in response.content
 
 
-
-
 def test_viewer_bundle_access_denied_returns_403__assert_response_status_code_403(rf):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied("user lacks bundle.read on this project")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
@@ -212,66 +211,97 @@ def test_viewer_bundle_access_denied_returns_403__assert_b_user_lacks_bundle_rea
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied("user lacks bundle.read on this project")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert b"user lacks bundle.read on this project" in response.content
 
 
+@pytest.mark.parametrize(
+    "error,status", [(BundleAccessDenied, 403), (BundleNotFound, 404)]
+)
+def test_shared_paper_uses_generic_error_page(rf, error, status):
+    # Arrange
+    def resolver(request, **kwargs):
+        raise error("internal path /private/sealed-bundle")
+
+    # Act
+    response = _viewer_view_with(resolver)(rf.get("/?shared=1&claim=example"))
+    body = response.content
+
+    # Assert
+    assert (
+        response.status_code,
+        b"Paper unavailable" in body,
+        b"account" in body and b"access" in body,
+        b"Ask the project owner" in body,
+        b"/private/sealed-bundle" in body,
+    ) == (status, True, True, True, False)
 
 
-def test_viewer_base_bundle_resolver_error_returns_500__assert_response_status_code_500(rf):
+def test_viewer_base_bundle_resolver_error_returns_500__assert_response_status_code_500(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError("transient resolver failure")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.status_code == 500
 
 
-def test_viewer_base_bundle_resolver_error_returns_500__assert_b_transient_resolver_fail(rf):
+def test_viewer_base_bundle_resolver_error_returns_500__assert_b_transient_resolver_fail(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError("transient resolver failure")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert b"transient resolver failure" in response.content
 
 
-
-
-def test_viewer_unknown_subclass_falls_back_to_500__assert_response_status_code_500_2(rf):
+def test_viewer_unknown_subclass_falls_back_to_500__assert_response_status_code_500_2(
+    rf,
+):
     # Any subclass NOT in the {NotFound, AccessDenied} table maps to
     # 500 (catch-all). Hosts can introduce custom subclasses without
     # us breaking — they just get the safe default.
     # Arrange
     class CustomTimeoutError(BundleResolverError):
         pass
+
     def resolver(request, **kw):
         raise CustomTimeoutError("upstream DB timed out")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.status_code == 500
 
 
-def test_viewer_unknown_subclass_falls_back_to_500__assert_b_upstream_db_timed_out_i(rf):
+def test_viewer_unknown_subclass_falls_back_to_500__assert_b_upstream_db_timed_out_i(
+    rf,
+):
     # Any subclass NOT in the {NotFound, AccessDenied} table maps to
     # 500 (catch-all). Hosts can introduce custom subclasses without
     # us breaking — they just get the safe default.
     # Arrange
     class CustomTimeoutError(BundleResolverError):
         pass
+
     def resolver(request, **kw):
         raise CustomTimeoutError("upstream DB timed out")
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert b"upstream DB timed out" in response.content
-
-
 
 
 def test_viewer_non_resolver_error_propagates(rf):
@@ -283,6 +313,7 @@ def test_viewer_non_resolver_error_propagates(rf):
     # Act
     def resolver(request, **kw):
         raise RuntimeError("not a resolver error — bug in the resolver")
+
     # Assert
     with pytest.raises(RuntimeError, match="not a resolver error"):
         _viewer_view_with(resolver)(rf.get("/"))
@@ -297,9 +328,11 @@ def test_dispatch_bundle_not_found_returns_404__assert_response_status_code_404_
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound("paper 'xyz' unknown")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert response.status_code == 404
@@ -309,66 +342,78 @@ def test_dispatch_bundle_not_found_returns_404__assert_b_paper_xyz_unknown_in_re
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound("paper 'xyz' unknown")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert b"paper 'xyz' unknown" in response.content
 
 
-
-
-def test_dispatch_bundle_access_denied_returns_403__assert_response_status_code_403_2(rf):
+def test_dispatch_bundle_access_denied_returns_403__assert_response_status_code_403_2(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied("project access denied")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert response.status_code == 403
 
 
-def test_dispatch_bundle_access_denied_returns_403__assert_b_project_access_denied_i(rf):
+def test_dispatch_bundle_access_denied_returns_403__assert_b_project_access_denied_i(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied("project access denied")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert b"project access denied" in response.content
 
 
-
-
-def test_dispatch_base_bundle_resolver_error_returns_500__assert_response_status_code_500_3(rf):
+def test_dispatch_base_bundle_resolver_error_returns_500__assert_response_status_code_500_3(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError("transient resolver failure")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert response.status_code == 500
 
 
-def test_dispatch_base_bundle_resolver_error_returns_500__assert_b_transient_resolver_fail_2(rf):
+def test_dispatch_base_bundle_resolver_error_returns_500__assert_b_transient_resolver_fail_2(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError("transient resolver failure")
+
     # Act
     response = _dispatch_view_with(resolver)(
-        rf.get("/api/bundle-info"), endpoint="api/bundle-info",
+        rf.get("/api/bundle-info"),
+        endpoint="api/bundle-info",
     )
     # Assert
     assert b"transient resolver failure" in response.content
-
-
 
 
 def test_dispatch_non_resolver_error_propagates(rf):
@@ -376,10 +421,12 @@ def test_dispatch_non_resolver_error_propagates(rf):
     # Act
     def resolver(request, **kw):
         raise ValueError("bug — not a resolver error")
+
     # Assert
     with pytest.raises(ValueError, match="bug — not a resolver error"):
         _dispatch_view_with(resolver)(
-            rf.get("/api/ping"), endpoint="api/ping",
+            rf.get("/api/ping"),
+            endpoint="api/ping",
         )
 
 
@@ -395,6 +442,7 @@ def test_viewer_empty_message_uses_default_reason__assert_response_status_code_2
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
@@ -408,56 +456,63 @@ def test_viewer_empty_message_uses_default_text__assert_response_content(rf):
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.content  # non-empty default body
 
 
-
-
-def test_viewer_empty_message_access_denied_uses_default_text__assert_response_status_code_403_3(rf):
+def test_viewer_empty_message_access_denied_uses_default_text__assert_response_status_code_403_3(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.status_code == 403
 
 
-def test_viewer_empty_message_access_denied_uses_default_text__assert_response_content_2(rf):
+def test_viewer_empty_message_access_denied_uses_default_text__assert_response_content_2(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.content
 
 
-
-
-def test_viewer_empty_message_base_error_uses_default_text__assert_response_status_code_500_4(rf):
+def test_viewer_empty_message_base_error_uses_default_text__assert_response_status_code_500_4(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.status_code == 500
 
 
-def test_viewer_empty_message_base_error_uses_default_text__assert_response_content_3(rf):
+def test_viewer_empty_message_base_error_uses_default_text__assert_response_content_3(
+    rf,
+):
     # Arrange
     def resolver(request, **kw):
         raise BundleResolverError()
+
     # Act
     response = _viewer_view_with(resolver)(rf.get("/"))
     # Assert
     assert response.content
-
-
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -473,6 +528,7 @@ def test_viewer_does_not_set_live_paper_context_on_error(rf):
     # Arrange
     def resolver(request, **kw):
         raise BundleNotFound()
+
     request = rf.get("/")
     # Act
     _viewer_view_with(resolver)(request)
@@ -484,6 +540,7 @@ def test_dispatch_does_not_set_live_paper_context_on_error(rf):
     # Arrange
     def resolver(request, **kw):
         raise BundleAccessDenied()
+
     request = rf.get("/api/ping")
     # Act
     _dispatch_view_with(resolver)(request, endpoint="api/ping")
@@ -501,9 +558,11 @@ def test_viewer_resolver_called_exactly_once_per_request(rf):
     # build it into the resolver itself.
     # Arrange
     calls = {"n": 0}
+
     def resolver(request, **kw):
         calls["n"] += 1
         return BundleContext(source=BundleSource.from_directory(BUNDLE_MIN))
+
     view = _viewer_view_with(resolver)
     view(rf.get("/"))
     view(rf.get("/"))

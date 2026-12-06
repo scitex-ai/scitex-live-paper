@@ -20,9 +20,8 @@ import pytest
 
 pytest.importorskip("django")
 
-from django.test import RequestFactory  # noqa: E402
-
-from scitex_live_paper._django import views  # noqa: E402
+from django.test import RequestFactory
+from scitex_live_paper._django import views
 
 
 @pytest.fixture
@@ -66,14 +65,12 @@ def test_viewer_page_default_returns_full_chrome__assert_app_title_in_body(rf):
     assert 'data-app-title="SciTeX Live Paper"' in body
 
 
-
-
 def test_viewer_page_default_omits_embed_data_attribute(rf):
     # Arrange
     # Act
     body = views.viewer_page(rf.get("/")).content.decode("utf-8")
     # Assert
-    assert 'data-embed-mode' not in body
+    assert "data-embed-mode" not in body
 
 
 def test_viewer_page_default_carries_data_api_base(rf):
@@ -111,8 +108,6 @@ def test_viewer_page_embed_one_strips_header__assert_read_only_viewer_for_acce(r
     body = views.viewer_page(rf.get("/?embed=1")).content.decode("utf-8")
     # Assert
     assert "Read-only viewer for accepted manuscript bundles." not in body
-
-
 
 
 def test_viewer_page_embed_one_strips_subtitle_text(rf):
@@ -172,6 +167,16 @@ def test_viewer_page_embed_one_is_cdn_free(rf):
         assert marker not in body
 
 
+def test_viewer_page_embed_one_does_not_print_its_template_comment(rf):
+    # Arrange: Django's {# #} is single-line only; a multi-line one is printed
+    # verbatim, so the shell's note about itself would reach the host iframe.
+    request = rf.get("/?embed=1")
+    # Act
+    body = views.viewer_page(request).content.decode("utf-8")
+    # Assert
+    assert "Embed-mode SPA shell" not in body
+
+
 def test_viewer_page_embed_one_adds_embed_body_class(rf):
     # Arrange
     # Act
@@ -227,14 +232,14 @@ def test_embed_mode_other_query_params_dont_trigger__assert_app_header_in_body(r
     assert "data-stx-app-header" in body
 
 
-def test_embed_mode_other_query_params_dont_trigger__assert_data_embed_mode_not_in_bo(rf):
+def test_embed_mode_other_query_params_dont_trigger__assert_data_embed_mode_not_in_bo(
+    rf,
+):
     # Arrange
     # Act
     body = views.viewer_page(rf.get("/?foo=1&bar=true")).content.decode("utf-8")
     # Assert
-    assert 'data-embed-mode' not in body
-
-
+    assert "data-embed-mode" not in body
 
 
 # ──────────────────────────────────────────────────────────────────
@@ -262,24 +267,22 @@ def test_both_shells_share_live_paper_root_id__assert_id_live_paper_root_in_emb(
 
 
 
-def test_both_shells_share_bundle_info_pre_id__assert_id_live_paper_bundle_info(rf):
+def test_reader_toolbar_omits_live_paper_bundle_info(rf):
     # Arrange
     default_body = views.viewer_page(rf.get("/")).content.decode("utf-8")
     # Act
     embed_body = views.viewer_page(rf.get("/?embed=1")).content.decode("utf-8")
     # Assert
-    assert 'id="live-paper-bundle-info"' in default_body
+    assert 'id="live-paper-bundle-info"' not in default_body
 
 
-def test_both_shells_share_bundle_info_pre_id__assert_id_live_paper_bundle_info_2(rf):
+def test_reader_toolbar_omits_live_paper_bundle_info_2(rf):
     # Arrange
     default_body = views.viewer_page(rf.get("/")).content.decode("utf-8")
     # Act
     embed_body = views.viewer_page(rf.get("/?embed=1")).content.decode("utf-8")
     # Assert
-    assert 'id="live-paper-bundle-info"' in embed_body
-
-
+    assert 'id="live-paper-bundle-info"' not in embed_body
 
 
 def test_both_shells_share_loading_id__assert_id_live_paper_loading(rf):
@@ -318,19 +321,19 @@ def test_both_shells_share_header_id__assert_id_live_paper_bundle_header_2(rf):
     assert 'id="live-paper-bundle-header"' in embed_body
 
 
-def test_both_shells_share_diagnostics_id__assert_id_live_paper_bundle_diagnostics(rf):
+def test_reader_toolbar_omits_live_paper_bundle_diagnostics(rf):
     # Arrange
     default_body = views.viewer_page(rf.get("/")).content.decode("utf-8")
     # Act
     embed_body = views.viewer_page(rf.get("/?embed=1")).content.decode("utf-8")
     # Assert
-    assert 'id="live-paper-bundle-diagnostics"' in default_body
+    assert 'id="live-paper-bundle-diagnostics"' not in default_body
 
 
-def test_both_shells_share_diagnostics_id__assert_id_live_paper_bundle_diagnostics_2(rf):
+def test_reader_toolbar_omits_live_paper_bundle_diagnostics_2(rf):
     # Arrange
     default_body = views.viewer_page(rf.get("/")).content.decode("utf-8")
     # Act
     embed_body = views.viewer_page(rf.get("/?embed=1")).content.decode("utf-8")
     # Assert
-    assert 'id="live-paper-bundle-diagnostics"' in embed_body
+    assert 'id="live-paper-bundle-diagnostics"' not in embed_body
