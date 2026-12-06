@@ -176,7 +176,10 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.evaluate(
             """async()=>{provider.destroy();window.nativeEvents=[];document.querySelector('#root').addEventListener('live-paper:claim',e=>nativeEvents.push(e.detail));window.native=new NativeViewer({container:document.querySelector('#viewer'),navigation:{container:document.querySelector('#nav')},createPdfViewer:SDKFactory,pdfjs:nativePdfjs,workerSrc:'/native-worker.mjs',apiBase:'/native/api/',feedContainer:document.querySelector('#feed'),renderFeedEntry:claim=>document.createTextNode(claim.claim_value)});native.setClaims([{claim_id:'native-claim',claim_value:'Native claim',status:'verified',extras:{anchor:{page:1,bbox:[60,620,240,655]}}},{claim_id:'unanchored',claim_value:'Unanchored claim'}]);native.setComments([{id:'native-seed',body:'Native note',target:{claim_id:'native-claim'}}]);if(!await native.load())throw new Error('Native adapter load failed');}"""
         )
-        assert page.locator("[data-stx-pdf-layer=text]").count() == 2
+        # The native adapter pages the document: both page slots exist at
+        # once, and the pages near the viewport render their text layers.
+        page.wait_for_selector("#viewer [data-stx-pdf-layer=text]")
+        assert page.locator("#viewer .lp-pdf-page-slot").count() == 2
         page.get_by_role(
             "button", name="Trace evidence for Native claim", exact=True
         ).click()

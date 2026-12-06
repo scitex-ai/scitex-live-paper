@@ -113,7 +113,7 @@ function bindShare(root2) {
   });
   return status;
 }
-function openSharedClaim(root2, claims, status) {
+function openSharedClaim(root2, claims, status, goTo) {
   const params = new URL(location.href).searchParams;
   const claim = params.get("claim");
   if (params.get("shared") !== "1" || !claim) return;
@@ -126,6 +126,7 @@ function openSharedClaim(root2, claims, status) {
     anchor.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
     anchor.click();
   } else {
+    goTo?.(claim);
     root2.dispatchEvent(new CustomEvent("live-paper:claim", { bubbles: true, detail: { id: claim } }));
   }
   const toggle = root2.querySelector(".lp-reader-evidence-toggle");
@@ -996,6 +997,291 @@ function bindPdfContextMenu({
     reader.removeAttribute("data-pdf-panning");
     menu.destroy();
   };
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-pages.js
+function createPagedPdfViewer(createPdfViewer, { margin = 0.5 } = {}) {
+  if (typeof createPdfViewer !== "function") throw new TypeError("SDK PDF factory required");
+  return (options) => new PagedPdfViewer(createPdfViewer, options, margin);
+}
+var PagedPdfViewer = class {
+  constructor(factory, options, margin) {
+    this.factory = factory;
+    this.options = options;
+    this.container = options.container;
+    this.hooks = options.hooks ?? {};
+    this.runtime = options.pdfjs;
+    this.scale = options.scale ?? null;
+    this.margin = margin;
+    this.interactive = true;
+    this.tool = options.tool;
+    this.marks = [];
+    this.epoch = 0;
+    this.doc = null;
+    this.pages = [];
+    this.slots = [];
+    this.live = /* @__PURE__ */ new Map();
+    this.near = /* @__PURE__ */ new Set();
+    this.running = null;
+    this.lastScroll = -Infinity;
+    this.destroyed = false;
+  }
+  async load(src) {
+    const epoch = ++this.epoch;
+    const runtime = this.runtime;
+    if (!runtime?.getDocument) throw new TypeError("pdf.js runtime required (options.pdfjs)");
+    if (!runtime.GlobalWorkerOptions.workerSrc && this.options.workerSrc) {
+      runtime.GlobalWorkerOptions.workerSrc = this.options.workerSrc;
+    }
+    const params = typeof src === "string" || src instanceof URL ? { url: String(src) } : { data: src };
+    const doc = await runtime.getDocument(params).promise;
+    const pages = epoch === this.epoch && !this.destroyed ? await Promise.all(Array.from({ length: doc.numPages }, (_, index) => doc.getPage(index + 1))) : null;
+    if (!pages || epoch !== this.epoch || this.destroyed) {
+      await doc.destroy();
+      return;
+    }
+    this.teardown();
+    const previous = this.doc;
+    this.doc = doc;
+    this.pages = pages;
+    if (previous) void previous.destroy();
+    if (!this.scale) this.scale = this.fitScale() ?? 1.5;
+    this.layout();
+    this.observe();
+    await this.pump();
+  }
+  /** Page scale at which the first page fills the container's content width. */
+  fitScale() {
+    const page = this.pages[0];
+    if (!page) return null;
+    const style = getComputedStyle(this.container);
+    const width = this.container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const scale = width / page.getViewport({ scale: 1 }).width;
+    return width > 0 && Number.isFinite(scale) ? scale : null;
+  }
+  layout() {
+    const fragment = document.createDocumentFragment();
+    this.slots = this.pages.map((_page, index) => {
+      const element2 = document.createElement("div");
+      element2.className = "lp-pdf-page-slot";
+      element2.dataset.page = String(index + 1);
+      Object.assign(element2.style, { position: "relative", margin: "0 auto" });
+      fragment.append(element2);
+      return { element: element2 };
+    });
+    this.container.replaceChildren(fragment);
+    this.sizeSlots();
+  }
+  sizeSlots() {
+    this.slots.forEach((slot, index) => {
+      const viewport = this.pages[index].getViewport({ scale: this.scale });
+      slot.viewport = viewport;
+      slot.element.style.width = `${viewport.width}px`;
+      slot.element.style.height = `${viewport.height}px`;
+      this.hooks.onPageLayout?.(index + 1, { width: viewport.width, height: viewport.height, scale: this.scale }, {
+        element: slot.element,
+        pdfToViewportPoint: (x, y) => viewport.convertToViewportPoint(x, y),
+        pdfToViewportRect: (rect) => viewport.convertToViewportRectangle(rect),
+        viewportToPdfPoint: (x, y) => viewport.convertToPdfPoint(x, y)
+      });
+    });
+  }
+  observe() {
+    this.observer?.disconnect();
+    this.near.clear();
+    const scroller = scrollParent(this.container);
+    this.listeners?.abort();
+    this.listeners = new AbortController();
+    (scroller ?? window).addEventListener(
+      "scroll",
+      () => {
+        this.lastScroll = performance.now();
+      },
+      { passive: true, signal: this.listeners.signal }
+    );
+    this.observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const page = Number(entry.target.dataset.page);
+        if (entry.isIntersecting) this.near.add(page);
+        else this.near.delete(page);
+      }
+      for (const page of [...this.live.keys()]) {
+        if (!this.near.has(page)) this.release(page);
+      }
+      void this.pump();
+    }, { root: scroller, rootMargin: `${this.margin * 100}% 0px` });
+    for (const slot of this.slots) this.observer.observe(slot.element);
+  }
+  /**
+   * Render pages near the viewport, nearest first, one at a time. While the
+   * reader is flinging through the paper, wait for the scroll to rest: the
+   * pages flown past are never rendered, and the scroll keeps the main thread.
+   */
+  pump() {
+    if (this.running) return this.running;
+    const epoch = this.epoch;
+    this.running = (async () => {
+      for (; ; ) {
+        await this.scrollRest();
+        const page = this.nextPage();
+        if (!page || epoch !== this.epoch || this.destroyed) break;
+        await this.mount(page);
+      }
+    })().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+  async scrollRest(quiet = 120) {
+    for (let wait = quiet - (performance.now() - this.lastScroll); wait > 0; wait = quiet - (performance.now() - this.lastScroll)) {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  }
+  nextPage() {
+    const pending = [...this.near].filter((page) => this.live.get(page)?.scale !== this.scale);
+    if (pending.length < 2) return pending[0];
+    const scroller = scrollParent(this.container);
+    const bounds = scroller ? scroller.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const middle = (bounds.top + bounds.bottom) / 2;
+    const distance = (page) => {
+      const rect = this.slots[page - 1].element.getBoundingClientRect();
+      return Math.abs((rect.top + rect.bottom) / 2 - middle);
+    };
+    return pending.sort((a, b) => distance(a) - distance(b))[0];
+  }
+  async mount(page) {
+    const scale = this.scale;
+    let live = this.live.get(page);
+    try {
+      if (live) {
+        live.scale = scale;
+        await live.renderer.setScale(scale);
+        return;
+      }
+      const renderer = this.factory({
+        ...this.options,
+        src: void 0,
+        container: this.slots[page - 1].element,
+        pdfjs: this.pageRuntime(page),
+        scale,
+        hooks: {
+          ...this.hooks,
+          onPageRender: (_one, viewport, surface) => this.hooks.onPageRender?.(page, viewport, surface),
+          onPenInput: (input) => this.hooks.onPenInput?.({ ...input, page }),
+          onRegionSelect: (region) => this.hooks.onRegionSelect?.({ ...region, page }),
+          onMarksChange: void 0
+        }
+      });
+      renderer.scrollToPage = (target) => this.scrollToPage(target);
+      renderer.setInteractive?.(this.interactive);
+      if (this.tool) renderer.setTool?.(this.tool);
+      renderer.setMarks?.(this.marksFor(page));
+      live = { renderer, scale };
+      this.live.set(page, live);
+      await renderer.load("page-" + page);
+    } catch (error) {
+      if (this.live.get(page) === live) this.release(page);
+      console.warn("[pdf-pages] page " + page + " failed to render", error);
+    }
+  }
+  release(page) {
+    const live = this.live.get(page);
+    if (!live) return;
+    this.live.delete(page);
+    live.renderer.destroy();
+    try {
+      this.pages[page - 1]?.cleanup();
+    } catch {
+    }
+  }
+  /** A pdf.js runtime whose document is the loaded document's one page. */
+  pageRuntime(page) {
+    const doc = this.doc;
+    const proxy = this.pages[page - 1];
+    const view = {
+      numPages: 1,
+      getPage: async () => proxy,
+      getDestination: (name) => doc.getDestination(name),
+      getPageIndex: (ref) => doc.getPageIndex(ref),
+      destroy: async () => {
+      }
+    };
+    return { ...this.runtime, getDocument: () => ({ promise: Promise.resolve(view) }) };
+  }
+  getScale() {
+    return this.scale;
+  }
+  /**
+   * Resize every slot to `scale` now, synchronously, and start rendering the
+   * visible pages without waiting for them. A caller that keeps the reading
+   * position corrects the scroll right after this, before anything is
+   * awaited, so a jump the reader makes meanwhile is never undone.
+   */
+  resize(scale) {
+    if (!(scale > 0) || !this.doc) return false;
+    if (Math.abs(scale - this.scale) > 1e-4) {
+      this.scale = scale;
+      this.sizeSlots();
+    }
+    void this.pump();
+    return true;
+  }
+  async setScale(scale) {
+    if (this.resize(scale)) await this.pump();
+  }
+  async fitWidth() {
+    const scale = this.fitScale();
+    if (scale) await this.setScale(scale);
+  }
+  scrollToPage(page) {
+    this.slots[page - 1]?.element.scrollIntoView({ block: "start" });
+  }
+  setInteractive(enabled) {
+    this.interactive = enabled;
+    for (const live of this.live.values()) live.renderer.setInteractive?.(enabled);
+  }
+  setTool(tool) {
+    this.tool = tool;
+    for (const live of this.live.values()) live.renderer.setTool?.(tool);
+  }
+  setMarks(marks) {
+    this.marks = marks.map((mark) => ({ ...mark }));
+    for (const [page, live] of this.live) live.renderer.setMarks?.(this.marksFor(page));
+    this.hooks.onMarksChange?.(this.getMarks());
+  }
+  getMarks() {
+    return this.marks.map((mark) => ({ ...mark }));
+  }
+  marksFor(page) {
+    return this.marks.filter((mark) => mark.page === page).map((mark) => ({ ...mark, page: 1 }));
+  }
+  setPalette(palette) {
+    for (const live of this.live.values()) live.renderer.setPalette?.(palette);
+  }
+  teardown() {
+    this.observer?.disconnect();
+    this.observer = null;
+    this.listeners?.abort();
+    for (const page of [...this.live.keys()]) this.release(page);
+    this.near.clear();
+    this.slots = [];
+  }
+  destroy() {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.epoch++;
+    this.teardown();
+    if (this.doc) void this.doc.destroy();
+    this.doc = null;
+    this.pages = [];
+    this.container.replaceChildren();
+  }
+};
+function scrollParent(element2) {
+  for (let node = element2.parentElement; node; node = node.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
@@ -2110,11 +2396,35 @@ function cachedLayout(hash, render) {
   if (graphLayouts.size > maxLayouts) graphLayouts.delete(graphLayouts.keys().next().value);
   return rendered;
 }
+var mermaidLoading = null;
+function loadMermaid(doc = document) {
+  if (window.mermaid) return Promise.resolve(window.mermaid);
+  const src = doc.getElementById("live-paper-root")?.dataset.mermaidSrc;
+  if (!src) return Promise.resolve(null);
+  mermaidLoading ??= new Promise((resolve) => {
+    const script = doc.createElement("script");
+    script.src = src;
+    script.onload = () => resolve(window.mermaid ?? null);
+    script.onerror = () => {
+      mermaidLoading = null;
+      script.remove();
+      resolve(null);
+    };
+    doc.head.append(script);
+  });
+  return mermaidLoading;
+}
 async function bundleGraph(body) {
-  if (!window.mermaid) return el3("pre", "lp-claim-dag-source", body.mermaid);
+  const mermaid = await loadMermaid();
+  if (!mermaid) return el3("pre", "lp-claim-dag-source", body.mermaid);
   const render = () => {
-    window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
-    return window.mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
+    mermaid.initialize?.({
+      startOnLoad: false,
+      securityLevel: "strict",
+      htmlLabels: false,
+      flowchart: { htmlLabels: false }
+    });
+    return mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
   };
   const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
   const wrap = el3("div", "lp-claim-dag-svg");
@@ -2628,6 +2938,7 @@ function toComment(comment) {
     target: claim_id ? { overlayId: claim_id } : region
   };
 }
+var PAGE = ".lp-pdf-page-slot";
 var PDFViewer = class {
   constructor(options) {
     this.container = options.container;
@@ -2645,14 +2956,20 @@ var PDFViewer = class {
     this.provider = createRichPdfViewer({
       container: this.container,
       feedContainer: options.feedContainer,
-      createPdfViewer: options.createPdfViewer,
+      // The SDK renders pages; the paged list hands it only the pages near
+      // the viewport, so a long paper opens and scrolls at the cost of ~3 pages.
+      createPdfViewer: createPagedPdfViewer(options.createPdfViewer),
       rendererOptions: {
         pdfjs: this.navigation.runtime,
         workerSrc: options.workerSrc,
         hooks: {
-          onPageRender: (page, viewport, surface) => {
+          // Every page's slot exists from the start: the rail, claim jumps and
+          // notes reach a page before it is rendered.
+          onPageLayout: (page, viewport, surface) => {
             this.pageSurfaces.set(page, { viewport, surface });
             this.navigation.pageRendered(page, surface);
+          },
+          onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
           }
         },
@@ -2662,7 +2979,8 @@ var PDFViewer = class {
       ports: {
         documents: { resolve: (docType) => ({
           id: String(docType || "manuscript"),
-          src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript") + "&t=" + Date.now())
+          // A stable URL: the server's content ETag keeps the PDF cacheable.
+          src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript"))
         }) },
         overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
         feed: options.feedContainer && {
@@ -2783,7 +3101,7 @@ var PDFViewer = class {
   }
   currentPage() {
     const viewport = readerScroller(this.container).getBoundingClientRect();
-    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const pages = [...this.container.querySelectorAll(PAGE)];
     const visible = pages.findIndex((page) => page.getBoundingClientRect().bottom > viewport.top);
     return visible >= 0 ? visible + 1 : pages.length ? 1 : null;
   }
@@ -2811,7 +3129,7 @@ var PDFViewer = class {
         this.pendingZoom = null;
         const renderer = this.provider.renderer;
         if (next.scale !== null && next.scale === renderer.getScale()) continue;
-        await this.keepPosition(() => next.scale === null ? renderer.fitWidth() : renderer.setScale(next.scale), next.point);
+        await this.keepPosition(next.scale, next.point);
       }
     } catch (error) {
       console.warn("[pdf-viewer] zoom failed:", error);
@@ -2819,23 +3137,35 @@ var PDFViewer = class {
       this.zooming = false;
     }
   }
-  async keepPosition(action, point) {
+  /** Zoom to `scale` (null: fit width) keeping the page under `point` (or the top) in place. */
+  async keepPosition(scale, point) {
+    const renderer = this.provider.renderer;
     const scroller = readerScroller(this.container);
     const bounds = scroller.getBoundingClientRect();
     const y = point?.y ?? Math.max(0, bounds.top);
-    const pages = [...this.container.querySelectorAll(".stx-pdf-page")];
+    const pages = [...this.container.querySelectorAll(PAGE)];
     const index = pages.findIndex((page) => page.getBoundingClientRect().bottom > y);
     const before = pages[index]?.getBoundingClientRect();
     const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
     const fractionX = before && point && point.x >= before.left && point.x <= before.right ? (point.x - before.left) / before.width : null;
-    await action();
-    const after = this.container.querySelectorAll(".stx-pdf-page")[index]?.getBoundingClientRect();
-    if (!before || !after) return;
-    scroller.scrollBy({
-      top: after.top - before.top + fractionY * (after.height - before.height),
-      left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
-      behavior: "instant"
-    });
+    const restore = () => {
+      const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
+      if (!before || !after) return;
+      scroller.scrollBy({
+        top: after.top - before.top + fractionY * (after.height - before.height),
+        left: fractionX === null ? 0 : after.left + fractionX * after.width - point.x,
+        behavior: "instant"
+      });
+    };
+    const target = scale ?? renderer.fitScale?.();
+    if (typeof renderer.resize === "function" && target) {
+      renderer.resize(target);
+      restore();
+      await renderer.setScale(target);
+      return;
+    }
+    await (scale === null ? renderer.fitWidth() : renderer.setScale(scale));
+    restore();
   }
   clear() {
     this.container.replaceChildren();
@@ -3014,7 +3344,7 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
     canOpen: () => viewer.loaded,
     zoom: (action, point) => viewer.zoomAt(action, point),
     items(target, point) {
-      const index = [...pdf.querySelectorAll(".stx-pdf-page")].indexOf(target.closest(".stx-pdf-page"));
+      const index = [...pdf.querySelectorAll(PAGE)].indexOf(target.closest(PAGE));
       const page = index >= 0 ? index + 1 : viewer.currentPage();
       if (!page) return [];
       const note = index >= 0 && viewer.noteTarget(page, point);
@@ -3726,7 +4056,10 @@ async function boot(rootEl) {
       renderCitationDetail(sidebar, key, citation, apiBase, goToReference);
     },
     navigation: {
-      container: navigation2
+      container: navigation2,
+      // A narrow reader (phone) has no room for a page rail beside the
+      // paper: start it minimized; the reader opens it from its toggle.
+      initiallyOpen: !isNarrowReader(rootEl)
     },
     container: pdfContainer,
     pdfjs,
@@ -3787,8 +4120,17 @@ async function boot(rootEl) {
   }
   await viewer.load();
   const shareStatus = bindShare(rootEl);
-  openSharedClaim(rootEl, viewer.claims, shareStatus);
+  openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
+    const claim = viewer.claims.find((entry) => entry.claim_id === id);
+    const overlay = claim && toOverlay(claim);
+    if (overlay) viewer.goToClaim(overlay);
+  });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
+}
+function isNarrowReader(rootEl) {
+  const style = getComputedStyle(rootEl);
+  const width = rootEl.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  return width <= 750;
 }
 function showEvidenceDrawer(rootEl) {
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
@@ -3864,10 +4206,18 @@ function bindReaderLayout(rootEl) {
     const bottom = shell?.getBoundingClientRect().bottom;
     const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
+    const workspace2 = rootEl.querySelector(".lp-reader-workspace");
+    if (workspace2 && height > 0) {
+      const above = workspace2.getBoundingClientRect().top - top;
+      const below = parseFloat(getComputedStyle(rootEl).paddingBottom) || 0;
+      rootEl.style.setProperty("--lp-workspace-height", Math.max(0, height - above - below) + "px");
+    }
   };
   const observer = new ResizeObserver(fitReader);
   if (shell) observer.observe(shell);
   if (header) observer.observe(header);
+  const workspace = rootEl.querySelector(".lp-reader-workspace");
+  if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
   fitReader();
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");

@@ -16,6 +16,33 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+The reader was too slow to scroll on a real 16-page paper:
+
+- The Django reader rendered every page (twice: at 150 %, then again at fit
+  width) and re-rendered all of them on each refit, emptying the page list
+  while it did, so the reader was thrown back to page 1. Pages now sit in
+  slots sized from their viewports (`js/pdf-pages.js`): the SDK renderer is
+  handed one page at a time, only while it is within half a viewport of the
+  visible area, nearest first and once a fling has come to rest; pages that
+  scroll away are released; a refit resizes the slots in place and corrects the
+  scroll before the render is awaited, so a jump made meanwhile stands. The
+  first page opens at fit width (it opened at 150 %, cut off on the right).
+- The page rail reaches any page at once (it waited for that page to render).
+- On a phone the page rail starts minimized and the claim sheet sits below
+  the paper (2/5 of the height) instead of covering ~70 % of it.
+- The bundle graph in the claim pane drew boxes without names: mermaid 10
+  needs `flowchart.htmlLabels: false` for SVG text labels. The 3 MB mermaid
+  bundle is now fetched when a graph is first drawn, not on every load.
+- The static viewer paints only the pages near the viewport, at device-pixel
+  size (up to 2x), and fits a phone's width.
+- The PDF URL carried a timestamp, so every visit downloaded the PDF again.
+  The URL is now stable and `api/pdf` sends a content-hash `ETag` with
+  `Cache-Control: private, no-cache`; a revalidation is a `304`.
+- A shared claim link (`&claim=`) on a page that is not rendered yet still
+  selects the claim and jumps to it.
+
 ## [0.5.10] - 2026-12-07
 
 ### Fixed
