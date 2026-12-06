@@ -16,6 +16,24 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+Found by building the live paper of a real scitex-writer + scitex-clew
+project (TSUBAME technical report):
+
+- Claims of writer-built papers had no PDF overlays: the loader now applies
+  scitex-writer's `manuscript.pdf-anchors.json` (only when its `pdf_sha256`
+  matches the PDF; inline `anchor` wins). Static viewer and Django viewer both
+  draw them.
+- `claims.json` from `scitex_clew.export_claims_json` carries `schema_version`,
+  not `schema`; the loader now reads it.
+- Writer claims listed as bare numbers (`7`): `Claim.label` reads the claim's
+  `metadata.context` / `value.display` / `value.unit` ("Submissions to GPU
+  resource types: 7"); sidebar, detail pane and overlay titles use it.
+- The claims page labelled `source_file` (a data file) as "Producing script".
+  It is now "Source file", and the producing script comes from
+  `provenance.yaml` (`Bundle.producing_script`), also in the Django detail pane.
+
 ## [0.2.21]
 
 ### Fixed

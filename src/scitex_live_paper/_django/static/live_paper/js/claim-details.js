@@ -34,7 +34,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase) {
   pane.appendChild(header);
 
   pane.appendChild(el("p", "lp-claim-detail-value",
-    claim.claim_value || claim.file_path || "(no value)"));
+    claim.label || claim.claim_value || claim.file_path || "(no value)"));
 
   const status = el("p", "lp-claim-detail-status",
     "status: " + (claim.status || "registered"));
@@ -44,6 +44,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase) {
   const prov = el("ul", "lp-claim-detail-provenance");
   const rows = [
     ["source", claim.source_file],
+    ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
     ["location", claim.file_path && claim.line_number != null

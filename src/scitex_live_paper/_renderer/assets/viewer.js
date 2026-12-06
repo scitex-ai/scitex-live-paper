@@ -153,6 +153,23 @@ async function bootstrap() {
     return;
   }
 
+  // Anchors resolved from scitex-writer's pdf-anchors.json sidecar (see
+  // bundle._apply_pdf_anchors); an inline claim.anchor always wins.
+  const anchorsUrl = host.dataset.anchorsUrl;
+  if (anchorsUrl) {
+    try {
+      const resp = await fetch(anchorsUrl);
+      if (resp.ok) {
+        const anchors = await resp.json();
+        claims = claims.map((c) =>
+          c?.anchor || !anchors[c?.claim_id] ? c : { ...c, anchor: anchors[c.claim_id] }
+        );
+      }
+    } catch {
+      /* no overlays from the sidecar; the PDF still renders */
+    }
+  }
+
   const byPage = groupClaimsByPage(claims);
   const scale = 1.25;
 

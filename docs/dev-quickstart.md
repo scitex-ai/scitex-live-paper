@@ -135,7 +135,9 @@ bundle/
 ├── claims.json         # claim list — schema owned by scitex-clew
 ├── dag.mmd             # mermaid DAG source — owned by scitex-clew
 ├── figz/               # figure blobs (figz / pltz)  — owned by scitex-writer
-└── provenance.yaml     # hash-linked artefacts
+├── manuscript.pdf-anchors.json  # optional claim positions — owned by scitex-writer
+└── provenance.yaml     # hash-linked artefacts; sessions[<id>].script names
+                        # the script that produced a claim's source file
 ```
 
 ### Authority — do not re-document

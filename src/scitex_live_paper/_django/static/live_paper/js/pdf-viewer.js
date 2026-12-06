@@ -10,7 +10,7 @@ export function toOverlay(claim) {
   const anchor = pickAnchor(claim);
   if (!anchor || !Number.isInteger(anchor.page) || !Array.isArray(anchor.bbox)) return null;
   return { id: claim.claim_id, page: anchor.page, bbox: anchor.bbox,
-    label: claim.claim_value || claim.claim_id, status: claim.status,
+    label: claim.label || claim.claim_value || claim.claim_id, status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
 }

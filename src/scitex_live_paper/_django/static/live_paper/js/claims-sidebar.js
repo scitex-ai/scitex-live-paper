@@ -61,7 +61,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
   valueSpan.textContent =
-    claim.claim_value || claim.file_path || "(no value)";
+    claim.label || claim.claim_value || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
 
   const statusBadge = document.createElement("span");

@@ -475,7 +475,7 @@ function toOverlay(claim) {
     id: claim.claim_id,
     page: anchor.page,
     bbox: anchor.bbox,
-    label: claim.claim_value || claim.claim_id,
+    label: claim.label || claim.claim_value || claim.claim_id,
     status: claim.status,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
@@ -600,7 +600,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase) {
   pane.appendChild(el2(
     "p",
     "lp-claim-detail-value",
-    claim.claim_value || claim.file_path || "(no value)"
+    claim.label || claim.claim_value || claim.file_path || "(no value)"
   ));
   const status = el2(
     "p",
@@ -612,6 +612,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase) {
   const prov = el2("ul", "lp-claim-detail-provenance");
   const rows = [
     ["source", claim.source_file],
+    ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
     ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path]
@@ -828,7 +829,7 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit) {
   li.appendChild(idSpan);
   const valueSpan = document.createElement("span");
   valueSpan.className = "lp-claim-value";
-  valueSpan.textContent = claim.claim_value || claim.file_path || "(no value)";
+  valueSpan.textContent = claim.label || claim.claim_value || claim.file_path || "(no value)";
   li.appendChild(valueSpan);
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";

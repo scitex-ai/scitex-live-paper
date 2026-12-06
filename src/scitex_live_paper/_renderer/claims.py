@@ -68,13 +68,15 @@ def _jinja_env() -> Environment:
 def _claim_short_label(claim: Claim) -> str:
     """Pick a short, render-friendly label for the sidebar row.
 
-    Falls back through claim_value → file_path:line → claim_id so the row
-    is never empty even on a sparsely-populated claim.
+    Falls back through Claim.label (what the number is + its value, or
+    claim_value) → file_path:line → claim_id so the row is never empty even
+    on a sparsely-populated claim.
     """
-    if claim.claim_value:
+    label = claim.label
+    if claim.claim_value or label != claim.claim_id:
         # Trim long values so the sidebar list stays scannable; the full
         # value lives in the expanded per-claim panel.
-        value = claim.claim_value.strip().splitlines()[0]
+        value = str(label).strip().splitlines()[0]
         return value[:80] + ("…" if len(value) > 80 else "")
     if claim.line_number is not None:
         return f"{claim.file_path}:{claim.line_number}"
@@ -144,6 +146,7 @@ def render_claims_sidebar(
             "claim_value": c.claim_value or "",
             "source_session": c.source_session or "",
             "source_file": c.source_file or "",
+            "producing_script": bundle.producing_script(c) or "",
             "source_hash": c.source_hash or "",
             "registered_at": c.registered_at or "",
             "verified_at": c.verified_at or "",

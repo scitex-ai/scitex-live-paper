@@ -73,6 +73,8 @@ def handle_claims(request) -> Mapping[str, Any]:
                 "status": c.status,
                 "source_session": c.source_session,
                 "source_file": c.source_file,
+                "producing_script": bundle.producing_script(c),
+                "label": c.label,
                 "source_hash": c.source_hash,
                 "registered_at": c.registered_at,
                 "verified_at": c.verified_at,

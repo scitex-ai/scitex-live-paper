@@ -19,6 +19,7 @@ claim model is owned upstream by ``scitex-clew`` (see ``scitex_live_paper.bundle
 
 from __future__ import annotations
 
+import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -152,6 +153,20 @@ def render_viewer(
     claims_dest = _copy_into(
         out_dir, "claims.json", bundle.root / "claims.json"
     )
+    # Anchors the loader resolved from scitex-writer's pdf-anchors.json
+    # sidecar (claims.json itself is copied unchanged, so they travel in a
+    # separate {claim_id: anchor} map that viewer.js merges).
+    anchors = {
+        c.claim_id: c.extras["anchor"]
+        for c in bundle.claims
+        if bundle.pdf_anchors_path is not None and "anchor" in c.extras
+    }
+    anchors_url = ""
+    if anchors:
+        (out_dir / "claim-anchors.json").write_text(
+            json.dumps(anchors, indent=1), encoding="utf-8"
+        )
+        anchors_url = "claim-anchors.json"
 
     # 3. Render the HTML template.
     env = _jinja_env()
@@ -160,6 +175,7 @@ def render_viewer(
         title=title or "Live Paper — Viewer",
         pdf_url="manuscript.pdf",
         claims_url="claims.json",
+        anchors_url=anchors_url,
         pdfjs_url=f"./pdfjs/{_PDFJS_MAIN}",
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",
