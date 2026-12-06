@@ -251,6 +251,9 @@ async function boot(rootEl) {
     },
     navigation: {
       container: navigation,
+      // A narrow reader (phone) has no room for a page rail beside the
+      // paper: start it minimized; the reader opens it from its toggle.
+      initiallyOpen: !isNarrowReader(rootEl),
     },
     container: pdfContainer,
     pdfjs: pdfjs,
@@ -315,8 +318,19 @@ async function boot(rootEl) {
   }
   await viewer.load();
   const shareStatus = bindShare(rootEl);
-  openSharedClaim(rootEl, viewer.claims, shareStatus);
+  openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
+    const claim = viewer.claims.find((entry) => entry.claim_id === id);
+    const overlay = claim && toOverlay(claim);
+    if (overlay) viewer.goToClaim(overlay);
+  });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
+}
+
+/** The reader's single-column layout (viewer.css: @container max-width 750px). */
+function isNarrowReader(rootEl) {
+  const style = getComputedStyle(rootEl);
+  const width = rootEl.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  return width <= 750;
 }
 
 function showEvidenceDrawer(rootEl) {
@@ -395,10 +409,21 @@ function bindReaderLayout(rootEl) {
     const bottom = shell?.getBoundingClientRect().bottom;
     const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
+    // The workspace's own height (below the toolbar and banners), which the
+    // narrow-screen claim sheet takes a share of (reader-pages.css).
+    const workspace = rootEl.querySelector(".lp-reader-workspace");
+    if (workspace && height > 0) {
+      const above = workspace.getBoundingClientRect().top - top;
+      const below = parseFloat(getComputedStyle(rootEl).paddingBottom) || 0;
+      rootEl.style.setProperty("--lp-workspace-height", Math.max(0, height - above - below) + "px");
+    }
   };
   const observer = new ResizeObserver(fitReader);
   if (shell) observer.observe(shell);
   if (header) observer.observe(header);
+  // Banners above the workspace appear after boot and move its top.
+  const workspace = rootEl.querySelector(".lp-reader-workspace");
+  if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
   fitReader();
 

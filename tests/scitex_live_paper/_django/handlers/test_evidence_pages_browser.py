@@ -221,7 +221,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         page.get_by_role("link", name="Download PDF", exact=True).wait_for()
         navigation = page.get_by_role("navigation", name="PDF navigation")
         navigation_toggle = navigation.locator(".rpdf-nav-toggle")
-        check(navigation_toggle.get_attribute("aria-expanded") == "true", "navigation_toggle.get_attribute('aria-expanded') == 'true'")
+        # The page rail starts open beside the paper, minimized on a phone.
+        rail_open = "true" if width > 750 else "false"
+        check(navigation_toggle.get_attribute("aria-expanded") == rail_open, "navigation_toggle.get_attribute('aria-expanded') == rail_open")
         check(navigation.is_visible(), "navigation.is_visible()")
         check(navigation.bounding_box()["x"] < document.bounding_box()["x"], "navigation.bounding_box()['x'] < document.bounding_box()['x']")
         check(not page.get_by_text("Bundle diagnostics", exact=True).count(), "not page.get_by_text('Bundle diagnostics', exact=True).count()")
@@ -240,8 +242,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             toggle = page.get_by_role("button", name="Claim evidence", exact=True)
             toggle.click()
             row.wait_for()
-            navigation_ok = inspector.evaluate(
-                "node => getComputedStyle(node).position === 'absolute'"
+            # The open sheet sits below the paper, never over it.
+            navigation_ok = inspector.bounding_box()["y"] >= (
+                document.bounding_box()["y"] + document.bounding_box()["height"] - 1
             )
             toggle.click()
         else:
@@ -495,6 +498,8 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             check(not inspector.is_visible(), "not inspector.is_visible()")
             toggle.click()
 
+        if navigation_toggle.get_attribute("aria-expanded") == "false":
+            navigation_toggle.click()
         navigation.get_by_role("button", name="Page 1", exact=True).wait_for()
         thumbnail = navigation.locator("canvas").first
         thumbnail.wait_for()

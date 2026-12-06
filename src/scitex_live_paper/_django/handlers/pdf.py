@@ -16,7 +16,9 @@ under standalone (env-pinned) and hub-mounted
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+import hashlib
+from collections.abc import Mapping
+from typing import Any
 
 try:
     from django.http import FileResponse, HttpResponse, JsonResponse
@@ -89,9 +91,37 @@ def handle_pdf(request) -> HttpResponse:
 
     as_attachment = request.GET.get("download", "").strip().lower() in _DOWNLOAD_TRUTHY
 
-    return FileResponse(
-        open(pdf_path, "rb"),
-        content_type="application/pdf",
-        filename=pdf_path.name,
-        as_attachment=as_attachment,
-    )
+    # The reader asks for the same URL on every visit; a content ETag lets the
+    # browser keep the PDF and revalidate it (304) instead of downloading it
+    # again. `private`: the bytes are scoped to the requesting user's bundle.
+    etag = '"' + _content_hash(pdf_path) + '"'
+    if etag in {
+        tag.strip() for tag in request.headers.get("If-None-Match", "").split(",")
+    }:
+        response = HttpResponse(status=304)
+    else:
+        response = FileResponse(
+            open(pdf_path, "rb"),
+            content_type="application/pdf",
+            filename=pdf_path.name,
+            as_attachment=as_attachment,
+        )
+    response["ETag"] = etag
+    response["Cache-Control"] = "private, no-cache"
+    return response
+
+
+_HASHES: dict[tuple[str, int, int], str] = {}
+
+
+def _content_hash(path) -> str:
+    """SHA-256 of *path*, cached per (path, size, mtime)."""
+    stat = path.stat()
+    key = (str(path), stat.st_size, stat.st_mtime_ns)
+    if key not in _HASHES:
+        digest = hashlib.sha256()
+        with open(path, "rb") as handle:
+            for chunk in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(chunk)
+        _HASHES[key] = digest.hexdigest()
+    return _HASHES[key]

@@ -394,3 +394,44 @@ def test_pdfjs_assets_shipped_in_django_static_tree__assert_pdfjs_dir_pdf_worker
     assert (pdfjs_dir / "pdf.worker.min.mjs").is_file()
 
 
+
+
+# ──────────────────────────────────────────────────────────────────
+# Caching — the reader requests one stable URL; a content ETag lets
+# the browser keep the PDF and revalidate it instead of re-downloading.
+# ──────────────────────────────────────────────────────────────────
+
+
+def test_api_pdf_etag_is_the_manuscript_sha256(client, env_snapshot):
+    # Arrange
+    import hashlib
+
+    _pin(BUNDLE_MIN)
+    expected = hashlib.sha256((BUNDLE_MIN / "manuscript.pdf").read_bytes()).hexdigest()
+    # Act
+    response = client.get("/api/pdf")
+    # Assert
+    assert (response["ETag"], response["Cache-Control"]) == (
+        f'"{expected}"', "private, no-cache"
+    )
+
+
+def test_api_pdf_revalidation_with_matching_etag_is_304(client, env_snapshot):
+    # Arrange
+    _pin(BUNDLE_MIN)
+    etag = client.get("/api/pdf")["ETag"]
+    # Act
+    response = client.get("/api/pdf", HTTP_IF_NONE_MATCH=etag)
+    # Assert
+    assert (response.status_code, response.content) == (304, b"")
+
+
+def test_reader_requests_the_pdf_without_a_cache_busting_timestamp():
+    # Arrange
+    import scitex_live_paper
+
+    js = Path(scitex_live_paper.__file__).resolve().parent / "_django/static/live_paper/js"
+    # Act
+    source = (js / "pdf-viewer.js").read_text(encoding="utf-8")
+    # Assert
+    assert "Date.now()" not in source

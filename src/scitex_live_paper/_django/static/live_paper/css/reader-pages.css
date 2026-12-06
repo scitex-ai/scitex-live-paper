@@ -1,0 +1,46 @@
+/* The reader's page slots (js/pdf-pages.js) and its narrow-screen claim
+ * sheet. Loaded after viewer.css, whose rules these refine. */
+
+/* A slot is where a page is painted once the reader comes near it; until
+   then it shows the page's colour (white, or the dark theme's inverted white). */
+#live-paper-root {
+  --lp-pdf-placeholder: #fff;
+}
+
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+#live-paper-root[data-pdf-theme="dark"] {
+  --lp-pdf-placeholder: #1c1c1c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+    --lp-pdf-placeholder: #1c1c1c;
+  }
+}
+
+.live-paper-pdf .lp-pdf-page-slot {
+  background: var(--lp-pdf-placeholder);
+}
+
+/* Jumps (page rail, bookmarks, PDF links) land at once: a smooth scroll
+   across the paper would paint every page it passes on the way. */
+.lp-reader-document {
+  scroll-behavior: auto;
+}
+
+@container (max-width: 750px) {
+  /* The claim sheet sits BELOW the paper in the layout and takes at most 2/5
+     of the workspace (scrolling inside; viewer.js measures the workspace):
+     the paper keeps the rest instead of being covered (it hid ~70% of a phone). */
+  .lp-reader-workspace:has(> .live-paper-claims:is([data-drawer-open], :has(.lp-claim-detail)):not([data-document-focused], [hidden])) {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .lp-reader-workspace > .live-paper-claims:is([data-drawer-open], :has(.lp-claim-detail)) {
+    position: static;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    max-block-size: calc(var(--lp-workspace-height, 60dvh) * 0.4);
+    border-radius: 8px;
+  }
+}

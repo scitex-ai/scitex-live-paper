@@ -48,11 +48,41 @@ function cachedLayout(hash, render) {
   return rendered;
 }
 
+let mermaidLoading = null;
+
+/**
+ * The vendored mermaid bundle (3 MB) is fetched the first time a bundle graph
+ * is drawn, not on every page load: the reader names it in
+ * `#live-paper-root[data-mermaid-src]`. Resolves to `window.mermaid` or null.
+ */
+export function loadMermaid(doc = document) {
+  if (window.mermaid) return Promise.resolve(window.mermaid);
+  const src = doc.getElementById("live-paper-root")?.dataset.mermaidSrc;
+  if (!src) return Promise.resolve(null);
+  mermaidLoading ??= new Promise((resolve) => {
+    const script = doc.createElement("script");
+    script.src = src;
+    script.onload = () => resolve(window.mermaid ?? null);
+    script.onerror = () => {
+      mermaidLoading = null;
+      script.remove();
+      resolve(null);
+    };
+    doc.head.append(script);
+  });
+  return mermaidLoading;
+}
+
 async function bundleGraph(body) {
-  if (!window.mermaid) return el("pre", "lp-claim-dag-source", body.mermaid);
+  const mermaid = await loadMermaid();
+  if (!mermaid) return el("pre", "lp-claim-dag-source", body.mermaid);
   const render = () => {
-    window.mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false });
-    return window.mermaid.render("lp-dag-" + (++graphSequence), body.mermaid);
+    // SVG <text> labels, which viewer.css colours for the theme. Mermaid 10
+    // reads the flowchart setting; the top-level key alone left HTML labels
+    // in <foreignObject>, drawn dark-on-dark and clipped: boxes without names.
+    mermaid.initialize?.({ startOnLoad: false, securityLevel: "strict", htmlLabels: false,
+      flowchart: { htmlLabels: false } });
+    return mermaid.render("lp-dag-" + (++graphSequence), body.mermaid);
   };
   const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
   const wrap = el("div", "lp-claim-dag-svg");
