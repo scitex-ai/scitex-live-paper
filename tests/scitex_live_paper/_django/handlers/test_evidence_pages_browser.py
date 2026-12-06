@@ -453,7 +453,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             page.get_by_role("link", name="Download PDF", exact=True).click()
         download = pending.value
         exports = []
-        page_count = document.locator(".stx-pdf-page").count()
+        # Every page has a slot from the start; only pages near the viewport are
+        # rendered (js/pdf-pages.js), so counting rendered pages is timing-dependent.
+        page_count = document.locator(".lp-pdf-page-slot").count()
         for title in ("With highlights", "With highlights and selected graph"):
             page.locator("[aria-label='PDF download options']").click()
             with page.expect_download() as generated:
