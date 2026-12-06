@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.12] - 2026-12-07
+
 ### Fixed
 
 Scrolling the reader is smooth, and claims are visible on the PDF:
@@ -27,8 +29,8 @@ Scrolling the reader is smooth, and claims are visible on the PDF:
   and kept until they are 1.5 viewports away; releases also wait for the
   reader to settle. Nothing renders during a scroll (`js/pdf-pages.js`).
   Measured on a 16-page paper (390x844 phone, 4x CPU throttle): visible empty
-  page frames during a scroll 125 -> 0; see the release notes for the full
-  before/after table.
+  page frames during a scroll 125 -> 0; the full before/after table is in
+  #178.
 - The first page arrives sooner: the PDF, the PDF.js worker, both modules and
   the boot RPCs now load side by side instead of one round trip after another.
 - Claim marks were nearly invisible: a 30 % grey tint blended with `multiply`,
