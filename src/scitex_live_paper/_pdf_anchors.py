@@ -23,6 +23,13 @@ anchors": they are optional, never an error.
 :func:`scitex_live_paper.bundle.load` calls :func:`read_pdf_anchors`, so every
 consumer (static viewer, Django handlers, host-served bundles) gets the same
 result.
+
+Figures (optional, added within v1; JSON Schema ``pdf-anchors.schema.json``):
+``figures[<figure_id>] = {"page", "bbox", "label"?, "image"?, ...}`` records
+where each figure is printed, keyed by the figure's id (figrecipe's recipe id
+for a figrecipe figure). A writer also puts the same box in ``anchors`` under
+that id with ``"kind": "figure"``, so a figure claim whose ``claim_id`` is the
+figure id is framed by any reader that knows only ``anchors``.
 """
 
 from __future__ import annotations
@@ -36,11 +43,16 @@ from pathlib import Path
 from typing import Any
 
 __all__ = [
+    "ANCHOR_KINDS",
     "MAX_SIDECAR_BYTES",
     "PDF_ANCHORS_FILENAME",
+    "pdf_anchor_issues",
     "read_pdf_anchors",
     "sidecar_candidates",
 ]
+
+#: Optional ``anchors[<id>].kind`` values (absent means ``"claim"``).
+ANCHOR_KINDS = frozenset({"claim", "figure"})
 
 #: Legacy bundle-level name, tried after the writer's per-PDF name.
 PDF_ANCHORS_FILENAME = "pdf-anchors.json"
@@ -140,3 +152,54 @@ def read_pdf_anchors(
             if isinstance(key, str) and _valid_anchor(anchor)
         }
     return None, {}
+
+
+def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
+    """Contract violations of the bundle's PDF anchors sidecars, as messages.
+
+    Absence is not an issue (the sidecar is optional). A present candidate
+    that a reader would skip (malformed, or measured on another PDF), and
+    anchors or figure entries a reader would drop, are.
+    """
+    if manuscript_path.suffix.lower() != ".pdf":
+        return []
+    issues: list[str] = []
+    digest = None
+    for sidecar in sidecar_candidates(manuscript_path):
+        if not sidecar.exists() and not sidecar.is_symlink():
+            continue
+        name = sidecar.name
+        payload = _read_sidecar(sidecar)
+        if not isinstance(payload, dict) or not isinstance(
+            payload.get("anchors"), dict
+        ):
+            issues.append(f"{name}: not a readable JSON object with an 'anchors' map")
+            continue
+        digest = digest or _sha256(manuscript_path)
+        if payload.get("pdf_sha256") != digest:
+            issues.append(
+                f"{name}: pdf_sha256 does not match {manuscript_path.name} (ignored)"
+            )
+        for key, anchor in payload["anchors"].items():
+            if not _valid_anchor(anchor):
+                issues.append(
+                    f"{name}: anchor {key!r} needs page >= 1 and bbox [x0, y0, x1, y1]"
+                )
+            elif anchor.get("kind", "claim") not in ANCHOR_KINDS:
+                issues.append(
+                    f"{name}: anchor {key!r} kind {anchor.get('kind')!r} is not one of {sorted(ANCHOR_KINDS)}"
+                )
+        figures = payload.get("figures", {})
+        if not isinstance(figures, dict):
+            issues.append(f"{name}: 'figures' must be an object keyed by figure id")
+            continue
+        for key, figure in figures.items():
+            if not _valid_anchor(figure):
+                issues.append(
+                    f"{name}: figure {key!r} needs page >= 1 and bbox [x0, y0, x1, y1]"
+                )
+            elif not _valid_anchor(payload["anchors"].get(key)):
+                issues.append(
+                    f"{name}: figure {key!r} has no matching entry in 'anchors'"
+                )
+    return issues
