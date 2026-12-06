@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.11] - 2026-12-07
+
 ### Fixed
 
 The reader was too slow to scroll on a real 16-page paper:
