@@ -19,6 +19,7 @@ from .._evidence_files import ResourceError, ResourceReader
 _HEX = re.compile(r"^#?[0-9a-fA-F]{6}$")
 _NAME = re.compile(r"^[a-z_]{1,32}$")
 _HTTPS = re.compile(r"^https://[^\s\"'<>]{1,300}$")
+_ADDRESS = re.compile(r"^[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~-]{1,100}){0,4}$")
 _SVG_ICON = re.compile(r"^data:image/svg\+xml;base64,[A-Za-z0-9+/]{1,16384}={0,2}$")
 _LIMIT = 4_194_304
 
@@ -102,8 +103,13 @@ def _attribution(raw) -> dict | None:
         return None
     url = raw.get("url")
     icon = raw.get("icon")
+    address = raw.get("address")
     return {
         "text": " ".join(text.split())[:120],
         "url": url if isinstance(url, str) and _HTTPS.match(url) else None,
         "icon": icon if isinstance(icon, str) and _SVG_ICON.match(icon) else None,
+        # The project page's short written form ("host/path"), shown as text.
+        "address": address
+        if isinstance(address, str) and _ADDRESS.match(address)
+        else None,
     }

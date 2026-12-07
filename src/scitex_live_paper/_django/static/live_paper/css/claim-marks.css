@@ -199,6 +199,16 @@
 .lp-claim-legend li.lp-claim-legend-attribution a:hover {
   text-decoration: underline;
 }
+/* The project page's short address beside the credit, readable on a screenshot. */
+.lp-claim-legend li.lp-claim-legend-attribution {
+  flex-wrap: wrap;
+  column-gap: 0.5em;
+}
+.lp-claim-legend-attribution-address {
+  font-size: 0.625rem;
+  opacity: 0.85;
+  white-space: nowrap;
+}
 /* The tool's mark, at text height, in the line's own colour. */
 .lp-claim-legend-attribution-icon {
   display: inline-block;

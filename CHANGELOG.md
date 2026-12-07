@@ -16,6 +16,14 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **The Key shows the credit's short address.** When the bundle's
+  `legend.attribution` carries `address` (the project page in its short
+  written form, e.g. `github.com/scitex-ai/scitex-clew`), the Key prints it in
+  small grey text after the credit line, so it reads on a screenshot or print
+  where the link cannot be followed. Only a plain `host/path` passes.
+
 ## [0.5.18] - 2026-12-07
 
 ### Added

@@ -52,6 +52,7 @@ process.stdout.write(JSON.stringify(list.children.map((li) => ({
   href: li.children[0].href ?? null,
   rel: li.children[0].rel ?? null,
   icon: li.children[0].children.map((m) => [m.className, m.style.vars['--lp-attribution-icon']])[0] ?? null,
+  address: li.children[1] ? [li.children[1].className, li.children[1].textContent] : null,
 }))));
 """
 
@@ -90,6 +91,7 @@ def test_the_key_ends_with_the_bundles_credit_line_as_a_link():
             "href": "https://example.org/tool",
             "rel": "noopener noreferrer",
             "icon": None,
+            "address": None,
         }
     ]
 
@@ -144,3 +146,12 @@ def test_applying_the_legend_twice_keeps_one_credit_line():
     items = run(legend, legend)
     # Assert
     assert len(items) == 1
+
+
+def test_the_short_address_follows_the_credit_as_small_text():
+    # Arrange
+    legend = {"attribution": dict(ATTRIBUTION, address="github.com/org/tool")}
+    # Act
+    items = run(legend)
+    # Assert
+    assert items[0]["address"] == ["lp-claim-legend-attribution-address", "github.com/org/tool"]

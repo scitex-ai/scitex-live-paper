@@ -4300,6 +4300,13 @@ function applyAttribution(listEl, attribution) {
     label.rel = "noopener noreferrer";
   }
   item.append(label);
+  const address = typeof attribution.address === "string" ? attribution.address.trim() : "";
+  if (address) {
+    const small = document.createElement("span");
+    small.className = "lp-claim-legend-attribution-address";
+    small.textContent = address;
+    item.append(" ", small);
+  }
   listEl.append(item);
 }
 
