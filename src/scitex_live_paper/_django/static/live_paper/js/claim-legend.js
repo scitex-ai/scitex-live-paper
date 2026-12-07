@@ -23,4 +23,29 @@ export function applyClaimLegend(rootEl, legend) {
     const row = rootEl.querySelector(`.lp-claim-legend li[data-group="${group}"] > span:last-child`);
     if (row && label) row.textContent = label.charAt(0).toUpperCase() + label.slice(1);
   }
+  applyAttribution(rootEl.querySelector(".lp-claim-legend ul"), legend?.attribution);
+}
+
+/**
+ * The registry's credit line ("... provided by <tool> vX.Y.Z") at the foot of
+ * the Key, in small text, linked to its project page. Shown only when the
+ * bundle carries one; the text and the address are the bundle's, as given.
+ */
+function applyAttribution(listEl, attribution) {
+  if (!listEl) return;
+  listEl.querySelector(".lp-claim-legend-attribution")?.remove();
+  const text = typeof attribution?.text === "string" ? attribution.text.trim() : "";
+  if (!text) return;
+  const item = document.createElement("li");
+  item.className = "lp-claim-legend-attribution";
+  const url = typeof attribution.url === "string" && /^https:\/\//.test(attribution.url) ? attribution.url : "";
+  const label = document.createElement(url ? "a" : "span");
+  label.textContent = text;
+  if (url) {
+    label.href = url;
+    label.target = "_blank";
+    label.rel = "noopener noreferrer";
+  }
+  item.append(label);
+  listEl.append(item);
 }

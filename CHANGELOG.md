@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.15] - 2026-12-07
+
+### Added
+
+- **The Key shows the bundle's attribution line.** When `claims.json` carries
+  `legend.attribution` (`text`, `url`: what provided the marks, e.g.
+  "Provenance marks provided by SciTeX Clew vX.Y.Z"), the reader's Key ends
+  with it in small muted text, linked to that page (https only; any other
+  address shows the text unlinked). Bundles without it show no line. The
+  claims API passes it through as `legend.attribution`.
+
 ## [0.5.14] - 2026-12-07
 
 ### Changed

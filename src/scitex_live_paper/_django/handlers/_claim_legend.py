@@ -7,6 +7,8 @@ colours its compiled PDF uses for claim states: ``display_palette``
 group name). The reader paints its marks and its claim pane with
 the same palette, so one state has one colour everywhere. Only well-formed
 entries pass; anything else yields ``{}`` and the reader keeps its defaults.
+An optional ``legend.attribution`` (``text``, ``url``: what provided the
+marks) passes through when present, for the Key's small credit line.
 """
 
 import json
@@ -16,6 +18,7 @@ from .._evidence_files import ResourceError, ResourceReader
 
 _HEX = re.compile(r"^#?[0-9a-fA-F]{6}$")
 _NAME = re.compile(r"^[a-z_]{1,32}$")
+_HTTPS = re.compile(r"^https://[^\s\"'<>]{1,300}$")
 _LIMIT = 4_194_304
 
 
@@ -73,4 +76,29 @@ def read_claim_legend(bundle) -> dict:
             )
     if not (palette or groups or statuses):
         return {}
-    return {"display_palette": palette, "display_groups": groups, "statuses": statuses}
+    out = {"display_palette": palette, "display_groups": groups, "statuses": statuses}
+    attribution = _attribution(
+        legend.get("attribution") if isinstance(legend, dict) else None
+    )
+    if attribution:
+        out["attribution"] = attribution
+    return out
+
+
+def _attribution(raw) -> dict | None:
+    """``legend.attribution``: what provided the marks, as one small line.
+
+    The registry writes the text and its project page; the reader shows them
+    as given, only when present. ``url`` is kept only when it is a plain
+    https address, so a bundle cannot turn the line into another kind of link.
+    """
+    if not isinstance(raw, dict):
+        return None
+    text = raw.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return None
+    url = raw.get("url")
+    return {
+        "text": " ".join(text.split())[:120],
+        "url": url if isinstance(url, str) and _HTTPS.match(url) else None,
+    }
