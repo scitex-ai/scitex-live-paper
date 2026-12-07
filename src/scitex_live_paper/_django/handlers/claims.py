@@ -49,7 +49,7 @@ def handle_claims(request) -> Mapping[str, Any]:
           "legend": {                         # the registry's palette, or {}
             "display_palette": {"<group>": "<hex>"},
             "display_groups": {"<status>": "<group>"},
-            "statuses": [{"status", "label", "color"}]
+            "statuses": [{"status", "label", "color", "meaning"}]
           },
           "claims": [
             {

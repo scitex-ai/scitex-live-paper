@@ -166,7 +166,7 @@ async function boot(rootEl) {
   // state counters, and the reading / inspection orders the claim pane
   // navigates. The claims list shows claims needing inspection first.
   const packet = bundleInfo ? await fetchReviewPacket(apiBase) : null;
-  renderTraceSummary(rootEl, apiBase, packet);
+  renderTraceSummary(rootEl, apiBase, packet, claimsPayload);
   const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
   if (claimsPayload) claimsPayload.claims = evidence.ordered;
   const links = bindClaimDeepLinks(evidence.reading, (id) => {
@@ -191,7 +191,7 @@ async function boot(rootEl) {
     const next = await fetchReviewPacket(apiBase);
     if (next) {
       evidence.update(next);
-      renderTraceSummary(rootEl, apiBase, next);
+      renderTraceSummary(rootEl, apiBase, next, claimsPayload);
     }
   });
 

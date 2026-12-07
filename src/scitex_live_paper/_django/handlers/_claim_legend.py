@@ -3,7 +3,8 @@
 claims.json (schema owned by the claim registry, scitex-writer) carries the
 colours its compiled PDF uses for claim states: ``display_palette``
 (group -> hex), ``display_groups`` (status -> group) and ``legend.statuses``
-(group, colour, label). The reader paints its marks and its claim pane with
+(group, colour, label, and optionally ``meaning``: the label without the
+group name). The reader paints its marks and its claim pane with
 the same palette, so one state has one colour everywhere. Only well-formed
 entries pass; anything else yields ``{}`` and the reader keeps its defaults.
 """
@@ -58,6 +59,7 @@ def read_claim_legend(bundle) -> dict:
         status, label = entry.get("status"), entry.get("label")
         if isinstance(status, str) and _NAME.match(status) and isinstance(label, str):
             color = entry.get("color")
+            meaning = entry.get("meaning")
             statuses.append(
                 {
                     "status": status,
@@ -65,6 +67,8 @@ def read_claim_legend(bundle) -> dict:
                     "color": color.lstrip("#").lower()
                     if isinstance(color, str) and _HEX.match(color)
                     else None,
+                    # The plain line without the state name, when written.
+                    "meaning": meaning[:200] if isinstance(meaning, str) else None,
                 }
             )
     if not (palette or groups or statuses):
