@@ -67,6 +67,8 @@ function labelClaimTabs(tabList, claims, legend) {
     const count = document.createElement("span");
     count.className = "lp-claim-type-count";
     count.textContent = `(${counts.verified}/${counts.total})`;
+    // The tab's name stays the kind; the count is read from its description.
+    count.setAttribute("aria-hidden", "true");
     tab.replaceChildren(name, " ", count);
     tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
   }
