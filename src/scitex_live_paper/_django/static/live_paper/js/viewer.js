@@ -42,6 +42,15 @@ import { hideLoading } from "./_utils.js";
 import { fetchReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
+import {
+  bindManuscriptFormats,
+  bindPdfTheme,
+  bindReaderLayout,
+  hideEvidenceDrawer,
+  isNarrowReader,
+  movePickerIntoHeaderSlot,
+  showEvidenceDrawer,
+} from "./reader-layout.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -253,6 +262,24 @@ async function boot(rootEl) {
     }
   });
 
+  // Citation marks: the compile's per-citation verdicts, with each citation
+  // claim (claims.json `citations`) taking over its key -- its state colours
+  // the mark and its source view opens on click.
+  const citationMeanings = claimsPayload?.citations?.meanings ?? {};
+  const citationMarks = { ...(claimsPayload?.citation_verification ?? {}) };
+  for (const item of claimsPayload?.citations?.items ?? []) {
+    citationMarks[item.cite_key] = {
+      ...(citationMarks[item.cite_key] ?? {}),
+      status: item.status,
+      citation_claim: item,
+    };
+  }
+  rootEl.addEventListener("live-paper:citation", (event) => {
+    const key = event?.detail?.key;
+    if (!key || !Object.hasOwn(citationMarks, key)) return;
+    renderCitationDetail(ensureClaimsSidebar(rootEl), key, citationMarks[key], apiBase, null, citationMeanings);
+  });
+
   const pdfContainer = ensurePdfContainer(rootEl);
   const navigation = rootEl.querySelector("#live-paper-navigation");
   const showPdf = bindManuscriptFormats(rootEl, navigation);
@@ -260,11 +287,11 @@ async function boot(rootEl) {
     ...sidebarOptions,
     showPdf,
     evidencePane: true,
-    citationVerification: claimsPayload?.citation_verification,
+    citationVerification: citationMarks,
     onCitationSelect(key, citation, goToReference) {
       const sidebar = ensureClaimsSidebar(rootEl);
       showEvidenceDrawer(rootEl);
-      renderCitationDetail(sidebar, key, citation, apiBase, goToReference);
+      renderCitationDetail(sidebar, key, citation, apiBase, goToReference, citationMeanings);
     },
     navigation: {
       container: navigation,
@@ -361,145 +388,6 @@ function startPdfWorker() {
   } catch {
     return null; // PDF.js then starts its own worker from workerSrc
   }
-}
-
-/** The reader's single-column layout (viewer.css: @container max-width 750px). */
-function isNarrowReader(rootEl) {
-  const style = getComputedStyle(rootEl);
-  const width = rootEl.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-  return width <= 750;
-}
-
-function showEvidenceDrawer(rootEl) {
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  if (getComputedStyle(toggle).display !== "none" && toggle.getAttribute("aria-expanded") === "false") {
-    toggle.click();
-  }
-}
-
-function hideEvidenceDrawer(rootEl) {
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  if (getComputedStyle(toggle).display === "none") return null;
-  const sidebar = rootEl.querySelector("#live-paper-claims");
-  sidebar.removeAttribute("data-drawer-open");
-  sidebar.setAttribute("data-document-focused", "");
-  toggle.setAttribute("aria-expanded", "false");
-  return toggle;
-}
-
-function bindManuscriptFormats(rootEl, navigation) {
-  const tabs = rootEl.querySelector(".lp-format-tabs");
-  if (!tabs) return () => {};
-  const pdfTab = tabs.querySelector("#lp-format-pdf");
-  const pdf = rootEl.querySelector("#lp-format-panel-pdf");
-  const html = rootEl.querySelector("#lp-format-panel-html");
-  const frame = html.querySelector("iframe");
-  bindTabs(tabs, (selected) => {
-    const showPdf = selected === pdfTab;
-    rootEl.dataset.manuscriptFormat = showPdf ? "pdf" : "html";
-    pdf.hidden = navigation.hidden = !showPdf;
-    html.hidden = showPdf;
-    if (!showPdf) {
-      hideEvidenceDrawer(rootEl);
-      if (!frame.hasAttribute("src")) frame.src = frame.dataset.src;
-    }
-  });
-  window.addEventListener("message", (event) => {
-    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow ||
-        typeof event.data?.id !== "string") return;
-    if (event.data.type === "live-paper:html-claim") {
-      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
-    } else if (event.data.type === "live-paper:html-figure") {
-      // A figure thumbnail in the HTML manuscript: the figure port shows it
-      // with its provenance (the same popup as a figure region in the PDF).
-      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
-        detail: { port: "figure", target: event.data.id },
-      }));
-    }
-  });
-  return () => { if (pdf.hidden) pdfTab.click(); };
-}
-
-function bindPdfTheme(rootEl) {
-  const picker = rootEl.querySelector(".lp-pdf-theme");
-  const key = "live-paper.pdf-theme";
-  let saved;
-  try {
-    saved = localStorage.getItem(key);
-  } catch { /* Embedded readers can have storage disabled. */ }
-  if (saved === "light" || saved === "dark") picker.value = saved;
-  rootEl.dataset.pdfTheme = picker.value;
-  picker.closest("label").hidden = false;
-  picker.addEventListener("change", () => {
-    rootEl.dataset.pdfTheme = picker.value;
-    try {
-      localStorage.setItem(key, picker.value);
-    } catch { /* The displayed preference still applies for this session. */ }
-  });
-}
-
-function bindReaderLayout(rootEl) {
-  const header = rootEl.previousElementSibling;
-  const shell = rootEl.closest("#main-content");
-  const fitReader = () => {
-    const top = rootEl.getBoundingClientRect().top;
-    const bottom = shell?.getBoundingClientRect().bottom;
-    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
-    if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
-    // The workspace's own height (below the toolbar and banners), which the
-    // narrow-screen claim sheet takes a share of (reader-pages.css).
-    const workspace = rootEl.querySelector(".lp-reader-workspace");
-    if (workspace && height > 0) {
-      const above = workspace.getBoundingClientRect().top - top;
-      const below = parseFloat(getComputedStyle(rootEl).paddingBottom) || 0;
-      rootEl.style.setProperty("--lp-workspace-height", Math.max(0, height - above - below) + "px");
-    }
-  };
-  const observer = new ResizeObserver(fitReader);
-  if (shell) observer.observe(shell);
-  if (header) observer.observe(header);
-  // Banners above the workspace appear after boot and move its top.
-  const workspace = rootEl.querySelector(".lp-reader-workspace");
-  if (workspace) observer.observe(workspace);
-  window.addEventListener("resize", fitReader);
-  fitReader();
-
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  const sidebar = rootEl.querySelector("#live-paper-claims");
-  toggle.addEventListener("click", () => {
-    sidebar.removeAttribute("data-document-focused");
-    const open = sidebar.toggleAttribute("data-drawer-open");
-    toggle.setAttribute("aria-expanded", String(open));
-  });
-}
-
-/**
- * Move the server-rendered project picker (`[data-stx-project-picker]`)
- * into the AppHeader's canonical slot. The header component mounts on
- * DOMContentLoaded — after this module runs — so move immediately
- * when the slot already exists, otherwise once via MutationObserver.
- */
-function movePickerIntoHeaderSlot(rootEl) {
-  // The Django template places the picker in the header immediately
-  // before the viewer main, not inside that main. Keep placement scoped
-  // to this leaf header so an embedded viewer cannot move a host picker.
-  const headerRoot = rootEl.previousElementSibling;
-  if (!headerRoot?.matches("[data-stx-app-header]")) return;
-  const picker = headerRoot.querySelector("[data-stx-project-picker]");
-  if (!picker) return;
-  const move = () => {
-    const slot = headerRoot.querySelector(".stx-app-header__slot--project-selector");
-    if (picker && slot && picker.parentElement !== slot) {
-      slot.appendChild(picker);
-      return true;
-    }
-    return Boolean(picker && slot);
-  };
-  if (move()) return;
-  const observer = new MutationObserver(() => {
-    if (move()) observer.disconnect();
-  });
-  observer.observe(headerRoot, { childList: true, subtree: true });
 }
 
 // Legacy native-adapter global for existing standalone automation.
