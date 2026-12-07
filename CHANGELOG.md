@@ -16,6 +16,31 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.14] - 2026-12-07
+
+### Changed
+
+- The claim summary above the reader counts claims in the Key's four states,
+  with the Key's colours: `Verified (n/total) · Suspect · Failed · Exception`,
+  then one count per claim kind present (`Sentences`, `Values`, `Statistics`,
+  `Tables`, `Figures`, from each claim's `claim_type`). It replaces the
+  provider-state chips (`Supported by evidence`, `Not supported`,
+  `Registered, not checkable`, `No evidence graph`) and the
+  `n verified · n to inspect` line, which used words the Key does not. A
+  claim's state is the group its registry resolved (claims.json
+  `display_group`), else the registry's `display_groups` map, else the
+  reader's own status map. The summary shows whenever the bundle has claims;
+  the review packet link and the self-proof line stay beneath it.
+- A claim the registry resolved to a different group than its raw status
+  (a verified claim whose chain has a hand-declared step is an `exception`)
+  is marked on the PDF in that group's colour, as the Key and the summary say.
+
+### Added
+
+- The claims API's `legend.statuses[]` carries `meaning` (the plain line
+  without the state name) when claims.json has one; the summary shows it on
+  hover. Optional; older bundles give `null`.
+
 ## [0.5.13] - 2026-12-07
 
 ### Added

@@ -1299,17 +1299,12 @@
   margin-block-end: 12px;
 }
 
+/* The provider's review packet, one muted line under the claim summary. */
 .lp-trace-summary {
-  color: var(--lp-fg);
-  font-size: .84rem;
-}
-
-.lp-trace-summary .lp-trace-verified {
-  color: var(--color-success, var(--lp-status-verified));
-}
-
-.lp-trace-summary[data-needs-inspection="true"] .lp-trace-inspect {
-  color: var(--color-warning, var(--lp-status-suspect));
+  display: inline-block;
+  margin-block-start: 2px;
+  color: var(--lp-muted, var(--lp-fg));
+  font-size: .78rem;
 }
 
 .lp-claims-tabs {

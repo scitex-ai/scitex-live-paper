@@ -7,6 +7,7 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
+import { claimKind } from "./claim-summary.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -46,16 +47,8 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   };
 }
 
-const claimTypes = new Set(["sentence", "value", "statistic", "table", "figure"]);
-
 function normalize(text) {
   return String(text ?? "").normalize("NFKC").toLowerCase().trim();
-}
-
-function filterType(claim) {
-  const type = normalize(claim.claim_type);
-  if (type === "text") return "sentence";
-  return claimTypes.has(type) ? type : "other";
 }
 
 function bindClaimFilters(panel, claims, setFilter) {
@@ -67,7 +60,7 @@ function bindClaimFilters(panel, claims, setFilter) {
   const status = results.querySelector(".lp-claim-filter-status");
   const index = claims.map((claim) => ({
     id: claim.claim_id,
-    type: filterType(claim),
+    type: claimKind(claim),
     text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
   tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");

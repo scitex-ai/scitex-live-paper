@@ -5,7 +5,7 @@ A real mounted Django server and the real reader over a real evidence report
 reading-order position, the provider's reason, stated vs source value and
 the checks; Next moves along the reading order and updates the deep link;
 the list shows each claim's evidence state, needing inspection first; the
-banner counts claims per state.
+banner counts claims per Key state (the registry status) and per kind.
 """
 
 from __future__ import annotations
@@ -34,7 +34,10 @@ def _prepare(host):
             template, claim_id="later", anchor={"page": 1, "bbox": [50, 100, 90, 120]}
         ),
         dict(
-            template, claim_id="value", anchor={"page": 1, "bbox": [50, 600, 90, 620]}
+            template,
+            claim_id="value",
+            status="mismatch",
+            anchor={"page": 1, "bbox": [50, 600, 90, 620]},
         ),
     ]
     registry.write_text(json.dumps(claims))
@@ -116,10 +119,14 @@ def _observe(host, browser):
             )
             for row in rows.all()
         ]
-        chips = {
-            chip.get_attribute("data-support"): chip.get_attribute("data-count")
-            for chip in page.locator("#live-paper-trace-status .lp-trace-state").all()
-        }
+        banner = page.locator("#live-paper-trace-status")
+        chips = (
+            banner.get_by_role("group", name="Claims by status")
+            .locator(".lp-claim-summary-state")
+            .all_inner_texts(),
+            banner.get_by_role("group", name="Claims by kind").inner_text(),
+            banner.locator(".lp-trace-summary").inner_text(),
+        )
         return opened, moved, listed, chips
     finally:
         context.close()
@@ -159,10 +166,9 @@ def test_claim_pane_and_list_show_the_providers_evidence(
             "next_inspection": "value",
         },
         [("value", "not_supported"), ("later", "supported")],
-        {
-            "not_supported": "1",
-            "not_checkable": "0",
-            "no_evidence_graph": "0",
-            "supported": "1",
-        },
+        (
+            ["Verified (1/2)", "Suspect (0/2)", "Failed (1/2)", "Exception (0/2)"],
+            "Values 2",
+            "Recorded-test-evidence calculation traces",
+        ),
     )
