@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.19] - 2026-12-07
+
 ### Changed
 
 - **Figure and table claims are marked by a bar on their left, not a
