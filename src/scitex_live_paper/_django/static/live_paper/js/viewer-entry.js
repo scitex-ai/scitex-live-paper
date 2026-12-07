@@ -3221,13 +3221,19 @@ function toOverlay(claim) {
   return {
     id: claim.claim_id,
     page: anchor.page,
-    bbox: anchor.bbox,
+    bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
     label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
     status: group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
+}
+var BAR_GAP_PT = 4;
+function barBox(anchor) {
+  const [x0, y0, x1, y1] = anchor.bbox;
+  const bar = Number.isFinite(anchor.bar_x) ? Math.min(anchor.bar_x, x0) : x0 - BAR_GAP_PT;
+  return [bar, y0, x1, y1];
 }
 function toComment(comment) {
   const { claim_id, ...region } = comment.target || {};

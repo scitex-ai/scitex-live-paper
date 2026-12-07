@@ -6,7 +6,7 @@
  * colours into `--lp-group-*`; the defaults below are the writer's.
  *
  * The kind of evidence is told by the mark's SHAPE, its state by the COLOUR:
- * a value or sentence is a tint with a solid underline, a figure a frame, a
+ * a value or sentence is a tint with a solid underline, a figure a left bar, a
  * citation an underlined link. Loaded after viewer.css and pdf-provider.css,
  * whose mark rules these replace. Pure CSS on existing elements: nothing runs
  * per scroll.
@@ -94,12 +94,37 @@
   outline: 2px solid var(--lp-rich-mark);
 }
 
-/* A figure or table: a frame, thicker on its leading edge. */
+/* A figure or table: a vertical bar on its left, not a frame (a box around a
+   figure reads as clumsy). The overlay runs from the bar to the figure's
+   right edge (pdf-viewer.js `barBox`): its left edge is where the writer's
+   PDF draws its own bar, just left of the text column, so the two coincide,
+   and the figure stays the hit area. Selected or hovered: a thicker bar and
+   a light tint. */
 .pdf-viewer-host .lp-rich-overlay[data-appearance="region"] {
-  border: 2px solid var(--lp-rich-mark);
-  border-inline-start-width: 4px;
-  border-radius: 3px;
+  --lp-bar-width: 2px;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance="region"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--lp-bar-width) / -2);
+  inline-size: var(--lp-bar-width);
+  border-radius: 1px;
+  background: var(--lp-rich-mark);
+  pointer-events: none;
+}
+.pdf-viewer-host .lp-rich-overlay[data-appearance="region"]:hover,
+.pdf-viewer-host .lp-rich-overlay[data-appearance="region"][aria-expanded="true"],
+.pdf-viewer-host .lp-rich-overlay[data-appearance="region"][aria-current="true"] {
+  --lp-bar-width: 4px;
   background: color-mix(in srgb, var(--lp-rich-mark) 8%, transparent);
+  outline: none;
+  box-shadow: none;
 }
 
 /* A citation: its link, underlined in its state's colour. */
@@ -144,10 +169,11 @@
   box-shadow: inset 0 -2px var(--swatch);
 }
 .lp-claim-legend-swatch[data-shape="figure"] {
-  background: transparent;
+  inline-size: 3px;
+  margin-inline: 4px 5px;
+  border-radius: 1px;
+  background: var(--swatch);
   box-shadow: none;
-  border: 2px solid var(--swatch);
-  border-inline-start-width: 4px;
 }
 .lp-claim-legend ul {
   position: absolute;

@@ -29,7 +29,13 @@ Figures (optional, added within v1; JSON Schema ``pdf-anchors.schema.json``):
 where each figure is printed, keyed by the figure's id (figrecipe's recipe id
 for a figrecipe figure). A writer also puts the same box in ``anchors`` under
 that id with ``"kind": "figure"``, so a figure claim whose ``claim_id`` is the
-figure id is framed by any reader that knows only ``anchors``.
+figure id is marked by any reader that knows only ``anchors``.
+
+Left bar (optional, added within v1): an anchor or figure may carry
+``bar_x``, the x (PDF points from the page's left edge) of the centre line of
+the vertical bar the writer draws, or would draw, left of a figure claim:
+just left of the text column. A reader draws its own bar there, so it lies on
+the PDF's; without it a reader draws the bar just left of ``bbox``.
 """
 
 from __future__ import annotations
@@ -88,6 +94,23 @@ def _valid_anchor(anchor: Any) -> bool:
     return x0 < x1 and y0 < y1
 
 
+def _valid_bar_x(anchor: dict) -> bool:
+    value = anchor.get("bar_x")
+    return (
+        type(value) in (int, float)
+        and isfinite(value)
+        and abs(value) <= _MAX_COORDINATE
+    )
+
+
+def _placement(anchor: dict) -> dict[str, Any]:
+    """The fields a reader uses: page, bbox and, when valid, bar_x."""
+    placed = {"page": anchor["page"], "bbox": anchor["bbox"]}
+    if _valid_bar_x(anchor):
+        placed["bar_x"] = anchor["bar_x"]
+    return placed
+
+
 def _read_sidecar(path: Path) -> Any:
     """Parse *path* as JSON if it is a small regular file reached without links."""
     if path.is_symlink():
@@ -119,7 +142,7 @@ def _sha256(path: Path) -> str | None:
 def read_pdf_anchors(
     root: Path, manuscript_path: Path
 ) -> tuple[Path | None, dict[str, dict[str, Any]]]:
-    """Return ``(sidecar_path, {claim_id: {"page", "bbox"}})`` for the bundle.
+    """Return ``(sidecar_path, {claim_id: {"page", "bbox", "bar_x"?}})`` for the bundle.
 
     ``(None, {})`` when no candidate sidecar is usable (see module docstring).
     """
@@ -147,7 +170,7 @@ def read_pdf_anchors(
         if payload.get("pdf_sha256") != pdf_digest:
             continue
         return sidecar, {
-            key: {"page": anchor["page"], "bbox": anchor["bbox"]}
+            key: _placement(anchor)
             for key, anchor in payload["anchors"].items()
             if isinstance(key, str) and _valid_anchor(anchor)
         }
@@ -189,6 +212,8 @@ def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
                 issues.append(
                     f"{name}: anchor {key!r} kind {anchor.get('kind')!r} is not one of {sorted(ANCHOR_KINDS)}"
                 )
+            elif "bar_x" in anchor and not _valid_bar_x(anchor):
+                issues.append(f"{name}: anchor {key!r} bar_x must be a finite number")
         figures = payload.get("figures", {})
         if not isinstance(figures, dict):
             issues.append(f"{name}: 'figures' must be an object keyed by figure id")
