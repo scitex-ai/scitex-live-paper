@@ -126,3 +126,35 @@ def test_kind_stats_count_verified_over_total_per_kind():
             "sentence": {"verified": 1, "total": 1},
         },
     }
+
+
+def test_citation_stats_count_verified_over_total_citations():
+    # Arrange: citations are their own kind (claims API `citations.items`).
+    citations = {
+        "items": [
+            {"cite_key": "a", "status": "verified"},
+            {"cite_key": "b", "status": "suspect"},
+            {"cite_key": "c", "status": "failed"},
+        ]
+    }
+    # Act
+    stats = run("citationStats", citations)
+    # Assert
+    assert stats == {"verified": 1, "total": 3}
+
+
+def test_totals_line_names_claims_and_citations_apart():
+    # Arrange
+    # Act
+    lines = [run("totalsText", 93, 12), run("totalsText", 1, 1), run("totalsText", 4, 0)]
+    # Assert
+    assert lines == ["93 claims · 12 citations", "1 claim · 1 citation", "4 claims"]
+
+
+def test_citations_never_change_the_claim_counts():
+    # Arrange: a citation-shaped entry is not a claim and is not in `claims`.
+    claims = [{"claim_type": "value", "status": "verified"}]
+    # Act
+    summary = run("summarizeClaims", claims, {})
+    # Assert
+    assert summary["total"] == 1

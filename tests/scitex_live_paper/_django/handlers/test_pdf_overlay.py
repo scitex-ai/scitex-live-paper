@@ -427,7 +427,7 @@ def test_archive_status_is_live_region():
     # Act
     text = _module_file("archive.js").read_text(encoding="utf-8")
     # Assert
-    assert 'aria-live' in text
+    assert "aria-live" in text
 
 
 # ---------------------------------------------------------------------------
@@ -660,10 +660,6 @@ def test_viewer_links_sdk_app_header_stylesheet():
     assert "scitex_sdk/ui/css/app/app-header.css" in text
 
 
-
-
-
-
 def test_viewer_declares_project_picker():
     # Arrange — the AppHeader project slot stays empty unless the leaf
     # supplies the picker (stats pattern).
@@ -689,7 +685,7 @@ def test_viewer_moves_picker_into_header_slot():
 def test_viewer_picker_targets_header_slot_class():
     # Arrange
     # Act
-    text = _module_file("viewer.js").read_text(encoding="utf-8")
+    text = _module_file("reader-layout.js").read_text(encoding="utf-8")
     # Assert
     assert "stx-app-header__slot--project-selector" in text
 

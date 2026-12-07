@@ -3,8 +3,13 @@
  * Key's four states, and how many of each kind. Vanilla ES module; every
  * value from the data is inserted as text.
  *
+ *   93 claims · 12 citations
  *   Verified (93/93)  Suspect (0/93)  Failed (0/93)  Exception (0/93)
  *   Values 68 · Statistics 25
+ *
+ * Citations are their own kind of claim (the source is the cited work): the
+ * totals line names them, the four states and the kinds count claims only,
+ * and the Citations tab carries their own verified/total.
  *
  * The four states are the bundle's legend groups (claims.json
  * `legend.statuses`, the toolbar Key), coloured with the same `--lp-group-*`
@@ -98,11 +103,48 @@ function el(tag, className, text) {
   return node;
 }
 
-/** The two rows (states, kinds) for `claims`, or null when there are none. */
-export function claimSummaryElement(claims, legend) {
+/**
+ * Verified and total citation claims: `{verified, total}`. Citations are their
+ * own kind (claims API `citations.items`, from claims.json `citations`), so
+ * they are never counted among the claims or in the four states above.
+ */
+export function citationStats(citations) {
+  const items = Array.isArray(citations?.items) ? citations.items : [];
+  return {
+    verified: items.filter((item) => item?.status === "verified").length,
+    total: items.length,
+  };
+}
+
+function plural(count, word) {
+  return `${count} ${count === 1 ? word : word + "s"}`;
+}
+
+/** "N claims · K citations" (citations only when there are some). */
+export function totalsText(claimCount, citationCount) {
+  const parts = [plural(claimCount, "claim")];
+  if (citationCount) parts.push(plural(citationCount, "citation"));
+  return parts.join(" · ");
+}
+
+/**
+ * The summary rows for `claims` (states, kinds) and the totals line
+ * "N claims · K citations", or null when there are neither claims nor
+ * citations. The four states count claims only.
+ */
+export function claimSummaryElement(claims, legend, citations) {
   const summary = summarizeClaims(claims, legend);
-  if (!summary.total) return null;
+  const citationCount = citationStats(citations).total;
+  if (!summary.total && !citationCount) return null;
   const box = el("div", "lp-claim-summary");
+  const totals = el("p", "lp-claim-summary-totals", totalsText(summary.total, citationCount));
+  totals.dataset.claims = String(summary.total);
+  totals.dataset.citations = String(citationCount);
+  if (citations?.summary) totals.title = citations.summary;
+  if (!summary.total) {
+    box.append(totals);
+    return box;
+  }
   const states = el("p", "lp-claim-summary-states");
   states.setAttribute("role", "group");
   states.setAttribute("aria-label", "Claims by status");
@@ -130,6 +172,6 @@ export function claimSummaryElement(claims, legend) {
     item.dataset.count = String(count);
     kinds.append(item);
   });
-  box.append(states, kinds);
+  box.append(totals, states, kinds);
   return box;
 }
