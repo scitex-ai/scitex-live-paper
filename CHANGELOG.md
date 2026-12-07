@@ -16,6 +16,22 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **Figure and table claims are marked by a bar on their left, not a
+  frame.** The reader draws a status-coloured bar on the figure's left, at
+  the anchors' `bar_x` (where scitex-writer 2.51.11 and later draws its own
+  bar in the PDF, just left of the text column), else a little left of the
+  figure. The figure stays the click area; selected or hovered, the bar
+  thickens and the figure takes a light tint. The Key shows the bar, and a
+  downloaded PDF with marks draws the bar too.
+
+### Added
+
+- `bar_x` (optional, within pdf-anchors v1): read from an anchor and passed
+  on with the claim's anchor; a value that is not a finite number is dropped
+  and reported by `pdf_anchor_issues`.
+
 ## [0.5.18] - 2026-12-07
 
 ### Added

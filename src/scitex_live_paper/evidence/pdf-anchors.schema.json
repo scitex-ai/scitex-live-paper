@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://scitex.ai/schemas/scitex-writer/pdf-anchors/v1.json",
   "title": "PDF anchors sidecar v1 (pdf-anchors.json / <manuscript>.pdf-anchors.json)",
-  "description": "Where each claim (and, optionally, each figure) is printed in the bundled PDF, in PDF points from the bottom-left page corner. Readers apply it only when pdf_sha256 matches the PDF. 'kind' and 'figures' are optional fields added within v1; readers that do not know them ignore them.",
+  "description": "Where each claim (and, optionally, each figure) is printed in the bundled PDF, in PDF points from the bottom-left page corner. Readers apply it only when pdf_sha256 matches the PDF. 'kind', 'figures' and 'bar_x' are optional fields added within v1; readers that do not know them ignore them.",
   "type": "object",
   "required": ["pdf_sha256", "anchors"],
   "$defs": {
@@ -12,6 +12,10 @@
       "minItems": 4,
       "maxItems": 4,
       "description": "[x0, y0, x1, y1] with x0 < x1 and y0 < y1."
+    },
+    "bar_x": {
+      "type": "number",
+      "description": "x (PDF points from the page's left edge) of the centre line of the vertical bar marking a figure claim, just left of the text column; a reader draws its bar there."
     },
     "placed": {
       "type": "object",
@@ -33,6 +37,7 @@
         "allOf": [{"$ref": "#/$defs/placed"}],
         "properties": {
           "kind": {"enum": ["claim", "figure"]},
+          "bar_x": {"$ref": "#/$defs/bar_x"},
           "rects": {"type": "array", "items": {"$ref": "#/$defs/placed"}},
           "occurrences": {"type": "array", "items": {"$ref": "#/$defs/placed"}}
         }
@@ -44,6 +49,7 @@
       "additionalProperties": {
         "allOf": [{"$ref": "#/$defs/placed"}],
         "properties": {
+          "bar_x": {"$ref": "#/$defs/bar_x"},
           "label": {"type": "string", "description": "LaTeX label, e.g. fig:accuracy."},
           "image": {"type": "string", "description": "The file the manuscript includes, relative to the project root."},
           "source_image": {"type": "string", "description": "The figure as its producer saved it (figrecipe's image), relative to the project root."},
