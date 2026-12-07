@@ -67,7 +67,7 @@ def read_claim_legend(bundle) -> dict:
                     "color": color.lstrip("#").lower()
                     if isinstance(color, str) and _HEX.match(color)
                     else None,
-                    # The plain line alone (scitex-clew >= 0.46), else None.
+                    # The plain line without the state name, when written.
                     "meaning": meaning[:200] if isinstance(meaning, str) else None,
                 }
             )
