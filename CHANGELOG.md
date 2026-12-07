@@ -16,6 +16,18 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Claim-type tabs show verified/total.** The tabs of the claims pane read
+  "All (v/t)", "Sentences (v/t)", "Values (v/t)" and so on, where v counts the
+  claims of that kind in the Key's verified state (the grouping the summary
+  above them uses) and t all claims of that kind. Kinds with no claims are not
+  offered. On a phone the row wraps so every tab stays in view.
+- **The Key's attribution line shows the tool's mark.** When
+  `legend.attribution` carries `icon` (an inline base64 SVG data URI), it is
+  drawn at text height in the line's own colour (a CSS mask), so it reads in
+  both themes. Any other icon value is dropped; nothing is fetched.
+
 ## [0.5.15] - 2026-12-07
 
 ### Added

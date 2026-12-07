@@ -140,3 +140,22 @@
 .lp-claim-summary-kinds:empty {
   display: none;
 }
+
+/* Claim-type tabs, "Values (12/14)" = verified/total of that kind, in the
+ * same grouping as the banner above. The count is quieter than the kind. */
+.lp-claim-type-count {
+  color: var(--lp-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* On a phone every kind stays in view: the row wraps and the tabs tighten. */
+@container (max-width: 750px) {
+  .lp-claim-type-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .lp-claim-type-tabs > .stx-content-tabs__tab {
+    padding-inline: 6px;
+    font-size: .75rem;
+  }
+}
