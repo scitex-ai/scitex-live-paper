@@ -25,7 +25,6 @@ from __future__ import annotations
 from scitex_sdk.app.api_ops import ApiOperation, build_plugin
 from scitex_sdk.app.api_plugin import ApiError, ApiField
 
-_H = "scitex_live_paper._rest._handlers"
 NO_PAPER = ApiError(
     "live-paper.paper_not_found",
     404,
@@ -46,7 +45,7 @@ OPERATIONS = (
         "live-paper",
         "papers",
         "list",
-        f"{_H}:list_papers",
+        "scitex_live_paper._rest._handlers:list_papers",
         summary=(
             "The project's paper: manuscript, claim counts by status, "
             "lifecycle stage and reproduction receipt"
@@ -59,7 +58,7 @@ OPERATIONS = (
         "live-paper",
         "claims",
         "list",
-        f"{_H}:list_claims",
+        "scitex_live_paper._rest._handlers:list_claims",
         summary=(
             "Claims registered in the paper, each with its value, status, "
             "source file and page"
@@ -85,7 +84,7 @@ OPERATIONS = (
         "live-paper",
         "claims",
         "get",
-        f"{_H}:get_claim",
+        "scitex_live_paper._rest._handlers:get_claim",
         summary=(
             "One claim traced to its source: data file, hash, session, "
             "producing script and PDF anchor"

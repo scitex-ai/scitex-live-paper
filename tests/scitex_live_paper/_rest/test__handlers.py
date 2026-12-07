@@ -1,13 +1,12 @@
-"""The Live Paper Web API: contract, entry point, and handlers on a real bundle."""
+"""The Live Paper Web API handlers on a real bundle in a temp project."""
 
 from __future__ import annotations
 
 import shutil
-import tomllib
 from pathlib import Path
 
 import pytest
-from scitex_live_paper._rest import OPERATIONS, PLUGIN
+from scitex_live_paper._rest import OPERATIONS
 from scitex_live_paper._rest._handlers import get_claim, list_claims, list_papers
 from scitex_sdk.app.api_exec import ApiCall, ApiCaller, ApiProblem
 from scitex_sdk.host import ProjectAccess
@@ -33,40 +32,6 @@ def _call(oid, root, *, params=None, item=None, limit=50):
 def project(tmp_path):
     shutil.copytree(BUNDLE_MIN, tmp_path / "data" / "live_paper" / "bundle")
     return tmp_path
-
-
-def test_the_plugin_meets_the_api_contract():
-    # Arrange
-    from scitex_sdk.testing.api_contract import assert_contract
-
-    # Act
-    try:
-        assert_contract(PLUGIN, target="scitex_live_paper._rest:PLUGIN")
-        violations = ""
-    except AssertionError as exc:
-        violations = str(exc)
-    # Assert
-    assert violations == ""
-
-
-def test_the_entry_point_publishes_the_plugin():
-    # Arrange
-    groups = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"][
-        "entry-points"
-    ]
-    # Act
-    target = groups["scitex.apis"]["live-paper"]
-    # Assert
-    assert target == "scitex_live_paper._rest:PLUGIN"
-
-
-def test_every_operation_only_reads():
-    # Arrange
-    ops = OPERATIONS
-    # Act
-    accesses = {op.access for op in ops}
-    # Assert
-    assert accesses == {"read"}
 
 
 def test_papers_list_summarises_the_project_paper(project):
