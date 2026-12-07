@@ -189,6 +189,11 @@
   vertical-align: top;
   overflow-wrap: anywhere;
 }
+/* The verdict word stays whole ("match", not "mat-ch") on a narrow phone. */
+.lp-citation-fields .lp-citation-match {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .lp-citation-fields thead th {
   color: var(--lp-muted, var(--lp-fg));
   font-weight: 500;
