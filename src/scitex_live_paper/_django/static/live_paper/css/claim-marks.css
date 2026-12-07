@@ -184,6 +184,21 @@
   border-block-start: 1px solid var(--lp-border);
   color: var(--lp-muted);
 }
+/* The registry's credit line, when the bundle carries one: small and quiet. */
+.lp-claim-legend li.lp-claim-legend-attribution {
+  justify-content: flex-end;
+  margin-block-start: 4px;
+  padding-block: 0;
+  font-size: 0.6875rem;
+  color: var(--lp-muted);
+}
+.lp-claim-legend li.lp-claim-legend-attribution a {
+  color: inherit;
+  text-decoration: none;
+}
+.lp-claim-legend li.lp-claim-legend-attribution a:hover {
+  text-decoration: underline;
+}
 .lp-claim-legend [data-group="verified"] { --swatch: var(--lp-group-verified); }
 .lp-claim-legend [data-group="suspect"] { --swatch: var(--lp-group-suspect); }
 .lp-claim-legend [data-group="failed"] { --swatch: var(--lp-group-failed); }
