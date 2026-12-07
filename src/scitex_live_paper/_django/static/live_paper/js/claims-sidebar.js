@@ -7,7 +7,7 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
-import { claimKind, kindStats } from "./claim-summary.js";
+import { citationStats, claimKind, kindStats } from "./claim-summary.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -42,7 +42,8 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   allClaims.querySelector("#lp-claim-type-results").append(container);
   return {
     feedContainer: container,
-    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter, claimsPayload.legend),
+    bindClaimFilters: (setFilter) => bindClaimFilters(
+      allClaims, claimsPayload.claims, setFilter, claimsPayload.legend, claimsPayload.citations),
     renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id)),
   };
 }
@@ -55,11 +56,15 @@ function normalize(text) {
  * Each claim-type tab reads "<Kind> (verified/total)"; a kind with no claims
  * is not offered. The count is its own span so the row can stay compact.
  */
-function labelClaimTabs(tabList, claims, legend) {
+function labelClaimTabs(tabList, claims, legend, citations) {
   const stats = kindStats(claims, legend);
+  const cited = citationStats(citations);
   for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
     const kind = tab.dataset.claimType;
-    const counts = kind === "all" ? stats.all : stats.kinds[kind];
+    // Citations are their own kind: never in "All" (claims only), own count.
+    const counts = kind === "citation" ? (cited.total ? cited : null)
+      : kind === "all" ? (stats.all.total || cited.total ? stats.all : null)
+      : stats.kinds[kind];
     tab.hidden = !counts;
     if (!counts) continue;
     const name = tab.dataset.claimLabel ?? tab.textContent.trim();
@@ -74,19 +79,23 @@ function labelClaimTabs(tabList, claims, legend) {
   }
 }
 
-function bindClaimFilters(panel, claims, setFilter, legend) {
-  if (!claims.length) return;
+function bindClaimFilters(panel, claims, setFilter, legend, citations) {
+  const citationItems = Array.isArray(citations?.items) ? citations.items : [];
+  if (!claims.length && !citationItems.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
   const tabList = controls.querySelector(".lp-claim-type-tabs");
   const results = panel.querySelector("#lp-claim-type-results");
   const status = results.querySelector(".lp-claim-filter-status");
+  const feed = results.querySelector(".lp-claims-list");
+  const citationList = renderCitationList(citationItems);
+  results.append(citationList);
   const index = claims.map((claim) => ({
     id: claim.claim_id,
     type: claimKind(claim),
     text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
-  labelClaimTabs(tabList, claims, legend);
+  labelClaimTabs(tabList, claims, legend, citations);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;
@@ -96,6 +105,20 @@ function bindClaimFilters(panel, claims, setFilter, legend) {
 
   function update() {
     const terms = normalize(search.value).split(/\s+/).filter(Boolean);
+    const showCitations = type === "citation";
+    citationList.hidden = !showCitations;
+    if (feed) feed.hidden = showCitations;
+    if (showCitations) {
+      let shown = 0;
+      for (const row of citationList.children) {
+        row.hidden = !terms.every((term) => row.dataset.search.includes(term));
+        if (!row.hidden) shown += 1;
+      }
+      status.textContent = terms.length
+        ? (shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters.")
+        : citations?.summary ?? "";
+      return;
+    }
     if (type === "all" && !terms.length) {
       setFilter(null);
       status.textContent = "";
@@ -113,6 +136,48 @@ function bindClaimFilters(panel, claims, setFilter, legend) {
   search.addEventListener("input", update);
   controls.hidden = false;
   update();
+}
+
+/**
+ * The Citations tab's list: one row per citation claim (key, reference,
+ * state). A row opens the citation's source view (`live-paper:citation`).
+ */
+export function renderCitationList(items) {
+  const list = document.createElement("div");
+  list.className = "lp-claims-list lp-citations-list";
+  list.hidden = true;
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "lp-claim lp-claim-selectable lp-citation-row";
+    row.dataset.citationKey = item.cite_key;
+    row.dataset.status = item.status;
+    row.dataset.search = normalize([item.cite_key, item.reference, item.doi].join(" "));
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    const open = () => row.dispatchEvent(new CustomEvent("live-paper:citation", {
+      bubbles: true, detail: { key: item.cite_key },
+    }));
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
+    });
+    const text = document.createElement("span");
+    text.className = "lp-claim-value";
+    const key = document.createElement("strong");
+    key.textContent = item.cite_key;
+    text.append(key);
+    if (item.reference) text.append(" ", item.reference);
+    const badge = document.createElement("span");
+    badge.className = "lp-claim-status";
+    badge.dataset.status = item.status;
+    badge.textContent = item.status;
+    if (item.reason) badge.title = item.reason;
+    row.append(text, badge);
+    list.append(row);
+  }
+  return list;
 }
 
 function bindClaimTabs(sidebar) {

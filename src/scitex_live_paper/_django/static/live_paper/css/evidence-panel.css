@@ -141,6 +141,65 @@
   display: none;
 }
 
+/* "93 claims · 12 citations": citations are their own kind, so the four
+   states below count claims only. */
+.lp-claim-summary-totals {
+  margin: 0 0 4px;
+  font-size: .78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A citation claim's state, in the Key's colours (verified/suspect/failed). */
+.lp-citation-row[data-status] .lp-claim-status,
+.lp-citation-source .lp-citation-status { --lp-citation-mark: var(--lp-group-suspect); }
+.lp-citation-row[data-status="verified"] .lp-claim-status,
+.lp-citation-source .lp-citation-status[data-status="verified"] { --lp-citation-mark: var(--lp-group-verified); }
+.lp-citation-row[data-status="failed"] .lp-claim-status,
+.lp-citation-source .lp-citation-status[data-status="failed"] { --lp-citation-mark: var(--lp-group-failed); }
+.lp-citation-row .lp-claim-status {
+  border-bottom: 2px solid var(--lp-citation-mark);
+}
+.lp-citation-row .lp-claim-value strong {
+  font-weight: 600;
+}
+
+/* The source view: reference, DOI, and the entry against the resolved record. */
+.lp-citation-source > p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.lp-citation-reference {
+  font-style: italic;
+}
+.lp-citation-facts {
+  color: var(--lp-muted, var(--lp-fg));
+  font-size: .78rem;
+}
+.lp-citation-fields {
+  width: 100%;
+  margin: 4px 0 8px;
+  border-collapse: collapse;
+  font-size: .8rem;
+}
+.lp-citation-fields :is(th, td) {
+  padding: 3px 4px;
+  border-bottom: 1px solid var(--lp-border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.lp-citation-fields thead th {
+  color: var(--lp-muted, var(--lp-fg));
+  font-weight: 500;
+}
+.lp-citation-fields tr[data-match="true"] .lp-citation-match { color: var(--lp-group-verified); }
+.lp-citation-fields tr[data-match="false"] .lp-citation-match {
+  color: var(--lp-group-failed);
+  font-weight: 600;
+}
+.lp-citation-fields tr[data-match="null"] .lp-citation-match { color: var(--lp-muted, var(--lp-fg)); }
+
 /* Claim-type tabs, "Values (12/14)" = verified/total of that kind, in the
  * same grouping as the banner above. The count is quieter than the kind. */
 .lp-claim-type-count {
