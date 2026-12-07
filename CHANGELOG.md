@@ -16,7 +16,7 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.16] - 2026-12-07
+## [0.5.17] - 2026-12-07
 
 ### Added
 
@@ -30,6 +30,11 @@ may change without a changelog entry.
 - `scitex_live_paper.project_bundle`: where a project keeps its bundle
   (`data/live_paper/bundle`, `.scitex/live_paper/bundle`, the root), stated
   once for every reader.
+
+## [0.5.16] - 2026-12-07
+
+### Added
+
 - **Claim-type tabs show verified/total.** The tabs of the claims pane read
   "All (v/t)", "Sentences (v/t)", "Values (v/t)" and so on, where v counts the
   claims of that kind in the Key's verified state (the grouping the summary
