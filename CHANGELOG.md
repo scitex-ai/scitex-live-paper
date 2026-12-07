@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.15] - 2026-12-07
+
 ### Added
 
 - **The Key shows the bundle's attribution line.** When `claims.json` carries
