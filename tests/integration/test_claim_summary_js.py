@@ -105,3 +105,24 @@ def test_no_claims_count_nothing():
         "groups": {"verified": 0, "suspect": 0, "failed": 0, "exception": 0},
         "kinds": [],
     }
+
+
+def test_kind_stats_count_verified_over_total_per_kind():
+    # Arrange: two values (one verified, one failed), one verified sentence,
+    # and a verified value the registry resolved to exception.
+    claims = [
+        {"claim_type": "value", "status": "verified"},
+        {"claim_type": "value", "status": "mismatch"},
+        {"claim_type": "text", "status": "verified"},
+        {"claim_type": "value", "status": "verified", "display_group": "exception"},
+    ]
+    # Act
+    stats = run("kindStats", claims, {})
+    # Assert
+    assert stats == {
+        "all": {"verified": 2, "total": 4},
+        "kinds": {
+            "value": {"verified": 1, "total": 3},
+            "sentence": {"verified": 1, "total": 1},
+        },
+    }

@@ -70,6 +70,27 @@ export function summarizeClaims(claims, legend) {
   return { total: list.length, groups, kinds: named };
 }
 
+/**
+ * Verified and total claims per kind, for the claim-type tabs:
+ * `{all: {verified, total}, kinds: {kind: {verified, total}}}`. "Verified" is
+ * the Key's verified state (claimGroup), the grouping the summary uses.
+ */
+export function kindStats(claims, legend) {
+  const list = Array.isArray(claims) ? claims : [];
+  const all = { verified: 0, total: 0 };
+  const kinds = {};
+  for (const claim of list) {
+    const kind = claimKind(claim);
+    const entry = (kinds[kind] ??= { verified: 0, total: 0 });
+    const verified = claimGroup(claim, legend?.display_groups) === "verified" ? 1 : 0;
+    entry.total += 1;
+    entry.verified += verified;
+    all.total += 1;
+    all.verified += verified;
+  }
+  return { all, kinds };
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;

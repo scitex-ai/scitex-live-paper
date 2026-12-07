@@ -10,6 +10,7 @@
  */
 const GROUPS = ["verified", "suspect", "failed", "exception"];
 const HEX = /^#?([0-9a-f]{6})$/i;
+const ICON = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/;
 
 /** `legend` is the claims API's `legend` object (`{}` when the bundle has none). */
 export function applyClaimLegend(rootEl, legend) {
@@ -40,7 +41,17 @@ function applyAttribution(listEl, attribution) {
   item.className = "lp-claim-legend-attribution";
   const url = typeof attribution.url === "string" && /^https:\/\//.test(attribution.url) ? attribution.url : "";
   const label = document.createElement(url ? "a" : "span");
-  label.textContent = text;
+  // The tool's own mark, drawn in the line's colour (a CSS mask), so it reads
+  // in both themes. Only an inline base64 SVG is used; nothing is fetched.
+  const icon = typeof attribution.icon === "string" && ICON.test(attribution.icon) ? attribution.icon : "";
+  if (icon) {
+    const mark = document.createElement("span");
+    mark.className = "lp-claim-legend-attribution-icon";
+    mark.setAttribute("aria-hidden", "true");
+    mark.style.setProperty("--lp-attribution-icon", `url("${icon}")`);
+    label.append(mark);
+  }
+  label.append(text);
   if (url) {
     label.href = url;
     label.target = "_blank";

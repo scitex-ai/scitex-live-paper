@@ -1544,6 +1544,21 @@ function summarizeClaims(claims, legend) {
   if (kinds.has("other")) named.push(["other", "Other", kinds.get("other")]);
   return { total: list.length, groups, kinds: named };
 }
+function kindStats(claims, legend) {
+  const list = Array.isArray(claims) ? claims : [];
+  const all = { verified: 0, total: 0 };
+  const kinds = {};
+  for (const claim of list) {
+    const kind = claimKind(claim);
+    const entry = kinds[kind] ??= { verified: 0, total: 0 };
+    const verified = claimGroup(claim, legend?.display_groups) === "verified" ? 1 : 0;
+    entry.total += 1;
+    entry.verified += verified;
+    all.total += 1;
+    all.verified += verified;
+  }
+  return { all, kinds };
+}
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -3665,14 +3680,31 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   allClaims.querySelector("#lp-claim-type-results").append(container);
   return {
     feedContainer: container,
-    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
+    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter, claimsPayload.legend),
     renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id))
   };
 }
 function normalize2(text) {
   return String(text ?? "").normalize("NFKC").toLowerCase().trim();
 }
-function bindClaimFilters(panel, claims, setFilter) {
+function labelClaimTabs(tabList, claims, legend) {
+  const stats = kindStats(claims, legend);
+  for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
+    const kind = tab.dataset.claimType;
+    const counts = kind === "all" ? stats.all : stats.kinds[kind];
+    tab.hidden = !counts;
+    if (!counts) continue;
+    const name = tab.dataset.claimLabel ?? tab.textContent.trim();
+    tab.dataset.claimLabel = name;
+    const count = document.createElement("span");
+    count.className = "lp-claim-type-count";
+    count.textContent = `(${counts.verified}/${counts.total})`;
+    count.setAttribute("aria-hidden", "true");
+    tab.replaceChildren(name, " ", count);
+    tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
+  }
+}
+function bindClaimFilters(panel, claims, setFilter, legend) {
   if (!claims.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
@@ -3684,7 +3716,7 @@ function bindClaimFilters(panel, claims, setFilter) {
     type: claimKind(claim),
     text: normalize2([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
   }));
-  tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
+  labelClaimTabs(tabList, claims, legend);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;
@@ -4059,6 +4091,7 @@ function bindClaimDeepLinks(ids, open) {
 // src/scitex_live_paper/_django/static/live_paper/js/claim-legend.js
 var GROUPS2 = ["verified", "suspect", "failed", "exception"];
 var HEX = /^#?([0-9a-f]{6})$/i;
+var ICON = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/;
 function applyClaimLegend(rootEl, legend) {
   const palette = legend?.display_palette ?? {};
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
@@ -4081,7 +4114,15 @@ function applyAttribution(listEl, attribution) {
   item.className = "lp-claim-legend-attribution";
   const url = typeof attribution.url === "string" && /^https:\/\//.test(attribution.url) ? attribution.url : "";
   const label = document.createElement(url ? "a" : "span");
-  label.textContent = text;
+  const icon = typeof attribution.icon === "string" && ICON.test(attribution.icon) ? attribution.icon : "";
+  if (icon) {
+    const mark = document.createElement("span");
+    mark.className = "lp-claim-legend-attribution-icon";
+    mark.setAttribute("aria-hidden", "true");
+    mark.style.setProperty("--lp-attribution-icon", `url("${icon}")`);
+    label.append(mark);
+  }
+  label.append(text);
   if (url) {
     label.href = url;
     label.target = "_blank";
