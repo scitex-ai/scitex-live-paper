@@ -20,6 +20,16 @@ may change without a changelog entry.
 
 ### Added
 
+- **Web API provider (`scitex.apis` → `live-paper`).** Three read-only
+  operations a SciTeX host serves at `/api/v1/live-paper/` and as MCP tools:
+  `papers.list` (the project's paper: manuscript, claim counts by status,
+  stage, reproduction receipt), `claims.list` (filter by `status` or `q`,
+  paginated) and `claims.get` (one claim traced to its data file, hash,
+  session, producing script and PDF anchor). A host lists them on the Live
+  Paper page and in its API docs from this declaration alone.
+- `scitex_live_paper.project_bundle`: where a project keeps its bundle
+  (`data/live_paper/bundle`, `.scitex/live_paper/bundle`, the root), stated
+  once for every reader.
 - **Claim-type tabs show verified/total.** The tabs of the claims pane read
   "All (v/t)", "Sentences (v/t)", "Values (v/t)" and so on, where v counts the
   claims of that kind in the Key's verified state (the grouping the summary

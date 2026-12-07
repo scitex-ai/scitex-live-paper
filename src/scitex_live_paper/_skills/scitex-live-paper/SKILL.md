@@ -24,6 +24,7 @@ create another claim schema or establish that a claim is verified.
 - [03_python-api.md](03_python-api.md) — public bundle, context and port APIs
 - [04_cli-reference.md](04_cli-reference.md) — CLI commands and output boundaries
 - [05_mcp-tools.md](05_mcp-tools.md) — tool and packaged skill discovery
+- [06_web-api.md](06_web-api.md) — Web API operations a host serves for a project's paper
 - [10_mounted-viewer.md](10_mounted-viewer.md) — host authorization, URL context, overlays and comments
 - [11_architecture.md](11_architecture.md) — package ownership, components, connectors, and the shared paper-workflow architecture
 - [20_env-vars.md](20_env-vars.md) — runtime settings actually read by the standalone server
