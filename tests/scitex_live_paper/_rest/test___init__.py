@@ -35,10 +35,37 @@ def test_the_entry_point_publishes_the_plugin():
     assert target == "scitex_live_paper._rest:PLUGIN"
 
 
-def test_every_operation_only_reads():
+def test_only_comment_creation_writes():
     # Arrange
     ops = OPERATIONS
     # Act
-    accesses = {op.access for op in ops}
+    writes = [op.operation_id for op in ops if op.access == "write"]
     # Assert
-    assert accesses == {"read"}
+    assert writes == ["live-paper.comments.create"]
+
+
+def test_the_page_actions_are_operations():
+    # Arrange
+    expected = {
+        "live-paper.papers.list",
+        "live-paper.papers.download",
+        "live-paper.claims.list",
+        "live-paper.claims.get",
+        "live-paper.citations.list",
+        "live-paper.comments.list",
+        "live-paper.comments.get",
+        "live-paper.comments.create",
+    }
+    # Act
+    declared = {op.operation_id for op in OPERATIONS}
+    # Assert
+    assert declared == expected
+
+
+def test_comment_writes_need_their_own_scope():
+    # Arrange
+    create = next(op for op in OPERATIONS if op.verb == "create")
+    # Act
+    scope = create.scope
+    # Assert
+    assert scope == "live-paper:comments:write"
