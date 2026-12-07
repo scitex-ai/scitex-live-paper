@@ -281,6 +281,23 @@ def test_citations_list_is_empty_without_a_verification_report(project):
     assert (page.items, page.total) == ([], 0)
 
 
+def test_citations_list_lists_the_citation_claims_by_status(project):
+    # Arrange
+    claims = _bundle(project) / "claims.json"
+    raw = json.loads(claims.read_text())
+    raw = raw if isinstance(raw, dict) else {"claims": raw}
+    raw["citations"] = [
+        {"claim_type": "citation", "cite_key": "smith2020", "status": "verified"},
+        {"claim_type": "citation", "cite_key": "doe2021", "status": "failed"},
+    ]
+    claims.write_text(json.dumps(raw))
+    call = _call("live-paper.citations.list", project, params={"status": "failed"})
+    # Act
+    keys = [row["key"] for row in list_citations(call).items]
+    # Assert
+    assert keys == ["doe2021"]
+
+
 # ------------------------------------------------------------------ comments
 
 

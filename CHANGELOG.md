@@ -37,12 +37,29 @@ may change without a changelog entry.
     failing nodes), or `null` without an evidence report.
   - `claims.list` takes `type`; `papers.list` rows carry `legend` (the Key's
     wording) and `formats` (what `papers.download` can hand out).
+- **Citations are their own kind of claim in the reader.** A bundle whose
+  `claims.json` lists citation claims (claim registry schema 1.7,
+  `citations`: one per cited entry, `claim_type: "citation"`) gets a
+  "Citations (v/N)" tab beside the other kinds, listing each citation with its
+  state (verified / suspect / failed). Opening one, from the tab or from a
+  citation mark in the PDF, shows its source: the formatted reference, the DOI
+  link, the reason, and the entry compared with the resolved record, field by
+  field (title, first author, year), with where the entry lives and its hash.
+  The claims API returns them as `citations` (`items`, `counts`, `summary`,
+  `meanings`); only well-formed values pass (https links only).
+- **The banner reads "N claims · K citations".** The four states and the kinds
+  below it still count claims only; the Citations tab carries the citations'
+  own verified/total. The reader never imports the registry: it reads
+  `claims.json` through the versioned contract.
 
 ### Changed
 
 - Comment validation and the comment sidecar live in
   `scitex_live_paper._comments`, shared by the viewer and the Web API. The
   sidecar is replaced atomically and never written through a link.
+- `viewer.js`'s layout helpers (evidence drawer, manuscript format tabs, PDF
+  theme, reader height, header picker) moved to `reader-layout.js`.
+
 
 ## [0.5.17] - 2026-12-07
 

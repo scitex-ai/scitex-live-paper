@@ -315,17 +315,33 @@ def download_paper(call):
 # -------------------------------------------------------------------- citations
 
 
-def list_citations(call):
+def _citation_rows(bundle) -> list:
+    """What the Citations tab lists: the bundle's citation claims, each with
+    the PDF-bound verification of the same key (``pdf_verification``) when
+    the bundle has one. A bundle from an older registry (no citation claims)
+    lists its PDF-bound verifications instead."""
+    from .._django.handlers._citation_claims import read_citation_claims
     from .._django.handlers._citation_verification import (
         read_citation_verification,
     )
 
+    verified = read_citation_verification(bundle)
+    claims = read_citation_claims(bundle)["items"]
+    if claims:
+        return [
+            {"key": c["cite_key"], **c, "pdf_verification": verified.get(c["cite_key"])}
+            for c in claims
+        ]
+    return [{"key": key, **entry} for key, entry in sorted(verified.items())]
+
+
+def list_citations(call):
     bundle = _required(call)
     status = (call.params.get("status") or "").strip()
     rows = [
-        {"key": key, **entry}
-        for key, entry in sorted(read_citation_verification(bundle).items())
-        if not status or entry.get("status") == status
+        row
+        for row in _citation_rows(bundle)
+        if not status or row.get("status") == status
     ]
     page = rows[call.offset : call.offset + call.limit]
     return ApiPage(page, has_more=call.offset + len(page) < len(rows), total=len(rows))

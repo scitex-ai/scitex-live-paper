@@ -30,6 +30,7 @@ from ..._renderer._writer_figures import (
 from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
 from ..services import get_request_bundle_state
+from ._citation_claims import read_citation_claims
 from ._citation_verification import read_citation_verification
 from ._claim_legend import read_claim_legend
 
@@ -46,6 +47,14 @@ def handle_claims(request) -> Mapping[str, Any]:
           "re_verify_enabled": <bool>,        # from PaperState — gates the
                                               # Re-verify button visibility
           "pinned_commit": <str | null>,      # what re-verify pins against
+          "citations": {                      # citation claims, counted apart
+            "items": [{"cite_key", "status", "reference", "doi", "link",
+                       "reason", "fields": [{"field", "entry", "source",
+                       "match", "note"}], ...}],
+            "counts": {"total", "verified", "suspect", "failed", "checked"},
+            "summary": "K citations, M checked against their source" | null,
+            "meanings": {"verified": "...", "suspect": "...", "failed": "..."}
+          },
           "legend": {                         # the registry's palette, or {}
             "display_palette": {"<group>": "<hex>"},
             "display_groups": {"<status>": "<group>"},
@@ -98,6 +107,9 @@ def handle_claims(request) -> Mapping[str, Any]:
     return {
         "claim_count": len(bundle.claims),
         "citation_verification": read_citation_verification(bundle),
+        # Citation claims (claims.json ``citations``, claim registry 1.7+):
+        # their own kind, never among ``claims`` or ``claim_count``.
+        "citations": read_citation_claims(bundle),
         "legend": read_claim_legend(bundle),
         "re_verify_enabled": bundle.paper_state.re_verify_enabled,
         "pinned_commit": bundle.paper_state.pinned_commit,
