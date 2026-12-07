@@ -38,7 +38,8 @@ function providerLink(apiBase, packet) {
 export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload) {
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
-  const summary = claimSummaryElement(claimsPayload?.claims, claimsPayload?.legend);
+  const summary = claimSummaryElement(
+    claimsPayload?.claims, claimsPayload?.legend, claimsPayload?.citations);
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
   banner.replaceChildren(summary, ...extras.filter(Boolean));

@@ -1565,10 +1565,34 @@ function el(tag, className, text) {
   if (text !== void 0) node.textContent = text;
   return node;
 }
-function claimSummaryElement(claims, legend) {
+function citationStats(citations) {
+  const items = Array.isArray(citations?.items) ? citations.items : [];
+  return {
+    verified: items.filter((item) => item?.status === "verified").length,
+    total: items.length
+  };
+}
+function plural(count, word) {
+  return `${count} ${count === 1 ? word : word + "s"}`;
+}
+function totalsText(claimCount, citationCount) {
+  const parts = [plural(claimCount, "claim")];
+  if (citationCount) parts.push(plural(citationCount, "citation"));
+  return parts.join(" \xB7 ");
+}
+function claimSummaryElement(claims, legend, citations) {
   const summary = summarizeClaims(claims, legend);
-  if (!summary.total) return null;
+  const citationCount = citationStats(citations).total;
+  if (!summary.total && !citationCount) return null;
   const box = el("div", "lp-claim-summary");
+  const totals = el("p", "lp-claim-summary-totals", totalsText(summary.total, citationCount));
+  totals.dataset.claims = String(summary.total);
+  totals.dataset.citations = String(citationCount);
+  if (citations?.summary) totals.title = citations.summary;
+  if (!summary.total) {
+    box.append(totals);
+    return box;
+  }
   const states = el("p", "lp-claim-summary-states");
   states.setAttribute("role", "group");
   states.setAttribute("aria-label", "Claims by status");
@@ -1596,7 +1620,7 @@ function claimSummaryElement(claims, legend) {
     item.dataset.count = String(count);
     kinds.append(item);
   });
-  box.append(states, kinds);
+  box.append(totals, states, kinds);
   return box;
 }
 
@@ -2895,14 +2919,96 @@ function claimFigure(claim, figureId, apiBase, signal) {
   }).finally(() => box.removeAttribute("aria-busy"));
   return box;
 }
-function renderCitationDetail(sidebar, key, citation, apiBase, goToReference) {
+function externalLink(href, text, className) {
+  try {
+    const url = new URL(href);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    const link = el5("a", className, text);
+    link.href = url.href;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    return link;
+  } catch {
+    return null;
+  }
+}
+var MATCH_TEXT = { true: "match", false: "differs" };
+var FIELD_NAMES = { title: "Title", authors: "First author", year: "Year" };
+function citationSourceElement(item, meanings = {}) {
+  const box = el5("div", "lp-citation-source");
+  const badge = el5("p", "lp-citation-status");
+  badge.dataset.status = item.status;
+  badge.append(el5("strong", "", item.status));
+  const meaning = meanings[item.status];
+  if (meaning) badge.append(" \u2014 " + meaning);
+  box.append(badge);
+  if (item.reference) box.append(el5("p", "lp-citation-reference", item.reference));
+  if (item.doi) {
+    const doi = el5("p", "lp-citation-doi", "DOI ");
+    doi.append(externalLink(item.link || "https://doi.org/" + item.doi, item.doi, "lp-citation-doi-link") ?? document.createTextNode(item.doi));
+    box.append(doi);
+  }
+  if (item.reason) box.append(el5("p", "lp-citation-reason", item.reason));
+  if (item.fields?.length) {
+    const table = el5("table", "lp-citation-fields");
+    table.setAttribute("aria-label", "Entry compared with the resolved record");
+    const head = el5("tr");
+    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el5("th", "", name));
+    table.append(el5("thead"));
+    table.tHead.append(head);
+    const body = el5("tbody");
+    for (const field of item.fields) {
+      const row = el5("tr");
+      row.dataset.match = String(field.match);
+      row.append(
+        el5("th", "", FIELD_NAMES[field.field] ?? field.field),
+        el5("td", "", field.entry ?? "\u2014"),
+        el5("td", "", field.source ?? "\u2014")
+      );
+      const verdict = el5("td", "lp-citation-match", MATCH_TEXT[field.match] ?? "not compared");
+      if (field.note) verdict.title = field.note;
+      row.append(verdict);
+      body.append(row);
+    }
+    table.append(body);
+    box.append(table);
+  }
+  const facts = [];
+  if (item.resolver) facts.push("Looked up in " + item.resolver);
+  if (item.checked_at) facts.push("checked " + item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC"));
+  if (facts.length) box.append(el5("p", "lp-citation-facts", facts.join(", ")));
+  const entry = [];
+  if (item.bib_file) entry.push("Entry in " + item.bib_file);
+  if (item.bib_entry_sha256) entry.push("SHA-256 " + item.bib_entry_sha256.slice(0, 12));
+  if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
+  if (entry.length) box.append(el5("p", "lp-citation-facts", entry.join(" \xB7 ")));
+  return box;
+}
+function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, meanings) {
   delete sidebar.dataset.pinnedClaim;
   removeClaimDetail(sidebar);
   sidebar.querySelector("#lp-selection-tab").click();
   const pane = el5("div", "lp-claim-detail");
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Citation evidence");
+  pane.dataset.citationKey = key;
   pane.append(el5("h3", "lp-evidence-preview-title", key));
+  if (citation.citation_claim) {
+    pane.append(citationSourceElement(citation.citation_claim, meanings));
+    if (goToReference) {
+      const jump = el5("button", "stx-button", "Go to bibliography entry");
+      jump.type = "button";
+      jump.addEventListener("click", goToReference);
+      pane.append(jump);
+    }
+    const close2 = el5("button", "stx-button", "Close");
+    close2.type = "button";
+    close2.addEventListener("click", () => closeClaimDetail(sidebar));
+    pane.append(close2);
+    sidebar.querySelector("#lp-selection-panel").append(pane);
+    sidebar.scrollTop = 0;
+    return pane;
+  }
   const badge = el5("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
   badge.dataset.status = citation.status;
   pane.append(badge);
@@ -3686,18 +3792,25 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   allClaims.querySelector("#lp-claim-type-results").append(container);
   return {
     feedContainer: container,
-    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter, claimsPayload.legend),
+    bindClaimFilters: (setFilter) => bindClaimFilters(
+      allClaims,
+      claimsPayload.claims,
+      setFilter,
+      claimsPayload.legend,
+      claimsPayload.citations
+    ),
     renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id))
   };
 }
 function normalize2(text) {
   return String(text ?? "").normalize("NFKC").toLowerCase().trim();
 }
-function labelClaimTabs(tabList, claims, legend) {
+function labelClaimTabs(tabList, claims, legend, citations) {
   const stats = kindStats(claims, legend);
+  const cited = citationStats(citations);
   for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
     const kind = tab.dataset.claimType;
-    const counts = kind === "all" ? stats.all : stats.kinds[kind];
+    const counts = kind === "citation" ? cited.total ? cited : null : kind === "all" ? stats.all.total || cited.total ? stats.all : null : stats.kinds[kind];
     tab.hidden = !counts;
     if (!counts) continue;
     const name = tab.dataset.claimLabel ?? tab.textContent.trim();
@@ -3710,19 +3823,23 @@ function labelClaimTabs(tabList, claims, legend) {
     tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
   }
 }
-function bindClaimFilters(panel, claims, setFilter, legend) {
-  if (!claims.length) return;
+function bindClaimFilters(panel, claims, setFilter, legend, citations) {
+  const citationItems = Array.isArray(citations?.items) ? citations.items : [];
+  if (!claims.length && !citationItems.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
   const tabList = controls.querySelector(".lp-claim-type-tabs");
   const results = panel.querySelector("#lp-claim-type-results");
   const status = results.querySelector(".lp-claim-filter-status");
+  const feed = results.querySelector(".lp-claims-list");
+  const citationList = renderCitationList(citationItems);
+  results.append(citationList);
   const index = claims.map((claim) => ({
     id: claim.claim_id,
     type: claimKind(claim),
     text: normalize2([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
   }));
-  labelClaimTabs(tabList, claims, legend);
+  labelClaimTabs(tabList, claims, legend, citations);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;
@@ -3731,6 +3848,18 @@ function bindClaimFilters(panel, claims, setFilter, legend) {
   });
   function update() {
     const terms = normalize2(search.value).split(/\s+/).filter(Boolean);
+    const showCitations = type === "citation";
+    citationList.hidden = !showCitations;
+    if (feed) feed.hidden = showCitations;
+    if (showCitations) {
+      let shown = 0;
+      for (const row of citationList.children) {
+        row.hidden = !terms.every((term) => row.dataset.search.includes(term));
+        if (!row.hidden) shown += 1;
+      }
+      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? "";
+      return;
+    }
     if (type === "all" && !terms.length) {
       setFilter(null);
       status.textContent = "";
@@ -3745,6 +3874,44 @@ function bindClaimFilters(panel, claims, setFilter, legend) {
   search.addEventListener("input", update);
   controls.hidden = false;
   update();
+}
+function renderCitationList(items) {
+  const list = document.createElement("div");
+  list.className = "lp-claims-list lp-citations-list";
+  list.hidden = true;
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "lp-claim lp-claim-selectable lp-citation-row";
+    row.dataset.citationKey = item.cite_key;
+    row.dataset.status = item.status;
+    row.dataset.search = normalize2([item.cite_key, item.reference, item.doi].join(" "));
+    row.tabIndex = 0;
+    row.setAttribute("role", "button");
+    const open = () => row.dispatchEvent(new CustomEvent("live-paper:citation", {
+      bubbles: true,
+      detail: { key: item.cite_key }
+    }));
+    row.addEventListener("click", open);
+    row.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      open();
+    });
+    const text = document.createElement("span");
+    text.className = "lp-claim-value";
+    const key = document.createElement("strong");
+    key.textContent = item.cite_key;
+    text.append(key);
+    if (item.reference) text.append(" ", item.reference);
+    const badge = document.createElement("span");
+    badge.className = "lp-claim-status";
+    badge.dataset.status = item.status;
+    badge.textContent = item.status;
+    if (item.reason) badge.title = item.reason;
+    row.append(text, badge);
+    list.append(row);
+  }
+  return list;
 }
 function bindClaimTabs(sidebar) {
   bindTabs(sidebar.querySelector(".lp-claims-tabs"), (selected, refresh) => {
@@ -4033,7 +4200,11 @@ function providerLink(apiBase, packet) {
 function renderTraceSummary(rootEl, apiBase, packet, claimsPayload) {
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
-  const summary = claimSummaryElement(claimsPayload?.claims, claimsPayload?.legend);
+  const summary = claimSummaryElement(
+    claimsPayload?.claims,
+    claimsPayload?.legend,
+    claimsPayload?.citations
+  );
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
   banner.replaceChildren(summary, ...extras.filter(Boolean));
@@ -4136,6 +4307,128 @@ function applyAttribution(listEl, attribution) {
   }
   item.append(label);
   listEl.append(item);
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/reader-layout.js
+function isNarrowReader(rootEl) {
+  const style = getComputedStyle(rootEl);
+  const width = rootEl.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  return width <= 750;
+}
+function showEvidenceDrawer(rootEl) {
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  if (getComputedStyle(toggle).display !== "none" && toggle.getAttribute("aria-expanded") === "false") {
+    toggle.click();
+  }
+}
+function hideEvidenceDrawer(rootEl) {
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  if (getComputedStyle(toggle).display === "none") return null;
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  sidebar.removeAttribute("data-drawer-open");
+  sidebar.setAttribute("data-document-focused", "");
+  toggle.setAttribute("aria-expanded", "false");
+  return toggle;
+}
+function bindManuscriptFormats(rootEl, navigation2) {
+  const tabs = rootEl.querySelector(".lp-format-tabs");
+  if (!tabs) return () => {
+  };
+  const pdfTab = tabs.querySelector("#lp-format-pdf");
+  const pdf = rootEl.querySelector("#lp-format-panel-pdf");
+  const html = rootEl.querySelector("#lp-format-panel-html");
+  const frame = html.querySelector("iframe");
+  bindTabs(tabs, (selected) => {
+    const showPdf = selected === pdfTab;
+    rootEl.dataset.manuscriptFormat = showPdf ? "pdf" : "html";
+    pdf.hidden = navigation2.hidden = !showPdf;
+    html.hidden = showPdf;
+    if (!showPdf) {
+      hideEvidenceDrawer(rootEl);
+      if (!frame.hasAttribute("src")) frame.src = frame.dataset.src;
+    }
+  });
+  window.addEventListener("message", (event) => {
+    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow || typeof event.data?.id !== "string") return;
+    if (event.data.type === "live-paper:html-claim") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
+    } else if (event.data.type === "live-paper:html-figure") {
+      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
+        detail: { port: "figure", target: event.data.id }
+      }));
+    }
+  });
+  return () => {
+    if (pdf.hidden) pdfTab.click();
+  };
+}
+function bindPdfTheme(rootEl) {
+  const picker = rootEl.querySelector(".lp-pdf-theme");
+  const key = "live-paper.pdf-theme";
+  let saved;
+  try {
+    saved = localStorage.getItem(key);
+  } catch {
+  }
+  if (saved === "light" || saved === "dark") picker.value = saved;
+  rootEl.dataset.pdfTheme = picker.value;
+  picker.closest("label").hidden = false;
+  picker.addEventListener("change", () => {
+    rootEl.dataset.pdfTheme = picker.value;
+    try {
+      localStorage.setItem(key, picker.value);
+    } catch {
+    }
+  });
+}
+function bindReaderLayout(rootEl) {
+  const header = rootEl.previousElementSibling;
+  const shell = rootEl.closest("#main-content");
+  const fitReader = () => {
+    const top = rootEl.getBoundingClientRect().top;
+    const bottom = shell?.getBoundingClientRect().bottom;
+    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
+    if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
+    const workspace2 = rootEl.querySelector(".lp-reader-workspace");
+    if (workspace2 && height > 0) {
+      const above = workspace2.getBoundingClientRect().top - top;
+      const below = parseFloat(getComputedStyle(rootEl).paddingBottom) || 0;
+      rootEl.style.setProperty("--lp-workspace-height", Math.max(0, height - above - below) + "px");
+    }
+  };
+  const observer = new ResizeObserver(fitReader);
+  if (shell) observer.observe(shell);
+  if (header) observer.observe(header);
+  const workspace = rootEl.querySelector(".lp-reader-workspace");
+  if (workspace) observer.observe(workspace);
+  window.addEventListener("resize", fitReader);
+  fitReader();
+  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  toggle.addEventListener("click", () => {
+    sidebar.removeAttribute("data-document-focused");
+    const open = sidebar.toggleAttribute("data-drawer-open");
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+}
+function movePickerIntoHeaderSlot(rootEl) {
+  const headerRoot = rootEl.previousElementSibling;
+  if (!headerRoot?.matches("[data-stx-app-header]")) return;
+  const picker = headerRoot.querySelector("[data-stx-project-picker]");
+  if (!picker) return;
+  const move = () => {
+    const slot = headerRoot.querySelector(".stx-app-header__slot--project-selector");
+    if (picker && slot && picker.parentElement !== slot) {
+      slot.appendChild(picker);
+      return true;
+    }
+    return Boolean(picker && slot);
+  };
+  if (move()) return;
+  const observer = new MutationObserver(() => {
+    if (move()) observer.disconnect();
+  });
+  observer.observe(headerRoot, { childList: true, subtree: true });
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
@@ -4294,6 +4587,20 @@ async function boot(rootEl) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
   });
+  const citationMeanings = claimsPayload?.citations?.meanings ?? {};
+  const citationMarks = { ...claimsPayload?.citation_verification ?? {} };
+  for (const item of claimsPayload?.citations?.items ?? []) {
+    citationMarks[item.cite_key] = {
+      ...citationMarks[item.cite_key] ?? {},
+      status: item.status,
+      citation_claim: item
+    };
+  }
+  rootEl.addEventListener("live-paper:citation", (event) => {
+    const key = event?.detail?.key;
+    if (!key || !Object.hasOwn(citationMarks, key)) return;
+    renderCitationDetail(ensureClaimsSidebar(rootEl), key, citationMarks[key], apiBase, null, citationMeanings);
+  });
   const pdfContainer = ensurePdfContainer(rootEl);
   const navigation2 = rootEl.querySelector("#live-paper-navigation");
   const showPdf = bindManuscriptFormats(rootEl, navigation2);
@@ -4301,11 +4608,11 @@ async function boot(rootEl) {
     ...sidebarOptions,
     showPdf,
     evidencePane: true,
-    citationVerification: claimsPayload?.citation_verification,
+    citationVerification: citationMarks,
     onCitationSelect(key, citation, goToReference) {
       const sidebar = ensureClaimsSidebar(rootEl);
       showEvidenceDrawer(rootEl);
-      renderCitationDetail(sidebar, key, citation, apiBase, goToReference);
+      renderCitationDetail(sidebar, key, citation, apiBase, goToReference, citationMeanings);
     },
     navigation: {
       container: navigation2,
@@ -4393,125 +4700,5 @@ function startPdfWorker() {
   } catch {
     return null;
   }
-}
-function isNarrowReader(rootEl) {
-  const style = getComputedStyle(rootEl);
-  const width = rootEl.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-  return width <= 750;
-}
-function showEvidenceDrawer(rootEl) {
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  if (getComputedStyle(toggle).display !== "none" && toggle.getAttribute("aria-expanded") === "false") {
-    toggle.click();
-  }
-}
-function hideEvidenceDrawer(rootEl) {
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  if (getComputedStyle(toggle).display === "none") return null;
-  const sidebar = rootEl.querySelector("#live-paper-claims");
-  sidebar.removeAttribute("data-drawer-open");
-  sidebar.setAttribute("data-document-focused", "");
-  toggle.setAttribute("aria-expanded", "false");
-  return toggle;
-}
-function bindManuscriptFormats(rootEl, navigation2) {
-  const tabs = rootEl.querySelector(".lp-format-tabs");
-  if (!tabs) return () => {
-  };
-  const pdfTab = tabs.querySelector("#lp-format-pdf");
-  const pdf = rootEl.querySelector("#lp-format-panel-pdf");
-  const html = rootEl.querySelector("#lp-format-panel-html");
-  const frame = html.querySelector("iframe");
-  bindTabs(tabs, (selected) => {
-    const showPdf = selected === pdfTab;
-    rootEl.dataset.manuscriptFormat = showPdf ? "pdf" : "html";
-    pdf.hidden = navigation2.hidden = !showPdf;
-    html.hidden = showPdf;
-    if (!showPdf) {
-      hideEvidenceDrawer(rootEl);
-      if (!frame.hasAttribute("src")) frame.src = frame.dataset.src;
-    }
-  });
-  window.addEventListener("message", (event) => {
-    if (html.hidden || event.origin !== location.origin || event.source !== frame.contentWindow || typeof event.data?.id !== "string") return;
-    if (event.data.type === "live-paper:html-claim") {
-      rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id: event.data.id } }));
-    } else if (event.data.type === "live-paper:html-figure") {
-      rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-request", {
-        detail: { port: "figure", target: event.data.id }
-      }));
-    }
-  });
-  return () => {
-    if (pdf.hidden) pdfTab.click();
-  };
-}
-function bindPdfTheme(rootEl) {
-  const picker = rootEl.querySelector(".lp-pdf-theme");
-  const key = "live-paper.pdf-theme";
-  let saved;
-  try {
-    saved = localStorage.getItem(key);
-  } catch {
-  }
-  if (saved === "light" || saved === "dark") picker.value = saved;
-  rootEl.dataset.pdfTheme = picker.value;
-  picker.closest("label").hidden = false;
-  picker.addEventListener("change", () => {
-    rootEl.dataset.pdfTheme = picker.value;
-    try {
-      localStorage.setItem(key, picker.value);
-    } catch {
-    }
-  });
-}
-function bindReaderLayout(rootEl) {
-  const header = rootEl.previousElementSibling;
-  const shell = rootEl.closest("#main-content");
-  const fitReader = () => {
-    const top = rootEl.getBoundingClientRect().top;
-    const bottom = shell?.getBoundingClientRect().bottom;
-    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
-    if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
-    const workspace2 = rootEl.querySelector(".lp-reader-workspace");
-    if (workspace2 && height > 0) {
-      const above = workspace2.getBoundingClientRect().top - top;
-      const below = parseFloat(getComputedStyle(rootEl).paddingBottom) || 0;
-      rootEl.style.setProperty("--lp-workspace-height", Math.max(0, height - above - below) + "px");
-    }
-  };
-  const observer = new ResizeObserver(fitReader);
-  if (shell) observer.observe(shell);
-  if (header) observer.observe(header);
-  const workspace = rootEl.querySelector(".lp-reader-workspace");
-  if (workspace) observer.observe(workspace);
-  window.addEventListener("resize", fitReader);
-  fitReader();
-  const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
-  const sidebar = rootEl.querySelector("#live-paper-claims");
-  toggle.addEventListener("click", () => {
-    sidebar.removeAttribute("data-document-focused");
-    const open = sidebar.toggleAttribute("data-drawer-open");
-    toggle.setAttribute("aria-expanded", String(open));
-  });
-}
-function movePickerIntoHeaderSlot(rootEl) {
-  const headerRoot = rootEl.previousElementSibling;
-  if (!headerRoot?.matches("[data-stx-app-header]")) return;
-  const picker = headerRoot.querySelector("[data-stx-project-picker]");
-  if (!picker) return;
-  const move = () => {
-    const slot = headerRoot.querySelector(".stx-app-header__slot--project-selector");
-    if (picker && slot && picker.parentElement !== slot) {
-      slot.appendChild(picker);
-      return true;
-    }
-    return Boolean(picker && slot);
-  };
-  if (move()) return;
-  const observer = new MutationObserver(() => {
-    if (move()) observer.disconnect();
-  });
-  observer.observe(headerRoot, { childList: true, subtree: true });
 }
 window.LivePaperPDFViewer = PDFViewer;
