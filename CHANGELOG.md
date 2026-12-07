@@ -16,17 +16,7 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.19] - 2026-12-07
-
-### Changed
-
-- **Figure and table claims are marked by a bar on their left, not a
-  frame.** The reader draws a status-coloured bar on the figure's left, at
-  the anchors' `bar_x` (where scitex-writer 2.51.11 and later draws its own
-  bar in the PDF, just left of the text column), else a little left of the
-  figure. The figure stays the click area; selected or hovered, the bar
-  thickens and the figure takes a light tint. The Key shows the bar, and a
-  downloaded PDF with marks draws the bar too.
+## [0.5.20] - 2026-12-07
 
 ### Fixed
 
@@ -38,6 +28,18 @@ may change without a changelog entry.
 - **The `scitex-live-paper` command returns `validate`'s exit code.** The
   console entry dropped the issue count and exited 0, so a Makefile step
   running `validate` never failed.
+
+## [0.5.19] - 2026-12-07
+
+### Changed
+
+- **Figure and table claims are marked by a bar on their left, not a
+  frame.** The reader draws a status-coloured bar on the figure's left, at
+  the anchors' `bar_x` (where scitex-writer 2.51.11 and later draws its own
+  bar in the PDF, just left of the text column), else a little left of the
+  figure. The figure stays the click area; selected or hovered, the bar
+  thickens and the figure takes a light tint. The Key shows the bar, and a
+  downloaded PDF with marks draws the bar too.
 
 ### Added
 
