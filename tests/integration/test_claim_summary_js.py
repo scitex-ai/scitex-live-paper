@@ -1,0 +1,107 @@
+"""Run claim-summary.js (claims per Key state and per kind) with Node."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+NODE = shutil.which("node")
+MODULE = (
+    Path(__file__).resolve().parents[2]
+    / "src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js"
+)
+SCRIPT = """
+import fs from 'node:fs';
+const source = fs.readFileSync(process.argv[1], 'utf8');
+const summary = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const [name, args] = JSON.parse(process.argv[2]);
+process.stdout.write(JSON.stringify(summary[name](...args)));
+"""
+
+pytestmark = pytest.mark.skipif(NODE is None, reason="node is not installed")
+
+
+def run(name, *args):
+    command = [
+        NODE,
+        "--input-type=module",
+        "-e",
+        SCRIPT,
+        str(MODULE),
+        json.dumps([name, args]),
+    ]
+    completed = subprocess.run(
+        command, capture_output=True, text=True, timeout=10, check=True
+    )
+    return json.loads(completed.stdout)
+
+
+def test_the_registry_resolved_group_wins_over_the_raw_status():
+    # Arrange: verified, but its chain has a hand-declared step (an exception).
+    claim = {"status": "verified", "extras": {"display_group": "exception"}}
+    # Act
+    group = run("claimGroup", claim, {})
+    # Assert
+    assert group == "exception"
+
+
+def test_the_legend_status_map_then_the_readers_own_map_decide():
+    # Arrange: no resolved group; the legend maps "unsourced" to suspect.
+    legend_groups = {"unsourced": "suspect", "stale": "failed"}
+    statuses = ["unsourced", "stale", "mismatch", "frozen", "registered", None]
+    # Act
+    groups = [run("claimGroup", {"status": s}, legend_groups) for s in statuses]
+    # Assert: an unknown group name from the data is never used.
+    assert groups == ["suspect", "failed", "failed", "verified", "suspect", "suspect"]
+
+
+def test_an_unknown_group_name_falls_back_to_the_status():
+    # Arrange: a resolved group outside the Key's four, and a bad legend map.
+    claim = {"status": "mismatch", "extras": {"display_group": "purple"}}
+    # Act
+    group = run("claimGroup", claim, {"mismatch": "<b>"})
+    # Assert
+    assert group == "failed"
+
+
+def test_claims_are_counted_per_key_state_and_per_present_kind():
+    # Arrange
+    claims = [
+        {"status": "verified", "claim_type": "value"},
+        {"status": "verified", "claim_type": "statistic"},
+        {"status": "registered", "claim_type": "Statistic"},
+        {"status": "mismatch", "claim_type": "text"},
+        {"status": "verified", "claim_type": "figure", "display_group": "exception"},
+        {"status": "verified", "claim_type": "chart"},
+    ]
+    # Act
+    summary = run("summarizeClaims", claims, {"display_groups": {}})
+    # Assert: all four states always; kinds only when present, Key/tab order.
+    assert summary == {
+        "total": 6,
+        "groups": {"verified": 3, "suspect": 1, "failed": 1, "exception": 1},
+        "kinds": [
+            ["sentence", "Sentences", 1],
+            ["value", "Values", 1],
+            ["statistic", "Statistics", 2],
+            ["figure", "Figures", 1],
+            ["other", "Other", 1],
+        ],
+    }
+
+
+def test_no_claims_count_nothing():
+    # Arrange: a payload without a claims list or a legend.
+    claims, legend = None, None
+    # Act
+    summary = run("summarizeClaims", claims, legend)
+    # Assert
+    assert summary == {
+        "total": 0,
+        "groups": {"verified": 0, "suspect": 0, "failed": 0, "exception": 0},
+        "kinds": [],
+    }

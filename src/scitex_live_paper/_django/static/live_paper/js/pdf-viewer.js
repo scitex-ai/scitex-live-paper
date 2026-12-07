@@ -6,6 +6,7 @@ import { createPagedPdfViewer } from "./pdf-pages.js";
 import { withBundleContext } from "./_utils.js";
 import { pickAnchor } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
+import { claimGroup, markMeaning } from "./claim-summary.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
 import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
@@ -16,20 +17,17 @@ export function toOverlay(claim) {
   if (!Number.isInteger(anchor?.page) || anchor.page < 1 ||
       !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
+  // The group the registry resolved wins (a verified claim whose chain has a
+  // hand-declared step is an exception), as in the claim summary's counts.
+  const group = claimGroup(claim);
   return { id: claim.claim_id, page: anchor.page, bbox: anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + markMeaning(claim.status) + ")",
-    status: claim.status,
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
+    status: group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
 }
-/** The legend group a claim status is coloured as (css/claim-marks.css, the toolbar key). */
-export function markMeaning(status) {
-  if (status === "verified" || status === "frozen") return "verified";
-  if (["mismatch", "missing", "failed"].includes(status)) return "failed";
-  if (status === "exception") return "exception";
-  return "suspect";
-}
+export { markMeaning };
 export function toComment(comment) {
   const { claim_id, ...region } = comment.target || {};
   return { id: comment.id, body: comment.body, author: comment.author,

@@ -94,37 +94,49 @@
   font-weight: 600;
 }
 
-/* Banner: one chip per evidence state. */
-.lp-trace-states {
-  display: inline-flex;
+/* Banner: claims per Key state (the Key's colours, css/claim-marks.css), then
+   per kind (js/claim-summary.js). */
+.lp-claim-summary-states {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 6px;
-  margin-inline-start: 10px;
-  vertical-align: middle;
+  margin: 0;
 }
 
-.lp-trace-state {
+.lp-claim-summary-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 1px 8px;
-  border: 1px solid var(--lp-border);
+  border: 1px solid var(--swatch);
   border-radius: 10px;
-  font-size: 11px;
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-.lp-trace-state[data-support="supported"] {
-  border-color: var(--lp-status-supported);
+.lp-claim-summary-state[data-count="0"] {
+  border-color: var(--lp-border);
+  color: var(--lp-muted, var(--lp-fg));
 }
 
-.lp-trace-state[data-support="not_supported"]:not([data-count="0"]) {
-  border-color: var(--lp-status-not_supported);
-  color: var(--lp-status-not_supported);
+.lp-claim-summary-state[data-group="verified"] { --swatch: var(--lp-group-verified); }
+.lp-claim-summary-state[data-group="suspect"] { --swatch: var(--lp-group-suspect); }
+.lp-claim-summary-state[data-group="failed"] { --swatch: var(--lp-group-failed); }
+.lp-claim-summary-state[data-group="exception"] { --swatch: var(--lp-group-exception); }
+
+.lp-claim-summary-state[data-group="failed"]:not([data-count="0"]) {
   font-weight: 600;
 }
 
-.lp-trace-state[data-support="not_checkable"]:not([data-count="0"]) {
-  border-color: var(--lp-status-not_checkable);
+.lp-claim-summary-kinds {
+  margin: 4px 0 0;
+  color: var(--lp-muted, var(--lp-fg));
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.lp-trace-state[data-support="no_evidence_graph"]:not([data-count="0"]) {
-  border-color: var(--lp-status-no_evidence_graph);
+.lp-claim-summary-kinds:empty {
+  display: none;
 }

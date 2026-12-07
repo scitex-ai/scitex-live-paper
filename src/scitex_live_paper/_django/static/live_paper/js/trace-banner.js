@@ -1,7 +1,8 @@
 import { fetchOrNull, withBundleContext } from "./_utils.js";
+import { claimSummaryElement } from "./claim-summary.js";
 
-// The evidence banner above the reader: the provider's trace summary, one
-// counter chip per evidence state, and the bundle's optional reproduction
+// The evidence banner above the reader: the claims per Key state and per
+// kind, the provider's review packet, and the bundle's optional reproduction
 // receipt. Vanilla ES module.
 
 /** The URL of the review packet beside `apiBase` (`…/review.json`). */
@@ -15,45 +16,32 @@ export async function fetchReviewPacket(apiBase) {
   return packet?.counts ? packet : null;
 }
 
-/** One chip per evidence state: "✗ Not supported: 0", needing inspection first. */
-export function stateChips(packet) {
-  const chips = document.createElement("span");
-  chips.className = "lp-trace-states";
-  chips.setAttribute("aria-label", "Claims by evidence state");
-  for (const [state, label] of Object.entries(packet.states || {})) {
-    const chip = document.createElement("span");
-    chip.className = "lp-support-badge lp-trace-state";
-    chip.dataset.support = state;
-    chip.dataset.count = String(packet.counts?.[state] ?? 0);
-    chip.textContent = `${packet.symbols?.[state] ?? ""} ${label}: ${packet.counts?.[state] ?? 0}`.trim();
-    chips.append(chip);
-  }
-  return chips;
-}
-
-export function renderTraceSummary(rootEl, apiBase, packet) {
-  if (!packet?.counts) return;
-  const banner = rootEl.querySelector("#live-paper-trace-status");
-  if (!banner) return;
-  const summary = document.createElement("a");
-  summary.className = "lp-trace-summary";
-  summary.href = withBundleContext(reviewPacketUrl(apiBase));
-  const total = packet.supported.length + packet.needs_inspection.length;
-  if (total === 0) return;
+/** The provider's name as a link to its review packet, or null without a packet. */
+function providerLink(apiBase, packet) {
+  if (!packet?.counts) return null;
+  const link = document.createElement("a");
+  link.className = "lp-trace-summary";
+  link.href = withBundleContext(reviewPacketUrl(apiBase));
   const provider = packet.provider?.name;
-  const label = typeof provider === "string" && provider
+  link.textContent = typeof provider === "string" && provider
     ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces`
     : "Calculation traces";
-  const verified = document.createElement("strong");
-  verified.className = "lp-trace-verified";
-  verified.textContent = packet.counts.supported + " verified";
-  const inspect = document.createElement("strong");
-  inspect.className = "lp-trace-inspect";
-  inspect.textContent = packet.needs_inspection.length + " to inspect";
-  summary.dataset.needsInspection = String(packet.needs_inspection.length > 0);
-  summary.append(label, " · ", verified, " · ", inspect);
-  const receipt = selfProofElement(packet.self_proof);
-  banner.replaceChildren(summary, stateChips(packet), ...(receipt ? [receipt] : []));
+  return link;
+}
+
+/**
+ * The banner: the claims counted per Key state and per kind (claim-summary.js),
+ * then the provider's review packet link and the bundle's reproduction receipt.
+ * `claimsPayload` is the claims API response (claims + legend); `packet` the
+ * provider's review packet, or null.
+ */
+export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload) {
+  const banner = rootEl.querySelector("#live-paper-trace-status");
+  if (!banner) return;
+  const summary = claimSummaryElement(claimsPayload?.claims, claimsPayload?.legend);
+  if (!summary) return;
+  const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
+  banner.replaceChildren(summary, ...extras.filter(Boolean));
   banner.hidden = false;
 }
 

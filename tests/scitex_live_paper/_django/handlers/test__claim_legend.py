@@ -43,9 +43,38 @@ def test_the_writer_palette_groups_and_labels_pass_through(tmp_path):
                 "status": "verified",
                 "label": "verified — matches its source",
                 "color": "2da44e",
+                "meaning": None,
             }
         ],
     }
+
+
+def test_a_status_meaning_passes_through_when_the_registry_writes_one(tmp_path):
+    # Arrange: a legend entry with the plain `meaning` line beside its label.
+    bundle = _bundle(
+        tmp_path,
+        {
+            "claims": [],
+            "legend": {
+                "statuses": [
+                    {
+                        "status": "suspect",
+                        "color": "d29922",
+                        "label": "suspect — not confirmed yet.",
+                        "meaning": "not confirmed yet.",
+                    },
+                    {"status": "failed", "label": "failed", "meaning": 7},
+                ]
+            },
+        },
+    )
+    # Act
+    statuses = read_claim_legend(bundle)["statuses"]
+    # Assert: a non-string meaning is dropped, not shown.
+    assert [(entry["status"], entry["meaning"]) for entry in statuses] == [
+        ("suspect", "not confirmed yet."),
+        ("failed", None),
+    ]
 
 
 def test_malformed_entries_are_dropped_and_no_legend_is_empty(tmp_path):
