@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.16] - 2026-12-07
+
 ### Added
 
 - **Claim-type tabs show verified/total.** The tabs of the claims pane read
