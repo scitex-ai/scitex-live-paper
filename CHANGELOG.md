@@ -26,6 +26,17 @@ may change without a changelog entry.
   thickens and the figure takes a light tint. The Key shows the bar, and a
   downloaded PDF with marks draws the bar too.
 
+### Fixed
+
+- **`validate` flags a figure claim whose image is not in `figz/`.** Each
+  claim with a `figure_id` needs `figz/<figure_id>.svg` or `.png` (a regular
+  file, not a link), else the reader shows "Figure unavailable". A bundle
+  that copies the manuscript's renamed media files instead of naming the
+  blobs by `figure_id` now fails validation instead of shipping.
+- **The `scitex-live-paper` command returns `validate`'s exit code.** The
+  console entry dropped the issue count and exited 0, so a Makefile step
+  running `validate` never failed.
+
 ### Added
 
 - `bar_x` (optional, within pdf-anchors v1): read from an anchor and passed

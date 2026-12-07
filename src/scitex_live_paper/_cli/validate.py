@@ -14,6 +14,7 @@ import json
 
 from scitex_live_paper import bundle as bundle_module
 from scitex_live_paper._pdf_anchors import pdf_anchor_issues
+from scitex_live_paper._renderer._figures import FIGURE_MEDIA_TYPES
 from scitex_live_paper.evidence.citations import (
     CITATION_REPORT,
     citation_report_issues,
@@ -66,7 +67,8 @@ _KNOWN_CLAIM_STATUSES = frozenset(
         description=(
             "On top of bundle.load()'s syntactic checks, validate runs "
             "claim integrity (duplicate claim_ids, known lifecycle "
-            "statuses, hex-shaped source_hashes) and PaperState sanity "
+            "statuses, hex-shaped source_hashes, a figz/ image for every "
+            "figure_id) and PaperState sanity "
             "(accepted/published stages need a pinned_commit), and checks "
             "the optional PDF anchors and citation-verification.json "
             "sidecars against the contract when present. Reports "
@@ -93,7 +95,8 @@ def validate_cmd(bundle_path: str) -> None:
 
     - **Claim integrity**: no duplicate ``claim_id``s, every
       ``status`` string is a known claims.json lifecycle value, every
-      ``source_hash`` looks hex-shaped.
+      ``source_hash`` looks hex-shaped, every ``figure_id`` has its
+      image in ``figz/`` (``<figure_id>.svg`` or ``.png``).
     - **PaperState sanity**: ``accepted`` / ``published`` stages
       without a ``pinned_commit`` are flagged (badge would show but
       re-verify would be ungated).
@@ -151,6 +154,8 @@ def _validate_bundle(bundle: bundle_module.Bundle) -> list[str]:
                 f"{claim.source_hash!r} doesn't look hex-shaped"
             )
 
+    issues.extend(_figure_blob_issues(bundle))
+
     ps = bundle.paper_state
     if ps.stage in {"accepted", "published"} and not ps.pinned_commit:
         issues.append(
@@ -160,6 +165,35 @@ def _validate_bundle(bundle: bundle_module.Bundle) -> list[str]:
 
     issues.extend(pdf_anchor_issues(bundle.root, bundle.manuscript_path))
     issues.extend(_citation_issues(bundle))
+    return issues
+
+
+def _figure_blob_issues(bundle: bundle_module.Bundle) -> list[str]:
+    """Claims whose ``figure_id`` has no image in ``figz/``.
+
+    The figure port serves ``figz/<figure_id>.svg`` or ``.png``; a claim
+    naming a figure with neither shows "Figure unavailable" in the reader.
+    That happens when a bundle builder names the copies after something
+    other than the ``figure_id`` it wrote into ``claims.json`` (for example
+    the manuscript's renamed media copy instead of the claim's source).
+    """
+    figz = bundle.root / "figz"
+    issues = []
+    for claim in bundle.claims:
+        figure_id = claim.extras.get("figure_id")
+        if not figure_id or not isinstance(figure_id, str):
+            continue
+        if any(
+            (figz / f"{figure_id}{suffix}").is_file()
+            and not (figz / f"{figure_id}{suffix}").is_symlink()
+            for suffix in FIGURE_MEDIA_TYPES
+        ):
+            continue
+        names = " or ".join(f"{figure_id}{s}" for s in FIGURE_MEDIA_TYPES)
+        issues.append(
+            f"figz: claim {claim.claim_id!r} names figure_id {figure_id!r} "
+            f"but figz/ has no {names}"
+        )
     return issues
 
 

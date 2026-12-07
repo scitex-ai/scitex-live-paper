@@ -26,10 +26,11 @@ except ImportError as exc:  # pragma: no cover - defensive
 from scitex_dev.cli import skills_click_group
 
 from scitex_live_paper import __version__
+
 from .help_tree import emit_help_recursive
 from .spec import spec_group_kwargs
 
-__all__ = ["RenderResult", "render_site", "cli", "main"]
+__all__ = ["RenderResult", "cli", "main", "render_site"]
 
 
 # Every visible top-level command MUST be assigned — the auto `Other`
@@ -93,9 +94,21 @@ def cli(ctx: click.Context, help_recursive: bool, as_json: bool) -> None:
 
 
 # Re-exported for back-compat (`from scitex_live_paper._cli import ...`).
+# ---------------------------------------------------------------------------
+# Command registration — every leaf lives in its own module; this package
+# only owns the group, the universal flags, and the registration calls.
+# ---------------------------------------------------------------------------
+from .completion import register_completion_commands
+from .evidence_options import register as register_export_review
 from .hub_manifest import hub_manifest_cmd
+from .hub_manifest import register as register_hub_manifest
 from .info import _bundle_info_summary, _print_human_summary, info_cmd
+from .info import register as register_info
+from .introspect import register as register_introspect
+from .mcp import register_mcp_group
 from .render import RenderResult, render_cmd, render_site
+from .render import register as register_render
+from .serve import register as register_serve
 from .serve import serve_cmd
 from .validate import (
     _KNOWN_CLAIM_STATUSES,
@@ -103,20 +116,6 @@ from .validate import (
     _validate_bundle,
     validate_cmd,
 )
-
-
-# ---------------------------------------------------------------------------
-# Command registration — every leaf lives in its own module; this package
-# only owns the group, the universal flags, and the registration calls.
-# ---------------------------------------------------------------------------
-from .completion import register_completion_commands
-from .evidence_options import register as register_export_review
-from .hub_manifest import register as register_hub_manifest
-from .info import register as register_info
-from .introspect import register as register_introspect
-from .mcp import register_mcp_group
-from .render import register as register_render
-from .serve import register as register_serve
 from .validate import register as register_validate
 
 register_render(cli)
@@ -145,7 +144,10 @@ def main(argv: list[str] | None = None) -> int:
     Returns the exit code so callers can ``sys.exit(main())`` cleanly.
     """
     try:
-        cli.main(args=argv, standalone_mode=False)
+        # With standalone_mode=False click returns a command's
+        # ``click.exceptions.Exit`` code (e.g. ``validate``'s issue count)
+        # instead of exiting; pass it on so the shell sees the failure.
+        code = cli.main(args=argv, standalone_mode=False)
     except click.ClickException as exc:
         exc.show()
         return exc.exit_code
@@ -156,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         # When that happens (rare), preserve the exit code so the
         # console-script returns the same value to the shell.
         return int(exc.code) if exc.code is not None else 0  # pragma: no cover
-    return 0
+    return code if isinstance(code, int) and not isinstance(code, bool) else 0
 
 
 if __name__ == "__main__":  # pragma: no cover - exercised via console_scripts
