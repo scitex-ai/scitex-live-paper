@@ -20,12 +20,23 @@ export function toOverlay(claim) {
   // The group the registry resolved wins (a verified claim whose chain has a
   // hand-declared step is an exception), as in the claim summary's counts.
   const group = claimGroup(claim);
-  return { id: claim.claim_id, page: anchor.page, bbox: anchor.bbox,
+  return { id: claim.claim_id, page: anchor.page, bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
     label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
     status: group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
+}
+/** A figure claim is marked by a bar on its left, drawn on the left edge of
+ * its overlay (claim-marks.css, pdf-export.js). The overlay therefore starts
+ * at the bar: at the anchors' `bar_x`, where the writer's PDF draws its own
+ * bar just left of the text column, else a little left of the figure. The
+ * rest of the box is the figure's, so the figure stays the hit area. */
+export const BAR_GAP_PT = 4;
+export function barBox(anchor) {
+  const [x0, y0, x1, y1] = anchor.bbox;
+  const bar = Number.isFinite(anchor.bar_x) ? Math.min(anchor.bar_x, x0) : x0 - BAR_GAP_PT;
+  return [bar, y0, x1, y1];
 }
 export { markMeaning };
 export function toComment(comment) {

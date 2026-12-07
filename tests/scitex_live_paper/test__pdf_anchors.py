@@ -12,7 +12,11 @@ import shutil
 from pathlib import Path
 
 import pytest
-from scitex_live_paper._pdf_anchors import MAX_SIDECAR_BYTES, read_pdf_anchors
+from scitex_live_paper._pdf_anchors import (
+    MAX_SIDECAR_BYTES,
+    pdf_anchor_issues,
+    read_pdf_anchors,
+)
 from scitex_live_paper.bundle import load
 
 PDF = Path(__file__).resolve().parent / "fixtures" / "bundle-min" / "manuscript.pdf"
@@ -27,7 +31,13 @@ def make_root(tmp_path):
     root.mkdir()
     shutil.copyfile(PDF, root / "manuscript.pdf")
     (root / "claims.json").write_text(
-        json.dumps({"claims": [{"claim_id": "c1", "file_path": "x.tex", "claim_type": "value"}]}),
+        json.dumps(
+            {
+                "claims": [
+                    {"claim_id": "c1", "file_path": "x.tex", "claim_type": "value"}
+                ]
+            }
+        ),
         encoding="utf-8",
     )
     return root
@@ -204,8 +214,18 @@ def test_claims_without_a_sidecar_anchor_keep_their_inline_anchor(tmp_path):
         json.dumps(
             {
                 "claims": [
-                    {"claim_id": "c1", "file_path": "x.tex", "claim_type": "value", "anchor": OTHER},
-                    {"claim_id": "c2", "file_path": "x.tex", "claim_type": "value", "anchor": OTHER},
+                    {
+                        "claim_id": "c1",
+                        "file_path": "x.tex",
+                        "claim_type": "value",
+                        "anchor": OTHER,
+                    },
+                    {
+                        "claim_id": "c2",
+                        "file_path": "x.tex",
+                        "claim_type": "value",
+                        "anchor": OTHER,
+                    },
                 ]
             }
         )
@@ -215,3 +235,35 @@ def test_claims_without_a_sidecar_anchor_keep_their_inline_anchor(tmp_path):
     loaded = load(root)
     # Assert
     assert [c.extras["anchor"] for c in loaded.claims] == [ANCHOR, OTHER]
+
+
+def test_bar_x_of_a_figure_anchor_reaches_the_claim(tmp_path):
+    # Arrange
+    root = make_root(tmp_path)
+    figure = {**ANCHOR, "kind": "figure", "bar_x": 70.5}
+    write_sidecar(root / WRITER_NAME, {"c1": figure})
+    # Act
+    loaded = load(root)
+    # Assert
+    assert loaded.claims[0].extras["anchor"] == {**ANCHOR, "bar_x": 70.5}
+
+
+@pytest.mark.parametrize("bad", ["70", None, float("inf"), 10_000_000])
+def test_invalid_bar_x_is_dropped_and_the_anchor_kept(tmp_path, bad):
+    # Arrange
+    root = make_root(tmp_path)
+    write_sidecar(root / WRITER_NAME, {"c1": {**ANCHOR, "bar_x": bad}})
+    # Act
+    path, anchors = read(root)
+    # Assert
+    assert anchors == {"c1": ANCHOR}
+
+
+def test_invalid_bar_x_is_reported_as_an_issue(tmp_path):
+    # Arrange
+    root = make_root(tmp_path)
+    write_sidecar(root / WRITER_NAME, {"c1": {**ANCHOR, "bar_x": "70"}})
+    # Act
+    issues = pdf_anchor_issues(root, root / "manuscript.pdf")
+    # Assert
+    assert any("bar_x" in issue for issue in issues)

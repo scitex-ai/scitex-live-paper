@@ -1,6 +1,9 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { graphCanvas } from "../../../../_renderer/assets/graph-controls.js";
 
+/** A figure's bar: a little wider than the writer's 0.8pt bar, which it covers. */
+const BAR_WIDTH_PT = 1.5;
+
 export async function exportReaderPdf(original, marks, graph) {
   const pdf = await PDFDocument.load(original, { updateMetadata: false });
   for (const mark of marks) {
@@ -11,7 +14,8 @@ export async function exportReaderPdf(original, marks, graph) {
     const color = rgb(...mark.color);
     const rect = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
     if (mark.appearance === "region") {
-      page.drawRectangle({ ...rect, borderColor: color, borderWidth: 1.5 });
+      // A figure: a bar on the box's left edge (see pdf-viewer.js barBox).
+      page.drawRectangle({ x: x0 - BAR_WIDTH_PT / 2, y: y0, width: BAR_WIDTH_PT, height: y1 - y0, color });
     } else {
       page.drawRectangle({ ...rect, color, opacity: .27 });
     }
