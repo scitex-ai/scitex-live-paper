@@ -98,3 +98,74 @@ def test_malformed_entries_are_dropped_and_no_legend_is_empty(tmp_path):
     none = read_claim_legend(SimpleNamespace(root=bare))
     # Assert
     assert (dropped, none) == ({}, {})
+
+
+_STATUS = {"status": "verified", "color": "2da44e", "label": "verified — ok"}
+
+
+def test_the_registry_attribution_passes_through_when_present(tmp_path):
+    # Arrange: the credit line a provenance registry writes beside its legend.
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {
+                    "text": "Provenance marks provided by Tool v1.2.3",
+                    "url": "https://example.org/tool",
+                    "tool": "tool",
+                    "version": "1.2.3",
+                },
+            }
+        },
+    )
+    # Act
+    attribution = read_claim_legend(bundle)["attribution"]
+    # Assert: only what the Key shows.
+    assert attribution == {
+        "text": "Provenance marks provided by Tool v1.2.3",
+        "url": "https://example.org/tool",
+    }
+
+
+def test_a_legend_without_attribution_has_no_attribution_key(tmp_path):
+    # Arrange: an older registry that writes no credit line.
+    bundle = _bundle(tmp_path, {"legend": {"statuses": [_STATUS]}})
+    # Act
+    legend = read_claim_legend(bundle)
+    # Assert
+    assert "attribution" not in legend
+
+
+def test_a_non_https_attribution_link_is_dropped_but_the_text_stays(tmp_path):
+    # Arrange: a script address in place of a project page.
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {"text": "Provided by X", "url": "javascript:alert(1)"},
+            }
+        },
+    )
+    # Act
+    attribution = read_claim_legend(bundle)["attribution"]
+    # Assert
+    assert attribution == {"text": "Provided by X", "url": None}
+
+
+def test_an_attribution_without_text_is_not_shown(tmp_path):
+    # Arrange
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {"text": "  ", "url": "https://example.org/"},
+            }
+        },
+    )
+    # Act
+    legend = read_claim_legend(bundle)
+    # Assert
+    assert "attribution" not in legend

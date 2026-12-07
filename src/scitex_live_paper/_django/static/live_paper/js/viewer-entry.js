@@ -4070,6 +4070,25 @@ function applyClaimLegend(rootEl, legend) {
     const row = rootEl.querySelector(`.lp-claim-legend li[data-group="${group}"] > span:last-child`);
     if (row && label) row.textContent = label.charAt(0).toUpperCase() + label.slice(1);
   }
+  applyAttribution(rootEl.querySelector(".lp-claim-legend ul"), legend?.attribution);
+}
+function applyAttribution(listEl, attribution) {
+  if (!listEl) return;
+  listEl.querySelector(".lp-claim-legend-attribution")?.remove();
+  const text = typeof attribution?.text === "string" ? attribution.text.trim() : "";
+  if (!text) return;
+  const item = document.createElement("li");
+  item.className = "lp-claim-legend-attribution";
+  const url = typeof attribution.url === "string" && /^https:\/\//.test(attribution.url) ? attribution.url : "";
+  const label = document.createElement(url ? "a" : "span");
+  label.textContent = text;
+  if (url) {
+    label.href = url;
+    label.target = "_blank";
+    label.rel = "noopener noreferrer";
+  }
+  item.append(label);
+  listEl.append(item);
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
