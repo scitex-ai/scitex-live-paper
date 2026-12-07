@@ -7,7 +7,7 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
-import { claimKind } from "./claim-summary.js";
+import { claimKind, kindStats } from "./claim-summary.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -42,7 +42,7 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   allClaims.querySelector("#lp-claim-type-results").append(container);
   return {
     feedContainer: container,
-    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter),
+    bindClaimFilters: (setFilter) => bindClaimFilters(allClaims, claimsPayload.claims, setFilter, claimsPayload.legend),
     renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id)),
   };
 }
@@ -51,7 +51,28 @@ function normalize(text) {
   return String(text ?? "").normalize("NFKC").toLowerCase().trim();
 }
 
-function bindClaimFilters(panel, claims, setFilter) {
+/**
+ * Each claim-type tab reads "<Kind> (verified/total)"; a kind with no claims
+ * is not offered. The count is its own span so the row can stay compact.
+ */
+function labelClaimTabs(tabList, claims, legend) {
+  const stats = kindStats(claims, legend);
+  for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
+    const kind = tab.dataset.claimType;
+    const counts = kind === "all" ? stats.all : stats.kinds[kind];
+    tab.hidden = !counts;
+    if (!counts) continue;
+    const name = tab.dataset.claimLabel ?? tab.textContent.trim();
+    tab.dataset.claimLabel = name;
+    const count = document.createElement("span");
+    count.className = "lp-claim-type-count";
+    count.textContent = `(${counts.verified}/${counts.total})`;
+    tab.replaceChildren(name, " ", count);
+    tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
+  }
+}
+
+function bindClaimFilters(panel, claims, setFilter, legend) {
   if (!claims.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
@@ -63,7 +84,7 @@ function bindClaimFilters(panel, claims, setFilter) {
     type: claimKind(claim),
     text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
-  tabList.querySelector('[data-claim-type="other"]').hidden = !index.some((entry) => entry.type === "other");
+  labelClaimTabs(tabList, claims, legend);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;

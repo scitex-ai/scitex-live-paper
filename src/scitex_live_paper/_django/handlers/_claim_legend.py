@@ -19,6 +19,7 @@ from .._evidence_files import ResourceError, ResourceReader
 _HEX = re.compile(r"^#?[0-9a-fA-F]{6}$")
 _NAME = re.compile(r"^[a-z_]{1,32}$")
 _HTTPS = re.compile(r"^https://[^\s\"'<>]{1,300}$")
+_SVG_ICON = re.compile(r"^data:image/svg\+xml;base64,[A-Za-z0-9+/]{1,16384}={0,2}$")
 _LIMIT = 4_194_304
 
 
@@ -91,6 +92,8 @@ def _attribution(raw) -> dict | None:
     The registry writes the text and its project page; the reader shows them
     as given, only when present. ``url`` is kept only when it is a plain
     https address, so a bundle cannot turn the line into another kind of link.
+    ``icon`` (the tool's mark) is kept only as an inline base64 SVG data URI of
+    bounded size; the reader draws it as a mask, so nothing is fetched or run.
     """
     if not isinstance(raw, dict):
         return None
@@ -98,7 +101,9 @@ def _attribution(raw) -> dict | None:
     if not isinstance(text, str) or not text.strip():
         return None
     url = raw.get("url")
+    icon = raw.get("icon")
     return {
         "text": " ".join(text.split())[:120],
         "url": url if isinstance(url, str) and _HTTPS.match(url) else None,
+        "icon": icon if isinstance(icon, str) and _SVG_ICON.match(icon) else None,
     }

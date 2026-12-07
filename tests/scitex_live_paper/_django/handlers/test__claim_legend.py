@@ -125,6 +125,7 @@ def test_the_registry_attribution_passes_through_when_present(tmp_path):
     assert attribution == {
         "text": "Provenance marks provided by Tool v1.2.3",
         "url": "https://example.org/tool",
+        "icon": None,
     }
 
 
@@ -151,7 +152,7 @@ def test_a_non_https_attribution_link_is_dropped_but_the_text_stays(tmp_path):
     # Act
     attribution = read_claim_legend(bundle)["attribution"]
     # Assert
-    assert attribution == {"text": "Provided by X", "url": None}
+    assert attribution == {"text": "Provided by X", "url": None, "icon": None}
 
 
 def test_an_attribution_without_text_is_not_shown(tmp_path):
@@ -169,3 +170,38 @@ def test_an_attribution_without_text_is_not_shown(tmp_path):
     legend = read_claim_legend(bundle)
     # Assert
     assert "attribution" not in legend
+
+
+_ICON = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4="
+
+
+def _icon_of(tmp_path, icon):
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {"text": "Provided by X", "icon": icon},
+            }
+        },
+    )
+    return read_claim_legend(bundle)["attribution"]["icon"]
+
+
+def test_an_inline_svg_icon_passes_through(tmp_path):
+    # Arrange
+    # Act
+    icon = _icon_of(tmp_path, _ICON)
+    # Assert
+    assert icon == _ICON
+
+
+def test_an_icon_that_is_not_inline_svg_is_dropped(tmp_path):
+    # Arrange: a remote address and an inline HTML document.
+    # Act
+    icons = [
+        _icon_of(tmp_path, "https://example.org/x.svg"),
+        _icon_of(tmp_path, "data:text/html;base64,PHNjcmlwdD4="),
+    ]
+    # Assert
+    assert icons == [None, None]

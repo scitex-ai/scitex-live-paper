@@ -199,6 +199,17 @@
 .lp-claim-legend li.lp-claim-legend-attribution a:hover {
   text-decoration: underline;
 }
+/* The tool's mark, at text height, in the line's own colour. */
+.lp-claim-legend-attribution-icon {
+  display: inline-block;
+  inline-size: 1.15em;
+  block-size: 1.15em;
+  margin-inline-end: 4px;
+  vertical-align: -0.25em;
+  background: currentColor;
+  -webkit-mask: var(--lp-attribution-icon) center / contain no-repeat;
+  mask: var(--lp-attribution-icon) center / contain no-repeat;
+}
 .lp-claim-legend [data-group="verified"] { --swatch: var(--lp-group-verified); }
 .lp-claim-legend [data-group="suspect"] { --swatch: var(--lp-group-suspect); }
 .lp-claim-legend [data-group="failed"] { --swatch: var(--lp-group-failed); }

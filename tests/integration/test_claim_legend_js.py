@@ -19,8 +19,17 @@ MODULE = (
 SCRIPT = """
 import fs from 'node:fs';
 class El {
-  constructor(tag) { this.tagName = tag; this.children = []; this.className = ''; this.textContent = ''; }
-  append(...kids) { for (const k of kids) { k.parent = this; this.children.push(k); } }
+  constructor(tag) {
+    this.tagName = tag; this.children = []; this.className = ''; this.textContent = '';
+    this.attrs = {}; this.style = { vars: {}, setProperty(k, v) { this.vars[k] = v; } };
+  }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  append(...kids) {
+    for (const k of kids) {
+      if (typeof k === 'string') { this.textContent += k; continue; }
+      k.parent = this; this.children.push(k);
+    }
+  }
   remove() { const s = this.parent.children; s.splice(s.indexOf(this), 1); }
   querySelector(sel) {
     if (sel === '.lp-claim-legend ul') return list;
@@ -42,6 +51,7 @@ process.stdout.write(JSON.stringify(list.children.map((li) => ({
   text: li.children[0].textContent,
   href: li.children[0].href ?? null,
   rel: li.children[0].rel ?? null,
+  icon: li.children[0].children.map((m) => [m.className, m.style.vars['--lp-attribution-icon']])[0] ?? null,
 }))));
 """
 
@@ -79,8 +89,32 @@ def test_the_key_ends_with_the_bundles_credit_line_as_a_link():
             "text": "Marks provided by Tool v1",
             "href": "https://example.org/tool",
             "rel": "noopener noreferrer",
+            "icon": None,
         }
     ]
+
+
+ICON = (
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4="
+)
+
+
+def test_an_inline_svg_icon_is_drawn_as_a_mask_before_the_text():
+    # Arrange
+    legend = {"attribution": dict(ATTRIBUTION, icon=ICON)}
+    # Act
+    items = run(legend)
+    # Assert
+    assert items[0]["icon"] == ["lp-claim-legend-attribution-icon", f'url("{ICON}")']
+
+
+def test_a_remote_icon_address_is_not_used():
+    # Arrange
+    legend = {"attribution": dict(ATTRIBUTION, icon="https://example.org/x.svg")}
+    # Act
+    items = run(legend)
+    # Assert
+    assert items[0]["icon"] is None
 
 
 def test_a_bundle_without_attribution_adds_nothing_to_the_key():
