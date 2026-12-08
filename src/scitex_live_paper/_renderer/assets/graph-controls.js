@@ -1,9 +1,15 @@
 const zoomScopes = new WeakMap();
+let sdkBinding;
+
+export function useSharedScopedZoom(binding) {
+  sdkBinding = binding;
+}
 const zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
 
 /** Route zoom to the innermost registered surface at the current pointer position. */
 export function bindScopedZoom(surface, zoom, signal) {
   if (!surface || signal?.aborted) return;
+  if (sdkBinding) return sdkBinding(surface, zoom, signal, { keyboardOnly: true });
   const doc = surface.ownerDocument;
   let scope = zoomScopes.get(doc);
   if (!scope) {
@@ -21,6 +27,7 @@ export function bindScopedZoom(surface, zoom, signal) {
     doc.addEventListener("keydown", (event) => {
       if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) ||
           event.altKey || event.isComposing) return;
+      if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
       const action = zoomKeys[event.key];
       if (!action) return;
       let target = pointer === undefined ? doc.activeElement :

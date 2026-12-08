@@ -230,7 +230,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
     // Buttons (Re-verify) keep their own handlers — row click opens detail.
     if (event.target.closest("button")) return;
     li.dispatchEvent(new CustomEvent("live-paper:claim", {
-      bubbles: true, detail: { id: claim.claim_id, preview: false },
+      bubbles: true, detail: { id: claim.claim_id, navigate: true },
     }));
   });
 
