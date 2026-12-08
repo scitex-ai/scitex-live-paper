@@ -11,6 +11,7 @@ import { claimText, figureName } from "./claim-order.js";
 import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
+import { displayHash } from "./hash-display.js";
 import { filePathElement, hostUrl } from "./host-links.js";
 import { previewButton, renderDagPane } from "./evidence-graph.js";
 
@@ -29,7 +30,7 @@ function el(tag, className, text) {
  * inspectionOrder, navigate(id)}`; without it the pane shows the
  * registry status only.
  */
-export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf, evidence } = {}) {
+export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidence } = {}) {
   const selection = sidebarEl.querySelector("#lp-selection-panel");
   sidebarEl.querySelector("#lp-selection-tab").click();
   const active = selection.querySelector(".lp-claim-detail");
@@ -70,13 +71,6 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     pane.appendChild(status);
   }
 
-  if (goToPdf) {
-    const jump = el("button", "stx-button", "Show in PDF");
-    jump.type = "button";
-    jump.addEventListener("click", goToPdf);
-    pane.append(jump);
-  }
-
   const prov = el("ul", "lp-claim-detail-provenance");
   // Project files link to the host's file page when the host supplies
   // `links` (api/claims); otherwise they stay plain text.
@@ -93,7 +87,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     if (!value) continue;
     const item = el("li");
     item.appendChild(el("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(filePathElement(document, value, fileLinks));
+    item.appendChild(label === "hash" ? displayHash(value) : filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
@@ -225,9 +219,13 @@ export function citationSourceElement(item, meanings = {}) {
   if (facts.length) box.append(el("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
   if (item.bib_file) entry.push("Entry in " + item.bib_file);
-  if (item.bib_entry_sha256) entry.push("SHA-256 " + item.bib_entry_sha256.slice(0, 12));
   if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
   if (entry.length) box.append(el("p", "lp-citation-facts", entry.join(" · ")));
+  if (item.bib_entry_sha256) {
+    const hash = el("p", "lp-citation-facts", "SHA-256 ");
+    hash.append(displayHash(item.bib_entry_sha256));
+    box.append(hash);
+  }
   return box;
 }
 
@@ -460,7 +458,7 @@ function renderSourceContent(panel, result, load) {
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
     const identity = el("details");
-    identity.append(el("summary", null, "Recorded hash"), el("code", null, result.hash));
+    identity.append(el("summary", null, "Recorded hash"), displayHash(result.hash));
     panel.append(el("p", null, `${result.description} · ${size} bytes`), identity);
   }
 }

@@ -28,6 +28,7 @@ from typing import Any
 import scitex_logging as slogging
 
 try:
+    from django.contrib.staticfiles import finders
     from django.http import (
         HttpResponse,
         HttpResponseBase,
@@ -141,10 +142,14 @@ def viewer_page(request) -> HttpResponse:
         template,
         {
             "api_base": api_base,
+            "scoped_zoom_available": bool(
+                finders.find("scitex_sdk/ui/js/utils/scoped-zoom.js")
+            ),
             # SDK shell slots (standalone_shell.html): tab title +
             # app identity. All other shell slots carry defaults.
             "app_label": "SciTeX Live Paper",
             "app_name": "live-paper",
+            "shell_theme_default": "system",
             "panes": {"ai": "unused", "files": "unused", "viewer": "unused"},
             # Canonical AppHeader identity (stats pattern): product
             # name + installed version, read off the package at call

@@ -73,6 +73,45 @@ export function loadMermaid(doc = document) {
   return mermaidLoading;
 }
 
+const nodeKinds = {
+  source: "Source", input: "Input", processing: "Processing", output: "Output", claim: "Claim",
+};
+
+function labelNode(node, kind, label) {
+  if (!Object.hasOwn(nodeKinds, kind)) return;
+  node.dataset.graphKind = kind;
+  node.setAttribute("aria-label", label ? nodeKinds[kind] + ": " + label : nodeKinds[kind]);
+}
+
+function navigateClaim(node, claimId) {
+  node.dispatchEvent(new CustomEvent("live-paper:claim", {
+    bubbles: true,
+    detail: { id: claimId, navigate: true },
+  }));
+}
+
+function bindBundleNavigation(wrap, navigation) {
+  for (const node of wrap.querySelectorAll("svg g.node[id]")) {
+    const id = /^flowchart-(.+)-\d+$/.exec(node.id)?.[1];
+    if (!id || !Object.hasOwn(navigation, id)) continue;
+    const target = navigation[id];
+    const spans = [...node.querySelectorAll(".label tspan")];
+    const label = spans.map((span) => span.textContent.trim()).join(" ")
+      || node.querySelector(".label text")?.textContent.trim();
+    labelNode(node, target.kind, label);
+    node.setAttribute("role", target.claim_id ? "button" : "img");
+    if (!target.claim_id) continue;
+    node.setAttribute("tabindex", "0");
+    const activate = () => navigateClaim(node, target.claim_id);
+    node.addEventListener("click", activate);
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) activate();
+    });
+  }
+}
+
 async function bundleGraph(body) {
   const mermaid = await loadMermaid();
   if (!mermaid) return el("pre", "lp-claim-dag-source", body.mermaid);
@@ -87,6 +126,7 @@ async function bundleGraph(body) {
   const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
   const wrap = el("div", "lp-claim-dag-svg");
   wrap.innerHTML = svg;
+  if (body.navigation) bindBundleNavigation(wrap, body.navigation);
   return wrap;
 }
 
@@ -155,7 +195,15 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
-      bindReferences(dagBox, buttons, body.references, selectReference);
+      bindReferences(dagBox, buttons, body.references, selectReference, body.claim_id);
+      for (const button of buttons) {
+        const id = button.dataset.nodeId;
+        if (Object.hasOwn(body.navigation || {}, id)) {
+          // The SDK renderer already names claim-scoped controls by type.
+          button.dataset.graphKind = body.navigation[id].kind;
+        }
+        if (body.claim_id) button.addEventListener("click", () => navigateClaim(button, body.claim_id));
+      }
       onReferences?.(body.references);
     }
   } catch (err) {
@@ -166,7 +214,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
 }
 
 
-function bindReferences(dagBox, buttons, references, selectReference) {
+function bindReferences(dagBox, buttons, references, selectReference, claimId) {
   if (!Array.isArray(references) || !references.length) return;
   const entries = references.map((reference) => ({
     reference,
@@ -203,7 +251,10 @@ function bindReferences(dagBox, buttons, references, selectReference) {
     node?.addEventListener("click", select);
     if (list) {
       const item = el("li");
-      entry.button = previewButton(label, select);
+      entry.button = previewButton(label, () => {
+        select();
+        if (claimId) navigateClaim(entry.button, claimId);
+      });
       entry.button.setAttribute("aria-pressed", "false");
       item.append(entry.button);
       list.append(item);

@@ -8,6 +8,7 @@
 // and files.
 
 import { filePathElement } from "./host-links.js";
+import { displayHash } from "./hash-display.js";
 import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
 
 const FAILURE_MARK = "⚠";
@@ -136,7 +137,7 @@ function nodeList(graph) {
       const script = kind === "process" && typeof node.script?.file === "string" ? node.script.file : null;
       item.append(el("code", null, script || node.label));
       if (script && script !== node.label) item.append(" · " + node.label);
-      if (typeof node.hash === "string") item.append(el("span", "lp-node-hash", " " + node.hash.replace(/^sha256:/i, "").slice(0, 8)));
+      if (node.hash) item.append(" ", displayHash(node.hash));
       if (node.external) item.append(" (external)");
       if (node.failure) item.append(el("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
       list.append(item);

@@ -65,3 +65,28 @@ def test_dag_missing_mmd_404s_with_named_error(tmp_path):
         response.status_code,
         "no dag.mmd" in json.loads(response.content)["error"],
     ) == (404, True)
+
+
+def test_dag_navigation_accepts_only_typed_nodes_and_registered_pdf_anchors(tmp_path):
+    # Arrange
+    overlay = tmp_path / "bundle"
+    shutil.copytree(FIXTURE_BUNDLE, overlay)
+    (overlay / "dag-navigation.json").write_text(json.dumps({
+        "Run": {"kind": "processing"},
+        "Figure-out": {"kind": "output", "claim_id": "claim_a1b2c3d4e5f6"},
+        "Unanchored": {"kind": "claim", "claim_id": "claim_999888777666"},
+        "Absent": {"kind": "input", "claim_id": "not-a-claim"},
+        "Unknown": {"kind": "unrecognized", "claim_id": "claim_a1b2c3d4e5f6"},
+        "<invalid>": {"kind": "source"},
+    }), encoding="utf-8")
+    request = _request("/api/dag")
+    request.live_paper_context = BundleContext(source=BundleSource.from_directory(overlay))
+    # Act
+    response = views.api_dispatch(request, "api/dag")
+    # Assert
+    assert json.loads(response.content)["navigation"] == {
+        "Run": {"kind": "processing"},
+        "Figure-out": {"kind": "output", "claim_id": "claim_a1b2c3d4e5f6"},
+        "Unanchored": {"kind": "claim"},
+        "Absent": {"kind": "input"},
+    }

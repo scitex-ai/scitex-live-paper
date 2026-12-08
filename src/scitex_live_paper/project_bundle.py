@@ -15,12 +15,15 @@ from pathlib import Path
 #: author placed, the one a host builds from the compiled manuscript, then
 #: the project root itself.
 PROJECT_BUNDLE_LOCATIONS = ("data/live_paper/bundle", ".scitex/live_paper/bundle", ".")
+DAG_NAVIGATION_FILENAME = "dag-navigation.json"
+
 #: The bundle members a reader opens.
 BUNDLE_MEMBERS = (
     "manuscript.pdf",
     "manuscript.tex",
     "claims.json",
     "dag.mmd",
+    DAG_NAVIGATION_FILENAME,
     "provenance.yaml",
     "state.yaml",
     "figz",

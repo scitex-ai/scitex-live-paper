@@ -16,6 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.20] - 2026-12-07
+
+### Fixed
+
+- **`validate` flags a figure claim whose image is not in `figz/`.** Each
+  claim with a `figure_id` needs `figz/<figure_id>.svg` or `.png` (a regular
+  file, not a link), else the reader shows "Figure unavailable". A bundle
+  that copies the manuscript's renamed media files instead of naming the
+  blobs by `figure_id` now fails validation instead of shipping.
+- **The `scitex-live-paper` command returns `validate`'s exit code.** The
+  console entry dropped the issue count and exited 0, so a Makefile step
+  running `validate` never failed.
+
 ## [0.5.19] - 2026-12-07
 
 ### Changed

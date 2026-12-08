@@ -1,6 +1,6 @@
 /* The host owns the page shell. The reader owns its document and evidence panes. */
 #live-paper-root {
-  --lp-bg: var(--bg-primary, #faf9f6);
+  --lp-bg: var(--bg-primary, light-dark(#faf9f6, #0d1117));
   color-scheme: light dark;
   --lp-surface: var(--workspace-bg-secondary, var(--bg-surface, light-dark(#ffffff, #161b22)));
   --lp-raised: var(--workspace-bg-tertiary, var(--bg-muted, light-dark(#f0eeea, #21262d)));
@@ -8,6 +8,14 @@
   --lp-muted: var(--text-secondary, light-dark(#526070, #aab5c2));
   --lp-border: var(--workspace-border-default, var(--border-default, light-dark(#d6dce1, #30363d)));
   --lp-accent: var(--text-link, light-dark(#285876, #79b6ef));
+  --color-btn-bg: var(--lp-raised);
+  --color-btn-text: var(--lp-fg);
+  --color-btn-border: color-mix(in srgb, var(--lp-muted) 50%, var(--lp-raised));
+  --color-btn-hover-bg: color-mix(in srgb, var(--lp-accent) 14%, var(--lp-raised));
+  --color-btn-primary-bg: var(--lp-accent);
+  --color-btn-primary-border: var(--lp-accent);
+  --color-btn-primary-text: var(--lp-surface);
+  --color-btn-primary-hover-bg: color-mix(in srgb, var(--lp-accent) 86%, var(--lp-fg));
   box-sizing: border-box;
   container-type: inline-size;
   width: 100%;
@@ -485,6 +493,26 @@
 
 .lp-claim-filter-status:empty {
   margin-block: 0;
+}
+
+.lp-hash-display-copy {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--lp-accent);
+  font: 0.92em var(--lp-mono, monospace);
+  white-space: nowrap;
+  cursor: copy;
+}
+
+.lp-hash-display-exact {
+  display: none;
+  overflow-wrap: anywhere;
+}
+
+.lp-hash-display-copy:focus-visible + .lp-hash-display-exact,
+.lp-hash-display-selectable .lp-hash-display-exact {
+  display: block;
 }
 
 .lp-claims-list .scitex-rich-pdf-feed > li > button {
@@ -1082,13 +1110,13 @@
 }
 
 .lp-claim-graph-title {
-  color: #202733;
+  color: var(--lp-fg);
   font-size: 0.9rem;
   margin: 4px 0 8px;
 }
 
 .lp-claim-graph-link {
-  color: #285876;
+  color: var(--lp-accent);
 }
 
 .lp-claim-references {
@@ -1098,19 +1126,24 @@
 }
 
 .lp-claim-references button {
-  border: 1px solid #bcc8d4;
+  border: 1px solid var(--color-btn-border);
   border-radius: 4px;
   margin-block-end: 4px;
   padding: 4px 8px;
-  background: #f6f9fd;
-  color: #23445f;
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
   overflow-wrap: anywhere;
   text-align: start;
   cursor: pointer;
 }
 
-.lp-claim-references button[aria-pressed="true"] {
-  outline: 2px solid #1769aa;
+.lp-claim-references button:hover {
+  background: var(--color-btn-hover-bg);
+}
+
+.lp-claim-references button[aria-pressed="true"],
+#live-paper-root .stx-button:focus-visible {
+  outline: 2px solid var(--lp-accent);
 }
 
 #live-paper-root .lp-claim-dag-svg .node {
