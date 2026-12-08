@@ -25,6 +25,7 @@ except ImportError as exc:
         "install with: pip install 'scitex-live-paper[all]'"
     ) from exc
 
+from scitex_live_paper.bundle import _anchored_claim_ids
 from scitex_live_paper.evidence import claim_drawing, find_claim
 
 from .._evidence_files import ResourceError
@@ -61,8 +62,16 @@ def handle_dag(request) -> JsonResponse:
                 for index, node in enumerate(graph["nodes"])
                 if node["kind"] in {"input", "output", "process"}
             ]
+            kinds = {"claim": "claim", "process": "processing", "input": "input", "output": "output"}
+            bundle = get_request_bundle_state(request).bundle
+            anchored = claim_id in _anchored_claim_ids(bundle.claims, bundle.manuscript_path)
             return _graph_response({
                 "drawing": claim_drawing(entry),
+                "navigation": {
+                    node["id"]: {"kind": kinds[node["kind"]]}
+                    for node in graph["nodes"] if node["kind"] in kinds
+                },
+                "claim_id": claim_id if anchored else None,
                 "present": True,
                 "scope": "claim",
                 "provider": packet["provider"]["name"],
@@ -71,11 +80,14 @@ def handle_dag(request) -> JsonResponse:
                 "references": references,
             })
 
-    state = get_request_bundle_state(request)
-    mermaid = (state.bundle.dag or "").strip()
+    bundle = get_request_bundle_state(request).bundle
+    mermaid = (bundle.dag or "").strip()
     if not mermaid:
         return JsonResponse({"error": "no dag.mmd in bundle"}, status=404)
-    return _graph_response({"mermaid": mermaid, "present": True, "scope": "bundle"})
+    return _graph_response({
+        "mermaid": mermaid, "present": True, "scope": "bundle",
+        "navigation": bundle.dag_navigation,
+    })
 
 
 def _graph_response(payload: dict[str, Any]) -> JsonResponse:

@@ -1,3 +1,4 @@
+import { useSharedScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
 // Live-paper SPA viewer — thin orchestrator. Loads PDF.js, runs the
 // boot RPCs (ping + bundle-info + claims), mounts the PDFViewer +
 // claims sidebar. The actual rendering / sidebar / re-verify logic
@@ -46,7 +47,6 @@ import {
   bindManuscriptFormats,
   bindPdfTheme,
   bindReaderLayout,
-  hideEvidenceDrawer,
   isNarrowReader,
   movePickerIntoHeaderSlot,
   showEvidenceDrawer,
@@ -72,6 +72,14 @@ if (!root) {
 }
 
 async function boot(rootEl) {
+  if (rootEl.dataset.scopedZoomUrl) {
+    try {
+      const { bindScopedZoom } = await import(rootEl.dataset.scopedZoomUrl);
+      useSharedScopedZoom(bindScopedZoom);
+    } catch (error) {
+      console.warn("[live-paper] shared scoped zoom is unavailable", error);
+    }
+  }
   const apiBase = normalizeBase(rootEl.getAttribute("data-api-base") || "/api/");
   // Project picker into the canonical AppHeader slot (stats
   // pattern): the header component mounts on DOMContentLoaded, which
@@ -204,24 +212,21 @@ async function boot(rootEl) {
     }
   });
 
-  // Previous / next / next-needing-inspection in the claim pane: select the
-  // claim and, while the PDF is shown, bring its highlight into view.
+  // Explicit selections from the list, pane or links request PDF navigation.
   function navigateToClaim(id) {
-    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id } }));
-    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
-    const overlay = claim && toOverlay(claim);
-    if (overlay && rootEl.dataset.manuscriptFormat !== "html") viewer.goToClaim(overlay);
+    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id, navigate: true } }));
+  }
+
+  function showClaimInPdf(claim) {
+    const overlay = toOverlay(claim);
+    if (!overlay) return;
+    showPdf();
+    viewer.goToClaim(overlay);
   }
 
   function showClaim(sidebar, claim, refresh) {
-    const overlay = toOverlay(claim);
     renderClaimDetail(sidebar, claim, apiBase, {
       refresh,
-      goToPdf: overlay && (() => {
-        showPdf();
-        hideEvidenceDrawer(rootEl)?.focus({ preventScroll: true });
-        viewer.goToClaim(overlay);
-      }),
       evidence: {
         entry: evidence.index.get(claim.claim_id),
         readingOrder: evidence.reading,
@@ -256,7 +261,13 @@ async function boot(rootEl) {
         sidebar.dataset.pinnedClaim = id;
         links.record(id);
       }
+      if (event.detail?.navigate && !event.detail?.preview &&
+          sidebar.querySelector(".lp-claim-detail")?.dataset.claimId === id) {
+        showClaimInPdf(claim);
+        return;
+      }
       showClaim(sidebar, claim, !event.detail?.preview);
+      if (event.detail?.navigate && !event.detail?.preview) showClaimInPdf(claim);
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
@@ -364,8 +375,7 @@ async function boot(rootEl) {
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);
-    const overlay = claim && toOverlay(claim);
-    if (overlay) viewer.goToClaim(overlay);
+    if (claim) showClaimInPdf(claim);
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }

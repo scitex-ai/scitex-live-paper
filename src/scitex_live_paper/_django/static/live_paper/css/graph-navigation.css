@@ -1,0 +1,20 @@
+/* Semantic borders for Mermaid nodes and evidence-figure buttons. */
+#live-paper-root .lp-claim-dag-svg [data-graph-kind="source"] { --lp-dag-node-stroke: #258773; }
+#live-paper-root .lp-claim-dag-svg [data-graph-kind="input"] { --lp-dag-node-stroke: var(--lp-accent); }
+#live-paper-root .lp-claim-dag-svg [data-graph-kind="processing"] { --lp-dag-node-stroke: #976ab8; }
+#live-paper-root .lp-claim-dag-svg [data-graph-kind="output"] { --lp-dag-node-stroke: var(--lp-status-verified); }
+#live-paper-root .lp-claim-dag-svg [data-graph-kind="claim"] { --lp-dag-node-stroke: var(--lp-status-suspect); }
+
+#live-paper-root .lp-claim-dag-svg .lp-graph-node[data-graph-kind]::before {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--lp-dag-node-stroke);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+}
+
+#live-paper-root .lp-claim-dag-svg .node[role="button"]:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 3px;
+}

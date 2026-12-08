@@ -6,6 +6,7 @@ Reads an accepted manuscript bundle directory laid out as:
       manuscript.pdf     (or .tex)
       claims.json        # schema OWNED upstream by the claim registry (read-only here)
       dag.mmd            # mermaid source string (from the claim registry)
+      dag-navigation.json # OPTIONAL viewer metadata for Mermaid node IDs
       figz/              # figure blobs (figz / pltz)
       provenance.yaml    # hash-linked artefacts
       manuscript.pdf-anchors.json  # OPTIONAL claim positions written by
@@ -42,14 +43,16 @@ the claim registry that produces claims.json** — never invent fields here.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ._pdf_anchors import read_pdf_anchors
+from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_anchors
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
+from .project_bundle import DAG_NAVIGATION_FILENAME
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
     from ._types import PaperStage, PaperState
@@ -76,6 +79,8 @@ _STATE_TYPED_FIELDS = frozenset(
 #: Stages the loader accepts in ``state.yaml``. Mirrors
 #: :data:`scitex_live_paper.PaperStage` — keep in sync.
 _VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
+_DAG_NODE_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,127}")
+_DAG_NODE_KINDS = frozenset({"source", "input", "processing", "output", "claim"})
 
 
 def _default_paper_state() -> PaperState:
@@ -238,6 +243,8 @@ class Bundle:
     pdf_anchors
         The validated ``{claim_id: {"page", "bbox"}}`` map read from that
         sidecar (empty when none was usable).
+    dag_navigation
+        Optional Mermaid node kinds and links to anchored PDF claims.
     self_proof
         Optional reproduction receipt from ``self-proof.json``
         (:class:`SelfProof`). ``None`` when absent or malformed.
@@ -254,6 +261,7 @@ class Bundle:
     pdf_anchors_path: Path | None = None
     pdf_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
     self_proof: SelfProof | None = None
+    dag_navigation: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def producing_script(self, claim: Claim) -> str | None:
         """The script that produced *claim*'s source file, if recorded.
@@ -352,6 +360,36 @@ def _load_dag(path: Path) -> str:
     if not path.exists():
         return ""
     return path.read_text(encoding="utf-8")
+
+
+def _anchored_claim_ids(claims: list[Claim], manuscript: Path) -> set[str]:
+    if manuscript.suffix.lower() != ".pdf":
+        return set()
+    return {
+        claim.claim_id for claim in claims if _valid_anchor(claim.extras.get("anchor"))
+    }
+
+
+def _load_dag_navigation(
+    path: Path, anchored_ids: set[str]
+) -> dict[str, dict[str, str]]:
+    """Read node kinds and retain links only to claims with usable PDF anchors."""
+    data = _read_sidecar(path)
+    if not isinstance(data, dict):
+        return {}
+    navigation = {}
+    for node_id, record in data.items():
+        if not _DAG_NODE_ID.fullmatch(node_id) or not isinstance(record, dict):
+            continue
+        kind = record.get("kind")
+        if not isinstance(kind, str) or kind not in _DAG_NODE_KINDS:
+            continue
+        node = {"kind": kind}
+        claim_id = record.get("claim_id")
+        if isinstance(claim_id, str) and claim_id in anchored_ids:
+            node["claim_id"] = claim_id
+        navigation[node_id] = node
+    return navigation
 
 
 def _load_provenance(path: Path) -> dict[str, Any]:
@@ -497,4 +535,7 @@ def load(path: str | Path) -> Bundle:
         pdf_anchors_path=pdf_anchors_path,
         pdf_anchors=pdf_anchors,
         self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
+        dag_navigation=_load_dag_navigation(
+            root / DAG_NAVIGATION_FILENAME, _anchored_claim_ids(claims, manuscript_path)
+        ) if dag else {},
     )

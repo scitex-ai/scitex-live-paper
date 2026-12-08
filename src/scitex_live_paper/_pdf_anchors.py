@@ -124,7 +124,7 @@ def _read_sidecar(path: Path) -> Any:
         if len(data) > MAX_SIDECAR_BYTES:
             return None
         return json.loads(data)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 

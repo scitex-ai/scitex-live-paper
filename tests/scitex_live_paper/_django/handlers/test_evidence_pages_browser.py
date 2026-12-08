@@ -494,11 +494,11 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         feed.get_by_role("button", name="classifier-sentence", exact=True).press("Enter")
         expect_pdf_jump()
         document.evaluate("node => node.scrollTop = 0")
-        preview.get_by_role("button", name="Show in PDF", exact=True).click()
+        check(preview.get_by_role("button", name="Show in PDF", exact=True).count() == 0,
+              "the Selected claim pane has no duplicate Show in PDF control")
+        all_claims_tab.click()
+        feed.get_by_role("button", name="classifier-sentence", exact=True).press("Enter")
         expect_pdf_jump()
-        if embed:
-            check(not inspector.is_visible(), "not inspector.is_visible()")
-            toggle.click()
 
         if navigation_toggle.get_attribute("aria-expanded") == "false":
             navigation_toggle.click()
@@ -593,7 +593,8 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         frame.locator("mark#claim-value a").click()
         check(page.url == original_url and document.is_hidden(), "page.url == original_url and document.is_hidden()")
         check(frame.locator("[data-stx-app-header]").count() == 0, "frame.locator('[data-stx-app-header]').count() == 0")
-        preview.get_by_role("button", name="Show in PDF", exact=True).wait_for()
+        check(preview.get_by_role("button", name="Show in PDF", exact=True).count() == 0,
+              "HTML manuscript evidence has no duplicate Show in PDF control")
         pdf_tab.click()
         check(page.url == original_url and document.is_visible(), "page.url == original_url and document.is_visible()")
         check(document.evaluate("node => node.scrollTop") == original_scroll, "document.evaluate('node => node.scrollTop') == original_scroll")

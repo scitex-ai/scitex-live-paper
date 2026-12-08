@@ -1,5 +1,243 @@
 /* GENERATED from viewer.js: npm run build:frontend. Do not edit. */
 
+// src/scitex_live_paper/_renderer/assets/graph-controls.js
+var zoomScopes = /* @__PURE__ */ new WeakMap();
+var sdkBinding;
+function useSharedScopedZoom(binding) {
+  sdkBinding = binding;
+}
+var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
+function bindScopedZoom(surface, zoom, signal) {
+  if (!surface || signal?.aborted) return;
+  if (sdkBinding) return sdkBinding(surface, zoom, signal, { keyboardOnly: true });
+  const doc = surface.ownerDocument;
+  let scope = zoomScopes.get(doc);
+  if (!scope) {
+    const listeners = new AbortController();
+    scope = { handlers: /* @__PURE__ */ new WeakMap(), count: 0, listeners };
+    zoomScopes.set(doc, scope);
+    let pointer;
+    const listenerOptions = { capture: true, signal: listeners.signal };
+    const track = (event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+    };
+    doc.addEventListener("pointermove", track, listenerOptions);
+    doc.addEventListener("pointerdown", track, listenerOptions);
+    doc.addEventListener("pointerout", (event) => {
+      if (event.relatedTarget === null) pointer = null;
+    }, listenerOptions);
+    doc.addEventListener("keydown", (event) => {
+      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+      if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+      const action = zoomKeys[event.key];
+      if (!action) return;
+      let target = pointer === void 0 ? doc.activeElement : pointer && doc.elementFromPoint(pointer.x, pointer.y);
+      for (; target; target = target.parentElement) {
+        const handler = scope.handlers.get(target);
+        if (!handler) continue;
+        if (handler(action, pointer) !== false) event.preventDefault();
+        return;
+      }
+    }, listenerOptions);
+  }
+  scope.handlers.set(surface, zoom);
+  scope.count += 1;
+  signal?.addEventListener("abort", () => {
+    scope.handlers.delete(surface);
+    scope.count -= 1;
+    if (scope.count === 0) {
+      scope.listeners.abort();
+      zoomScopes.delete(doc);
+    }
+  }, { once: true });
+}
+function graphControls(viewport, signal) {
+  const controls = document.createElement("div");
+  controls.className = "lp-graph-controls";
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", "Evidence graph controls");
+  viewport.tabIndex = 0;
+  viewport.setAttribute("role", "region");
+  viewport.setAttribute("aria-label", "Evidence graph viewport");
+  let zoom = 1;
+  const step2 = 0.25;
+  const minimum = 0.5;
+  const maximum = 4;
+  function button(label, text, action) {
+    const control = document.createElement("button");
+    control.type = "button";
+    control.className = "stx-button";
+    control.setAttribute("aria-label", label);
+    control.title = label;
+    control.textContent = text;
+    control.addEventListener("click", action);
+    return control;
+  }
+  const out = button("Zoom out of evidence graph", "\u2212", () => resize(zoom - step2));
+  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step2));
+  const reset = button("Reset evidence graph zoom", "Reset zoom", () => resize(1, true));
+  const percent = document.createElement("output");
+  controls.append(out, inside, reset, percent, downloadMenu(viewport));
+  function updatePan() {
+    viewport.toggleAttribute(
+      "data-can-pan",
+      viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight
+    );
+  }
+  function resize(next, resetPosition = false, point) {
+    const previous = zoom;
+    zoom = Math.max(minimum, Math.min(maximum, next));
+    const bounds = point && viewport.getBoundingClientRect();
+    const centerX = bounds ? point.x - bounds.left : viewport.clientWidth / 2;
+    const centerY = bounds ? point.y - bounds.top : viewport.clientHeight / 2;
+    const x = (viewport.scrollLeft + centerX) * zoom / previous - centerX;
+    const y = (viewport.scrollTop + centerY) * zoom / previous - centerY;
+    viewport.style.setProperty("--lp-graph-zoom", String(zoom));
+    viewport.scrollTo({
+      left: resetPosition ? 0 : x,
+      top: resetPosition ? 0 : y,
+      behavior: "instant"
+    });
+    out.disabled = zoom <= minimum;
+    inside.disabled = zoom >= maximum;
+    percent.textContent = Math.round(zoom * 100) + "%";
+    updatePan();
+  }
+  function shortcut(action, point) {
+    if (action === "reset") resize(1, true);
+    else resize(zoom + (action === "in" ? step2 : -step2), false, point);
+  }
+  bindScopedZoom(viewport, shortcut, signal);
+  bindScopedZoom(controls, (action) => shortcut(action), signal);
+  resize(1);
+  const observer = new ResizeObserver(updatePan);
+  observer.observe(viewport);
+  signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
+  let drag;
+  viewport.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || !viewport.hasAttribute("data-can-pan") || event.target.closest('button, [role="button"], a')) return;
+    drag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: viewport.scrollLeft,
+      top: viewport.scrollTop
+    };
+    viewport.focus({ preventScroll: true });
+    viewport.setPointerCapture(event.pointerId);
+    viewport.setAttribute("data-panning", "");
+    event.preventDefault();
+  });
+  viewport.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.id) return;
+    viewport.scrollTo({
+      left: drag.left + drag.x - event.clientX,
+      top: drag.top + drag.y - event.clientY,
+      behavior: "instant"
+    });
+  });
+  viewport.addEventListener("lostpointercapture", () => {
+    drag = null;
+    viewport.removeAttribute("data-panning");
+  });
+  return controls;
+}
+function downloadMenu(viewport) {
+  const menu = document.createElement("details");
+  const title = document.createElement("summary");
+  title.textContent = "Download graph";
+  const status = document.createElement("span");
+  status.setAttribute("role", "status");
+  menu.append(title);
+  for (const format2 of ["svg", "png"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "stx-button";
+    button.textContent = format2.toUpperCase();
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      status.textContent = "";
+      try {
+        const graph = graphElement(viewport);
+        let blob;
+        if (format2 === "svg") {
+          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
+        } else {
+          const canvas = await graphCanvas(graph);
+          blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        }
+        if (!blob) throw new Error("Empty graph image");
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "evidence-graph." + format2;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 3e4);
+        menu.open = false;
+        title.focus({ preventScroll: true });
+      } catch {
+        status.textContent = "Graph download failed. Try again.";
+      } finally {
+        button.disabled = false;
+      }
+    });
+    menu.append(button);
+  }
+  menu.append(status);
+  return menu;
+}
+function graphElement(root2) {
+  return root2?.querySelector("img.lp-graph-image, svg") || null;
+}
+function isImage(graph) {
+  return graph?.tagName === "IMG";
+}
+function imageSvg(img) {
+  const comma = img.src.indexOf(",");
+  const head = img.src.slice(0, comma);
+  const data = img.src.slice(comma + 1);
+  if (!head.endsWith(";base64")) return decodeURIComponent(data);
+  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function graphSize(svg) {
+  if (isImage(svg)) {
+    if (!svg.naturalWidth || !svg.naturalHeight) throw new Error("Evidence graph is not ready.");
+    return { width: svg.naturalWidth, height: svg.naturalHeight };
+  }
+  const view = svg?.viewBox.baseVal;
+  if (!view?.width || !view.height) throw new Error("Evidence graph is not ready.");
+  return view;
+}
+function graphSvg(svg, scale = 1) {
+  if (isImage(svg)) return imageSvg(svg);
+  const view = graphSize(svg);
+  const copy = svg.cloneNode(true);
+  copy.removeAttribute("style");
+  copy.setAttribute("width", Math.max(1, Math.ceil(view.width * scale)));
+  copy.setAttribute("height", Math.max(1, Math.ceil(view.height * scale)));
+  return new XMLSerializer().serializeToString(copy);
+}
+async function graphCanvas(svg) {
+  const view = graphSize(svg);
+  const scale = Math.min(2, 3800 / Math.max(view.width, view.height));
+  let image = svg;
+  if (!isImage(svg)) {
+    image = new Image();
+    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
+  }
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = isImage(svg) ? Math.ceil(view.width * scale) : image.naturalWidth;
+  canvas.height = isImage(svg) ? Math.ceil(view.height * scale) : image.naturalHeight;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Unable to render the evidence graph.");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/_utils.js
 function normalizeBase(base) {
   if (!base.endsWith("/")) base += "/";
@@ -2082,6 +2320,43 @@ function renderStatistics(panel, data, loadPlot) {
   panel.append(card);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/hash-display.js
+function displayHash(value) {
+  const hash = String(value ?? "");
+  const digest = hash.replace(/^sha256:/i, "");
+  const exact = document.createElement("code");
+  exact.textContent = hash;
+  if (!/^[a-f0-9]{32,}$/i.test(digest)) return exact;
+  const wrapper = document.createElement("span");
+  wrapper.className = "lp-hash-display";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lp-hash-display-copy";
+  button.textContent = digest.slice(0, 7) + "..." + digest.slice(-6);
+  button.title = hash;
+  button.setAttribute("aria-label", "Copy full hash: " + hash);
+  exact.className = "lp-hash-display-exact";
+  button.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(hash);
+    } catch {
+      wrapper.classList.add("lp-hash-display-selectable");
+      const range = document.createRange();
+      range.selectNodeContents(exact);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }
+  });
+  button.addEventListener("copy", (event) => {
+    if (!event.clipboardData) return;
+    event.clipboardData.setData("text/plain", hash);
+    event.preventDefault();
+  });
+  wrapper.append(button, exact);
+  return wrapper;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
 var FAILURE_MARK = "\u26A0";
 var NODE_GROUPS = [
@@ -2208,7 +2483,7 @@ function nodeList(graph) {
       const script = kind === "process" && typeof node.script?.file === "string" ? node.script.file : null;
       item.append(el3("code", null, script || node.label));
       if (script && script !== node.label) item.append(" \xB7 " + node.label);
-      if (typeof node.hash === "string") item.append(el3("span", "lp-node-hash", " " + node.hash.replace(/^sha256:/i, "").slice(0, 8)));
+      if (node.hash) item.append(" ", displayHash(node.hash));
       if (node.external) item.append(" (external)");
       if (node.failure) item.append(el3("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
       list.append(item);
@@ -2255,238 +2530,6 @@ function renderGraphNodes(pane, entry) {
   else return null;
   pane.append(box);
   return box;
-}
-
-// src/scitex_live_paper/_renderer/assets/graph-controls.js
-var zoomScopes = /* @__PURE__ */ new WeakMap();
-var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
-function bindScopedZoom(surface, zoom, signal) {
-  if (!surface || signal?.aborted) return;
-  const doc = surface.ownerDocument;
-  let scope = zoomScopes.get(doc);
-  if (!scope) {
-    const listeners = new AbortController();
-    scope = { handlers: /* @__PURE__ */ new WeakMap(), count: 0, listeners };
-    zoomScopes.set(doc, scope);
-    let pointer;
-    const listenerOptions = { capture: true, signal: listeners.signal };
-    const track = (event) => {
-      pointer = { x: event.clientX, y: event.clientY };
-    };
-    doc.addEventListener("pointermove", track, listenerOptions);
-    doc.addEventListener("pointerdown", track, listenerOptions);
-    doc.addEventListener("pointerout", (event) => {
-      if (event.relatedTarget === null) pointer = null;
-    }, listenerOptions);
-    doc.addEventListener("keydown", (event) => {
-      if (event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
-      const action = zoomKeys[event.key];
-      if (!action) return;
-      let target = pointer === void 0 ? doc.activeElement : pointer && doc.elementFromPoint(pointer.x, pointer.y);
-      for (; target; target = target.parentElement) {
-        const handler = scope.handlers.get(target);
-        if (!handler) continue;
-        if (handler(action, pointer) !== false) event.preventDefault();
-        return;
-      }
-    }, listenerOptions);
-  }
-  scope.handlers.set(surface, zoom);
-  scope.count += 1;
-  signal?.addEventListener("abort", () => {
-    scope.handlers.delete(surface);
-    scope.count -= 1;
-    if (scope.count === 0) {
-      scope.listeners.abort();
-      zoomScopes.delete(doc);
-    }
-  }, { once: true });
-}
-function graphControls(viewport, signal) {
-  const controls = document.createElement("div");
-  controls.className = "lp-graph-controls";
-  controls.setAttribute("role", "group");
-  controls.setAttribute("aria-label", "Evidence graph controls");
-  viewport.tabIndex = 0;
-  viewport.setAttribute("role", "region");
-  viewport.setAttribute("aria-label", "Evidence graph viewport");
-  let zoom = 1;
-  const step2 = 0.25;
-  const minimum = 0.5;
-  const maximum = 4;
-  function button(label, text, action) {
-    const control = document.createElement("button");
-    control.type = "button";
-    control.className = "stx-button";
-    control.setAttribute("aria-label", label);
-    control.title = label;
-    control.textContent = text;
-    control.addEventListener("click", action);
-    return control;
-  }
-  const out = button("Zoom out of evidence graph", "\u2212", () => resize(zoom - step2));
-  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step2));
-  const reset = button("Reset evidence graph zoom", "Reset zoom", () => resize(1, true));
-  const percent = document.createElement("output");
-  controls.append(out, inside, reset, percent, downloadMenu(viewport));
-  function updatePan() {
-    viewport.toggleAttribute(
-      "data-can-pan",
-      viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight
-    );
-  }
-  function resize(next, resetPosition = false, point) {
-    const previous = zoom;
-    zoom = Math.max(minimum, Math.min(maximum, next));
-    const bounds = point && viewport.getBoundingClientRect();
-    const centerX = bounds ? point.x - bounds.left : viewport.clientWidth / 2;
-    const centerY = bounds ? point.y - bounds.top : viewport.clientHeight / 2;
-    const x = (viewport.scrollLeft + centerX) * zoom / previous - centerX;
-    const y = (viewport.scrollTop + centerY) * zoom / previous - centerY;
-    viewport.style.setProperty("--lp-graph-zoom", String(zoom));
-    viewport.scrollTo({
-      left: resetPosition ? 0 : x,
-      top: resetPosition ? 0 : y,
-      behavior: "instant"
-    });
-    out.disabled = zoom <= minimum;
-    inside.disabled = zoom >= maximum;
-    percent.textContent = Math.round(zoom * 100) + "%";
-    updatePan();
-  }
-  function shortcut(action, point) {
-    if (action === "reset") resize(1, true);
-    else resize(zoom + (action === "in" ? step2 : -step2), false, point);
-  }
-  bindScopedZoom(viewport, shortcut, signal);
-  bindScopedZoom(controls, (action) => shortcut(action), signal);
-  resize(1);
-  const observer = new ResizeObserver(updatePan);
-  observer.observe(viewport);
-  signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
-  let drag;
-  viewport.addEventListener("pointerdown", (event) => {
-    if (event.pointerType !== "mouse" || event.button !== 0 || !viewport.hasAttribute("data-can-pan") || event.target.closest('button, [role="button"], a')) return;
-    drag = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      left: viewport.scrollLeft,
-      top: viewport.scrollTop
-    };
-    viewport.focus({ preventScroll: true });
-    viewport.setPointerCapture(event.pointerId);
-    viewport.setAttribute("data-panning", "");
-    event.preventDefault();
-  });
-  viewport.addEventListener("pointermove", (event) => {
-    if (event.pointerId !== drag?.id) return;
-    viewport.scrollTo({
-      left: drag.left + drag.x - event.clientX,
-      top: drag.top + drag.y - event.clientY,
-      behavior: "instant"
-    });
-  });
-  viewport.addEventListener("lostpointercapture", () => {
-    drag = null;
-    viewport.removeAttribute("data-panning");
-  });
-  return controls;
-}
-function downloadMenu(viewport) {
-  const menu = document.createElement("details");
-  const title = document.createElement("summary");
-  title.textContent = "Download graph";
-  const status = document.createElement("span");
-  status.setAttribute("role", "status");
-  menu.append(title);
-  for (const format2 of ["svg", "png"]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "stx-button";
-    button.textContent = format2.toUpperCase();
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      status.textContent = "";
-      try {
-        const graph = graphElement(viewport);
-        let blob;
-        if (format2 === "svg") {
-          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
-        } else {
-          const canvas = await graphCanvas(graph);
-          blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-        }
-        if (!blob) throw new Error("Empty graph image");
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "evidence-graph." + format2;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 3e4);
-        menu.open = false;
-        title.focus({ preventScroll: true });
-      } catch {
-        status.textContent = "Graph download failed. Try again.";
-      } finally {
-        button.disabled = false;
-      }
-    });
-    menu.append(button);
-  }
-  menu.append(status);
-  return menu;
-}
-function graphElement(root2) {
-  return root2?.querySelector("img.lp-graph-image, svg") || null;
-}
-function isImage(graph) {
-  return graph?.tagName === "IMG";
-}
-function imageSvg(img) {
-  const comma = img.src.indexOf(",");
-  const head = img.src.slice(0, comma);
-  const data = img.src.slice(comma + 1);
-  if (!head.endsWith(";base64")) return decodeURIComponent(data);
-  const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-function graphSize(svg) {
-  if (isImage(svg)) {
-    if (!svg.naturalWidth || !svg.naturalHeight) throw new Error("Evidence graph is not ready.");
-    return { width: svg.naturalWidth, height: svg.naturalHeight };
-  }
-  const view = svg?.viewBox.baseVal;
-  if (!view?.width || !view.height) throw new Error("Evidence graph is not ready.");
-  return view;
-}
-function graphSvg(svg, scale = 1) {
-  if (isImage(svg)) return imageSvg(svg);
-  const view = graphSize(svg);
-  const copy = svg.cloneNode(true);
-  copy.removeAttribute("style");
-  copy.setAttribute("width", Math.max(1, Math.ceil(view.width * scale)));
-  copy.setAttribute("height", Math.max(1, Math.ceil(view.height * scale)));
-  return new XMLSerializer().serializeToString(copy);
-}
-async function graphCanvas(svg) {
-  const view = graphSize(svg);
-  const scale = Math.min(2, 3800 / Math.max(view.width, view.height));
-  let image = svg;
-  if (!isImage(svg)) {
-    image = new Image();
-    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(graphSvg(svg, scale));
-  }
-  await image.decode();
-  const canvas = document.createElement("canvas");
-  canvas.width = isImage(svg) ? Math.ceil(view.width * scale) : image.naturalWidth;
-  canvas.height = isImage(svg) ? Math.ceil(view.height * scale) : image.naturalHeight;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Unable to render the evidence graph.");
-  context.fillStyle = "#fff";
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas;
 }
 
 // src/scitex_live_paper/_renderer/assets/graph-figure.js
@@ -2631,6 +2674,44 @@ function loadMermaid(doc = document) {
   });
   return mermaidLoading;
 }
+var nodeKinds = {
+  source: "Source",
+  input: "Input",
+  processing: "Processing",
+  output: "Output",
+  claim: "Claim"
+};
+function labelNode(node, kind, label) {
+  if (!Object.hasOwn(nodeKinds, kind)) return;
+  node.dataset.graphKind = kind;
+  node.setAttribute("aria-label", label ? nodeKinds[kind] + ": " + label : nodeKinds[kind]);
+}
+function navigateClaim(node, claimId) {
+  node.dispatchEvent(new CustomEvent("live-paper:claim", {
+    bubbles: true,
+    detail: { id: claimId, navigate: true }
+  }));
+}
+function bindBundleNavigation(wrap, navigation2) {
+  for (const node of wrap.querySelectorAll("svg g.node[id]")) {
+    const id = /^flowchart-(.+)-\d+$/.exec(node.id)?.[1];
+    if (!id || !Object.hasOwn(navigation2, id)) continue;
+    const target = navigation2[id];
+    const spans = [...node.querySelectorAll(".label tspan")];
+    const label = spans.map((span) => span.textContent.trim()).join(" ") || node.querySelector(".label text")?.textContent.trim();
+    labelNode(node, target.kind, label);
+    node.setAttribute("role", target.claim_id ? "button" : "img");
+    if (!target.claim_id) continue;
+    node.setAttribute("tabindex", "0");
+    const activate = () => navigateClaim(node, target.claim_id);
+    node.addEventListener("click", activate);
+    node.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat) activate();
+    });
+  }
+}
 async function bundleGraph(body) {
   const mermaid = await loadMermaid();
   if (!mermaid) return el4("pre", "lp-claim-dag-source", body.mermaid);
@@ -2646,6 +2727,7 @@ async function bundleGraph(body) {
   const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
   const wrap = el4("div", "lp-claim-dag-svg");
   wrap.innerHTML = svg;
+  if (body.navigation) bindBundleNavigation(wrap, body.navigation);
   return wrap;
 }
 async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
@@ -2718,7 +2800,14 @@ async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
-      bindReferences(dagBox, buttons, body.references, selectReference);
+      bindReferences(dagBox, buttons, body.references, selectReference, body.claim_id);
+      for (const button of buttons) {
+        const id = button.dataset.nodeId;
+        if (Object.hasOwn(body.navigation || {}, id)) {
+          button.dataset.graphKind = body.navigation[id].kind;
+        }
+        if (body.claim_id) button.addEventListener("click", () => navigateClaim(button, body.claim_id));
+      }
       onReferences?.(body.references);
     }
   } catch (err) {
@@ -2730,7 +2819,7 @@ async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference
     ));
   }
 }
-function bindReferences(dagBox, buttons, references, selectReference) {
+function bindReferences(dagBox, buttons, references, selectReference, claimId) {
   if (!Array.isArray(references) || !references.length) return;
   const entries = references.map((reference) => ({
     reference,
@@ -2765,7 +2854,10 @@ function bindReferences(dagBox, buttons, references, selectReference) {
     node?.addEventListener("click", select);
     if (list) {
       const item = el4("li");
-      entry.button = previewButton(label, select);
+      entry.button = previewButton(label, () => {
+        select();
+        if (claimId) navigateClaim(entry.button, claimId);
+      });
       entry.button.setAttribute("aria-pressed", "false");
       item.append(entry.button);
       list.append(item);
@@ -2798,7 +2890,7 @@ function el5(tag, className, text) {
   if (text !== void 0 && text !== null) node.textContent = text;
   return node;
 }
-function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf, evidence } = {}) {
+function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidence } = {}) {
   const selection = sidebarEl.querySelector("#lp-selection-panel");
   sidebarEl.querySelector("#lp-selection-tab").click();
   const active = selection.querySelector(".lp-claim-detail");
@@ -2841,12 +2933,6 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
-  if (goToPdf) {
-    const jump = el5("button", "stx-button", "Show in PDF");
-    jump.type = "button";
-    jump.addEventListener("click", goToPdf);
-    pane.append(jump);
-  }
   const prov = el5("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
@@ -2860,7 +2946,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, goToPdf
     if (!value) continue;
     const item = el5("li");
     item.appendChild(el5("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(filePathElement(document, value, fileLinks));
+    item.appendChild(label === "hash" ? displayHash(value) : filePathElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
@@ -2979,9 +3065,13 @@ function citationSourceElement(item, meanings = {}) {
   if (facts.length) box.append(el5("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
   if (item.bib_file) entry.push("Entry in " + item.bib_file);
-  if (item.bib_entry_sha256) entry.push("SHA-256 " + item.bib_entry_sha256.slice(0, 12));
   if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
   if (entry.length) box.append(el5("p", "lp-citation-facts", entry.join(" \xB7 ")));
+  if (item.bib_entry_sha256) {
+    const hash = el5("p", "lp-citation-facts", "SHA-256 ");
+    hash.append(displayHash(item.bib_entry_sha256));
+    box.append(hash);
+  }
   return box;
 }
 function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, meanings) {
@@ -3207,7 +3297,7 @@ function renderSourceContent(panel, result, load) {
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
     const identity = el5("details");
-    identity.append(el5("summary", null, "Recorded hash"), el5("code", null, result.hash));
+    identity.append(el5("summary", null, "Recorded hash"), displayHash(result.hash));
     panel.append(el5("p", null, `${result.description} \xB7 ${size} bytes`), identity);
   }
 }
@@ -3960,7 +4050,7 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
     if (event.target.closest("button")) return;
     li.dispatchEvent(new CustomEvent("live-paper:claim", {
       bubbles: true,
-      detail: { id: claim.claim_id, preview: false }
+      detail: { id: claim.claim_id, navigate: true }
     }));
   });
   const valueSpan = document.createElement("span");
@@ -4444,6 +4534,14 @@ if (!root) {
   boot(root);
 }
 async function boot(rootEl) {
+  if (rootEl.dataset.scopedZoomUrl) {
+    try {
+      const { bindScopedZoom: bindScopedZoom2 } = await import(rootEl.dataset.scopedZoomUrl);
+      useSharedScopedZoom(bindScopedZoom2);
+    } catch (error) {
+      console.warn("[live-paper] shared scoped zoom is unavailable", error);
+    }
+  }
   const apiBase = normalizeBase(rootEl.getAttribute("data-api-base") || "/api/");
   movePickerIntoHeaderSlot(rootEl);
   const emptyReason = rootEl.getAttribute("data-empty-reason") || "";
@@ -4541,20 +4639,17 @@ async function boot(rootEl) {
     }
   });
   function navigateToClaim(id) {
-    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id } }));
-    const claim = claimsPayload?.claims?.find((entry) => entry.claim_id === id);
-    const overlay = claim && toOverlay(claim);
-    if (overlay && rootEl.dataset.manuscriptFormat !== "html") viewer.goToClaim(overlay);
+    rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id, navigate: true } }));
+  }
+  function showClaimInPdf(claim) {
+    const overlay = toOverlay(claim);
+    if (!overlay) return;
+    showPdf();
+    viewer.goToClaim(overlay);
   }
   function showClaim(sidebar, claim, refresh) {
-    const overlay = toOverlay(claim);
     renderClaimDetail(sidebar, claim, apiBase, {
       refresh,
-      goToPdf: overlay && (() => {
-        showPdf();
-        hideEvidenceDrawer(rootEl)?.focus({ preventScroll: true });
-        viewer.goToClaim(overlay);
-      }),
       evidence: {
         entry: evidence.index.get(claim.claim_id),
         readingOrder: evidence.reading,
@@ -4582,7 +4677,12 @@ async function boot(rootEl) {
         sidebar.dataset.pinnedClaim = id;
         links.record(id);
       }
+      if (event.detail?.navigate && !event.detail?.preview && sidebar.querySelector(".lp-claim-detail")?.dataset.claimId === id) {
+        showClaimInPdf(claim);
+        return;
+      }
       showClaim(sidebar, claim, !event.detail?.preview);
+      if (event.detail?.navigate && !event.detail?.preview) showClaimInPdf(claim);
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
@@ -4681,8 +4781,7 @@ async function boot(rootEl) {
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);
-    const overlay = claim && toOverlay(claim);
-    if (overlay) viewer.goToClaim(overlay);
+    if (claim) showClaimInPdf(claim);
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }
