@@ -35,7 +35,9 @@ class LivePaperServeContextMiddleware:
         if getattr(request, "live_paper_context", None) is None:
             bundle_dir = os.environ.get("SCITEX_LIVE_PAPER_BUNDLE")
             if bundle_dir:
-                request.live_paper_context = BundleContext(
+                context = BundleContext(
                     source=BundleSource.from_directory(bundle_dir),
                 )
+                request.live_paper_context = context
+                request._live_paper_standalone_context = context
         return self.get_response(request)

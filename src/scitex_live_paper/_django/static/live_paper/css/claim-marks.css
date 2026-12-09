@@ -41,7 +41,8 @@
 /* The dark page is the light page inverted; marks sit above it unfiltered, so
    they take lighter tints of the same hues and no multiply (which would
    blacken them). */
-[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]),
+#live-paper-root[data-theme="dark"][data-pdf-theme="auto"],
 #live-paper-root[data-pdf-theme="dark"] {
   --lp-mark-verified: color-mix(in srgb, var(--lp-group-verified) 75%, white);
   --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
@@ -52,7 +53,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]) {
     --lp-mark-verified: color-mix(in srgb, var(--lp-group-verified) 75%, white);
     --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
     --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);

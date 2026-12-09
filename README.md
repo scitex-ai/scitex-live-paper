@@ -182,6 +182,16 @@ standalone: `scitex-live-paper serve ./bundle/` boots the SDK
 workspace shell (`scitex_sdk.app.embed.run_standalone`) for local
 use, demo, and testability.
 
+Set `theme: light`, `theme: dark`, or `theme: auto` in a Git project's
+`.scitex/live-paper/config.yaml` to set its viewer appearance. Standalone
+uses `$SCITEX_DIR/live-paper/config.yaml` (default `~/.scitex`) when the
+project does not set a theme, and the SDK keeps the browser's saved
+appearance preference. Hosted project settings apply to the reader pane
+only. A host can override them with an explicit `RendererOptions.theme`.
+Without a project setting or explicit renderer theme, the reader follows
+the browser or host appearance. Hosted user settings require a user-storage
+capability. Appearance settings do not change the served manuscript PDF.
+
 The same mount serves `paper.html`, `graph.html?claim_id=…`, `review.json`,
 `review.txt`, and the installed page assets. Supply `evidence-report.json`
 (the neutral evidence-report contract) in the bundle directory, or pass a
