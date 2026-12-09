@@ -108,10 +108,11 @@ def test_no_provenance_entry_has_a_relative_or_fragment_link(tmp_path):
 
 
 def test_figure_recipe_requires_a_host_open_with_endpoint(tmp_path):
+    # Arrange
     root = _bundle(tmp_path)
-
+    # Act
     standalone = _figure_fragment(root)
     hosted = _figure_fragment(root, open_with_url="/open-with/")
 
-    assert "recipe_path" not in standalone
-    assert hosted["recipe_path"] == RECIPE
+    # Assert
+    assert ("recipe_path" in standalone, hosted["recipe_path"]) == (False, RECIPE)
