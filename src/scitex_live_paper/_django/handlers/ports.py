@@ -111,6 +111,8 @@ def handle_port(request, port: str, target: str) -> Mapping[str, Any]:
             f"port {port!r} adapter returned {type(result).__name__}, "
             "expected a JSON-plain mapping"
         )
+    if "recipe_path" in result and not getattr(request, "live_paper_open_with_url", ""):
+        result = {key: value for key, value in result.items() if key != "recipe_path"}
     return _link_provenance(request, state.bundle, result)
 
 

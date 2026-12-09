@@ -130,6 +130,11 @@ The [paper-workflow architecture](https://scitex-live-paper.readthedocs.io/en/la
 defines application, component, library and connector ownership across the
 paper packages.
 
+In a Hub project, a figure claim in `claims.json` can include a `recipe_path`
+such as `figures/summary.recipe.yaml`, relative to that project's root. The
+figure popup can then open the working recipe in a matching installed app.
+The report continues to display its bundled figure until a new bundle is published.
+
 ## Roadmap
 
 | Milestone | Status | Goal |

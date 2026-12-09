@@ -22,6 +22,7 @@ from scitex_live_paper.ports import Registry
 
 FIXTURE_BUNDLE = Path(__file__).resolve().parents[2] / "fixtures" / "bundle-min"
 SOURCE = "scripts/03_analyze.py"
+RECIPE = "figures/overview.recipe.yaml"
 
 
 def _bundle(tmp_path: Path) -> Path:
@@ -40,6 +41,7 @@ def _bundle(tmp_path: Path) -> Path:
             "figure_id": "fig-t1",
             "file_path": "main.tex",
             "source_file": SOURCE,
+            "recipe_path": RECIPE,
             "source_hash": "abc123",
         }
     )
@@ -47,15 +49,21 @@ def _bundle(tmp_path: Path) -> Path:
     return root
 
 
-def _provenance(root: Path, links=None):
+def _figure_fragment(root: Path, links=None, open_with_url=None):
     request = RequestFactory().get("/api/port/figure/fig-t1")
     request.live_paper_context = BundleContext(
         source=BundleSource.from_directory(root), renderers=Registry()
     )
     if links is not None:
         request.live_paper_evidence_links = links
+    if open_with_url is not None:
+        request.live_paper_open_with_url = open_with_url
     response = views.api_dispatch(request, "api/port/figure/fig-t1")
-    return json.loads(response.content)["provenance"]
+    return json.loads(response.content)
+
+
+def _provenance(root: Path, links=None):
+    return _figure_fragment(root, links)["provenance"]
 
 
 def test_figure_source_links_to_the_host_file_page(tmp_path):
@@ -97,3 +105,13 @@ def test_no_provenance_entry_has_a_relative_or_fragment_link(tmp_path):
     provenance = _provenance(root)
     # Assert
     assert [item["href"] for item in provenance] == ["", "", ""]
+
+
+def test_figure_recipe_requires_a_host_open_with_endpoint(tmp_path):
+    root = _bundle(tmp_path)
+
+    standalone = _figure_fragment(root)
+    hosted = _figure_fragment(root, open_with_url="/open-with/")
+
+    assert "recipe_path" not in standalone
+    assert hosted["recipe_path"] == RECIPE
