@@ -2179,7 +2179,7 @@ async function addRecipeLinks(rootEl, popup, path) {
   try {
     const response = await fetch(url, { headers: { Accept: "application/json" } });
     if (!response.ok) throw new Error("Recipe lookup failed");
-    const { entries } = await response.json();
+    const { data: entries } = await response.json();
     for (const entry of entries) {
       const destination = new URL(entry.url, window.location.origin);
       if (destination.origin !== window.location.origin) continue;
