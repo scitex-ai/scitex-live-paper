@@ -195,6 +195,7 @@ def viewer_page(request) -> HttpResponse:
             "empty_action_url": guidance.get("action_url") or "",
             "view_scope": getattr(view_selection, "scope", None),
             "view_project": getattr(view_selection, "id", None) or "",
+            "open_with_url": getattr(request, "live_paper_open_with_url", ""),
             "manuscript_url": manuscript_url(request, inline=True),
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
             "stage_notice": _stage_notice(context),

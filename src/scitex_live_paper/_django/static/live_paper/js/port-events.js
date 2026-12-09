@@ -73,6 +73,9 @@ export function renderEvidencePopup(rootEl, fragment) {
   popup.appendChild(title);
 
   appendFragment(popup, fragment);
+  if (fragment.recipe_path && rootEl.dataset.openWithUrl && rootEl.dataset.viewProject) {
+    addRecipeLinks(rootEl, popup, fragment.recipe_path);
+  }
 
   const close = document.createElement("button");
   close.className = "lp-evidence-close";
@@ -122,6 +125,42 @@ export function appendFragment(container, fragment) {
     container.appendChild(note);
   }
   return body;
+}
+
+async function addRecipeLinks(rootEl, popup, path) {
+  const url = new URL(rootEl.dataset.openWithUrl, window.location.origin);
+  if (url.origin !== window.location.origin) return;
+  url.searchParams.set("project", rootEl.dataset.viewProject);
+  url.searchParams.set("path", path);
+
+  const actions = document.createElement("ul");
+  actions.className = "lp-evidence-provenance";
+  actions.setAttribute("aria-label", "Source recipe");
+  actions.hidden = true;
+  popup.appendChild(actions);
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!response.ok) throw new Error("Recipe lookup failed");
+    const { entries } = await response.json();
+    for (const entry of entries) {
+      const destination = new URL(entry.url, window.location.origin);
+      if (destination.origin !== window.location.origin) continue;
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = destination.href;
+      link.textContent = `Open recipe in ${entry.label}`;
+      item.appendChild(link);
+      actions.appendChild(item);
+    }
+  } catch {
+    // Keep the published figure and its provenance available when Hub is unavailable.
+  }
+  if (!actions.childElementCount) {
+    const item = document.createElement("li");
+    item.textContent = "Source recipe unavailable.";
+    actions.appendChild(item);
+  }
+  actions.hidden = false;
 }
 
 export function closeEvidencePopup(rootEl) {
