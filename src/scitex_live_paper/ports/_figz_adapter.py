@@ -81,9 +81,14 @@ class FigzFigureAdapter:
             f' alt="Figure {escape(figure_id)}"/>'
         )
         claim = _claim_for_figure(bundle, figure_id)
-        return fragments.figure_fragment(
+        fragment = fragments.figure_fragment(
             figure_id, html, _provenance(claim, blob), mime=media
         )
+        # Authors can name the mutable project recipe alongside the frozen figure.
+        recipe_path = claim.extras.get("recipe_path") if claim is not None else None
+        if isinstance(recipe_path, str) and recipe_path:
+            return {**fragment, "recipe_path": recipe_path}
+        return fragment
 
 
 class FigzDefaultEntry:
