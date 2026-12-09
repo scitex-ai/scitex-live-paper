@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.21] - 2026-12-09
+
+### Added
+
+- A mounted Live Paper figure can open its project's working recipe via the
+  host's Open with registry when the claim includes `recipe_path`.
+
+### Fixed
+
+- Live Paper uses the theme of the project the reader is viewing.
+
 ## [0.5.20] - 2026-12-07
 
 ### Fixed
