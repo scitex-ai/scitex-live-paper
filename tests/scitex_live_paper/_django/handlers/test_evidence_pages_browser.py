@@ -225,6 +225,11 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         check(stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
               "the stage notice is readable in the toolbar")
         controls = toolbar.locator(".lp-reader-actions :is(.stx-button, .lp-pdf-theme):visible")
+        theme_icon = toolbar.locator(".lp-pdf-theme-label")
+        check(theme_icon.bounding_box()["width"] == theme_icon.bounding_box()["height"],
+              "the theme selector is a square icon control")
+        check(toolbar.locator(".lp-claim-legend").count() == 0,
+              "the claim key no longer occupies the reader toolbar")
         bounds = controls.evaluate_all("""nodes => nodes.map(node => {
             const {top, height} = node.getBoundingClientRect();
             return {top, height};

@@ -80,7 +80,8 @@ def _observe(browser):
         page.locator(
             "#live-paper-trace-status .lp-claim-summary-state"
         ).first.wait_for(state="attached")
-        key = page.locator(".lp-claim-legend")
+        page.locator(".lp-reader-evidence-toggle").click()
+        key = page.locator("#lp-all-claims-panel .lp-claim-legend")
         key.locator("summary").click()
         if shots:
             Path(shots).mkdir(parents=True, exist_ok=True)
@@ -91,7 +92,6 @@ def _observe(browser):
             "icon": attribution.locator(".lp-claim-legend-attribution-icon").count() if attribution.count() else 0,
         }
         key.locator("summary").click()
-        page.locator(".lp-reader-evidence-toggle").click()
         tabs = page.locator(".lp-claim-type-tabs")
         tabs.locator("#lp-claim-type-all").wait_for()
         page.locator(".lp-claim-filters:not([hidden])").wait_for()
