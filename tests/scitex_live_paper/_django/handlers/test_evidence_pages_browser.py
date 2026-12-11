@@ -145,6 +145,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     fixture = Path(__file__).resolve().parents[2] / "fixtures" / "rich-provider.pdf"
     root = evidence_host.roots["alice"]
     shutil.copyfile(fixture, root / "manuscript.pdf")
+    (root / "state.yaml").write_text("stage: draft\nversion: paper-v0.1\n")
     from scitex_live_paper.evidence.citations import CITATION_REPORT, citation_verification
     citation = {"status": "verified", "claim_id": "value", "resolver_source": "fixture provider",
                 "reason": "Fixture verification", "link": "https://example.org/article"}
@@ -219,6 +220,24 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         document = page.get_by_role("region", name="Manuscript", exact=True)
         document.locator("canvas").first.wait_for()
         page.get_by_role("link", name="Download PDF", exact=True).wait_for()
+        toolbar = page.get_by_role("region", name="Manuscript information")
+        stage_notice = toolbar.get_by_role("note")
+        check(stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
+              "the stage notice is readable in the toolbar")
+        controls = toolbar.locator(".lp-reader-actions :is(.stx-button, .lp-pdf-theme):visible")
+        bounds = controls.evaluate_all("""nodes => nodes.map(node => {
+            const {top, height} = node.getBoundingClientRect();
+            return {top, height};
+        })""")
+        check(len(bounds) >= 4 and len({control["height"] for control in bounds}) == 1,
+              f"toolbar controls share one height: {bounds}")
+        if not embed:
+            check(len({control["top"] for control in bounds}) == 1,
+                  f"desktop toolbar controls align in one row: {bounds}")
+            notice = stage_notice.bounding_box()
+            check(bounds[0]["top"] <= notice["y"]
+                  and notice["y"] + notice["height"] <= bounds[0]["top"] + bounds[0]["height"],
+                  "desktop stage notice fits within the toolbar row")
         navigation = page.get_by_role("navigation", name="PDF navigation")
         navigation_toggle = navigation.locator(".rpdf-nav-toggle")
         # The page rail starts open beside the paper, minimized on a phone.

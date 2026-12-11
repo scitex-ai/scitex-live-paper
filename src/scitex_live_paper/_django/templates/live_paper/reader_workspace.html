@@ -69,10 +69,10 @@
     {% endif %}
     {% if project_tools_url %}<a class="stx-button" href="{{ project_tools_url }}">Open Repository</a>{% endif %}
   </div>
+  {% if stage_notice and not empty_reason %}
+  <p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
+  {% endif %}
 </section>
-{% if stage_notice and not empty_reason %}
-<p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
-{% endif %}
 {% if not empty_reason %}
 <div class="lp-reader-workspace">
   <nav id="live-paper-navigation" aria-label="PDF navigation" hidden></nav>

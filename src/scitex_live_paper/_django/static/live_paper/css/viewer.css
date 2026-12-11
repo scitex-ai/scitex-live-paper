@@ -69,18 +69,20 @@
 
 .live-paper-status {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-block-end: 16px;
+  gap: 4px 16px;
+  margin-block-end: 8px;
 }
 
 .lp-reader-actions {
+  --button-height: 32px;
+  --input-height: var(--button-height);
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 4px 8px;
   font-size: 0.875rem;
 }
 
