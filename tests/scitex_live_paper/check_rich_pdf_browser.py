@@ -114,6 +114,7 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.route("http://rich.test/**", serve)
         page.goto("http://rich.test/?working_dir=fixture")
         page.add_style_tag(content=css.read_text())
+        page.add_style_tag(content=(css.parent / "viewer.css").read_text())
         page.wait_for_function("window.ready===true")
         # Two page rasters. scitex-sdk >= 0.5.8 creates a page's pen overlay
         # canvas only when pen input or a mark needs it (read mode has none).
@@ -204,10 +205,10 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.get_by_role("status").get_by_text(
             "2 unregistered items", exact=False
         ).wait_for()
-        mark = page.locator('[data-appearance="coverage-text"]')
+        mark = page.locator('.lp-coverage-mark[data-kind="number"]')
         assert mark.count() == 1
         assert mark.evaluate("(node) => getComputedStyle(node).pointerEvents") == "none"
-        assert page.locator('[data-appearance="coverage-region"]').count() == 1
+        assert page.locator('.lp-coverage-mark[data-kind="figure"]').count() == 1
         assert page.locator("#feed button").count() == 2
         page.get_by_role(
             "button", name="Trace evidence for Native claim (verified)", exact=True

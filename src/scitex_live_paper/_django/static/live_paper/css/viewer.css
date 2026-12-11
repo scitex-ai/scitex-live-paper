@@ -1607,14 +1607,23 @@
   font-size: 0.8rem;
 }
 
-#live-paper-pdf .lp-rich-overlay[data-appearance="coverage-text"] {
+.lp-coverage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.lp-coverage-mark {
+  position: absolute;
   border: 0;
   border-bottom: 2px dashed #a96300;
   box-sizing: border-box;
   background: rgb(248 182 51 / 15%);
 }
 
-#live-paper-pdf .lp-rich-overlay[data-appearance="coverage-region"] {
+.lp-coverage-mark[data-kind="figure"],
+.lp-coverage-mark[data-kind="table"] {
   border: 2px dashed #a96300;
   background: transparent;
 }

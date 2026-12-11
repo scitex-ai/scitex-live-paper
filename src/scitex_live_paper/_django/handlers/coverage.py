@@ -1,6 +1,11 @@
 """Coverage scan for the viewer's currently authorized manuscript."""
 
-from django.http import JsonResponse
+try:
+    from django.http import JsonResponse
+except ImportError as exc:
+    raise ImportError(
+        "The Live Paper coverage endpoint requires scitex-live-paper[django]"
+    ) from exc
 
 from ...coverage import MAX_PDF_BYTES, scan_coverage
 from .._evidence_files import ResourceError, ResourceReader

@@ -6,6 +6,7 @@ from scitex_live_paper.coverage import scan_coverage
 
 
 def test_coverage_distinguishes_unregistered_items_from_anchored_claims():
+    # Arrange
     with pymupdf.open() as pdf:
         page = pdf.new_page()
         page.insert_text((72, 12), "2026")
@@ -31,18 +32,32 @@ def test_coverage_distinguishes_unregistered_items_from_anchored_claims():
                 ("figure", registered_picture),
             )
         ]
-        result = scan_coverage(pdf.tobytes(), claims)
+        manuscript = pdf.tobytes()
 
-    assert result["state"] == "complete"
-    assert result["pages_checked"] == 1
-    assert {(item["kind"], item["label"]) for item in result["findings"]} == {
-        ("number", "42"),
-        ("number", "15%"),
-        ("reference", "[7]"),
-        ("table", "Table 2. Results"),
-        ("figure", "Figure image"),
-    }
+    # Act
+    result = scan_coverage(manuscript, claims)
+
+    # Assert
+    findings = {(item["kind"], item["label"]) for item in result["findings"]}
+    assert (result["state"], result["pages_checked"], findings) == (
+        "complete",
+        1,
+        {
+            ("number", "42"),
+            ("number", "15%"),
+            ("reference", "[7]"),
+            ("table", "Table 2. Results"),
+            ("figure", "Figure image"),
+        },
+    )
 
 
 def test_coverage_reports_unavailable_for_an_unreadable_pdf():
-    assert scan_coverage(b"invalid", []) == {"state": "unavailable", "findings": []}
+    # Arrange
+    unreadable_pdf = b"invalid"
+
+    # Act
+    result = scan_coverage(unreadable_pdf, [])
+
+    # Assert
+    assert result == {"state": "unavailable", "findings": []}

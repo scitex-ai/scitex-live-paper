@@ -449,16 +449,6 @@ function createRichPdfViewer(options) {
     surface.element.append(layer);
     layers.set(page, layer);
     for (const overlay of overlays.filter((item) => item.page === page && validBox(item.bbox))) {
-      if (overlay.interactive === false) {
-        const marker = document.createElement("span");
-        marker.className = "lp-rich-overlay";
-        if (overlay.appearance) marker.dataset.appearance = overlay.appearance;
-        marker.setAttribute("aria-hidden", "true");
-        rectStyle(marker, surface, overlay.bbox);
-        marker.style.pointerEvents = "none";
-        layer.append(marker);
-        continue;
-      }
       const button = document.createElement("button");
       button.type = "button";
       button.className = "lp-rich-overlay";
@@ -1976,6 +1966,49 @@ function markCitationLinks(surface, annotations, mark, select) {
   }
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
+async function showClaimCoverage(apiBase, viewer, status) {
+  if (!status) return;
+  status.hidden = false;
+  status.textContent = "Checking for unregistered claims\u2026";
+  try {
+    const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
+      credentials: "same-origin"
+    });
+    if (!response.ok) throw new Error("Coverage request failed");
+    const { findings, state } = await response.json();
+    if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
+      throw new Error("Coverage scan unavailable");
+    }
+    viewer.setCoverage(findings);
+    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
+    status.textContent = findings.length ? `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)` : `${scope} \xB7 No unregistered items detected`;
+  } catch {
+    status.textContent = "Coverage check unavailable";
+  }
+}
+function paintClaimCoverage(surface, findings = []) {
+  surface.element.querySelector(":scope > .lp-coverage-layer")?.remove();
+  if (!findings.length) return;
+  const layer = document.createElement("div");
+  layer.className = "lp-coverage-layer";
+  layer.setAttribute("aria-hidden", "true");
+  for (const { bbox, kind } of findings) {
+    const [x0, y0, x1, y1] = surface.pdfToViewportRect(bbox);
+    const marker = document.createElement("span");
+    marker.className = "lp-coverage-mark";
+    marker.dataset.kind = kind;
+    Object.assign(marker.style, {
+      left: `${Math.min(x0, x1)}px`,
+      top: `${Math.min(y0, y1)}px`,
+      width: `${Math.abs(x1 - x0)}px`,
+      height: `${Math.abs(y1 - y0)}px`
+    });
+    layer.append(marker);
+  }
+  surface.element.append(layer);
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/comments.js
 function el2(tag, className, text) {
   const node = document.createElement(tag);
@@ -3386,7 +3419,7 @@ var PDFViewer = class {
     this.container = options.container;
     this.apiBase = options.apiBase;
     this.claims = [];
-    this.coverage = [];
+    this.coverageByPage = /* @__PURE__ */ new Map();
     this.comments = [];
     this.pageSurfaces = /* @__PURE__ */ new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
@@ -3414,6 +3447,9 @@ var PDFViewer = class {
           },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
+            if (this.docType === "manuscript") {
+              paintClaimCoverage(surface, this.coverageByPage.get(page));
+            }
           }
         },
         textLayer: true,
@@ -3425,7 +3461,7 @@ var PDFViewer = class {
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript"))
         }) },
-        overlays: { list: () => this.overlays() },
+        overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
             id: claim.claim_id,
@@ -3488,23 +3524,21 @@ var PDFViewer = class {
     this.provider.selectOverlay(overlay.id);
     this.navigation.goTo(overlay);
   }
-  overlays() {
-    const claims = this.claims.map(toOverlay).filter(Boolean);
-    return this.docType === "manuscript" ? [...claims, ...this.coverage] : claims;
-  }
   setClaims(claims) {
     this.claims = claims || [];
-    this.provider.setOverlays(this.overlays());
+    this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean));
   }
   setCoverage(findings) {
-    this.coverage = findings.map(({ page, bbox, kind }, index) => ({
-      id: `coverage:${index}`,
-      page,
-      bbox,
-      interactive: false,
-      appearance: kind === "figure" || kind === "table" ? "coverage-region" : "coverage-text"
-    }));
-    this.provider.setOverlays(this.overlays());
+    this.coverageByPage.clear();
+    for (const finding of findings) {
+      const page = this.coverageByPage.get(finding.page) || [];
+      page.push(finding);
+      this.coverageByPage.set(finding.page, page);
+    }
+    if (this.docType !== "manuscript") return;
+    for (const [page, { surface }] of this.pageSurfaces) {
+      paintClaimCoverage(surface, this.coverageByPage.get(page));
+    }
   }
   setComments(comments) {
     this.comments = comments || [];
@@ -4581,28 +4615,6 @@ function movePickerIntoHeaderSlot(rootEl) {
     if (move()) observer.disconnect();
   });
   observer.observe(headerRoot, { childList: true, subtree: true });
-}
-
-// src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
-async function showClaimCoverage(apiBase, viewer, status) {
-  if (!status) return;
-  status.hidden = false;
-  status.textContent = "Checking for unregistered claims\u2026";
-  try {
-    const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
-      credentials: "same-origin"
-    });
-    if (!response.ok) throw new Error("Coverage request failed");
-    const { findings, state } = await response.json();
-    if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
-      throw new Error("Coverage scan unavailable");
-    }
-    viewer.setCoverage(findings);
-    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
-    status.textContent = findings.length ? `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)` : `${scope} \xB7 No unregistered items detected`;
-  } catch {
-    status.textContent = "Coverage check unavailable";
-  }
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js

@@ -8,6 +8,7 @@ import { pickAnchor } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
 import { claimGroup, markMeaning } from "./claim-summary.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
+import { paintClaimCoverage } from "./claim-coverage.js";
 import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
@@ -53,7 +54,7 @@ export class PDFViewer {
     this.container = options.container;
     this.apiBase = options.apiBase;
     this.claims = [];
-    this.coverage = [];
+    this.coverageByPage = new Map();
     this.comments = [];
     this.pageSurfaces = new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
@@ -79,6 +80,9 @@ export class PDFViewer {
           },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
+            if (this.docType === "manuscript") {
+              paintClaimCoverage(surface, this.coverageByPage.get(page));
+            }
           },
         },
         textLayer: true, linkLayer: true },
@@ -86,7 +90,7 @@ export class PDFViewer {
         documents: { resolve: (docType) => ({ id: String(docType || "manuscript"),
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript")) }) },
-        overlays: { list: () => this.overlays() },
+        overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
             id: claim.claim_id,
@@ -149,20 +153,18 @@ export class PDFViewer {
     this.provider.selectOverlay(overlay.id);
     this.navigation.goTo(overlay);
   }
-  overlays() {
-    const claims = this.claims.map(toOverlay).filter(Boolean);
-    return this.docType === "manuscript" ? [...claims, ...this.coverage] : claims;
-  }
-  setClaims(claims) {
-    this.claims = claims || [];
-    this.provider.setOverlays(this.overlays());
-  }
+  setClaims(claims) { this.claims = claims || []; this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean)); }
   setCoverage(findings) {
-    this.coverage = findings.map(({ page, bbox, kind }, index) => ({
-      id: `coverage:${index}`, page, bbox, interactive: false,
-      appearance: kind === "figure" || kind === "table" ? "coverage-region" : "coverage-text",
-    }));
-    this.provider.setOverlays(this.overlays());
+    this.coverageByPage.clear();
+    for (const finding of findings) {
+      const page = this.coverageByPage.get(finding.page) || [];
+      page.push(finding);
+      this.coverageByPage.set(finding.page, page);
+    }
+    if (this.docType !== "manuscript") return;
+    for (const [page, { surface }] of this.pageSurfaces) {
+      paintClaimCoverage(surface, this.coverageByPage.get(page));
+    }
   }
   setComments(comments) { this.comments = comments || []; this.provider.setComments(this.comments.map(toComment)); }
   async load(docType = "manuscript") {

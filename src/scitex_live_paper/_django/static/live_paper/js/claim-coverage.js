@@ -22,3 +22,25 @@ export async function showClaimCoverage(apiBase, viewer, status) {
     status.textContent = "Coverage check unavailable";
   }
 }
+
+export function paintClaimCoverage(surface, findings = []) {
+  surface.element.querySelector(":scope > .lp-coverage-layer")?.remove();
+  if (!findings.length) return;
+  const layer = document.createElement("div");
+  layer.className = "lp-coverage-layer";
+  layer.setAttribute("aria-hidden", "true");
+  for (const { bbox, kind } of findings) {
+    const [x0, y0, x1, y1] = surface.pdfToViewportRect(bbox);
+    const marker = document.createElement("span");
+    marker.className = "lp-coverage-mark";
+    marker.dataset.kind = kind;
+    Object.assign(marker.style, {
+      left: `${Math.min(x0, x1)}px`,
+      top: `${Math.min(y0, y1)}px`,
+      width: `${Math.abs(x1 - x0)}px`,
+      height: `${Math.abs(y1 - y0)}px`,
+    });
+    layer.append(marker);
+  }
+  surface.element.append(layer);
+}
