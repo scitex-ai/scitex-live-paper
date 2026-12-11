@@ -21,6 +21,12 @@ scan first sets aside what the page's own structure marks as something else:
 
 What is left in the running text is reported. A number a claim already marks
 anywhere it is printed (every occurrence the writer recorded) is covered.
+
+Some numbers are not results and no rule can tell them apart (a level name, a
+postcode, a statistic quoted from the literature). The author marks them with
+scitex-writer's ``\\noclaim{...}``; the writer records where they are printed
+(the anchors file's ``noclaim`` regions) and nothing inside a region is
+reported.
 """
 
 from __future__ import annotations
@@ -392,12 +398,21 @@ def _anchor_boxes(claim):
     return boxes
 
 
-def _scan(pdf, anchors, citation_keys, legend):
+def _not_a_claim(box, regions):
+    """The finding lies inside a region the author marked as not a claim."""
+    return any(_intersection_fraction(box, region) >= 0.65 for region in regions)
+
+
+def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
     import pymupdf
 
     by_page = defaultdict(list)
     for page, kind, box in anchors:
         by_page[page].append((kind, box))
+    unclaimed = defaultdict(list)
+    for region in noclaim:
+        if _valid_anchor(region):
+            unclaimed[region["page"]].append(tuple(region["bbox"]))
     phrases = _legend_phrases(legend)
     findings = []
     with pymupdf.open(stream=pdf, filetype="pdf") as paper:
@@ -456,6 +471,9 @@ def _scan(pdf, anchors, citation_keys, legend):
                     if not _covered_by_claim(
                         "number", _pdf_box(rect, page, pymupdf), by_page[number]
                     )
+                    and not _not_a_claim(
+                        _pdf_box(rect, page, pymupdf), unclaimed[number]
+                    )
                 ]
                 if cells:  # a table with values no claim marks
                     candidates.append(("table", "Table", table.bbox))
@@ -473,6 +491,8 @@ def _scan(pdf, anchors, citation_keys, legend):
                     continue
                 if _covered_by_claim(kind, box, by_page[number]):
                     continue
+                if _not_a_claim(box, unclaimed[number]):
+                    continue
                 findings.append(
                     {"kind": kind, "page": number, "bbox": box, "label": label[:160]}
                 )
@@ -489,13 +509,15 @@ def _scan(pdf, anchors, citation_keys, legend):
     }
 
 
-def scan_coverage(pdf: bytes, claims, citations=(), legend=None):
+def scan_coverage(pdf: bytes, claims, citations=(), legend=None, noclaim=()):
     """Return candidate findings from the already authorized manuscript bytes.
 
     ``citations`` are the bundle's registered citations: when there are any, a
     citation link whose key is not among them is reported. ``legend`` is the
     bundle's marks legend (``read_claim_legend``): its box and credit line in
-    the PDF are not manuscript content.
+    the PDF are not manuscript content. ``noclaim`` are the regions the author
+    marked as not claims (``Bundle.pdf_noclaim``: ``[{"page", "bbox"}]`` in
+    PDF points from the bottom-left corner); nothing inside them is reported.
     """
     if not pdf or len(pdf) > MAX_PDF_BYTES:
         return {"state": "unavailable", "findings": []}
@@ -508,6 +530,6 @@ def scan_coverage(pdf: bytes, claims, citations=(), legend=None):
         f"cite.{entry['cite_key']}" for entry in citations if entry.get("cite_key")
     }
     try:
-        return _scan(pdf, anchors, cite_keys, legend)
+        return _scan(pdf, anchors, cite_keys, legend, noclaim)
     except (ImportError, OSError, RuntimeError, ValueError):
         return {"state": "unavailable", "findings": []}

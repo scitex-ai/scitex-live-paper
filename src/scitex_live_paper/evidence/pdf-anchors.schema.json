@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://scitex.ai/schemas/scitex-writer/pdf-anchors/v1.json",
   "title": "PDF anchors sidecar v1 (pdf-anchors.json / <manuscript>.pdf-anchors.json)",
-  "description": "Where each claim (and, optionally, each figure) is printed in the bundled PDF, in PDF points from the bottom-left page corner. Readers apply it only when pdf_sha256 matches the PDF. 'kind', 'figures' and 'bar_x' are optional fields added within v1; readers that do not know them ignore them.",
+  "description": "Where each claim (and, optionally, each figure) is printed in the bundled PDF, in PDF points from the bottom-left page corner. Readers apply it only when pdf_sha256 matches the PDF. 'kind', 'figures', 'bar_x' and 'noclaim' are optional fields added within v1; readers that do not know them ignore them.",
   "type": "object",
   "required": ["pdf_sha256", "anchors"],
   "$defs": {
@@ -42,6 +42,11 @@
           "occurrences": {"type": "array", "items": {"$ref": "#/$defs/placed"}}
         }
       }
+    },
+    "noclaim": {
+      "type": "array",
+      "description": "Regions the author declared are not results (scitex-writer's \\noclaim{...} and noclaimblock, the word-count line, the author/affiliation block): one box per line or block. A claim-coverage check never flags anything inside them.",
+      "items": {"$ref": "#/$defs/placed"}
     },
     "figures": {
       "type": "object",

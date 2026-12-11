@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_anchors
+from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_sidecar
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
@@ -243,6 +243,10 @@ class Bundle:
     pdf_anchors
         The validated ``{claim_id: {"page", "bbox"}}`` map read from that
         sidecar (empty when none was usable).
+    pdf_noclaim
+        Regions of the PDF the author marked as not claims
+        (``[{"page", "bbox"}]`` from that sidecar's ``noclaim``); a coverage
+        check never flags anything inside them.
     dag_navigation
         Optional Mermaid node kinds and links to anchored PDF claims.
     self_proof
@@ -260,6 +264,7 @@ class Bundle:
     paper_state: PaperState = field(default_factory=_default_paper_state)
     pdf_anchors_path: Path | None = None
     pdf_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
+    pdf_noclaim: list[dict[str, Any]] = field(default_factory=list)
     self_proof: SelfProof | None = None
     dag_navigation: dict[str, dict[str, str]] = field(default_factory=dict)
 
@@ -338,7 +343,7 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
 
 def _apply_pdf_anchors(
     root: Path, manuscript_path: Path, claims: list[Claim]
-) -> tuple[Path | None, dict[str, dict[str, Any]]]:
+) -> tuple[Path | None, dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """Anchor claims from the bundle's PDF anchors sidecar.
 
     The sidecar is read by :func:`scitex_live_paper._pdf_anchors.read_pdf_anchors`
@@ -346,13 +351,14 @@ def _apply_pdf_anchors(
     are documented there). Its anchors were measured on the exact PDF bytes,
     so an anchor from it replaces any inline ``claim.anchor`` for that claim;
     claims it does not cover keep their inline anchor. Returns the sidecar
-    path (``None`` when none was usable) and the applied anchors.
+    path (``None`` when none was usable), the applied anchors and the
+    sidecar's not-a-claim regions.
     """
-    sidecar, anchors = read_pdf_anchors(root, manuscript_path)
+    sidecar, anchors, noclaim = read_pdf_sidecar(root, manuscript_path)
     for claim in claims:
         if claim.claim_id in anchors:
             claim.extras["anchor"] = dict(anchors[claim.claim_id])
-    return sidecar, anchors
+    return sidecar, anchors, noclaim
 
 
 def _load_dag(path: Path) -> str:
@@ -517,7 +523,9 @@ def load(path: str | Path) -> Bundle:
 
     manuscript_path = _resolve_manuscript(root)
     claims, schema_version = _load_claims(root / "claims.json")
-    pdf_anchors_path, pdf_anchors = _apply_pdf_anchors(root, manuscript_path, claims)
+    pdf_anchors_path, pdf_anchors, pdf_noclaim = _apply_pdf_anchors(
+        root, manuscript_path, claims
+    )
     dag = _load_dag(root / "dag.mmd")
     provenance = _load_provenance(root / "provenance.yaml")
     paper_state = _load_paper_state(root / "state.yaml")
@@ -534,6 +542,7 @@ def load(path: str | Path) -> Bundle:
         paper_state=paper_state,
         pdf_anchors_path=pdf_anchors_path,
         pdf_anchors=pdf_anchors,
+        pdf_noclaim=pdf_noclaim,
         self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
         dag_navigation=_load_dag_navigation(
             root / DAG_NAVIGATION_FILENAME, _anchored_claim_ids(claims, manuscript_path)
