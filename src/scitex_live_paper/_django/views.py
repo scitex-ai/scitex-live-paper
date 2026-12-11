@@ -28,6 +28,7 @@ from typing import Any
 import scitex_logging as slogging
 
 try:
+    from django.conf import settings
     from django.contrib.staticfiles import finders
     from django.http import (
         HttpResponse,
@@ -48,6 +49,7 @@ from scitex_live_paper.ports._registry import PortNotFound
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
+from ._reader_style import hosted_theme, standalone_theme
 from .handlers import HANDLERS
 from .handlers.ports import handle_port
 
@@ -85,6 +87,20 @@ def _is_embed_mode(request) -> bool:
     if raw is None:
         return False
     return raw.strip().lower() in _EMBED_TRUTHY
+
+
+def _standalone_bundle(request, context) -> Path | None:
+    if getattr(settings, "SCITEX_APP_MODE", "hub") != "standalone":
+        return None
+    if context is not None:
+        if context is getattr(request, "_live_paper_standalone_context", None):
+            return context.source.directory
+        return None
+    # The SDK launcher supplies its own middleware and the pinned bundle env.
+    try:
+        return services.resolve_bundle_path()
+    except RuntimeError:
+        return None
 
 
 def viewer_page(request) -> HttpResponse:
@@ -136,6 +152,14 @@ def viewer_page(request) -> HttpResponse:
     # A trusted host resolver may bind an authorized request-local SDK view.
     # It is display context only; resource GETs do not remember navigation.
     view_selection = getattr(request, "live_paper_view_selection", None)
+    standalone_bundle = _standalone_bundle(request, context)
+    theme = context.options.theme if context is not None else "auto"
+    if theme not in ("light", "dark"):
+        theme = (
+            standalone_theme(standalone_bundle)
+            if standalone_bundle is not None
+            else hosted_theme(request, view_selection)
+        )
     # Host guidance for the empty state (BundleNotFound title / action).
     guidance = getattr(request, "live_paper_empty_guidance", None) or {}
     html = render_to_string(
@@ -149,7 +173,12 @@ def viewer_page(request) -> HttpResponse:
             # app identity. All other shell slots carry defaults.
             "app_label": "SciTeX Live Paper",
             "app_name": "live-paper",
-            "shell_theme_default": "system",
+            "shell_theme_default": (
+                theme if standalone_bundle is not None and theme != "auto" else "system"
+            ),
+            "reader_theme": (
+                theme if theme != "auto" and (embed or standalone_bundle is None) else ""
+            ),
             "panes": {"ai": "unused", "files": "unused", "viewer": "unused"},
             # Canonical AppHeader identity (stats pattern): product
             # name + installed version, read off the package at call
