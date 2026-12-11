@@ -119,7 +119,7 @@ def _observe(host, browser):
             )
             for row in rows.all()
         ]
-        banner = page.locator("#live-paper-trace-status")
+        banner = inspector.locator("#lp-all-claims-panel #live-paper-trace-status")
         chips = (
             banner.get_by_role("group", name="Claims by status")
             .locator(".lp-claim-summary-state")

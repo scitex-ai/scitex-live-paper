@@ -80,7 +80,12 @@ def _observe(browser):
     try:
         page = context.new_page()
         page.goto(f"http://127.0.0.1:{server.server_port}/mounted/paper/?project=alice")
-        banner = page.locator("#live-paper-trace-status")
+        banner = page.locator("#lp-all-claims-panel #live-paper-trace-status")
+        banner.wait_for(state="attached")
+        toggle = page.get_by_role("button", name="Claim evidence")
+        toggle.wait_for()
+        banner.wait_for(state="hidden")
+        toggle.click()
         states = banner.get_by_role("group", name="Claims by status")
         states.wait_for()
         chips = states.locator(".lp-claim-summary-state")

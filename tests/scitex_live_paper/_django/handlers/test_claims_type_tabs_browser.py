@@ -79,7 +79,7 @@ def _observe(browser):
         page.goto(f"http://127.0.0.1:{server.server_port}/mounted/paper/?project=alice")
         page.locator(
             "#live-paper-trace-status .lp-claim-summary-state"
-        ).first.wait_for()
+        ).first.wait_for(state="attached")
         key = page.locator(".lp-claim-legend")
         key.locator("summary").click()
         if shots:

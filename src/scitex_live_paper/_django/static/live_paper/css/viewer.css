@@ -1325,11 +1325,10 @@
 }
 
 .lp-verification-banner {
-  background: var(--lp-surface);
-  padding: 6px 12px;
-  border: 1px solid var(--lp-border);
-  border-radius: 6px;
   margin-block-end: 12px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--lp-border);
+  overflow-wrap: anywhere;
 }
 
 /* The provider's review packet, one muted line under the claim summary. */

@@ -74,7 +74,6 @@
 <p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
 {% endif %}
 {% if not empty_reason %}
-<div class="lp-verification-banner" id="live-paper-trace-status" hidden></div>
 <div class="lp-reader-workspace">
   <nav id="live-paper-navigation" aria-label="PDF navigation" hidden></nav>
   <div class="lp-manuscript-pane">
@@ -112,6 +111,7 @@
     </div>
     <div id="lp-comments-panel" role="tabpanel" aria-labelledby="lp-comments-tab" hidden></div>
     <div id="lp-all-claims-panel" role="tabpanel" aria-labelledby="lp-all-claims-tab">
+      <div class="lp-verification-banner" id="live-paper-trace-status" hidden></div>
       <div class="lp-claim-filters" hidden>
         <input class="stx-input" type="search" aria-label="Search claims" placeholder="Search claims">
         <div class="stx-content-tabs lp-claim-type-tabs" role="tablist" aria-label="Claim type">
