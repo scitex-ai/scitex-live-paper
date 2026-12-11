@@ -1,0 +1,65 @@
+{% load scitex_static %}
+<section class="live-paper-status" aria-label="Manuscript information">
+  <p id="live-paper-loading" role="status">Loading manuscript…</p>
+  <div id="live-paper-bundle-header" hidden></div>
+  {% if manuscript_url %}
+  <div class="stx-content-tabs lp-format-tabs" role="tablist" aria-label="Manuscript format">
+    <button type="button" class="stx-content-tabs__tab" role="tab" id="lp-format-pdf"
+            aria-selected="true" aria-controls="lp-format-panel-pdf">PDF</button>
+    <button type="button" class="stx-content-tabs__tab" role="tab" id="lp-format-html"
+            aria-selected="false" aria-controls="lp-format-panel-html" tabindex="-1">HTML</button>
+  </div>
+  {% endif %}
+  <div class="lp-reader-actions">
+    {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false">Claim evidence</button>{% endif %}
+    {% if not empty_reason %}
+    <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" hidden>
+      <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/>
+      </svg>
+      <select class="lp-pdf-theme" aria-label="PDF theme">
+        <option value="auto">Match app</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+    {% endif %}
+    <div class="lp-pdf-download" data-export-src="{% app_static 'live_paper/js/pdf-export-entry.js' %}" hidden>
+      <a class="stx-button lp-toolbar-icon-button" id="live-paper-download-pdf"
+         title="Download PDF" aria-label="Download PDF">
+        <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/>
+        </svg>
+      </a>
+      <details class="lp-pdf-variants">
+        <summary class="stx-button" aria-label="PDF download options" title="PDF download options">
+          <span aria-hidden="true">▾</span>
+        </summary>
+        <div class="lp-pdf-variants-menu">
+          <button type="button" data-pdf-export="highlights">With highlights</button>
+          <button type="button" data-pdf-export="graph" disabled>With highlights and selected graph</button>
+          <span role="status"></span>
+        </div>
+      </details>
+    </div>
+    {% if not empty_reason %}
+    <div class="lp-share" hidden>
+      <button type="button" class="stx-button lp-toolbar-icon-button" title="Share" aria-label="Share">
+        <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m8.6 10.4 6.8-3.8m-6.8 7 6.8 3.8"/>
+          <circle cx="6" cy="12" r="3"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/>
+        </svg>
+      </button>
+      <span role="status"></span>
+      <input class="stx-input" aria-label="Share link" readonly hidden>
+    </div>
+    {% endif %}
+    {% if project_tools_url %}<a class="stx-button" href="{{ project_tools_url }}">Open Repository</a>{% endif %}
+  </div>
+  {% if stage_notice and not empty_reason %}
+  <p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
+  {% endif %}
+</section>

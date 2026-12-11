@@ -2504,6 +2504,8 @@ function values(entry, sourceLinks, figure) {
   const absent = (text) => el3("span", "lp-value-absent", text);
   const code = (value) => el3("code", null, format(value));
   const shown = (value) => el3("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  const details = el3("details", "lp-claim-verification-details");
+  details.append(el3("summary", null, "Verification details"));
   const stated = figure ? el3("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
   row("Stated value", stated);
   if (source.value_reported) {
@@ -2581,30 +2583,34 @@ function renderEvidenceSummary(pane, entry, ctx) {
     el3("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
     navigation(entry, ctx)
   );
+  const details = el3("details", "lp-claim-verification-details");
+  details.append(el3("summary", null, "Verification details"));
   const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
   if (quoted) {
     const quote = el3("p", "lp-claim-quote");
     quote.append(el3("q", null, quoted));
-    box.append(quote);
+    details.append(quote);
   }
   const reason = el3("p", "lp-claim-reason");
   reason.append(el3("strong", null, "Reason: "), entry.reason ?? "");
-  box.append(reason, el3("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+  details.append(reason, el3("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
   if (Array.isArray(entry.details) && entry.details.length) {
     const checks = el3("ul", "lp-claim-checks");
     checks.setAttribute("aria-label", "Provider checks");
     for (const detail of entry.details) checks.append(el3("li", null, format(detail)));
-    box.append(el3("h3", null, "Checks"), checks);
+    details.append(el3("h3", null, "Checks"), checks);
   }
   if (entry.failing_nodes?.length) box.append(broke(entry));
+  box.append(details);
   pane.append(box);
   return box;
 }
 function renderGraphNodes(pane, entry) {
   const nodes = nodeList(entry.graph);
-  const box = el3("section", "lp-graph-nodes");
+  const box = el3("details", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  if (nodes) box.append(el3("h3", null, "Runs and files in the minimal graph"), nodes);
+  box.append(el3("summary", null, "Runs and files in the minimal graph"));
+  if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el3("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
   else return null;
   pane.append(box);
@@ -2989,6 +2995,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   ));
   const controller = new AbortController();
   detailRequests.set(pane, controller);
+  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
@@ -3008,6 +3015,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
+  const sources = el5("details", "lp-claim-provenance-details");
+  sources.append(el5("summary", null, "Claim provenance"));
   const prov = el5("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
@@ -3036,11 +3045,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     item.appendChild(show);
     prov.appendChild(item);
   }
-  pane.appendChild(prov);
+  if (prov.childElementCount) {
+    sources.append(prov);
+    pane.append(sources);
+  }
   pane.ownerDocument.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
-  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (entry) renderGraphNodes(pane, entry);
   selection.append(pane);
   sidebarEl.scrollTop = 0;
@@ -3992,9 +4003,7 @@ function labelClaimTabs(tabList, claims, legend, citations) {
   const cited = citationStats(citations);
   for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
     const kind = tab.dataset.claimType;
-    const counts = kind === "citation" ? cited.total ? cited : null : kind === "all" ? stats.all.total || cited.total ? stats.all : null : stats.kinds[kind];
-    tab.hidden = !counts;
-    if (!counts) continue;
+    const counts = kind === "citation" ? cited : kind === "all" ? stats.all : stats.kinds[kind] ?? { verified: 0, total: 0 };
     const name = tab.dataset.claimLabel ?? tab.textContent.trim();
     tab.dataset.claimLabel = name;
     const count = document.createElement("span");
@@ -4007,7 +4016,6 @@ function labelClaimTabs(tabList, claims, legend, citations) {
 }
 function bindClaimFilters(panel, claims, setFilter, legend, citations) {
   const citationItems = Array.isArray(citations?.items) ? citations.items : [];
-  if (!claims.length && !citationItems.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
   const tabList = controls.querySelector(".lp-claim-type-tabs");
@@ -4039,7 +4047,7 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
         row.hidden = !terms.every((term) => row.dataset.search.includes(term));
         if (!row.hidden) shown += 1;
       }
-      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? "";
+      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? (citationItems.length ? "" : "No citations.");
       return;
     }
     if (type === "all" && !terms.length) {

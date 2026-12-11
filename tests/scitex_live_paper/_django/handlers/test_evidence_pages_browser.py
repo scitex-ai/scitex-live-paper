@@ -237,6 +237,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         check(len(bounds) >= 4 and len({control["height"] for control in bounds}) == 1,
               f"toolbar controls share one height: {bounds}")
         if not embed:
+            format_row = toolbar.get_by_role("tablist", name="Manuscript format")
+            check(format_row.bounding_box()["y"] < bounds[0]["top"] + bounds[0]["height"],
+                  "the format tabs and PDF controls share the same toolbar row")
             check(len({control["top"] for control in bounds}) == 1,
                   f"desktop toolbar controls align in one row: {bounds}")
             notice = stage_notice.bounding_box()

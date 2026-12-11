@@ -49,6 +49,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     claimText(claim) || claim.file_path || "(no value)"));
   const controller = new AbortController();
   detailRequests.set(pane, controller);
+  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
@@ -67,6 +68,8 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     pane.appendChild(status);
   }
 
+  const sources = el("details", "lp-claim-provenance-details");
+  sources.append(el("summary", null, "Claim provenance"));
   const prov = el("ul", "lp-claim-detail-provenance");
   // Project files link to the host's file page when the host supplies
   // `links` (api/claims); otherwise they stay plain text.
@@ -97,12 +100,14 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     item.appendChild(show);
     prov.appendChild(item);
   }
-  pane.appendChild(prov);
+  if (prov.childElementCount) {
+    sources.append(prov);
+    pane.append(sources);
+  }
 
   pane.ownerDocument.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
-  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (entry) renderGraphNodes(pane, entry);
 
   selection.append(pane);
