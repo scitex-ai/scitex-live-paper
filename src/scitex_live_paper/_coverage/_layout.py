@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from collections import defaultdict
 
-from ._coverage_text import (
+from ._text import (
     _AFFILIATION,
     _BODY_HEADING,
     _BOLD,

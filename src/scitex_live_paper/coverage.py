@@ -42,7 +42,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from ._coverage_layout import (
+from ._coverage._layout import (
     _affiliation_blocks,
     _body_column,
     _characters_box,
@@ -57,7 +57,7 @@ from ._coverage_layout import (
     _pdf_box,
     _raised,
 )
-from ._coverage_text import (
+from ._coverage._text import (
     _BOLD_LEAD,
     _CAPTION,
     _CONFIDENCE,
