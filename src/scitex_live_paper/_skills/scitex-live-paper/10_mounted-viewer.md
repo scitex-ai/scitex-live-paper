@@ -31,7 +31,7 @@ passes through the same resolver. GETs never invoke an evidence provider or
 modify the snapshot/manuscript. Missing reports are not silently synthesized.
 
 The Django settings `SCITEX_LIVE_PAPER_MAX_REPORT_BYTES` and
-`SCITEX_LIVE_PAPER_MAX_TEXT_BYTES` default to 16 MiB per report and 4 MiB of
+`SCITEX_LIVE_PAPER_MAX_TEXT_BYTES` default to 64 MiB per report and 4 MiB of
 manuscript text per request. Responses are private/no-store; pages permit only
 same-origin scripts. Verify graph interactions and cross-project refusals in
 the actual deployed browser before treating a host integration as accepted.

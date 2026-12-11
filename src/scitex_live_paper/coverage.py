@@ -17,7 +17,16 @@ scan first sets aside what the page's own structure marks as something else:
 * code: text set in a monospaced font;
 * labels: section and list numbers, equation tags, ``Figure 2`` / ``Table 1``
   / ``Section 3.1`` style cross-references, citation markers, dates, version
-  strings, identifiers such as ``E2-1`` or ``SHA-256``, and addresses.
+  strings, identifiers such as ``E2-1`` or ``SHA-256``, and addresses;
+* conventions: the confidence level of an interval (the ``95%`` of ``95% CI``);
+* superscripts: footnote markers and exponents, set small and raised (the
+  ``-3`` of ``10^-3``; the base is still judged as a number);
+* front matter: the affiliation blocks above the abstract or introduction
+  (street numbers, postcodes);
+* manuscript statistics: a word-count line such as ``6 figures, 4 tables and
+  4,321 words``;
+* the bibliography: from the references heading to the next heading, so
+  back matter after it (tables, figure captions) is scanned again.
 
 What is left in the running text is reported. A number a claim already marks
 anywhere it is printed (every occurrence the writer recorded) is covered.
@@ -31,255 +40,45 @@ reported.
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 
+from ._coverage_layout import (
+    _affiliation_blocks,
+    _body_column,
+    _characters_box,
+    _front_matter_end,
+    _furniture_keys,
+    _intersection_fraction,
+    _is_furniture,
+    _is_heading,
+    _legend_phrases,
+    _legend_regions,
+    _page_lines,
+    _pdf_box,
+    _raised,
+)
+from ._coverage_text import (
+    _BOLD_LEAD,
+    _CAPTION,
+    _CONFIDENCE,
+    _CROSS_REF,
+    _DATE,
+    _IDENTIFIER_HEAD,
+    _LINE_LABEL,
+    _NUMBER,
+    _REFERENCE,
+    _REFERENCE_HEADING,
+    _TAG,
+    _YEAR_CITATION,
+    _not_a_value,
+    _part_counts,
+    _spans,
+)
 from ._pdf_anchors import _valid_anchor
 
 MAX_PDF_BYTES = 32 * 1_024 * 1_024
 _MAX_PAGES = 150
 _MAX_FINDINGS = 2_000
-_NUMBER = re.compile(
-    r"(?<![A-Za-z\d_])[-+−]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:\s*[%％])?(?![A-Za-z\d_])"
-)
-_REFERENCE = re.compile(
-    r"\[\d+(?:\s*[,;–-]\s*\d+)*\]|\([A-Z][\w'’-]+(?:\s+et\s+al\.)?,?\s+(?:19|20)\d{2}[a-z]?\)"
-)
-# A caption starts with its label and number and then a separator; "Table 3
-# lists ..." is a sentence that begins with a cross-reference, not a caption.
-_CAPTION = re.compile(
-    r"^\s*(?P<kind>Figure|Fig\.|Table|図|表)\s*S?\d+(?:\.\d+)*[a-z]?\s*(?:[.:|–—-]|\s*$)",
-    re.IGNORECASE,
-)
-_REFERENCE_HEADING = re.compile(
-    r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:references|bibliography|参考文献)\s*$",
-    re.IGNORECASE,
-)
-_NUMBER_ONLY = re.compile(r"\s*\d{1,5}\s*")
-_LABEL_WORDS = (
-    r"Sections?|Secs?\.|§§?|Chapters?|Chap\.|Ch\.|Appendix|Appendices|"
-    r"Figures?|Figs?\.|Tables?|Tabs?\.|Boxe?s?|Panels?|Equations?|Eqs?\.|"
-    r"Algorithms?|Alg\.|Listings?|Lines?|Steps?|Notes?|Refs?\.|References?|"
-    r"Supplementary\s+(?:Figures?|Tables?|Notes?|Sections?|Methods?)|"
-    r"図|表|式|節"
-)
-_REF_ITEM = r"\(?[A-Z]?\d+(?:\.\d+)*[a-z]?\)?"
-# "Section 3.1", "Sections 3.3 and 3.4", "Figs. 1-3", "Eq. (2)": labels, not values.
-_CROSS_REF = re.compile(
-    rf"(?<![A-Za-z])(?:{_LABEL_WORDS})\s*~?{_REF_ITEM}"
-    rf"(?:\s*(?:,|and|or|&|–|—|-|to)\s*{_REF_ITEM})*"
-)
-# "(3)" or "(2.1a)": an equation tag or an inline list label.
-_TAG = re.compile(r"\(\s*\d+(?:\.\d+)*[a-z]?\s*\)")
-# Section and list numbers at the start of a line: "1. Introduction", "2) ...".
-_LINE_LABEL = re.compile(r"^\s*\(?\d+(?:\.\d+)*[.)](?=\s)")
-# A heading number set in bold without a trailing dot: "3.1 Recording".
-_BOLD_LEAD = re.compile(r"^\s*\d+(?:\.\d+)*(?=\s)")
-_MONTH = (
-    r"Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|"
-    r"Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?"
-)
-_DATE = re.compile(
-    rf"(?<![A-Za-z])(?:{_MONTH})\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+\d{{4}}"
-    rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{_MONTH})\.?,?\s+\d{{4}}"
-    rf"|(?<![A-Za-z])(?:{_MONTH})\.?,?\s+\d{{4}}"
-    r"|\b\d{4}-\d{1,2}(?:-\d{1,2})?\b|\b\d{4}年(?:\d{1,2}月(?:\d{1,2}日)?)?"
-)
-# A year in an author-year citation that is not a link: "(Smith 2020; Lee, 2021)".
-_YEAR_CITATION = re.compile(
-    r"\((?=[^()]*[A-Z][a-z])[^()]*?\b(?:19|20)\d{2}[a-z]?\b[^()]*\)"
-    r"|et\s+al\.?,?\s+\(?(?:19|20)\d{2}[a-z]?\)?"
-)
-_URL_WORD = re.compile(
-    r"://|^www\.|^doi:|^arxiv:|^https?|@\w|\b10\.\d{4,9}/|\.(?:com|org|net|io|ai|edu|gov)\b",
-    re.IGNORECASE,
-)
-_VERSION_WORD = re.compile(r"^v\d+(?:\.\d+)*\S*$|^\d+(?:\.\d+){2,}\S*$", re.IGNORECASE)
-_PATH_WORD = re.compile(r"[\\/][A-Za-z_]|[A-Za-z_][\\/]|_\w")
-# The number is the tail of an identifier: "E2-1", "SHA-256", "level-1".
-_IDENTIFIER_HEAD = re.compile(r"[A-Za-z][\w]*[-‐‑–]$")
-_STRIP = "([{\"'“‘<"
-_STRIP_END = ")]}\"'”’>.,;:!?"
-_MONO_FONT = re.compile(
-    r"mono|courier|typewriter|consol|menlo|(?:^|[+-])[a-z]*tt\d", re.IGNORECASE
-)
-_BOLD = 16
-_MONOSPACED = 8
-
-
-def _intersection_fraction(box, region):
-    x0, y0, x1, y1 = box
-    u0, v0, u1, v1 = region
-    area = (x1 - x0) * (y1 - y0)
-    if area <= 0:
-        return 0.0
-    width = max(0.0, min(x1, u1) - max(x0, u0))
-    height = max(0.0, min(y1, v1) - max(y0, v0))
-    return width * height / area
-
-
-def _pdf_box(rect, page, pymupdf):
-    box = pymupdf.Rect(rect) * ~page.transformation_matrix
-    return list(box)
-
-
-def _characters_box(chars):
-    boxes = [char["bbox"] for char in chars]
-    return [
-        min(box[0] for box in boxes),
-        min(box[1] for box in boxes),
-        max(box[2] for box in boxes),
-        max(box[3] for box in boxes),
-    ]
-
-
-def _normalize(text):
-    text = re.sub(r"[‐‑–—−-]", "-", text.lower())
-    return " ".join(re.sub(r"[^\w\s-]", " ", text).split())
-
-
-def _page_lines(page, pymupdf):
-    """Text lines of a page: ``{"text", "chars", "bbox"}``, each char with its font."""
-    raw = page.get_text(
-        "rawdict", flags=pymupdf.TEXTFLAGS_RAWDICT & ~pymupdf.TEXT_PRESERVE_IMAGES
-    )
-    lines = []
-    for block in raw["blocks"]:
-        for line in block.get("lines", []):
-            chars = []
-            for span in line["spans"]:
-                mono = bool(span["flags"] & _MONOSPACED) or bool(
-                    _MONO_FONT.search(span.get("font", ""))
-                )
-                bold = bool(span["flags"] & _BOLD)
-                for char in span["chars"]:
-                    chars.append({**char, "mono": mono, "bold": bold})
-            if chars:
-                text = "".join(char["c"] for char in chars)
-                lines.append({"text": text, "chars": chars, "bbox": line["bbox"]})
-    return lines
-
-
-def _body_column(pages):
-    """``(left, right)`` of the running text, from lines with substantial text."""
-    lefts, rights = [], []
-    for _, lines in pages:
-        for line in lines:
-            letters = [char for char in line["chars"] if char["c"].isalpha()]
-            if len(letters) >= 20:
-                lefts.append(letters[0]["bbox"][0])
-                rights.append(line["bbox"][2])
-    if len(lefts) < 5:
-        return None
-    lefts.sort()
-    rights.sort()
-    return lefts[len(lefts) // 20], rights[-(len(rights) // 20) - 1]
-
-
-def _furniture_keys(pages):
-    """Lines that recur at the same height on several pages: headers, footers, page numbers."""
-    seen = defaultdict(set)
-    for number, lines in pages:
-        for line in lines:
-            key = (
-                re.sub(r"\d+", "#", line["text"].strip()),
-                round(line["bbox"][1] / 2),
-            )
-            seen[key].add(number)
-    needed = max(3, len(pages) // 4)
-    return {key for key, where in seen.items() if len(where) >= needed}
-
-
-def _is_furniture(line, page_height, furniture):
-    top, bottom = line["bbox"][1], line["bbox"][3]
-    if top < 24 or bottom > page_height - 24:
-        return True
-    key = (re.sub(r"\d+", "#", line["text"].strip()), round(top / 2))
-    if key in furniture:
-        return True
-    band = 0.12 * page_height
-    return bool(_NUMBER_ONLY.fullmatch(line["text"])) and (
-        bottom < band or top > page_height - band
-    )
-
-
-def _legend_phrases(legend):
-    """Normalized wording of the marks' legend and credit line, from the bundle."""
-    phrases = set()
-    if not isinstance(legend, dict):
-        return phrases
-    for entry in legend.get("statuses") or ():
-        if isinstance(entry, dict):
-            for key in ("label", "meaning"):
-                if isinstance(entry.get(key), str):
-                    phrases.add(_normalize(entry[key]))
-    attribution = legend.get("attribution")
-    if isinstance(attribution, dict) and isinstance(attribution.get("text"), str):
-        phrases.add(_normalize(attribution["text"]))
-    return {phrase for phrase in phrases if len(phrase) >= 12}
-
-
-def _legend_regions(page, lines, phrases):
-    """Boxes on this page that hold the provenance legend or its credit line."""
-    if not phrases:
-        return []
-    matched = []
-    for line in lines:
-        text = _normalize(line["text"])
-        if len(text) < 12:
-            continue
-        for phrase in phrases:
-            head = phrase[:40]
-            if head in text or (len(text) >= 20 and text in phrase):
-                matched.append(tuple(line["bbox"]))
-                break
-    if not matched:
-        return []
-    regions = list(matched)
-    for drawing in page.get_drawings():
-        frame = drawing.get("rect")
-        if frame is None or frame.width < 40 or frame.height < 20:
-            continue
-        frame = tuple(frame)
-        inside = [box for box in matched if _intersection_fraction(box, frame) >= 0.9]
-        if len(inside) >= 2 and frame not in regions:
-            regions.append(frame)
-    return regions
-
-
-def _spans(pattern, text):
-    return [(match.start(), match.end()) for match in pattern.finditer(text)]
-
-
-def _word(text, start, end):
-    left = start
-    while left > 0 and not text[left - 1].isspace():
-        left -= 1
-    right = end
-    while right < len(text) and not text[right].isspace():
-        right += 1
-    return text[left:right].lstrip(_STRIP).rstrip(_STRIP_END)
-
-
-def _not_a_value(text, match, chars, labels):
-    """Why the number at ``match`` is a label rather than a value, else ``None``."""
-    start, end = match.span()
-    if all(char["mono"] for char in chars[start:end]):
-        return "code"
-    if any(a <= start and end <= b for a, b in labels):
-        return "label"
-    if _IDENTIFIER_HEAD.search(text[:start]):
-        return "identifier"
-    word = _word(text, start, end)
-    if _URL_WORD.search(word):
-        return "url"
-    if _VERSION_WORD.match(word) or re.search(
-        r"(?i)\bv(?:ersion)?\.?\s*$", text[:start]
-    ):
-        return "version"
-    if _PATH_WORD.search(word):
-        return "identifier"
-    return None
 
 
 def _text_candidates(context):
@@ -287,8 +86,9 @@ def _text_candidates(context):
     page, lines, references_started = context["page"], context["lines"], context["refs"]
     column = context["column"]
     height = page.rect.height
+    addresses = _affiliation_blocks(lines, page.number + 1, context["front_end"])
     previous = ""
-    for line in lines:
+    for position, line in enumerate(lines):
         text, chars = line["text"], line["chars"]
         # The text line before this one (margin numbers have no letters).
         before = previous
@@ -296,8 +96,13 @@ def _text_candidates(context):
             previous = text
         if _REFERENCE_HEADING.fullmatch(text):
             references_started = True
+            continue
+        if references_started and _is_heading(line):
+            references_started = False  # the bibliography ends at the next heading
         if references_started or _is_furniture(line, height, context["furniture"]):
             continue
+        if line["block"] in addresses:
+            continue  # an affiliation: street numbers and postcodes
         if any(
             _intersection_fraction(tuple(line["bbox"]), region) >= 0.6
             for region in context["legend"]
@@ -311,6 +116,17 @@ def _text_candidates(context):
         labels = []
         for pattern in (_REFERENCE, _CROSS_REF, _TAG, _DATE, _YEAR_CITATION):
             labels += _spans(pattern, text)
+        labels += _part_counts(text)
+        # "(95%" can end a line with "CI" opening the next one.
+        following = next(
+            (later["text"] for later in lines[position + 1 :] if later["text"].strip()),
+            "",
+        )
+        labels += [
+            span
+            for span in _spans(_CONFIDENCE, text + " " + following.lstrip()[:24])
+            if span[0] < len(text)
+        ]
         lead = _LINE_LABEL.match(text)
         if lead:
             labels.append(lead.span())
@@ -327,6 +143,8 @@ def _text_candidates(context):
                 continue  # a line number in the margin
             if _not_a_value(text, match, chars, labels):
                 continue
+            if _raised(chars, match.start(), match.end()):
+                continue  # a footnote marker or an exponent
             if not text[: match.start()].strip() and _IDENTIFIER_HEAD.search(
                 before.rstrip()
             ):
@@ -425,6 +243,7 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
         context = {
             "column": _body_column(pages),
             "furniture": _furniture_keys(pages),
+            "front_end": _front_matter_end(pages),
             "refs": False,
         }
         for page, (number, lines) in zip(paper.pages(stop=checked_pages), pages):

@@ -188,6 +188,27 @@ def find_claim(packet: Mapping[str, Any], claim_id: str) -> Mapping[str, Any] | 
     return next((e for e in iter_entries(packet) if e["claim_id"] == claim_id), None)
 
 
+def without_drawings(packet: Mapping[str, Any]) -> dict[str, Any]:
+    """A copy of *packet* whose claim graphs carry no pre-drawn ``rendering``.
+
+    A drawing is a view of a graph, a few hundred kB of SVG per claim; the
+    packet as a whole is read for its states and graphs, and each claim's
+    drawing is served on its own (``claim.json``, the graph page).
+    """
+
+    def slim(entry):
+        graph = entry.get("graph")
+        if not isinstance(graph, Mapping) or "rendering" not in graph:
+            return entry
+        return {**entry, "graph": {k: v for k, v in graph.items() if k != "rendering"}}
+
+    return {
+        **packet,
+        "needs_inspection": [slim(e) for e in packet["needs_inspection"]],
+        "supported": [slim(e) for e in packet["supported"]],
+    }
+
+
 def _text_node_name(node: Mapping[str, Any]) -> str:
     name = f"{node['kind']}:{node['label']}"
     failure = node.get("failure")

@@ -16,7 +16,7 @@ from scitex_live_paper._renderer.dag import render_claim_graph
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper._renderer.paper import manuscript_text_entries, render_paper
 from scitex_live_paper.bundle import BundleMissingError
-from scitex_live_paper.evidence import find_claim, review_text
+from scitex_live_paper.evidence import find_claim, review_text, without_drawings
 
 from .. import services
 from .._bundle_figures import request_figures
@@ -51,7 +51,9 @@ def _page(request, kind):
     try:
         root, packet = request_evidence(request)
         if kind == "review.json":
-            return _response(json.dumps(packet), content_type="application/json")
+            return _response(
+                json.dumps(without_drawings(packet)), content_type="application/json"
+            )
         if kind == "claim.json":
             claim_id = request.GET.get("claim_id")
             if not claim_id:
