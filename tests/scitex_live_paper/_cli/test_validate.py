@@ -791,3 +791,22 @@ def test_validate_flags_figure_id_whose_blob_is_a_symlink(tmp_path):
     result = CliRunner().invoke(cli, ["validate", str(bundle)])
     # Assert
     assert "names figure_id 'fig_concept'" in result.output
+
+
+@pytest.mark.parametrize("suffix", [".jpg", ".jpeg"])
+def test_validate_figure_id_with_matching_jpeg_blob_is_clean(tmp_path, suffix):
+    # Arrange: a figure saved as JPEG ships as JPEG (the bytes its claim verifies)
+    bundle = _figure_bundle(tmp_path, f"fig_concept{suffix}")
+    # Act
+    result = CliRunner().invoke(cli, ["validate", str(bundle)])
+    # Assert
+    assert result.exit_code == 0
+
+
+def test_validate_flags_figure_id_whose_only_blob_is_an_unshown_format(tmp_path):
+    # Arrange: the reader cannot show a TIFF, so the claim still has no image
+    bundle = _figure_bundle(tmp_path, "fig_concept.tif")
+    # Act
+    result = CliRunner().invoke(cli, ["validate", str(bundle)])
+    # Assert
+    assert "names figure_id 'fig_concept' but figz/ has no" in result.output

@@ -96,7 +96,8 @@ def validate_cmd(bundle_path: str) -> None:
     - **Claim integrity**: no duplicate ``claim_id``s, every
       ``status`` string is a known claims.json lifecycle value, every
       ``source_hash`` looks hex-shaped, every ``figure_id`` has its
-      image in ``figz/`` (``<figure_id>.svg`` or ``.png``).
+      image in ``figz/`` (``<figure_id>.svg``, ``.png``, ``.jpg`` or
+      ``.jpeg``).
     - **PaperState sanity**: ``accepted`` / ``published`` stages
       without a ``pinned_commit`` are flagged (badge would show but
       re-verify would be ungated).
@@ -171,8 +172,8 @@ def _validate_bundle(bundle: bundle_module.Bundle) -> list[str]:
 def _figure_blob_issues(bundle: bundle_module.Bundle) -> list[str]:
     """Claims whose ``figure_id`` has no image in ``figz/``.
 
-    The figure port serves ``figz/<figure_id>.svg`` or ``.png``; a claim
-    naming a figure with neither shows "Figure unavailable" in the reader.
+    The figure port serves ``figz/<figure_id>`` with one of the suffixes in
+    ``FIGURE_MEDIA_TYPES``; a claim naming a figure with none shows "Figure unavailable" in the reader.
     That happens when a bundle builder names the copies after something
     other than the ``figure_id`` it wrote into ``claims.json`` (for example
     the manuscript's renamed media copy instead of the claim's source).
