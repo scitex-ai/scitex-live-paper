@@ -390,8 +390,6 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         source_link_is_claim_bound = "claim_id=value" in preview.get_by_role(
             "link", name="Open full evidence graph"
         ).get_attribute("href")
-        trace_summary = page.get_by_role("link", name="Calculation traces", exact=False)
-        trace_summary.wait_for()
         marked = overlay.get_attribute("data-appearance") == "highlight"
         source_selected = reference.get_attribute("aria-pressed")
         reference.click()
@@ -427,6 +425,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         all_claims_tab = inspector.get_by_role("tab", name="All claims", exact=False)
         all_claims_tab.click()
         preview.wait_for(state="hidden")
+        inspector.get_by_role("link", name="Calculation traces", exact=False).wait_for()
         type_tabs = inspector.get_by_role("tablist", name="Claim type")
         feed = inspector.locator(".scitex-rich-pdf-feed")
         search = inspector.get_by_role("searchbox", name="Search claims")
