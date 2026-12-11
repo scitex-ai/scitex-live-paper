@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.23] - 2026-12-12
+
 ### Fixed
 
 - **JPEG figures are shown.** A bundle carries the file a figure claim
