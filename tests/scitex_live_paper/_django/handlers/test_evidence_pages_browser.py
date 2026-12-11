@@ -224,7 +224,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         stage_notice = toolbar.get_by_role("note")
         check(stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
               "the stage notice is readable in the toolbar")
-        controls = toolbar.locator(".lp-reader-actions :is(.stx-button, .lp-pdf-theme):visible")
+        controls = toolbar.locator(".lp-reader-actions .stx-button:visible")
         theme_icon = toolbar.locator(".lp-pdf-theme-label")
         check(theme_icon.bounding_box()["width"] == theme_icon.bounding_box()["height"],
               "the theme selector is a square icon control")
