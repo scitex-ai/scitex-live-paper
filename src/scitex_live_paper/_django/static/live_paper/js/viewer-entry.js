@@ -4621,6 +4621,112 @@ function movePickerIntoHeaderSlot(rootEl) {
   observer.observe(headerRoot, { childList: true, subtree: true });
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-enlarge.js
+var ENLARGED = "data-pdf-enlarged";
+var HISTORY_KEY = "livePaperPdfEnlarged";
+var WHEEL_STEP = 40;
+var PINCH_STEP = 1.2;
+function bindPdfEnlarge(rootEl, viewer) {
+  const button = rootEl.querySelector(".lp-pdf-enlarge");
+  const controls = rootEl.querySelector(".lp-pdf-zoom");
+  const paper = rootEl.querySelector(".lp-reader-document");
+  if (!button || !controls || !paper) return () => {
+  };
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const isOpen = () => rootEl.hasAttribute(ENLARGED);
+  let sidebarWasFocused = false;
+  function show(open2) {
+    if (open2 === isOpen()) return;
+    rootEl.toggleAttribute(ENLARGED, open2);
+    controls.hidden = !open2;
+    button.title = open2 ? "Close enlarged view" : "Enlarge PDF";
+    button.setAttribute("aria-label", button.title);
+    if (sidebar) {
+      if (open2) {
+        sidebarWasFocused = sidebar.hasAttribute("data-document-focused");
+        sidebar.setAttribute("data-document-focused", "");
+      } else {
+        sidebar.toggleAttribute("data-document-focused", sidebarWasFocused);
+      }
+    }
+    if (!open2 && viewer.manualZoom !== void 0) viewer.zoomAt("reset");
+    (open2 ? paper : button).focus({ preventScroll: true });
+  }
+  function open() {
+    if (isOpen()) return;
+    if (!history.state?.[HISTORY_KEY]) {
+      history.pushState({ ...history.state ?? {}, [HISTORY_KEY]: true }, "");
+    }
+    show(true);
+  }
+  function close() {
+    if (!isOpen()) return;
+    if (history.state?.[HISTORY_KEY]) history.back();
+    else show(false);
+  }
+  button.hidden = false;
+  button.addEventListener("click", () => isOpen() ? close() : open(), { signal });
+  controls.addEventListener("click", (event) => {
+    const action = event.target.closest?.("[data-pdf-zoom]")?.dataset.pdfZoom;
+    if (action) viewer.zoomAt(action);
+  }, { signal });
+  window.addEventListener("popstate", () => {
+    if (isOpen() && !history.state?.[HISTORY_KEY]) show(false);
+  }, { signal });
+  let claimShown = false;
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") claimShown = isOpen() && claimPaneShown(sidebar);
+  }, { capture: true, signal });
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !isOpen() || event.defaultPrevented || claimShown || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea")) return;
+    event.preventDefault();
+    close();
+  }, { signal });
+  let wheel = 0;
+  paper.addEventListener("wheel", (event) => {
+    if (!isOpen() || !event.ctrlKey) return;
+    event.preventDefault();
+    wheel += event.deltaY;
+    if (Math.abs(wheel) < WHEEL_STEP) return;
+    viewer.zoomAt(wheel < 0 ? "in" : "out", { x: event.clientX, y: event.clientY });
+    wheel = 0;
+  }, { passive: false, signal });
+  let pinch = null;
+  paper.addEventListener("touchstart", (event) => {
+    pinch = isOpen() && event.touches.length === 2 ? spread(event.touches) : null;
+  }, { passive: true, signal });
+  paper.addEventListener("touchmove", (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    const now = spread(event.touches);
+    const ratio = now.distance / pinch.distance;
+    if (ratio < PINCH_STEP && ratio > 1 / PINCH_STEP) return;
+    viewer.zoomAt(ratio > 1 ? "in" : "out", now.center);
+    pinch = now;
+  }, { passive: false, signal });
+  paper.addEventListener("touchend", () => {
+    pinch = null;
+  }, { signal });
+  return () => {
+    if (isOpen()) show(false);
+    listeners.abort();
+  };
+}
+function claimPaneShown(sidebar) {
+  const selection = sidebar?.querySelector("#lp-selection-panel");
+  return Boolean(selection && !sidebar.hidden && !sidebar.hasAttribute("data-document-focused") && !selection.hidden && selection.querySelector(".lp-claim-detail"));
+}
+function spread(touches) {
+  const [a, b] = [touches[0], touches[1]];
+  return {
+    distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+    center: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }
+  };
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -4878,6 +4984,7 @@ async function boot(rootEl) {
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
   if (await viewer.load()) {
+    bindPdfEnlarge(rootEl, viewer);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
   }
   const shareStatus = bindShare(rootEl);
