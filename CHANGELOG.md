@@ -16,6 +16,33 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.22] - 2026-12-12
+
+### Added
+
+- **The reader marks numbers, figures, tables and citations that no claim
+  covers.** `scitex_live_paper.coverage.scan_coverage` reads the bundle's
+  PDF and returns candidates with a dashed amber mark; `/api/claim-coverage`
+  serves it for the authorized manuscript. The findings are layout
+  candidates, kept apart from claims and verification (#214).
+
+### Fixed
+
+- **The coverage scan reports values, not the page's labels.** Line numbers,
+  page numbers and running headers, the provenance legend and its credit
+  line, linked cross-references, citations, URLs and DOIs, code, section,
+  list and equation numbers, "Section 3.1" style cross-references, dates,
+  version strings and identifiers such as E2-1 are no longer reported. A
+  registered value is covered at every place the writer recorded it
+  printed (the anchor reader keeps `occurrences`). On a 42-page manuscript
+  the scan went from 963 items to 28 (#220).
+
+### Changed
+
+- The verification summary, the claim key and the theme control moved into
+  the Claims panel and the toolbar; the toolbar controls are aligned and the
+  Selected claim pane has no Close button (#215-#219).
+
 ## [0.5.21] - 2026-12-09
 
 ### Added

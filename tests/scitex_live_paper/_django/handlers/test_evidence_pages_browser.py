@@ -136,7 +136,7 @@ def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_brow
 # The phone viewport is short enough that the two-page fixture PDF overflows
 # its pane (the wheel and page jumps have something to scroll), and tall
 # enough that the open evidence drawer leaves the format tabs uncovered.
-@pytest.mark.parametrize("width,height,embed", [(1440, 850, False), (390, 680, True)])
+@pytest.mark.parametrize("width,height,embed", [(1440, 850, False), (390, 640, True)])
 def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     evidence_host, mounted_browser, width, height, embed
 ):
@@ -145,6 +145,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     fixture = Path(__file__).resolve().parents[2] / "fixtures" / "rich-provider.pdf"
     root = evidence_host.roots["alice"]
     shutil.copyfile(fixture, root / "manuscript.pdf")
+    (root / "state.yaml").write_text("stage: draft\nversion: paper-v0.1\n")
     from scitex_live_paper.evidence.citations import CITATION_REPORT, citation_verification
     citation = {"status": "verified", "claim_id": "value", "resolver_source": "fixture provider",
                 "reason": "Fixture verification", "link": "https://example.org/article"}
@@ -219,6 +220,32 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         document = page.get_by_role("region", name="Manuscript", exact=True)
         document.locator("canvas").first.wait_for()
         page.get_by_role("link", name="Download PDF", exact=True).wait_for()
+        toolbar = page.get_by_role("region", name="Manuscript information")
+        stage_notice = toolbar.get_by_role("note")
+        check(stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
+              "the stage notice is readable in the toolbar")
+        controls = toolbar.locator(".lp-reader-actions .stx-button:visible")
+        theme_icon = toolbar.locator(".lp-pdf-theme-label")
+        check(theme_icon.bounding_box()["width"] == theme_icon.bounding_box()["height"],
+              "the theme selector is a square icon control")
+        check(toolbar.locator(".lp-claim-legend").count() == 0,
+              "the claim key no longer occupies the reader toolbar")
+        bounds = controls.evaluate_all("""nodes => nodes.map(node => {
+            const {top, height} = node.getBoundingClientRect();
+            return {top, height};
+        })""")
+        check(len(bounds) >= 4 and len({control["height"] for control in bounds}) == 1,
+              f"toolbar controls share one height: {bounds}")
+        if not embed:
+            format_row = toolbar.get_by_role("tablist", name="Manuscript format")
+            check(format_row.bounding_box()["y"] < bounds[0]["top"] + bounds[0]["height"],
+                  "the format tabs and PDF controls share the same toolbar row")
+            check(len({control["top"] for control in bounds}) == 1,
+                  f"desktop toolbar controls align in one row: {bounds}")
+            notice = stage_notice.bounding_box()
+            check(bounds[0]["top"] <= notice["y"]
+                  and notice["y"] + notice["height"] <= bounds[0]["top"] + bounds[0]["height"],
+                  "desktop stage notice fits within the toolbar row")
         navigation = page.get_by_role("navigation", name="PDF navigation")
         navigation_toggle = navigation.locator(".rpdf-nav-toggle")
         # The page rail starts open beside the paper, minimized on a phone.
@@ -255,6 +282,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
                 and evidence["x"] >= pdf["x"] + pdf["width"]
             )
             navigation_ok = pdf["width"] > 600
+        pdf = document.bounding_box()
         scroller = document.evaluate("""node => ({
             document: node.scrollTop,
             host: window.scrollY,
@@ -390,8 +418,6 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         source_link_is_claim_bound = "claim_id=value" in preview.get_by_role(
             "link", name="Open full evidence graph"
         ).get_attribute("href")
-        trace_summary = page.get_by_role("link", name="Calculation traces", exact=False)
-        trace_summary.wait_for()
         marked = overlay.get_attribute("data-appearance") == "highlight"
         source_selected = reference.get_attribute("aria-pressed")
         reference.click()
@@ -427,6 +453,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         all_claims_tab = inspector.get_by_role("tab", name="All claims", exact=False)
         all_claims_tab.click()
         preview.wait_for(state="hidden")
+        inspector.get_by_role("link", name="Calculation traces", exact=False).wait_for()
         type_tabs = inspector.get_by_role("tablist", name="Claim type")
         feed = inspector.locator(".scitex-rich-pdf-feed")
         search = inspector.get_by_role("searchbox", name="Search claims")

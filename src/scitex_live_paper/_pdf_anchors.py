@@ -103,11 +103,32 @@ def _valid_bar_x(anchor: dict) -> bool:
     )
 
 
+#: Most occurrences kept per anchor (a claim printed in many places).
+_MAX_OCCURRENCES = 64
+
+
 def _placement(anchor: dict) -> dict[str, Any]:
-    """The fields a reader uses: page, bbox and, when valid, bar_x."""
+    """The fields a reader uses: page, bbox and, when valid, bar_x and occurrences.
+
+    ``occurrences`` (every place the claim is printed: the writer's
+    ``occurrences``, else its ``rects``) is kept when it lists more than the
+    anchor itself, each entry a valid ``{"page", "bbox"}``.
+    """
     placed = {"page": anchor["page"], "bbox": anchor["bbox"]}
     if _valid_bar_x(anchor):
         placed["bar_x"] = anchor["bar_x"]
+    for key in ("occurrences", "rects"):
+        listed = anchor.get(key)
+        if not isinstance(listed, list):
+            continue
+        valid = [
+            {"page": item["page"], "bbox": item["bbox"]}
+            for item in listed[:_MAX_OCCURRENCES]
+            if _valid_anchor(item)
+        ]
+        if len(valid) > 1:
+            placed["occurrences"] = valid
+            break
     return placed
 
 

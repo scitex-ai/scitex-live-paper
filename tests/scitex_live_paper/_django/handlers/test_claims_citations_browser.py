@@ -134,10 +134,10 @@ def _observe(browser):
     try:
         page = context.new_page()
         page.goto(f"http://127.0.0.1:{server.server_port}/mounted/paper/?project=alice")
+        page.locator(".lp-reader-evidence-toggle").click()
         totals = page.locator("#live-paper-trace-status .lp-claim-summary-totals")
         totals.wait_for()
         observed = {"totals": totals.inner_text()}
-        page.locator(".lp-reader-evidence-toggle").click()
         page.locator(".lp-claim-filters:not([hidden])").wait_for()
         tab = page.locator("#lp-claim-type-citation")
         observed["tab"] = " ".join(tab.inner_text().split())

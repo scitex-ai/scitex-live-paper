@@ -1966,6 +1966,49 @@ function markCitationLinks(surface, annotations, mark, select) {
   }
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
+async function showClaimCoverage(apiBase, viewer, status) {
+  if (!status) return;
+  status.hidden = false;
+  status.textContent = "Checking for unregistered claims\u2026";
+  try {
+    const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
+      credentials: "same-origin"
+    });
+    if (!response.ok) throw new Error("Coverage request failed");
+    const { findings, state } = await response.json();
+    if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
+      throw new Error("Coverage scan unavailable");
+    }
+    viewer.setCoverage(findings);
+    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
+    status.textContent = findings.length ? `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)` : `${scope} \xB7 No unregistered items detected`;
+  } catch {
+    status.textContent = "Coverage check unavailable";
+  }
+}
+function paintClaimCoverage(surface, findings = []) {
+  surface.element.querySelector(":scope > .lp-coverage-layer")?.remove();
+  if (!findings.length) return;
+  const layer = document.createElement("div");
+  layer.className = "lp-coverage-layer";
+  layer.setAttribute("aria-hidden", "true");
+  for (const { bbox, kind } of findings) {
+    const [x0, y0, x1, y1] = surface.pdfToViewportRect(bbox);
+    const marker = document.createElement("span");
+    marker.className = "lp-coverage-mark";
+    marker.dataset.kind = kind;
+    Object.assign(marker.style, {
+      left: `${Math.min(x0, x1)}px`,
+      top: `${Math.min(y0, y1)}px`,
+      width: `${Math.abs(x1 - x0)}px`,
+      height: `${Math.abs(y1 - y0)}px`
+    });
+    layer.append(marker);
+  }
+  surface.element.append(layer);
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/comments.js
 function el2(tag, className, text) {
   const node = document.createElement(tag);
@@ -2461,6 +2504,8 @@ function values(entry, sourceLinks, figure) {
   const absent = (text) => el3("span", "lp-value-absent", text);
   const code = (value) => el3("code", null, format(value));
   const shown = (value) => el3("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  const details = el3("details", "lp-claim-verification-details");
+  details.append(el3("summary", null, "Verification details"));
   const stated = figure ? el3("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
   row("Stated value", stated);
   if (source.value_reported) {
@@ -2538,30 +2583,34 @@ function renderEvidenceSummary(pane, entry, ctx) {
     el3("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
     navigation(entry, ctx)
   );
+  const details = el3("details", "lp-claim-verification-details");
+  details.append(el3("summary", null, "Verification details"));
   const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
   if (quoted) {
     const quote = el3("p", "lp-claim-quote");
     quote.append(el3("q", null, quoted));
-    box.append(quote);
+    details.append(quote);
   }
   const reason = el3("p", "lp-claim-reason");
   reason.append(el3("strong", null, "Reason: "), entry.reason ?? "");
-  box.append(reason, el3("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+  details.append(reason, el3("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
   if (Array.isArray(entry.details) && entry.details.length) {
     const checks = el3("ul", "lp-claim-checks");
     checks.setAttribute("aria-label", "Provider checks");
     for (const detail of entry.details) checks.append(el3("li", null, format(detail)));
-    box.append(el3("h3", null, "Checks"), checks);
+    details.append(el3("h3", null, "Checks"), checks);
   }
   if (entry.failing_nodes?.length) box.append(broke(entry));
+  box.append(details);
   pane.append(box);
   return box;
 }
 function renderGraphNodes(pane, entry) {
   const nodes = nodeList(entry.graph);
-  const box = el3("section", "lp-graph-nodes");
+  const box = el3("details", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  if (nodes) box.append(el3("h3", null, "Runs and files in the minimal graph"), nodes);
+  box.append(el3("summary", null, "Runs and files in the minimal graph"));
+  if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el3("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
   else return null;
   pane.append(box);
@@ -2938,10 +2987,6 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.setAttribute("aria-label", "Claim detail");
   const header = el5("div", "lp-claim-detail-header");
   header.appendChild(el5("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
-  const close = el5("button", "lp-claim-detail-close", "Close");
-  close.type = "button";
-  close.addEventListener("click", () => closeClaimDetail(sidebarEl));
-  header.appendChild(close);
   pane.appendChild(header);
   pane.appendChild(el5(
     "p",
@@ -2950,6 +2995,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   ));
   const controller = new AbortController();
   detailRequests.set(pane, controller);
+  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
@@ -2969,6 +3015,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
+  const sources = el5("details", "lp-claim-provenance-details");
+  sources.append(el5("summary", null, "Claim provenance"));
   const prov = el5("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
@@ -2997,11 +3045,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     item.appendChild(show);
     prov.appendChild(item);
   }
-  pane.appendChild(prov);
+  if (prov.childElementCount) {
+    sources.append(prov);
+    pane.append(sources);
+  }
   pane.ownerDocument.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
-  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (entry) renderGraphNodes(pane, entry);
   selection.append(pane);
   sidebarEl.scrollTop = 0;
@@ -3376,6 +3426,7 @@ var PDFViewer = class {
     this.container = options.container;
     this.apiBase = options.apiBase;
     this.claims = [];
+    this.coverageByPage = /* @__PURE__ */ new Map();
     this.comments = [];
     this.pageSurfaces = /* @__PURE__ */ new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
@@ -3403,6 +3454,9 @@ var PDFViewer = class {
           },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
+            if (this.docType === "manuscript") {
+              paintClaimCoverage(surface, this.coverageByPage.get(page));
+            }
           }
         },
         textLayer: true,
@@ -3481,11 +3535,24 @@ var PDFViewer = class {
     this.claims = claims || [];
     this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean));
   }
+  setCoverage(findings) {
+    this.coverageByPage.clear();
+    for (const finding of findings) {
+      const page = this.coverageByPage.get(finding.page) || [];
+      page.push(finding);
+      this.coverageByPage.set(finding.page, page);
+    }
+    if (this.docType !== "manuscript") return;
+    for (const [page, { surface }] of this.pageSurfaces) {
+      paintClaimCoverage(surface, this.coverageByPage.get(page));
+    }
+  }
   setComments(comments) {
     this.comments = comments || [];
     this.provider.setComments(this.comments.map(toComment));
   }
   async load(docType = "manuscript") {
+    this.docType = docType;
     this.loaded = false;
     this.pageSurfaces.clear();
     try {
@@ -3936,9 +4003,7 @@ function labelClaimTabs(tabList, claims, legend, citations) {
   const cited = citationStats(citations);
   for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
     const kind = tab.dataset.claimType;
-    const counts = kind === "citation" ? cited.total ? cited : null : kind === "all" ? stats.all.total || cited.total ? stats.all : null : stats.kinds[kind];
-    tab.hidden = !counts;
-    if (!counts) continue;
+    const counts = kind === "citation" ? cited : kind === "all" ? stats.all : stats.kinds[kind] ?? { verified: 0, total: 0 };
     const name = tab.dataset.claimLabel ?? tab.textContent.trim();
     tab.dataset.claimLabel = name;
     const count = document.createElement("span");
@@ -3951,7 +4016,6 @@ function labelClaimTabs(tabList, claims, legend, citations) {
 }
 function bindClaimFilters(panel, claims, setFilter, legend, citations) {
   const citationItems = Array.isArray(citations?.items) ? citations.items : [];
-  if (!claims.length && !citationItems.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
   const tabList = controls.querySelector(".lp-claim-type-tabs");
@@ -3983,7 +4047,7 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
         row.hidden = !terms.every((term) => row.dataset.search.includes(term));
         if (!row.hidden) shown += 1;
       }
-      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? "";
+      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? (citationItems.length ? "" : "No citations.");
       return;
     }
     if (type === "all" && !terms.length) {
@@ -4813,7 +4877,9 @@ async function boot(rootEl) {
       });
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
-  await viewer.load();
+  if (await viewer.load()) {
+    void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
+  }
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);

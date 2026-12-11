@@ -41,6 +41,7 @@ def _selected_claim_source(host, browser):
             "button", name=CLAIM, exact=True
         ).click()
         detail = inspector.get_by_role("region", name="Claim detail")
+        detail.locator(".lp-claim-provenance-details > summary").click()
         source = detail.locator(".lp-claim-detail-provenance li", has_text="source:")
         source.wait_for()
         link = source.locator("a")

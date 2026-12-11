@@ -37,7 +37,7 @@ def main():
     if args.pdfjs_root is not None:
         vendor = {name: args.pdfjs_root / "build" / name for name in vendor}
     fixture = repo / "tests/scitex_live_paper/fixtures/rich-provider.pdf"
-    html = """<meta name="live-paper-csrf-token" content="native-fixture-token"><main id="root"><nav id="nav"></nav><aside id="feed"></aside><div id="viewer" style="width:750px;height:480px;overflow:auto"></div></main>
+    html = """<meta name="live-paper-csrf-token" content="native-fixture-token"><main id="root"><nav id="nav"></nav><aside id="feed"></aside><div id="coverage" role="status" hidden></div><div id="viewer" style="width:750px;height:480px;overflow:auto"></div></main>
 <script type="module">
 import {createPdfViewer} from '/sdk.js';import * as pdfjs from '/pdf.mjs';
 import {createRichPdfViewer} from '/modules/pdf-provider.js';
@@ -89,6 +89,16 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
                 ).resolve()
                 assert member.is_relative_to(renderer_assets)
                 route.fulfill(content_type="text/javascript", body=member.read_bytes())
+            elif path == "native/api/claim-coverage":
+                route.fulfill(
+                    json={
+                        "state": "complete",
+                        "findings": [
+                            {"kind": "number", "page": 1, "bbox": [280, 620, 310, 655]},
+                            {"kind": "figure", "page": 1, "bbox": [280, 400, 430, 500]},
+                        ],
+                    }
+                )
             elif path == "native/api/comments":
                 assert (
                     route.request.headers.get("x-csrftoken") == "native-fixture-token"
@@ -104,6 +114,7 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         page.route("http://rich.test/**", serve)
         page.goto("http://rich.test/?working_dir=fixture")
         page.add_style_tag(content=css.read_text())
+        page.add_style_tag(content=(css.parent / "viewer.css").read_text())
         page.wait_for_function("window.ready===true")
         # Two page rasters. scitex-sdk >= 0.5.8 creates a page's pen overlay
         # canvas only when pen input or a mark needs it (read mode has none).
@@ -187,6 +198,18 @@ provider.renderer.setInteractive(false);await provider.load('document-one');wind
         # once, and the pages near the viewport render their text layers.
         page.wait_for_selector("#viewer [data-stx-pdf-layer=text]")
         assert page.locator("#viewer .lp-pdf-page-slot").count() == 2
+        page.evaluate("""async () => {
+          const { showClaimCoverage } = await import("/modules/claim-coverage.js");
+          await showClaimCoverage("/native/api/", native, document.querySelector("#coverage"));
+        }""")
+        page.get_by_role("status").get_by_text(
+            "2 unregistered items", exact=False
+        ).wait_for()
+        mark = page.locator('.lp-coverage-mark[data-kind="number"]')
+        assert mark.count() == 1
+        assert mark.evaluate("(node) => getComputedStyle(node).pointerEvents") == "none"
+        assert page.locator('.lp-coverage-mark[data-kind="figure"]').count() == 1
+        assert page.locator("#feed button").count() == 2
         page.get_by_role(
             "button", name="Trace evidence for Native claim (verified)", exact=True
         ).click()

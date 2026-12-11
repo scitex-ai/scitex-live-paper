@@ -146,9 +146,9 @@
   }
 }
 
-/* The key in the reader toolbar: the same colours and shapes. */
+/* The key in All claims uses the same colours and shapes as the PDF. */
 .lp-claim-legend {
-  position: relative;
+  margin-block-end: 12px;
 }
 .lp-claim-legend > summary {
   display: inline-flex;
@@ -177,27 +177,12 @@
   box-shadow: none;
 }
 .lp-claim-legend ul {
-  position: absolute;
-  z-index: 20;
-  inset-block-start: calc(100% + 4px);
-  inset-inline-start: 0;
-  inline-size: min(20rem, calc(100vw - 32px));
-  margin: 0;
-  padding: 8px 12px;
+  margin: 4px 0 0;
+  padding: 4px 0;
   list-style: none;
   color: var(--lp-fg);
-  background: var(--lp-surface);
-  border: 1px solid var(--lp-border);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px #0004;
 }
-/* On a phone the key button sits at the right edge: open the list leftwards. */
-@container (max-width: 750px) {
-  .lp-claim-legend ul {
-    inset-inline-start: auto;
-    inset-inline-end: 0;
-  }
-}
+
 .lp-claim-legend li {
   display: flex;
   align-items: center;

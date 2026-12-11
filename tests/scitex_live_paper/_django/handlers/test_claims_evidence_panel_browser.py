@@ -82,8 +82,16 @@ def _observe(host, browser):
         pane = inspector.get_by_role("region", name="Claim detail")
         summary = pane.get_by_role("region", name="Evidence assessment")
         summary.wait_for()
+        graph = pane.locator(".lp-claim-dag")
+        details = summary.locator(".lp-claim-verification-details")
+        graph_first = graph.bounding_box()["y"] < summary.bounding_box()["y"]
+        initially_collapsed = details.get_attribute("open") is None
+        details.locator("summary").click()
         opened = {
             "claim": pane.get_attribute("data-claim-id"),
+            "graph_first": graph_first,
+            "initially_collapsed": initially_collapsed,
+            "close_button": pane.get_by_role("button", name="Close", exact=True).count(),
             "state": summary.locator(".lp-evidence-state").get_attribute("data-status"),
             "position": summary.locator(".lp-claim-position").inner_text(),
             "reason": summary.locator(".lp-claim-reason").inner_text(),
@@ -110,7 +118,9 @@ def _observe(host, browser):
         if screenshots:
             Path(screenshots).mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(Path(screenshots) / "claim-evidence-pane.png"))
-        inspector.get_by_role("tab", name="All claims", exact=False).click()
+        page.keyboard.press("Escape")
+        inspector.get_by_role("tab", name="All claims", exact=False, selected=True).wait_for()
+        pane.wait_for(state="detached")
         rows = inspector.locator(".scitex-rich-pdf-feed .lp-claim")
         listed = [
             (
@@ -119,7 +129,7 @@ def _observe(host, browser):
             )
             for row in rows.all()
         ]
-        banner = page.locator("#live-paper-trace-status")
+        banner = inspector.locator("#lp-all-claims-panel #live-paper-trace-status")
         chips = (
             banner.get_by_role("group", name="Claims by status")
             .locator(".lp-claim-summary-state")
@@ -146,6 +156,9 @@ def test_claim_pane_and_list_show_the_providers_evidence(
     assert observed == (
         {
             "claim": "value",
+            "graph_first": True,
+            "initially_collapsed": True,
+            "close_button": 0,
             "state": "not_supported",
             "position": "Claim 1 of 2 in reading order · 1 of 1 needing inspection",
             "reason": "Reason: Recorded source value differs",

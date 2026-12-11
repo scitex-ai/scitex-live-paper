@@ -73,18 +73,20 @@
 
 .live-paper-status {
   display: flex;
-  align-items: start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 24px;
-  margin-block-end: 16px;
+  gap: 4px 10px;
+  margin-block-end: 4px;
 }
 
 .lp-reader-actions {
+  --button-height: 32px;
+  --input-height: var(--button-height);
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 6px 14px;
+  gap: 4px 8px;
   font-size: 0.875rem;
 }
 
@@ -247,18 +249,30 @@
   min-inline-size: 32px;
 }
 
-.lp-pdf-theme {
-  inline-size: auto;
-}
-
 .lp-pdf-theme-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  position: relative;
+  inline-size: var(--button-height);
+  padding-inline: 0;
 }
 
 .lp-pdf-theme-label[hidden] {
   display: none;
+}
+
+.lp-pdf-theme-label:has(:focus-visible) {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
+}
+
+/* Keep the native theme menu and keyboard behavior behind the icon. */
+.lp-pdf-theme {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Scope the PDF appearance to raster canvases. Text, links, and claim marks
@@ -481,13 +495,13 @@
   min-inline-size: 0;
 }
 
+.lp-claim-type-tabs {
+  flex-wrap: wrap;
+}
+
 .lp-claim-type-tabs > .stx-content-tabs__tab {
   font-size: 0.8rem;
   padding-inline: 8px;
-}
-
-.lp-claim-type-tabs > [hidden] {
-  display: none;
 }
 
 .lp-claim-filter-status {
@@ -791,9 +805,6 @@
 }
 
 .lp-claim-detail-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   margin-bottom: 8px;
 }
 
@@ -803,12 +814,9 @@
   color: var(--lp-muted);
 }
 
-.lp-claim-detail-close {
-  background: transparent;
-  border: 1px solid var(--lp-muted);
-  border-radius: 4px;
-  color: var(--lp-fg);
-  padding: 2px 10px;
+.lp-claim-verification-details > summary,
+.lp-claim-provenance-details > summary,
+.lp-graph-nodes > summary {
   cursor: pointer;
 }
 
@@ -1330,11 +1338,10 @@
 }
 
 .lp-verification-banner {
-  background: var(--lp-surface);
-  padding: 6px 12px;
-  border: 1px solid var(--lp-border);
-  border-radius: 6px;
   margin-block-end: 12px;
+  padding-block-end: 8px;
+  border-block-end: 1px solid var(--lp-border);
+  overflow-wrap: anywhere;
 }
 
 /* The provider's review packet, one muted line under the claim summary. */
@@ -1555,6 +1562,12 @@
   background: var(--lp-bg);
 }
 
+@media (pointer: fine) {
+  .lp-format-tabs > .stx-content-tabs__tab {
+    min-block-size: 32px;
+  }
+}
+
 .lp-format-panel > iframe {
   inline-size: 100%;
   min-block-size: 0;
@@ -1603,4 +1616,32 @@
     --text-primary: var(--workspace-text-primary, #e6edf3);
     --border-default: var(--workspace-border-default, #414953);
   }
+}
+
+.lp-coverage-status {
+  padding: 0.45rem 0.75rem;
+  color: var(--lp-fg);
+  background: var(--lp-raised);
+  font-size: 0.8rem;
+}
+
+.lp-coverage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.lp-coverage-mark {
+  position: absolute;
+  border: 0;
+  border-bottom: 2px dashed #a96300;
+  box-sizing: border-box;
+  background: rgb(248 182 51 / 15%);
+}
+
+.lp-coverage-mark[data-kind="figure"],
+.lp-coverage-mark[data-kind="table"] {
+  border: 2px dashed #a96300;
+  background: transparent;
 }

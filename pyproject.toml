@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-live-paper"
-version = "0.5.21"
+version = "0.5.22"
 description = "Interactive, AI-verifiable live rendering of research manuscripts (provider-neutral evidence states for registered claims). Part of SciTeX."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -42,6 +42,7 @@ dependencies = [
     "click>=8.0",
     "jinja2>=3.1",
     "pyyaml>=6.0",
+    "pymupdf>=1.24",
 ]
 
 [project.optional-dependencies]
@@ -88,7 +89,7 @@ dev = [
     "pytest-asyncio",
     "pytest-cov>=4.0",
     "pytest-xdist>=3.0.0",
-    "scitex-rich-pdf>=0.1.4",
+    "scitex-rich-pdf==0.1.4",
     # PS-210: [mcp] tool tests introspect fastmcp; declare it here so a
     # fresh `pip install -e .[dev]` (without [all]) still runs them.
     "fastmcp>=2.0",
