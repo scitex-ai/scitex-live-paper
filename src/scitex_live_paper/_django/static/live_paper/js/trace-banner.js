@@ -1,7 +1,7 @@
 import { fetchOrNull, withBundleContext } from "./_utils.js";
 import { claimSummaryElement } from "./claim-summary.js";
 
-// The evidence banner above the reader: the claims per Key state and per
+// The summary in All claims: the counts per Key state and per
 // kind, the provider's review packet, and the bundle's optional reproduction
 // receipt. Vanilla ES module.
 
