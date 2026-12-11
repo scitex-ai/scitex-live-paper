@@ -39,6 +39,7 @@ from typing import Callable, Dict
 from .claims import handle_claims
 from .comments import handle_comments
 from .core import bundle_info, ping
+from .coverage import handle_claim_coverage
 from .dag import handle_dag
 from .dashboard import handle_dashboard
 from .event_log import handle_event_log
@@ -68,6 +69,7 @@ HANDLERS: Dict[str, HandlerFn] = {
     "api/ping":           ping,
     "api/bundle-info":    bundle_info,
     "api/claims":         handle_claims,
+    "api/claim-coverage": handle_claim_coverage,
     "api/dashboard":      handle_dashboard,
     "api/pdf":            handle_pdf,
     "api/dag":            handle_dag,

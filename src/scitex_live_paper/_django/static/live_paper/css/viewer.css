@@ -1605,3 +1605,31 @@
     --border-default: var(--workspace-border-default, #414953);
   }
 }
+
+.lp-coverage-status {
+  padding: 0.45rem 0.75rem;
+  color: var(--lp-fg);
+  background: var(--lp-raised);
+  font-size: 0.8rem;
+}
+
+.lp-coverage-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.lp-coverage-mark {
+  position: absolute;
+  border: 0;
+  border-bottom: 2px dashed #a96300;
+  box-sizing: border-box;
+  background: rgb(248 182 51 / 15%);
+}
+
+.lp-coverage-mark[data-kind="figure"],
+.lp-coverage-mark[data-kind="table"] {
+  border: 2px dashed #a96300;
+  background: transparent;
+}
