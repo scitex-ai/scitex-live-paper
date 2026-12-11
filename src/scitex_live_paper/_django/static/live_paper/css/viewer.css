@@ -245,18 +245,30 @@
   min-inline-size: 32px;
 }
 
-.lp-pdf-theme {
-  inline-size: auto;
-}
-
 .lp-pdf-theme-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  position: relative;
+  inline-size: var(--button-height);
+  padding-inline: 0;
 }
 
 .lp-pdf-theme-label[hidden] {
   display: none;
+}
+
+.lp-pdf-theme-label:has(:focus-visible) {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 2px;
+}
+
+/* Keep the native theme menu and keyboard behavior behind the icon. */
+.lp-pdf-theme {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Scope the PDF appearance to raster canvases. Text, links, and claim marks

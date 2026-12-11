@@ -5,35 +5,17 @@
   <div class="lp-reader-actions">
     {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false">Claim evidence</button>{% endif %}
     {% if not empty_reason %}
-    <label class="lp-pdf-theme-label" title="PDF theme" hidden>
+    <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" hidden>
       <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/>
       </svg>
-      <select class="stx-select stx-select--compact lp-pdf-theme" aria-label="PDF theme">
+      <select class="lp-pdf-theme" aria-label="PDF theme">
         <option value="auto">Match app</option>
         <option value="light">Light</option>
         <option value="dark">Dark</option>
       </select>
     </label>
-    <details class="lp-claim-legend">
-      <summary class="stx-button" title="What the marks on the PDF mean">
-        <span class="lp-claim-legend-swatch" data-group="verified" aria-hidden="true"></span>
-        <span class="lp-claim-legend-swatch" data-group="suspect" aria-hidden="true"></span>
-        <span class="lp-claim-legend-swatch" data-group="failed" aria-hidden="true"></span>
-        <span>Key</span>
-      </summary>
-      {# viewer.js replaces the four state rows with the bundle's own legend wording. #}
-      <ul>
-        <li data-group="verified"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Verified: matches its source</span></li>
-        <li data-group="suspect"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Suspect: not confirmed yet (registered, or no registered source)</span></li>
-        <li data-group="failed"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Failed: mismatch with, or missing, its source</span></li>
-        <li data-group="exception"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Exception: declared outside the auto-verification chain</span></li>
-        <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Value or sentence</span></li>
-        <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" data-shape="figure" aria-hidden="true"></span><span>Figure or table</span></li>
-        <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Citation: its link in the text, and its reference entry</span></li>
-      </ul>
-    </details>
     {% endif %}
     <div class="lp-pdf-download" data-export-src="{% app_static 'live_paper/js/pdf-export-entry.js' %}" hidden>
       <a class="stx-button lp-toolbar-icon-button" id="live-paper-download-pdf"
@@ -112,6 +94,24 @@
     <div id="lp-comments-panel" role="tabpanel" aria-labelledby="lp-comments-tab" hidden></div>
     <div id="lp-all-claims-panel" role="tabpanel" aria-labelledby="lp-all-claims-tab">
       <div class="lp-verification-banner" id="live-paper-trace-status" hidden></div>
+      <details class="lp-claim-legend">
+        <summary class="stx-button" title="What the marks on the PDF mean">
+          <span class="lp-claim-legend-swatch" data-group="verified" aria-hidden="true"></span>
+          <span class="lp-claim-legend-swatch" data-group="suspect" aria-hidden="true"></span>
+          <span class="lp-claim-legend-swatch" data-group="failed" aria-hidden="true"></span>
+          <span>Claim key</span>
+        </summary>
+        {# viewer.js replaces the four state rows with the bundle's own legend wording. #}
+        <ul>
+          <li data-group="verified"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Verified: matches its source</span></li>
+          <li data-group="suspect"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Suspect: not confirmed yet (registered, or no registered source)</span></li>
+          <li data-group="failed"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Failed: mismatch with, or missing, its source</span></li>
+          <li data-group="exception"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Exception: declared outside the auto-verification chain</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Value or sentence</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" data-shape="figure" aria-hidden="true"></span><span>Figure or table</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Citation: its link in the text, and its reference entry</span></li>
+        </ul>
+      </details>
       <div class="lp-claim-filters" hidden>
         <input class="stx-input" type="search" aria-label="Search claims" placeholder="Search claims">
         <div class="stx-content-tabs lp-claim-type-tabs" role="tablist" aria-label="Claim type">
