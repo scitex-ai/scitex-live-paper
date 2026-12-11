@@ -82,6 +82,8 @@ function values(entry, sourceLinks, figure) {
   const code = (value) => el("code", null, format(value));
   // Values read as the manuscript states them (`5000`, not `{"value":5000}`).
   const shown = (value) => el("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  const details = el("details", "lp-claim-verification-details");
+  details.append(el("summary", null, "Verification details"));
   // A figure claim states `\ref{fig:...}`: it reads as the figure's name.
   const stated = figure ? el("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
   row("Stated value", stated);
@@ -158,23 +160,26 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   state.dataset.status = entry.state;
   box.append(state, el("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
     navigation(entry, ctx));
+  const details = el("details", "lp-claim-verification-details");
+  details.append(el("summary", null, "Verification details"));
   // A figure claim states `\ref{fig:...}`; the reader quotes its caption instead.
   const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
   if (quoted) {
     const quote = el("p", "lp-claim-quote");
     quote.append(el("q", null, quoted));
-    box.append(quote);
+    details.append(quote);
   }
   const reason = el("p", "lp-claim-reason");
   reason.append(el("strong", null, "Reason: "), entry.reason ?? "");
-  box.append(reason, el("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+  details.append(reason, el("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
   if (Array.isArray(entry.details) && entry.details.length) {
     const checks = el("ul", "lp-claim-checks");
     checks.setAttribute("aria-label", "Provider checks");
     for (const detail of entry.details) checks.append(el("li", null, format(detail)));
-    box.append(el("h3", null, "Checks"), checks);
+    details.append(el("h3", null, "Checks"), checks);
   }
   if (entry.failing_nodes?.length) box.append(broke(entry));
+  box.append(details);
   pane.append(box);
   return box;
 }
@@ -182,9 +187,10 @@ export function renderEvidenceSummary(pane, entry, ctx) {
 /** Append the minimal graph's runs and files as a readable list (or why there is no graph). */
 export function renderGraphNodes(pane, entry) {
   const nodes = nodeList(entry.graph);
-  const box = el("section", "lp-graph-nodes");
+  const box = el("details", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  if (nodes) box.append(el("h3", null, "Runs and files in the minimal graph"), nodes);
+  box.append(el("summary", null, "Runs and files in the minimal graph"));
+  if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
   else return null;
   pane.append(box);

@@ -53,8 +53,7 @@ function normalize(text) {
 }
 
 /**
- * Each claim-type tab reads "<Kind> (verified/total)"; a kind with no claims
- * is not offered. The count is its own span so the row can stay compact.
+ * Each claim-type tab reads "<Kind> (verified/total)", including empty kinds.
  */
 function labelClaimTabs(tabList, claims, legend, citations) {
   const stats = kindStats(claims, legend);
@@ -62,11 +61,9 @@ function labelClaimTabs(tabList, claims, legend, citations) {
   for (const tab of tabList.querySelectorAll(":scope > [role='tab']")) {
     const kind = tab.dataset.claimType;
     // Citations are their own kind: never in "All" (claims only), own count.
-    const counts = kind === "citation" ? (cited.total ? cited : null)
-      : kind === "all" ? (stats.all.total || cited.total ? stats.all : null)
-      : stats.kinds[kind];
-    tab.hidden = !counts;
-    if (!counts) continue;
+    const counts = kind === "citation" ? cited
+      : kind === "all" ? stats.all
+      : stats.kinds[kind] ?? { verified: 0, total: 0 };
     const name = tab.dataset.claimLabel ?? tab.textContent.trim();
     tab.dataset.claimLabel = name;
     const count = document.createElement("span");
@@ -81,7 +78,6 @@ function labelClaimTabs(tabList, claims, legend, citations) {
 
 function bindClaimFilters(panel, claims, setFilter, legend, citations) {
   const citationItems = Array.isArray(citations?.items) ? citations.items : [];
-  if (!claims.length && !citationItems.length) return;
   const controls = panel.querySelector(".lp-claim-filters");
   const search = controls.querySelector("input");
   const tabList = controls.querySelector(".lp-claim-type-tabs");
@@ -116,7 +112,7 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
       }
       status.textContent = terms.length
         ? (shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters.")
-        : citations?.summary ?? "";
+        : citations?.summary ?? (citationItems.length ? "" : "No citations.");
       return;
     }
     if (type === "all" && !terms.length) {

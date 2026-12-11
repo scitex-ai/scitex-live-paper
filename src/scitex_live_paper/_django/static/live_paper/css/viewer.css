@@ -72,8 +72,8 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-block-end: 8px;
+  gap: 4px 10px;
+  margin-block-end: 4px;
 }
 
 .lp-reader-actions {
@@ -490,13 +490,13 @@
   min-inline-size: 0;
 }
 
+.lp-claim-type-tabs {
+  flex-wrap: wrap;
+}
+
 .lp-claim-type-tabs > .stx-content-tabs__tab {
   font-size: 0.8rem;
   padding-inline: 8px;
-}
-
-.lp-claim-type-tabs > [hidden] {
-  display: none;
 }
 
 .lp-claim-filter-status {
@@ -807,6 +807,12 @@
   overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--lp-muted);
+}
+
+.lp-claim-verification-details > summary,
+.lp-claim-provenance-details > summary,
+.lp-graph-nodes > summary {
+  cursor: pointer;
 }
 
 .lp-claim-detail-value {
@@ -1549,6 +1555,12 @@
   position: relative;
   z-index: 4;
   background: var(--lp-bg);
+}
+
+@media (pointer: fine) {
+  .lp-format-tabs > .stx-content-tabs__tab {
+    min-block-size: 32px;
+  }
 }
 
 .lp-format-panel > iframe {

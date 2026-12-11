@@ -127,6 +127,10 @@ def test_tabs_show_verified_over_total_per_kind(observed):
         "Sentences (1/1)",
         "Values (2/4)",
         "Statistics (0/1)",
+        "Tables (0/0)",
+        "Figures (0/0)",
+        "Citations (0/0)",
+        "Other (0/0)",
     ]
 
 
