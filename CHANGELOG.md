@@ -16,6 +16,16 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Enlarge the PDF.** A toolbar button beside the theme and download icons
+  makes the reader fill the screen with the paper alone, on the page it was
+  showing. Inside, zoom with the − / + / fit-width buttons, Ctrl + wheel (or a
+  trackpad pinch) or a two-finger pinch on a phone. Claim marks stay
+  clickable: a selected claim brings its evidence beside the paper (below it
+  on a phone). Esc, the × button or the browser's Back button returns to the
+  reader on the same page; the first Esc closes a shown claim.
+
 ### Fixed
 
 - **JPEG figures are shown.** A bundle carries the file a figure claim
