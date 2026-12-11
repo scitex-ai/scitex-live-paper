@@ -84,6 +84,7 @@ def _observe(host, browser):
         summary.wait_for()
         opened = {
             "claim": pane.get_attribute("data-claim-id"),
+            "close_button": pane.get_by_role("button", name="Close", exact=True).count(),
             "state": summary.locator(".lp-evidence-state").get_attribute("data-status"),
             "position": summary.locator(".lp-claim-position").inner_text(),
             "reason": summary.locator(".lp-claim-reason").inner_text(),
@@ -110,7 +111,9 @@ def _observe(host, browser):
         if screenshots:
             Path(screenshots).mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(Path(screenshots) / "claim-evidence-pane.png"))
-        inspector.get_by_role("tab", name="All claims", exact=False).click()
+        page.keyboard.press("Escape")
+        inspector.get_by_role("tab", name="All claims", exact=False, selected=True).wait_for()
+        pane.wait_for(state="detached")
         rows = inspector.locator(".scitex-rich-pdf-feed .lp-claim")
         listed = [
             (
@@ -146,6 +149,7 @@ def test_claim_pane_and_list_show_the_providers_evidence(
     assert observed == (
         {
             "claim": "value",
+            "close_button": 0,
             "state": "not_supported",
             "position": "Claim 1 of 2 in reading order · 1 of 1 needing inspection",
             "reason": "Reason: Recorded source value differs",

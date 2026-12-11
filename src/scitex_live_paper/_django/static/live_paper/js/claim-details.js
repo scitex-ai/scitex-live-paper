@@ -43,10 +43,6 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
 
   const header = el("div", "lp-claim-detail-header");
   header.appendChild(el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
-  const close = el("button", "lp-claim-detail-close", "Close");
-  close.type = "button";
-  close.addEventListener("click", () => closeClaimDetail(sidebarEl));
-  header.appendChild(close);
   pane.appendChild(header);
 
   pane.appendChild(el("p", "lp-claim-detail-value",

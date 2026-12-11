@@ -800,9 +800,6 @@
 }
 
 .lp-claim-detail-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
   margin-bottom: 8px;
 }
 
@@ -810,15 +807,6 @@
   overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--lp-muted);
-}
-
-.lp-claim-detail-close {
-  background: transparent;
-  border: 1px solid var(--lp-muted);
-  border-radius: 4px;
-  color: var(--lp-fg);
-  padding: 2px 10px;
-  cursor: pointer;
 }
 
 .lp-claim-detail-value {
