@@ -14,7 +14,10 @@ A scitex-writer project can ship `manuscript.pdf-anchors.json` beside the PDF
 (the older name `pdf-anchors.json` is also read; the writer's name is tried
 first). When its `pdf_sha256` matches the PDF, its positions are used for the
 claims it lists, replacing any inline `anchor`. Symlinked, oversized (> 1 MiB)
-or stale sidecars and invalid boxes are ignored. `provenance.yaml` `sessions[<source_session>].script` is shown
+or stale sidecars and invalid boxes are ignored. The sidecar's optional
+`noclaim` list (`[{"page", "bbox"}]`, written for scitex-writer's `\noclaim{}`,
+its word-count line and author block) is `Bundle.pdf_noclaim`; the coverage
+check never flags anything inside those regions. `provenance.yaml` `sessions[<source_session>].script` is shown
 as each claim's producing script (`source_file` is the data file it was read from).
 
 An optional `self-proof.json` is a reproduction receipt written by the paper

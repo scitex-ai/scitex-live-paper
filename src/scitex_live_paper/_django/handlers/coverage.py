@@ -23,5 +23,6 @@ def handle_claim_coverage(request):
         pdf = b""
     citations = read_citation_claims(bundle)["items"] if pdf else ()
     legend = read_claim_legend(bundle) if pdf else None
-    result = scan_coverage(pdf, bundle.claims, citations, legend)
+    noclaim = getattr(bundle, "pdf_noclaim", ()) if pdf else ()
+    result = scan_coverage(pdf, bundle.claims, citations, legend, noclaim)
     return JsonResponse(result, headers={"Cache-Control": "private, no-store"})

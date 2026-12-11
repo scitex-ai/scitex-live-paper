@@ -36,6 +36,13 @@ Left bar (optional, added within v1): an anchor or figure may carry
 the vertical bar the writer draws, or would draw, left of a figure claim:
 just left of the text column. A reader draws its own bar there, so it lies on
 the PDF's; without it a reader draws the bar just left of ``bbox``.
+
+Not claims (optional, added within v1): ``noclaim = [{"page", "bbox"}, ...]``
+lists the regions the author declared are not results (scitex-writer's
+``\\noclaim{...}`` and ``noclaimblock``, plus the word-count line and the
+author/affiliation block the writer marks itself). A coverage check never
+flags anything inside them. :func:`read_pdf_sidecar` returns them; invalid
+entries are dropped.
 """
 
 from __future__ import annotations
@@ -54,6 +61,7 @@ __all__ = [
     "PDF_ANCHORS_FILENAME",
     "pdf_anchor_issues",
     "read_pdf_anchors",
+    "read_pdf_sidecar",
     "sidecar_candidates",
 ]
 
@@ -105,6 +113,9 @@ def _valid_bar_x(anchor: dict) -> bool:
 
 #: Most occurrences kept per anchor (a claim printed in many places).
 _MAX_OCCURRENCES = 64
+
+#: Most not-a-claim regions kept from one sidecar.
+_MAX_NOCLAIM = 4_096
 
 
 def _placement(anchor: dict) -> dict[str, Any]:
@@ -160,21 +171,35 @@ def _sha256(path: Path) -> str | None:
     return digest.hexdigest()
 
 
-def read_pdf_anchors(
-    root: Path, manuscript_path: Path
-) -> tuple[Path | None, dict[str, dict[str, Any]]]:
-    """Return ``(sidecar_path, {claim_id: {"page", "bbox", "bar_x"?}})`` for the bundle.
+def _noclaim_regions(payload: dict) -> list[dict[str, Any]]:
+    listed = payload.get("noclaim")
+    if not isinstance(listed, list):
+        return []
+    return [
+        {"page": item["page"], "bbox": item["bbox"]}
+        for item in listed[:_MAX_NOCLAIM]
+        if _valid_anchor(item)
+    ]
 
-    ``(None, {})`` when no candidate sidecar is usable (see module docstring).
+
+def read_pdf_sidecar(
+    root: Path, manuscript_path: Path
+) -> tuple[Path | None, dict[str, dict[str, Any]], list[dict[str, Any]]]:
+    """Return ``(sidecar_path, anchors, noclaim)`` for the bundle.
+
+    ``anchors`` is ``{claim_id: {"page", "bbox", "bar_x"?, "occurrences"?}}``;
+    ``noclaim`` the valid ``{"page", "bbox"}`` regions marked as not claims.
+    ``(None, {}, [])`` when no candidate sidecar is usable (see module
+    docstring).
     """
     if manuscript_path.suffix.lower() != ".pdf":
-        return None, {}
+        return None, {}, []
     root = Path(root)
     try:
         if not manuscript_path.resolve().is_relative_to(root.resolve()):
-            return None, {}
+            return None, {}, []
     except OSError:
-        return None, {}
+        return None, {}, []
     pdf_digest: str | None = None
     for sidecar in sidecar_candidates(manuscript_path):
         if sidecar.parent.resolve() != root.resolve():
@@ -187,15 +212,27 @@ def read_pdf_anchors(
         if pdf_digest is None:
             pdf_digest = _sha256(manuscript_path)
             if pdf_digest is None:
-                return None, {}
+                return None, {}, []
         if payload.get("pdf_sha256") != pdf_digest:
             continue
-        return sidecar, {
+        anchors = {
             key: _placement(anchor)
             for key, anchor in payload["anchors"].items()
             if isinstance(key, str) and _valid_anchor(anchor)
         }
-    return None, {}
+        return sidecar, anchors, _noclaim_regions(payload)
+    return None, {}, []
+
+
+def read_pdf_anchors(
+    root: Path, manuscript_path: Path
+) -> tuple[Path | None, dict[str, dict[str, Any]]]:
+    """Return ``(sidecar_path, {claim_id: {"page", "bbox", "bar_x"?}})`` for the bundle.
+
+    ``(None, {})`` when no candidate sidecar is usable (see module docstring).
+    """
+    sidecar, anchors, _noclaim = read_pdf_sidecar(root, manuscript_path)
+    return sidecar, anchors
 
 
 def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
@@ -235,6 +272,15 @@ def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
                 )
             elif "bar_x" in anchor and not _valid_bar_x(anchor):
                 issues.append(f"{name}: anchor {key!r} bar_x must be a finite number")
+        noclaim = payload.get("noclaim", [])
+        if not isinstance(noclaim, list):
+            issues.append(f"{name}: 'noclaim' must be a list of {{page, bbox}} regions")
+        else:
+            for index, region in enumerate(noclaim):
+                if not _valid_anchor(region):
+                    issues.append(
+                        f"{name}: noclaim[{index}] needs page >= 1 and bbox [x0, y0, x1, y1]"
+                    )
         figures = payload.get("figures", {})
         if not isinstance(figures, dict):
             issues.append(f"{name}: 'figures' must be an object keyed by figure id")
