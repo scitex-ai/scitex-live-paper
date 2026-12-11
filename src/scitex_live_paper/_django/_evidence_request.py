@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
+import threading
+from collections import OrderedDict
 from collections.abc import Mapping
 
 try:
@@ -14,10 +17,14 @@ except ImportError as exc:
 import scitex_logging as slogging
 
 from scitex_live_paper._renderer._compiled_paper import COMPILED_PAPER, COMPILED_SCHEMA
-from scitex_live_paper.evidence.citations import stream_sha256
 from scitex_live_paper._renderer.paper import manuscript_text_entries
 from scitex_live_paper._self_proof import SELF_PROOF_FILENAME, parse_self_proof
-from scitex_live_paper.evidence import ContractError, build_review_packet, validate_report
+from scitex_live_paper.evidence import (
+    ContractError,
+    build_review_packet,
+    validate_report,
+)
+from scitex_live_paper.evidence.citations import stream_sha256
 
 from . import services
 from ._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader
@@ -58,6 +65,47 @@ def read_self_proof(root):
     return parse_self_proof(raw)
 
 
+#: Parsed reports kept per worker, keyed by the file's identity, so the viewer's
+#: requests for one paper (page, claims, graphs) parse its report once.
+_REPORT_CACHE_BYTES = 128 * 1024 * 1024
+_REPORTS: OrderedDict = OrderedDict()
+_REPORTS_LOCK = threading.Lock()
+
+
+def read_report(root, limit):
+    """The bundle's parsed ``evidence-report.json`` (never mutate it).
+
+    Read through the descriptor-rooted reader. The parse is cached under the
+    opened file's device, inode, size and modification time, so a rewritten
+    report is read again; reports over *limit* bytes are refused (413).
+    """
+    with ResourceReader(root) as reader:
+        with reader.open_regular_file("evidence-report.json") as stream:
+            info = os.fstat(stream.fileno())
+            if info.st_size > limit:
+                raise ResourceError("Paper resource exceeds its size limit", 413)
+            key = (str(root), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+            with _REPORTS_LOCK:
+                if key in _REPORTS:
+                    _REPORTS.move_to_end(key)
+                    return _REPORTS[key]
+            raw = stream.read(limit + 1)
+    if len(raw) > limit:
+        raise ResourceError("Paper resource exceeds its size limit", 413)
+    try:
+        snapshot = json.loads(raw)
+    except (UnicodeDecodeError, ValueError):
+        raise ResourceError("Invalid evidence report JSON", 400) from None
+    with _REPORTS_LOCK:
+        _REPORTS[key] = snapshot
+        while (
+            sum(entry[3] for entry in _REPORTS) > _REPORT_CACHE_BYTES
+            and len(_REPORTS) > 1
+        ):
+            _REPORTS.popitem(last=False)
+    return snapshot
+
+
 def request_evidence(request):
     """Copy a host snapshot or read the canonical report inside its bundle.
 
@@ -72,13 +120,10 @@ def request_evidence(request):
         bundle = services.get_request_bundle_state(request).bundle
     root = root if root is not None else bundle.root
     if snapshot is None:
-        limit = getattr(settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES)
-        with ResourceReader(bundle.root) as reader:
-            raw = reader.read("evidence-report.json", limit=limit)
-        try:
-            snapshot = json.loads(raw)
-        except (UnicodeDecodeError, ValueError):
-            raise ResourceError("Invalid evidence report JSON", 400) from None
+        limit = getattr(
+            settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES
+        )
+        snapshot = read_report(bundle.root, limit)
     report = copy.deepcopy(snapshot)
     self_proof = read_self_proof(root)
     try:
@@ -97,7 +142,9 @@ def request_evidence(request):
                 raise ValueError
         report["project_root"] = "."
         urls = {
-            claim["claim_id"]: resource_url(request, "graph.html", claim_id=claim["claim_id"])
+            claim["claim_id"]: resource_url(
+                request, "graph.html", claim_id=claim["claim_id"]
+            )
             for claim in report["claims"]
         }
         packet = build_review_packet(report, urls, self_proof=self_proof)
@@ -116,8 +163,12 @@ def read_compiled_manuscript(reader, limit):
         raise
     try:
         artifact = json.loads(encoded.decode("utf-8"))
-        if (not isinstance(artifact, dict) or artifact.get("schema") != COMPILED_SCHEMA
-            or not isinstance(artifact.get("html"), str) or not artifact["html"].strip()):
+        if (
+            not isinstance(artifact, dict)
+            or artifact.get("schema") != COMPILED_SCHEMA
+            or not isinstance(artifact.get("html"), str)
+            or not artifact["html"].strip()
+        ):
             raise ValueError
     except (UnicodeError, ValueError, RecursionError):
         raise ResourceError("Compiled manuscript HTML is invalid", 400) from None

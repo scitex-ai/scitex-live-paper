@@ -8,7 +8,10 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
-DEFAULT_MAX_REPORT_BYTES = 16 * 1024 * 1024
+#: A report carries each claim's graph and, from providers that pre-draw them,
+#: an SVG drawing of a few hundred kB per claim: 64 MiB holds a paper with a
+#: couple of hundred drawn claims.
+DEFAULT_MAX_REPORT_BYTES = 64 * 1024 * 1024
 DEFAULT_MAX_TEXT_BYTES = 4 * 1024 * 1024
 
 
