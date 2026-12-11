@@ -136,7 +136,7 @@ def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_brow
 # The phone viewport is short enough that the two-page fixture PDF overflows
 # its pane (the wheel and page jumps have something to scroll), and tall
 # enough that the open evidence drawer leaves the format tabs uncovered.
-@pytest.mark.parametrize("width,height,embed", [(1440, 850, False), (390, 680, True)])
+@pytest.mark.parametrize("width,height,embed", [(1440, 850, False), (390, 640, True)])
 def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     evidence_host, mounted_browser, width, height, embed
 ):
@@ -279,6 +279,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
                 and evidence["x"] >= pdf["x"] + pdf["width"]
             )
             navigation_ok = pdf["width"] > 600
+        pdf = document.bounding_box()
         scroller = document.evaluate("""node => ({
             document: node.scrollTop,
             host: window.scrollY,
