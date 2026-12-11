@@ -25,8 +25,12 @@
   line-height: 1.5;
 }
 
-[data-theme="light"] #live-paper-root { color-scheme: light; }
-[data-theme="dark"] #live-paper-root { color-scheme: dark; }
+[data-theme="light"] #live-paper-root:not([data-theme]),
+[data-theme="light"] .live-paper-embed,
+#live-paper-root[data-theme="light"] { color-scheme: light; }
+[data-theme="dark"] #live-paper-root:not([data-theme]),
+[data-theme="dark"] .live-paper-embed,
+#live-paper-root[data-theme="dark"] { color-scheme: dark; }
 
 #live-paper-root:has(.lp-reader-workspace) {
   display: flex;
@@ -279,14 +283,15 @@
   --lp-pdf-dark-filter: invert(0.89) hue-rotate(180deg);
 }
 
-[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]),
+#live-paper-root[data-theme="dark"][data-pdf-theme="auto"],
 #live-paper-root[data-pdf-theme="dark"] {
   --lp-pdf-raster-filter: var(--lp-pdf-dark-filter);
   --lp-pdf-watermark-color: #bdc7d3;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]) {
     --lp-pdf-raster-filter: var(--lp-pdf-dark-filter);
     --lp-pdf-watermark-color: #bdc7d3;
   }

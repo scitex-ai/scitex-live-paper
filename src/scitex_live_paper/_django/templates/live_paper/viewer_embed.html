@@ -15,7 +15,7 @@
    Future PR (#2): `BundleContext.options.embed_mode` plumbed through
    the `mount(resolver=...)` middleware also triggers this template.
 {% endcomment %}
-<html lang="en">
+<html lang="en"{% if reader_theme %} data-theme="{{ reader_theme }}"{% endif %}>
 <head>
   <meta name="live-paper-csrf-token" content="{{ csrf_token }}">
   <meta charset="utf-8">

@@ -60,10 +60,8 @@ _COMMAND_CATEGORIES = (
             "invents or validates fields.",
         ),
         config_resolution=(
-            "--config PATH (explicit flag wins when the command accepts one)",
-            "$SCITEX_LIVE_PAPER_CONFIG (environment override)",
-            "<project>/.scitex/live-paper/config.yaml (project scope)",
-            "~/.scitex/live-paper/config.yaml (user scope)",
+            "<project>/.scitex/live-paper/config.yaml (viewer project theme)",
+            "$SCITEX_DIR/live-paper/config.yaml (standalone, default ~/.scitex)",
         ),
         version_of="scitex-live-paper",
         command_categories=_COMMAND_CATEGORIES,
