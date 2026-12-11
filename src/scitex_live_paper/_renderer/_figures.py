@@ -1,4 +1,4 @@
-"""Figures a bundle ships (``figz/<id>.svg|png``), as inline reader thumbnails.
+"""Figures a bundle ships (``figz/<id>.svg|png|jpg|jpeg``), as inline reader thumbnails.
 
 The manuscript's ``\\includegraphics{path}`` selects a figure by its file stem
 only; the TeX path is never opened. Each figure is embedded as a ``data:``
@@ -14,8 +14,16 @@ from pathlib import PurePosixPath
 
 __all__ = ["FIGURE_MEDIA_TYPES", "MAX_FIGURE_BYTES", "figure_entries"]
 
-#: Shipped figure formats, in order of preference for one stem.
-FIGURE_MEDIA_TYPES = {".svg": "image/svg+xml", ".png": "image/png"}
+#: Shipped figure formats, in order of preference for one stem. A bundle
+#: ships the file a figure claim verifies, so a figure saved as JPEG is
+#: carried as JPEG (its bytes are what the claim's hash covers). Every
+#: format here is shown through an ``<img>``.
+FIGURE_MEDIA_TYPES = {
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
 #: Larger figures keep the plain figure note instead of bloating the page.
 MAX_FIGURE_BYTES = 4_194_304  # 4 MiB
 
@@ -26,8 +34,8 @@ def figure_entries(
     """``{stem: {"id": stem, "src": data URI}}`` for the shipped figure *names*.
 
     *names* are file names inside ``figz/``; *read* returns a name's bytes
-    (``None`` when it cannot be read within :data:`MAX_FIGURE_BYTES`). SVG is
-    preferred over PNG for the same stem; other files are ignored.
+    (``None`` when it cannot be read within :data:`MAX_FIGURE_BYTES`). For one
+    stem, SVG is preferred, then PNG, then JPEG; other files are ignored.
     """
     rank = list(FIGURE_MEDIA_TYPES)
     chosen: dict[str, str] = {}

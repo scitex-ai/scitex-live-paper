@@ -1,7 +1,8 @@
 """Default figure-port adapter over bundle ``figz/`` blobs.
 
 The bundled DEFAULT for the ``figure`` port. Serves
-``<bundle>/figz/<figure_id>.svg`` (preferred) or ``.png`` as an ``<img>``
+``<bundle>/figz/<figure_id>.svg`` (preferred), ``.png``, ``.jpg`` or
+``.jpeg`` as an ``<img>``
 with a ``data:`` URI, so the fragment stays JSON-plain and an SVG's scripts
 or event handlers never run in the reader. Provenance comes from the claim
 whose ``figure_id`` matches (``source_file`` as a project path the core

@@ -116,3 +116,30 @@ def test_figz_adapter_missing_blob_raises_port_not_found(tmp_path):
     # Assert — claim exists, blob gone → PortNotFound (→ 404)
     with pytest.raises(PortNotFound):
         act()
+
+
+@pytest.mark.parametrize("suffix", [".jpg", ".jpeg"])
+def test_figz_adapter_serves_a_jpeg_figure(tmp_path, suffix):
+    # Arrange: a figure claim whose source is a JPEG ships figz/<id>.jpg
+    overlay = _bundle_with_figure_blob(tmp_path)
+    (overlay / "figz" / "fig-t1.svg").unlink()
+    (overlay / "figz" / f"fig-t1{suffix}").write_bytes(b"\xff\xd8\xff\xe0jpeg")
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
+    # Assert
+    assert (fragment["mime"], fragment["provenance"][-1]["label"]) == (
+        "image/jpeg",
+        f"figure file: figz/fig-t1{suffix}",
+    )
+
+
+def test_figz_adapter_prefers_png_over_jpeg_for_one_figure(tmp_path):
+    # Arrange
+    overlay = _bundle_with_figure_blob(tmp_path)
+    (overlay / "figz" / "fig-t1.svg").unlink()
+    (overlay / "figz" / "fig-t1.jpg").write_bytes(b"\xff\xd8\xff\xe0jpeg")
+    (overlay / "figz" / "fig-t1.png").write_bytes(b"\x89PNG")
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
+    # Assert
+    assert fragment["mime"] == "image/png"

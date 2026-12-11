@@ -109,3 +109,12 @@ def test_includegraphics_of_an_unshipped_figure_keeps_the_note():
     rows = presentation_lines(FIGURES_TEX, highlight_lines(FIGURES_TEX, []), figures={})
     # Assert
     assert (rows[2]["figure"], rows[2]["figure_note"]) == (None, True)
+
+
+def test_figure_entries_embed_a_jpeg_figure_as_image_jpeg():
+    # Arrange
+    names = ["fig_photo.jpg"]
+    # Act
+    entries = figure_entries(names, lambda name: b"\xff\xd8\xff")
+    # Assert
+    assert entries["fig_photo"]["src"].startswith("data:image/jpeg;base64,")
