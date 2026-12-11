@@ -16,6 +16,16 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **JPEG figures are shown.** A bundle carries the file a figure claim
+  verifies, so a figure saved as JPEG is shipped as `figz/<figure_id>.jpg`
+  (scitex-clew's `export-live-paper` does this). The figure port, the inline
+  thumbnails and `validate` accepted only `.svg` and `.png`, so the reader
+  said "Figure unavailable" and `validate` failed the bundle. They now accept
+  `.jpg` and `.jpeg` too (SVG is still preferred, then PNG). A figure claim
+  whose blob is in any other format still fails `validate`.
+
 ## [0.5.22] - 2026-12-12
 
 ### Added
