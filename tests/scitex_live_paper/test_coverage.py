@@ -6,6 +6,8 @@ from scitex_live_paper.coverage import scan_coverage
 
 
 def test_coverage_distinguishes_unregistered_items_from_anchored_claims():
+    # A citation marker is a label, not a value: with no citation register it is
+    # never reported (registered citations are checked by key, from the links).
     # Arrange
     with pymupdf.open() as pdf:
         page = pdf.new_page()
@@ -45,7 +47,6 @@ def test_coverage_distinguishes_unregistered_items_from_anchored_claims():
         {
             ("number", "42"),
             ("number", "15%"),
-            ("reference", "[7]"),
             ("table", "Table 2. Results"),
             ("figure", "Figure image"),
         },
