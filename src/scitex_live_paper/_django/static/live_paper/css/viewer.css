@@ -1599,3 +1599,22 @@
     --border-default: var(--workspace-border-default, #414953);
   }
 }
+
+.lp-coverage-status {
+  padding: 0.45rem 0.75rem;
+  color: var(--lp-fg);
+  background: var(--lp-raised);
+  font-size: 0.8rem;
+}
+
+#live-paper-pdf .lp-rich-overlay[data-appearance="coverage-text"] {
+  border: 0;
+  border-bottom: 2px dashed #a96300;
+  box-sizing: border-box;
+  background: rgb(248 182 51 / 15%);
+}
+
+#live-paper-pdf .lp-rich-overlay[data-appearance="coverage-region"] {
+  border: 2px dashed #a96300;
+  background: transparent;
+}

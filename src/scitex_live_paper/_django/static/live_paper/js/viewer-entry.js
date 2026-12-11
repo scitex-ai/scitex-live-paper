@@ -449,6 +449,16 @@ function createRichPdfViewer(options) {
     surface.element.append(layer);
     layers.set(page, layer);
     for (const overlay of overlays.filter((item) => item.page === page && validBox(item.bbox))) {
+      if (overlay.interactive === false) {
+        const marker = document.createElement("span");
+        marker.className = "lp-rich-overlay";
+        if (overlay.appearance) marker.dataset.appearance = overlay.appearance;
+        marker.setAttribute("aria-hidden", "true");
+        rectStyle(marker, surface, overlay.bbox);
+        marker.style.pointerEvents = "none";
+        layer.append(marker);
+        continue;
+      }
       const button = document.createElement("button");
       button.type = "button";
       button.className = "lp-rich-overlay";
@@ -3376,6 +3386,7 @@ var PDFViewer = class {
     this.container = options.container;
     this.apiBase = options.apiBase;
     this.claims = [];
+    this.coverage = [];
     this.comments = [];
     this.pageSurfaces = /* @__PURE__ */ new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
@@ -3414,7 +3425,7 @@ var PDFViewer = class {
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript"))
         }) },
-        overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
+        overlays: { list: () => this.overlays() },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
             id: claim.claim_id,
@@ -3477,15 +3488,30 @@ var PDFViewer = class {
     this.provider.selectOverlay(overlay.id);
     this.navigation.goTo(overlay);
   }
+  overlays() {
+    const claims = this.claims.map(toOverlay).filter(Boolean);
+    return this.docType === "manuscript" ? [...claims, ...this.coverage] : claims;
+  }
   setClaims(claims) {
     this.claims = claims || [];
-    this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean));
+    this.provider.setOverlays(this.overlays());
+  }
+  setCoverage(findings) {
+    this.coverage = findings.map(({ page, bbox, kind }, index) => ({
+      id: `coverage:${index}`,
+      page,
+      bbox,
+      interactive: false,
+      appearance: kind === "figure" || kind === "table" ? "coverage-region" : "coverage-text"
+    }));
+    this.provider.setOverlays(this.overlays());
   }
   setComments(comments) {
     this.comments = comments || [];
     this.provider.setComments(this.comments.map(toComment));
   }
   async load(docType = "manuscript") {
+    this.docType = docType;
     this.loaded = false;
     this.pageSurfaces.clear();
     try {
@@ -4557,6 +4583,28 @@ function movePickerIntoHeaderSlot(rootEl) {
   observer.observe(headerRoot, { childList: true, subtree: true });
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
+async function showClaimCoverage(apiBase, viewer, status) {
+  if (!status) return;
+  status.hidden = false;
+  status.textContent = "Checking for unregistered claims\u2026";
+  try {
+    const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
+      credentials: "same-origin"
+    });
+    if (!response.ok) throw new Error("Coverage request failed");
+    const { findings, state } = await response.json();
+    if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
+      throw new Error("Coverage scan unavailable");
+    }
+    viewer.setCoverage(findings);
+    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
+    status.textContent = findings.length ? `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)` : `${scope} \xB7 No unregistered items detected`;
+  } catch {
+    status.textContent = "Coverage check unavailable";
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -4813,7 +4861,9 @@ async function boot(rootEl) {
       });
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
-  await viewer.load();
+  if (await viewer.load()) {
+    void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
+  }
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);

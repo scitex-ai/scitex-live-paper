@@ -71,6 +71,16 @@ export function createRichPdfViewer(options) {
     surface.element.append(layer);
     layers.set(page, layer);
     for (const overlay of overlays.filter((item) => item.page === page && validBox(item.bbox))) {
+      if (overlay.interactive === false) {
+        const marker = document.createElement("span");
+        marker.className = "lp-rich-overlay";
+        if (overlay.appearance) marker.dataset.appearance = overlay.appearance;
+        marker.setAttribute("aria-hidden", "true");
+        rectStyle(marker, surface, overlay.bbox);
+        marker.style.pointerEvents = "none";
+        layer.append(marker);
+        continue;
+      }
       const button = document.createElement("button");
       button.type = "button";
       button.className = "lp-rich-overlay";
