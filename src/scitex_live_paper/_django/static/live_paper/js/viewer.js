@@ -52,6 +52,7 @@ import {
   showEvidenceDrawer,
 } from "./reader-layout.js";
 import { showClaimCoverage } from "./claim-coverage.js";
+import { bindPdfEnlarge } from "./pdf-enlarge.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -373,6 +374,7 @@ async function boot(rootEl) {
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
   if (await viewer.load()) {
+    bindPdfEnlarge(rootEl, viewer);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
   }
   const shareStatus = bindShare(rootEl);
