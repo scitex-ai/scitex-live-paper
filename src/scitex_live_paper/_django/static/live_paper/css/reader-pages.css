@@ -7,13 +7,14 @@
   --lp-pdf-placeholder: #fff;
 }
 
-[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"],
+[data-theme="dark"] #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]),
+#live-paper-root[data-theme="dark"][data-pdf-theme="auto"],
 #live-paper-root[data-pdf-theme="dark"] {
   --lp-pdf-placeholder: #1c1c1c;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"] {
+  :root:not([data-theme]) #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]) {
     --lp-pdf-placeholder: #1c1c1c;
   }
 }

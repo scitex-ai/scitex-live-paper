@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-live-paper"
-version = "0.5.20"
+version = "0.5.22"
 description = "Interactive, AI-verifiable live rendering of research manuscripts (provider-neutral evidence states for registered claims). Part of SciTeX."
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -34,10 +34,11 @@ classifiers = [
     "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
 ]
 dependencies = [
+    "scitex-config>=0.4.2",
     "scitex-dev>=0.11.7",
     "scitex-logging>=0.1.0",
-    # Static exports consume the canonical SDK assets without requiring Django.
-    "scitex-sdk>=0.5.12",
+    # Static exports use the SDK assets; standalone appearance uses system mode.
+    "scitex-sdk>=0.5.14",
     "click>=8.0",
     "jinja2>=3.1",
     "pyyaml>=6.0",
@@ -52,7 +53,7 @@ django = [
 # contracts and mount. Use the same qualified SDK runtime minimum as core.
 server = [
     "django>=4.2",
-    "scitex-sdk[gui]>=0.5.12",
+    "scitex-sdk[gui]>=0.5.14",
 ]
 mcp = [
     "fastmcp>=2.0",

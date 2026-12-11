@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 #: none of them is an evidence provider.
 KNOWN_SCITEX_DEPS = {
     "scitex-live-paper",
+    "scitex-config",
     "scitex-logging",
     "scitex-dev",
     "scitex-io",
