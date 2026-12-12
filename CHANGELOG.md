@@ -16,12 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.37] - 2026-12-13
+## [0.5.38] - 2026-12-13
 
 ### Changed
 
 - **On a phone the paper takes the screen.** It runs on under a host's floating dock (the hub's) instead of stopping above it; the dock's height is measured and kept as padding, so the last line of the paper, or of the claim sheet open below it, still scrolls clear. On an iPhone 13 with the hub's header and dock the paper now gets at least 65% of the visible height.
 - **A phone turned sideways fits the page to the width.** It is wide enough for the desktop layout, but a whole page in its short pane was a stamp (119 px wide); a touch screen under 500 px tall now fits the width. A desktop keeps the whole page in a short pane.
+
+## [0.5.37] - 2026-12-13
+
+### Changed
+
 - **The PDF pane gives the paper its full height.** The coverage check left the space above the paper for the claims pane: under "All claims" it reads "Coverage check · No unregistered items detected", or the number of findings, which open into a list. Choosing a finding shows its place in the paper (on a phone the pane closes first).
 - **No toolbar buttons over the paper.** Colour theme, download (plain, with highlights, with highlights and the selected graph), copy link and the repository link are in the paper's right-click menu, each action with its shortcut: Full screen (F), Open in new window (Shift + F), Zoom in (Ctrl + +), Zoom out (Ctrl + −), Fit page (Ctrl + 0), Fit width (W). A long press opens the same menu on a phone. What the hidden controls report (preparing, copied, an export error) shows as a short note; when the clipboard refuses, the link to copy still shows. Ctrl + + / − / 0 go to the paper unless another control has focus.
 
