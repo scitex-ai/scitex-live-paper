@@ -375,6 +375,10 @@ function pageHeight(container) {
   // the claim sheet below the paper would otherwise shrink it to a stamp.
   const root = container.closest("#live-paper-root");
   if (root && isNarrowReader(root)) return null;
+  // So does a phone turned sideways: wide enough for the desktop layout, but a
+  // whole page in its short pane would be a stamp (a desktop keeps the page).
+  const view = container.ownerDocument.defaultView;
+  if (view?.matchMedia?.("(pointer: coarse)").matches && view.innerHeight < 500) return null;
   const scroller = readerScroller(container);
   if (!(scroller instanceof Element) || scroller === container.ownerDocument.scrollingElement) return null;
   const style = getComputedStyle(scroller);
