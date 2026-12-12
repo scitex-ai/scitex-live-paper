@@ -1,12 +1,14 @@
-"""Stacked boxes of a claim graph open and close in the page (no mocks).
+"""Stacked files of a claim's evidence open and close in the pane (no mocks).
 
 An evidence provider may draw sibling files as ONE box ("data/raw/*.csv (5)")
 while the graph keeps every file as its own node (``rendering.stacks``,
-contract 1.4.0). The reader shows the drawing as it is and puts a toggle on a
-stacked box: a click, a tap, Enter or Space lays the members over the box,
-one node button each (path and short hash), and closes them again; the
-graph's right-click menu opens or closes them all. Nothing is asked of the
-server. A real mounted Django server, the real reader and a synthetic graph.
+contract 1.4.0). The pane shows the claim's chain as text (evidence-chain.js)
+with such files as one row: a click, a tap, Enter or Space lists the members
+below it, one node row each, and closes them again; the right-click menu opens
+or closes them all. Nothing is asked of the server. The drawing itself, with
+its own stack toggles, is on the full graph page (graph-figure.js, tested here
+on a blank page). A real mounted Django server, the real reader and a
+synthetic graph.
 """
 
 from __future__ import annotations
@@ -33,7 +35,8 @@ GRAPH_FIGURE_JS = (
 )
 RAW = [f"data/raw/{name}.csv" for name in "abcde"]
 FIGURES = [f"figures/fig{i}.png" for i in (1, 2, 3)]
-PANE = "#live-paper-claims .lp-claim-detail .lp-claim-dag-svg"
+PANE = "#live-paper-claims .lp-claim-detail .lp-claim-chain"
+RAW_STACK = '.lp-chain-stack[data-stack="stack:f1"]'
 
 
 @pytest.fixture(scope="module")
@@ -144,22 +147,22 @@ def _stacked(host):
 
 def _graph(page):
     pane = page.locator(PANE)
-    pane.locator(".lp-graph-stack-toggle").first.wait_for()
+    pane.locator(".lp-chain-stack").first.wait_for()
     return pane
 
 
 def _menu(page, name):
-    """Choose *name* in the graph's right-click menu."""
+    """Choose *name* in the chain's right-click menu."""
     box = page.locator(PANE).bounding_box()
     page.mouse.click(box["x"] + 8, box["y"] + box["height"] - 8, button="right")
     page.get_by_role("menuitem", name=name).click()
 
 
 def _shown(pane):
-    """The members on view, by their path, per stack."""
-    return pane.evaluate("""pane => [...pane.querySelectorAll('.lp-graph-stack')].map((stack) =>
+    """The members on view, by their path, per stacked row."""
+    return pane.evaluate("""pane => [...pane.querySelectorAll('.lp-chain-stack-item')].map((stack) =>
       [...stack.querySelectorAll('.lp-graph-node')].filter((b) => b.checkVisibility())
-        .map((b) => b.querySelector('.lp-graph-stack-member-label').textContent))""")
+        .map((b) => b.title))""")
 
 
 def test_clicking_a_stacked_node_lists_its_members_and_clicking_again_closes_it(
@@ -170,7 +173,7 @@ def test_clicking_a_stacked_node_lists_its_members_and_clicking_again_closes_it(
     _stacked(evidence_host)
     with _reader(browser, 1_400, 900, "#claim-value") as page:
         pane = _graph(page)
-        toggle = pane.locator('.lp-graph-stack[data-stack-id="stack:f1"] .lp-graph-stack-toggle')
+        toggle = pane.locator(RAW_STACK)
         before = _shown(pane)
         # Act
         toggle.click()
@@ -180,8 +183,9 @@ def test_clicking_a_stacked_node_lists_its_members_and_clicking_again_closes_it(
         closed = _shown(pane)
         _shot(page, "stack-desktop-collapsed")
         errors = page.lp_errors
-    # Assert
-    assert (before, opened, closed, errors) == ([[], []], [RAW, []], [[], []], [])
+    # Assert: only the raw tables are stacked on the claim's path (the claim
+    # rests on one figure, which is a plain row).
+    assert (before, opened, closed, errors) == ([[]], [RAW], [[]], [])
 
 
 def test_a_member_opens_like_any_other_node(evidence_host, stack_browser):
@@ -190,18 +194,18 @@ def test_a_member_opens_like_any_other_node(evidence_host, stack_browser):
     _stacked(evidence_host)
     with _reader(browser, 1_400, 900, "#claim-value") as page:
         pane = _graph(page)
-        pane.locator('.lp-graph-stack[data-stack-id="stack:f2"] .lp-graph-stack-toggle').click()
-        member = pane.get_by_role("button", name="Output figures/fig2.png")
+        pane.locator(RAW_STACK).click()
+        member = pane.get_by_role("button", name="Input data/raw/b.csv, verified")
         # Act
         member.click()
         state = (
             member.get_attribute("aria-pressed"),
             member.get_attribute("data-graph-kind"),
-            member.locator(".lp-graph-stack-member-hash").inner_text(),
+            member.get_attribute("title"),
         )
         errors = page.lp_errors
-    # Assert: selected, typed and labelled as a node, with its short hash.
-    assert (state, errors) == (("true", "output", _digest(FIGURES[1])[7:15]), [])
+    # Assert: selected, typed and labelled as a node, its path on hover.
+    assert (state, errors) == (("true", "input", RAW[1]), [])
 
 
 def test_enter_and_space_open_and_close_a_focused_stack(evidence_host, stack_browser):
@@ -209,9 +213,7 @@ def test_enter_and_space_open_and_close_a_focused_stack(evidence_host, stack_bro
     browser, _ = stack_browser
     _stacked(evidence_host)
     with _reader(browser, 1_400, 900, "#claim-value") as page:
-        toggle = _graph(page).locator(
-            '.lp-graph-stack[data-stack-id="stack:f1"] .lp-graph-stack-toggle'
-        )
+        toggle = _graph(page).locator(RAW_STACK)
         toggle.focus()
         # Act
         page.keyboard.press("Enter")
@@ -238,7 +240,7 @@ def test_the_graph_menu_expands_and_collapses_all_stacks(evidence_host, stack_br
         collapsed = _shown(pane)
         errors = page.lp_errors
     # Assert
-    assert (expanded, collapsed, errors) == ([RAW, FIGURES], [[], []], [])
+    assert (expanded, collapsed, errors) == ([RAW], [[]], [])
 
 
 def test_open_stacks_stay_open_while_the_reader_is_open(evidence_host, stack_browser):
@@ -246,16 +248,14 @@ def test_open_stacks_stay_open_while_the_reader_is_open(evidence_host, stack_bro
     browser, _ = stack_browser
     _stacked(evidence_host)
     with _reader(browser, 1_400, 900, "#claim-value") as page:
-        _graph(page).locator(
-            '.lp-graph-stack[data-stack-id="stack:f2"] .lp-graph-stack-toggle'
-        ).click()
+        _graph(page).locator(RAW_STACK).click()
         # Act
         page.evaluate("location.hash = '#claim-later'")
-        page.wait_for_function("!document.querySelector('.lp-graph-stack')")
+        page.wait_for_function("!document.querySelector('.lp-chain-stack')")
         page.evaluate("location.hash = '#claim-value'")
         shown = _shown(_graph(page))
     # Assert
-    assert shown == [[], FIGURES]
+    assert shown == [RAW]
 
 
 def test_the_toggle_state_is_kept_per_state_key(stack_browser):
@@ -304,7 +304,7 @@ def test_a_graph_without_stacks_is_unchanged(evidence_host, stack_browser):
         box = pane.bounding_box()
         page.mouse.click(box["x"] + 8, box["y"] + box["height"] - 8, button="right")
         items = page.get_by_role("menuitem").all_inner_texts()
-        toggles = pane.locator(".lp-graph-stack").count()
+        toggles = pane.locator(".lp-chain-stack").count()
     # Assert
     assert (toggles, any("stack" in item.lower() for item in items)) == (0, False)
 
@@ -319,15 +319,17 @@ def test_a_stack_opens_on_a_phone(evidence_host, stack_browser):
         browser, viewport["width"], viewport["height"], "#claim-value", **iphone
     ) as page:
         pane = _graph(page)
-        pane.evaluate("e => { e.style.scrollMarginTop = '64px'; e.scrollIntoView({ block: 'start' }); }")
+        pane.evaluate(
+            "e => { e.style.scrollMarginTop = '64px'; e.scrollIntoView({ block: 'start' }); }"
+        )
         _shot(page, "stack-iphone13-collapsed")
         # Act
-        pane.locator('.lp-graph-stack[data-stack-id="stack:f1"] .lp-graph-stack-toggle').tap()
+        pane.locator(RAW_STACK).tap()
         shown = _shown(pane)
-        pane.locator('.lp-graph-stack[data-stack-id="stack:f1"]').evaluate(
+        pane.locator(RAW_STACK).evaluate(
             "e => { e.style.scrollMarginTop = '64px'; e.scrollIntoView({ block: 'start' }); }"
         )
         _shot(page, "stack-iphone13-expanded")
         errors = page.lp_errors
     # Assert
-    assert (shown, errors) == ([RAW, []], [])
+    assert (shown, errors) == ([RAW], [])

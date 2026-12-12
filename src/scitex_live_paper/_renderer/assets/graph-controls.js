@@ -314,7 +314,7 @@ export function bindLongPress(element, signal, delay = 550) {
 }
 
 /** A small menu of *items* ({label, shortcut, run} or {divider}) on right-click. */
-function bindGraphMenu(viewport, items, signal) {
+export function bindGraphMenu(viewport, items, signal) {
   let menu = null;
   const close = () => {
     menu?.remove();

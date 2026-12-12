@@ -343,3 +343,77 @@
 
 /* A tall graph scrolls inside its capped pane (graph-controls.js). */
 .lp-claim-detail .lp-claim-dag-svg { overflow: auto; }
+
+/* A claim's evidence chain in the pane (evidence-chain.js): the claim, the
+ * output it comes from, the run that wrote it and that run's inputs, nested,
+ * as text at the page's own size. */
+.lp-chain,
+.lp-chain-children {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-chain-children {
+  margin-inline-start: 9px;
+  padding-inline-start: 9px;
+  border-inline-start: 1px solid var(--lp-border);
+}
+
+.lp-chain-children[hidden] { display: none; }
+
+.lp-chain-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  inline-size: 100%;
+  margin: 0;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.lp-chain-row:is(:hover, [aria-pressed="true"], .lp-source-highlight) {
+  background: color-mix(in srgb, var(--lp-accent) 12%, transparent);
+}
+
+.lp-chain-icon { inline-size: 1em; text-align: center; font-weight: 600; }
+.lp-chain-row[data-state="verified"] .lp-chain-icon { color: var(--lp-status-verified, #1a7f37); }
+.lp-chain-row[data-state="failed"] .lp-chain-icon { color: var(--lp-status-mismatch, #cf222e); }
+.lp-chain-row[data-state="missing"] .lp-chain-icon { color: var(--lp-status-suspect, #9a6700); }
+.lp-chain-row[data-state="pending"] .lp-chain-icon { color: var(--lp-muted); }
+
+.lp-chain-kind {
+  color: var(--lp-muted);
+  font-size: 0.75rem;
+}
+
+.lp-chain-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.lp-chain-detail {
+  flex-basis: 100%;
+  padding-inline-start: calc(1em + 6px);
+  color: var(--lp-muted);
+  font-size: 0.8rem;
+}
+
+.lp-chain-more .lp-chain-name { color: var(--lp-accent); }
+
+.lp-chain-again {
+  display: block;
+  padding-inline-start: calc(1em + 10px);
+  color: var(--lp-muted);
+  font-size: 0.75rem;
+}

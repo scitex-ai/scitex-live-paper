@@ -1,6 +1,7 @@
 import { withBundleContext } from "./_utils.js";
 import { requestError, showRequestError } from "./request-errors.js";
-import { graphControls } from "../../../../_renderer/assets/graph-controls.js";
+import { buildChain } from "./evidence-chain.js";
+import { bindGraphMenu, graphControls } from "../../../../_renderer/assets/graph-controls.js";
 import "../../../../_renderer/assets/graph-figure.js";
 
 // The claim's evidence graph pane. A claim graph (`api/dag?claim_id=`) is
@@ -162,7 +163,31 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
   try {
     let wrap;
     let buttons = [];
-    if (claimScope && body.drawing) {
+    // The pane shows the claim's chain as text (evidence-chain.js); the
+    // provider's drawing is on the full graph page ("Open full evidence graph").
+    const chain = claimScope ? buildChain(body, { stateKey: claimId }) : null;
+    if (chain) {
+      wrap = el("div", "lp-claim-chain");
+      wrap.append(chain.root);
+      buttons = chain.buttons;
+      // Not shown: the drawing the PDF download ("with selected graph") appends.
+      if (body.drawing?.src) {
+        const drawing = el("img", "lp-graph-image");
+        drawing.hidden = true;
+        drawing.alt = "";
+        drawing.src = body.drawing.src;
+        wrap.append(drawing);
+      }
+      // As on the drawing (#234): the right-click menu opens or closes every stack.
+      if (Number(chain.root.dataset.stacks) > 0) {
+        const all = (expanded) => chain.root.dispatchEvent(
+          new CustomEvent("lp-graph-stacks", { detail: { expanded } }));
+        bindGraphMenu(wrap, [
+          { label: "Expand all stacks", run: () => all(true) },
+          { label: "Collapse all", run: () => all(false) },
+        ], signal);
+      }
+    } else if (claimScope && body.drawing) {
       const figure = window.LivePaperGraphFigure.build(body.drawing, {
         alt: "Evidence graph of claim " + claimId,
         stateKey: claimId, // open stacks stay open when the pane draws this graph again
@@ -197,7 +222,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
-      bindReferences(dagBox, buttons, body.references, selectReference, body.claim_id);
+      bindReferences(dagBox, buttons, body.references, selectReference, body.claim_id, Boolean(chain));
       for (const button of buttons) {
         const id = button.dataset.nodeId;
         if (Object.hasOwn(body.navigation || {}, id)) {
@@ -222,7 +247,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
 }
 
 
-function bindReferences(dagBox, buttons, references, selectReference, claimId) {
+function bindReferences(dagBox, buttons, references, selectReference, claimId, listed = false) {
   if (!Array.isArray(references) || !references.length) return;
   const entries = references.map((reference) => ({
     reference,
@@ -231,7 +256,8 @@ function bindReferences(dagBox, buttons, references, selectReference, claimId) {
   let activeReference;
   let pinnedReference = false;
   let hoverTimer;
-  const fallback = entries.length > 6 || entries.some(({ node }) => !node);
+  // The chain already lists every source as a row: no second list.
+  const fallback = !listed && (entries.length > 6 || entries.some(({ node }) => !node));
   const list = fallback ? el("ul", "lp-claim-references") : null;
 
   function activate(entry, pin = false) {
