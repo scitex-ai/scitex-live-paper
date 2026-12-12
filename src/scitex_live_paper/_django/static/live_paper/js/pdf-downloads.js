@@ -1,4 +1,4 @@
-import { toOverlay } from "./pdf-viewer.js";
+import { toOverlays } from "./pdf-viewer.js";
 
 export function bindPdfDownloads(root, claims, original) {
   const options = root.querySelector(".lp-pdf-download");
@@ -27,7 +27,7 @@ export function bindPdfDownloads(root, claims, original) {
       const graph = button === withGraph ? graphSelection() : null;
       if (button === withGraph && !graph) return;
       const style = getComputedStyle(root);
-      const marks = claims.map(toOverlay).filter(Boolean).map(mark => ({
+      const marks = claims.flatMap(toOverlays).map(mark => ({
         ...mark,
         color: pdfColor(style, mark.status),
       }));

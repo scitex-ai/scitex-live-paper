@@ -4817,6 +4817,23 @@ function toOverlay(claim) {
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
 }
+function toOverlays(claim) {
+  const first = toOverlay(claim);
+  if (!first) return [];
+  const anchor = pickAnchor(claim);
+  const figure = first.appearance === "region";
+  const seen = /* @__PURE__ */ new Set([first.page + ":" + first.bbox.join(",")]);
+  const overlays = [first];
+  for (const place of Array.isArray(anchor.occurrences) ? anchor.occurrences : []) {
+    if (!Number.isInteger(place?.page) || place.page < 1 || !Array.isArray(place.bbox) || place.bbox.length !== 4 || !place.bbox.every(Number.isFinite)) continue;
+    const bbox = figure ? barBox({ ...anchor, bbox: place.bbox }) : place.bbox;
+    const key = place.page + ":" + bbox.join(",");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    overlays.push({ ...first, page: place.page, bbox });
+  }
+  return overlays;
+}
 var BAR_GAP_PT = 4;
 function barBox(anchor) {
   const [x0, y0, x1, y1] = anchor.bbox;
@@ -4883,7 +4900,7 @@ var PDFViewer = class {
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript"))
         }) },
-        overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
+        overlays: { list: () => this.claims.flatMap(toOverlays) },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
             id: claim.claim_id,
@@ -4948,7 +4965,7 @@ var PDFViewer = class {
   }
   setClaims(claims) {
     this.claims = claims || [];
-    this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean));
+    this.provider.setOverlays(this.claims.flatMap(toOverlays));
   }
   setCoverage(findings) {
     this.coverageByPage.clear();
@@ -5230,7 +5247,7 @@ function bindPdfDownloads(root2, claims, original) {
       const graph = button === withGraph ? graphSelection() : null;
       if (button === withGraph && !graph) return;
       const style = getComputedStyle(root2);
-      const marks = claims.map(toOverlay).filter(Boolean).map((mark) => ({
+      const marks = claims.flatMap(toOverlays).map((mark) => ({
         ...mark,
         color: pdfColor(style, mark.status)
       }));

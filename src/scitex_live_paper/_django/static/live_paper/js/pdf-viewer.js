@@ -29,6 +29,29 @@ export function toOverlay(claim) {
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
 }
+/**
+ * One overlay for every place the claim is printed: its anchor, then each of
+ * the anchors file's `occurrences` (a value printed in the text and again in a
+ * table). All carry the claim's id, so they open, select and colour as one.
+ */
+export function toOverlays(claim) {
+  const first = toOverlay(claim);
+  if (!first) return [];
+  const anchor = pickAnchor(claim);
+  const figure = first.appearance === "region";
+  const seen = new Set([first.page + ":" + first.bbox.join(",")]);
+  const overlays = [first];
+  for (const place of Array.isArray(anchor.occurrences) ? anchor.occurrences : []) {
+    if (!Number.isInteger(place?.page) || place.page < 1 || !Array.isArray(place.bbox) ||
+        place.bbox.length !== 4 || !place.bbox.every(Number.isFinite)) continue;
+    const bbox = figure ? barBox({ ...anchor, bbox: place.bbox }) : place.bbox;
+    const key = place.page + ":" + bbox.join(",");
+    if (seen.has(key)) continue;
+    seen.add(key);
+    overlays.push({ ...first, page: place.page, bbox });
+  }
+  return overlays;
+}
 /** A figure claim is marked by a bar on its left, drawn on the left edge of
  * its overlay (claim-marks.css, pdf-export.js). The overlay therefore starts
  * at the bar: at the anchors' `bar_x`, where the writer's PDF draws its own
@@ -94,7 +117,7 @@ export class PDFViewer {
         documents: { resolve: (docType) => ({ id: String(docType || "manuscript"),
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript")) }) },
-        overlays: { list: () => this.claims.map(toOverlay).filter(Boolean) },
+        overlays: { list: () => this.claims.flatMap(toOverlays) },
         feed: options.feedContainer && {
           list: () => this.claims.map((claim) => ({
             id: claim.claim_id,
@@ -157,7 +180,7 @@ export class PDFViewer {
     this.provider.selectOverlay(overlay.id);
     this.navigation.goTo(overlay);
   }
-  setClaims(claims) { this.claims = claims || []; this.provider.setOverlays(this.claims.map(toOverlay).filter(Boolean)); }
+  setClaims(claims) { this.claims = claims || []; this.provider.setOverlays(this.claims.flatMap(toOverlays)); }
   setCoverage(findings) {
     this.coverageByPage.clear();
     for (const finding of findings) {
