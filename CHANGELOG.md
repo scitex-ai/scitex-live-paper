@@ -16,6 +16,14 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.36] - 2026-12-12
+
+### Fixed
+
+- **The full graph page shows the claim's value as the reader's pane does.** It takes the bundle's own claim, as the manuscript states it (e.g. `0.62`), instead of the evidence report's unrounded recorded value (`0.6246690245170765`).
+- **A graph wider than its view hints at what lies beyond.** The view opens on the claim. When more of the graph is left (or right) of the view, that edge fades softly; a few pixels of margin do not count. A graph that fits by width at legible text shows whole, with no fade. No buttons.
+- The host-dock measurement moved from `graph-controls.js` to its own module, `host-cover.js`, which the reader and the graph page share.
+
 ## [0.5.35] - 2026-12-12
 
 ### Fixed

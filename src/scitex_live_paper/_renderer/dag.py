@@ -144,6 +144,7 @@ def render_dag(
         css_url="assets/dag.css",
         js_url="assets/dag.js",
         graph_controls_url="assets/graph-controls.js",
+        host_cover_url="assets/host-cover.js",
         mermaid_url=f"assets/mermaid/{_MERMAID_MAIN}",
         mermaid_version=MERMAID_VERSION,
         viewer_url=viewer_url,
@@ -171,6 +172,7 @@ def _copy_dag_assets(out_dir: Path) -> tuple[Path, Path, Path]:
     css_dest = _copy_into(out_dir, "assets/dag.css", _DAG_CSS)
     js_dest = _copy_into(out_dir, "assets/dag.js", _DAG_JS)
     _copy_into(out_dir, "assets/graph-controls.js", _ASSETS_DIR / "graph-controls.js")
+    _copy_into(out_dir, "assets/host-cover.js", _ASSETS_DIR / "host-cover.js")
     _copy_into(out_dir, "assets/graph-figure.js", _ASSETS_DIR / "graph-figure.js")
     _copy_into(out_dir, "assets/graph-layout.js", _ASSETS_DIR / "graph-layout.js")
     # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
@@ -232,6 +234,7 @@ def render_claim_graph(
     project_label: str | None = None,
     asset_url: Callable[[str], str] | None = None,
     renderer: Any | None = None,
+    stated_display: str | None = None,
 ) -> Path:
     """Render one claim's minimal evidence graph page (``claim-graph-*.html``).
 
@@ -240,6 +243,8 @@ def render_claim_graph(
     shown, not drawn: the evidence provider's drawing (contract 1.4.0
     ``graph.rendering``), else one from *renderer* / the installed
     ``graph-render`` adapter, else a list of the graph's nodes.
+    *stated_display* is the claim's value as the reader shows it elsewhere
+    (the bundle's own claim, formatted); default: the report's stated value.
     """
     out_dir = Path(out_dir).expanduser().resolve()
     _copy_dag_assets(out_dir)
@@ -264,7 +269,10 @@ def render_claim_graph(
             )
         ),
         claim=entry,
-        value=value_presentation(entry),
+        value={
+            **value_presentation(entry),
+            **({"stated_display": stated_display} if stated_display else {}),
+        },
         support_css_url=asset("assets/support.css"),
         paper_url=paper_url,
         drawing=drawing,
@@ -273,6 +281,7 @@ def render_claim_graph(
         css_url=asset("assets/dag.css"),
         js_url=asset("assets/dag.js"),
         graph_controls_url=asset("assets/graph-controls.js"),
+        host_cover_url=asset("assets/host-cover.js"),
         mermaid_url=None,
         graph_figure_url=asset("assets/graph-figure.js"),
         graph_layout_url=asset("assets/graph-layout.js"),

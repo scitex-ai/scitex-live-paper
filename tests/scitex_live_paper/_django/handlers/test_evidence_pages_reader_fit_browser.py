@@ -577,3 +577,39 @@ def test_the_full_graph_is_drawn_from_its_data_when_no_drawing_comes(
         overflow,
         errors,
     ) == ("live-paper layout", 6, ["+4"], True, True, False, [])
+
+
+@pytest.mark.parametrize(
+    ("build", "width", "height", "device", "expected"),
+    [
+        pytest.param(
+            _wide_drawing_with_a_stack, 390, 844, {"is_mobile": True, "has_touch": True},
+            (True, False), id="wide-on-a-phone",
+        ),
+        pytest.param(_far_inputs, 1_440, 900, {}, (False, False), id="fits-on-a-desktop"),
+    ],
+)
+def test_the_full_graph_fades_the_side_with_more_beyond_it(
+    evidence_host, mounted_browser, build, width, height, device, expected
+):
+    # Arrange
+    build(evidence_host)
+    with _reader(mounted_browser, width, height, **device) as page:
+        base = page.url.split("?")[0]
+        # Act
+        page.goto(base + "graph.html?project=alice&claim_id=value")
+        page.locator("#lp-dag-source img.lp-graph-image").wait_for()
+        page.wait_for_function(
+            "document.querySelector('#lp-dag-source img.lp-graph-image').complete"
+        )
+        page.wait_for_timeout(500)
+        _shot(page, f"graph-page-edges-{width}")
+        edges = page.evaluate(
+            """() => { const v = document.querySelector('#lp-dag-source');
+              return [v.hasAttribute('data-more-left'), v.hasAttribute('data-more-right'),
+                      getComputedStyle(v).maskImage !== 'none' || getComputedStyle(v).webkitMaskImage !== 'none']; }"""
+        )
+        errors = page.lp_errors
+    # Assert: opened on the claim, a wide graph fades the left edge (more
+    # there); a graph that fits shows whole, with no fade.
+    assert ((edges[0], edges[1]), edges[2], errors) == (expected, any(expected), [])
