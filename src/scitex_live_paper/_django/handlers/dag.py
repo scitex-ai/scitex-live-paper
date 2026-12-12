@@ -43,7 +43,7 @@ def handle_dag(request) -> JsonResponse:
             _, packet = request_evidence(request)
         except ResourceError as error:
             if error.status != 404:
-                return JsonResponse({"error": str(error)}, status=error.status)
+                return JsonResponse(error.payload(), status=error.status)
         else:
             entry = find_claim(packet, claim_id)
             graph = entry and entry.get("graph")

@@ -24,31 +24,6 @@
         <option value="dark">Dark</option>
       </select>
     </label>
-    {# pdf-enlarge.js shows the enlarge button once the PDF has loaded. #}
-    <div class="lp-pdf-zoom" role="group" aria-label="PDF zoom" hidden>
-      <button type="button" class="stx-button lp-toolbar-icon-button" data-pdf-zoom="out" title="Zoom out" aria-label="Zoom out">
-        <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14"/></svg>
-      </button>
-      <button type="button" class="stx-button lp-toolbar-icon-button" data-pdf-zoom="in" title="Zoom in" aria-label="Zoom in">
-        <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>
-      </button>
-      <button type="button" class="stx-button lp-toolbar-icon-button" data-pdf-zoom="reset" title="Fit width" aria-label="Fit width">
-        <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 5v14M20 5v14M7 12h10m-7-3-3 3 3 3m4-6 3 3-3 3"/>
-        </svg>
-      </button>
-    </div>
-    <button type="button" class="stx-button lp-toolbar-icon-button lp-pdf-enlarge" title="Enlarge PDF" aria-label="Enlarge PDF" hidden>
-      <svg class="lp-toolbar-icon lp-pdf-enlarge-open" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>
-      </svg>
-      <svg class="lp-toolbar-icon lp-pdf-enlarge-close" viewBox="0 0 24 24" aria-hidden="true" fill="none"
-           stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
-    </button>
     {% endif %}
     <div class="lp-pdf-download" data-export-src="{% app_static 'live_paper/js/pdf-export-entry.js' %}" hidden>
       <a class="stx-button lp-toolbar-icon-button" id="live-paper-download-pdf"

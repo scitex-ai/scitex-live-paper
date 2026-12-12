@@ -98,7 +98,7 @@ def handle_evidence_preview(request):
             raise ResourceError("Registered claim not found.", 404)
         name, digest = _source(entry, node_id)
     except ResourceError as error:
-        return respond({"error": str(error)}, error.status)
+        return respond(error.payload(), error.status)
     links = _links(request, root, name)
     try:
         return respond({**_preview(
@@ -110,4 +110,4 @@ def handle_evidence_preview(request):
     except ResourceError as error:
         if error.status in {403, 404}:
             links = {}
-        return respond({"error": str(error), **links}, error.status)
+        return respond({**error.payload(), **links}, error.status)

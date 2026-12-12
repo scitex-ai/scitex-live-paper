@@ -96,14 +96,21 @@ class PagedPdfViewer {
     await this.pump();
   }
 
-  /** Page scale at which the first page fills the container's content width. */
+  /**
+   * Page scale at which the first page fills the container's content width,
+   * or, given `options.fitHeight()` (the height a page may take), the scale at
+   * which the whole page fits: no scrolling inside a page.
+   */
   fitScale() {
     const page = this.pages[0];
     if (!page) return null;
     const style = getComputedStyle(this.container);
     const width = this.container.clientWidth
       - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
-    const scale = width / page.getViewport({ scale: 1 }).width;
+    const natural = page.getViewport({ scale: 1 });
+    let scale = width / natural.width;
+    const height = this.options.fitHeight?.();
+    if (height > 0) scale = Math.min(scale, height / natural.height);
     return width > 0 && Number.isFinite(scale) ? scale : null;
   }
 

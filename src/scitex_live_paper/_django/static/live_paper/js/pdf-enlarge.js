@@ -1,25 +1,29 @@
-// The enlarged PDF view: the reader fills the viewport (pdf-enlarge.css), so
-// the paper, its claim marks and the evidence pane stay the very same
+// The full-screen PDF view: the reader fills the viewport (pdf-enlarge.css),
+// so the paper, its claim marks and the evidence pane stay the very same
 // elements -- the marks stay clickable and the page in view stays in view.
-// Esc, the toolbar's close button or the browser's Back button leave it.
-// Vanilla ES module.
+// No buttons: F or the PDF's right-click / long-press menu opens it; F, Esc,
+// that menu or the browser's Back button leave it. Zoom is Ctrl/Cmd + + / - /
+// 0, Ctrl + wheel or a pinch. Vanilla ES module.
+
+import { closeClaimDetail } from "./claim-details.js";
 
 const ENLARGED = "data-pdf-enlarged";
 /** The history entry the enlarged view adds, so Back on a phone leaves it. */
 const HISTORY_KEY = "livePaperPdfEnlarged";
+/** Ctrl/Cmd + key -> zoom action (as graph-controls.js's scoped zoom). */
+const ZOOM_KEYS = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
 /** Wheel delta (px) per zoom step, and the pinch ratio per step. */
 const WHEEL_STEP = 40;
 const PINCH_STEP = 1.2;
 
 /**
- * Bind the toolbar's enlarge button and zoom controls to `viewer` (a
- * PDFViewer). Returns a function that unbinds everything.
+ * Bind the full-screen view and the reader's zoom keys to `viewer` (a
+ * PDFViewer). Returns `{ isOpen, toggle, destroy }`; the PDF context menu
+ * (pdf-context-menu.js) offers `toggle` as "Full screen".
  */
 export function bindPdfEnlarge(rootEl, viewer) {
-  const button = rootEl.querySelector(".lp-pdf-enlarge");
-  const controls = rootEl.querySelector(".lp-pdf-zoom");
   const paper = rootEl.querySelector(".lp-reader-document");
-  if (!button || !controls || !paper) return () => {};
+  if (!paper) return { isOpen: () => false, toggle() {}, destroy() {} };
   const sidebar = rootEl.querySelector("#live-paper-claims");
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -29,9 +33,6 @@ export function bindPdfEnlarge(rootEl, viewer) {
   function show(open) {
     if (open === isOpen()) return;
     rootEl.toggleAttribute(ENLARGED, open);
-    controls.hidden = !open;
-    button.title = open ? "Close enlarged view" : "Enlarge PDF";
-    button.setAttribute("aria-label", button.title);
     if (sidebar) {
       // The enlarged view opens on the paper alone; a claim selected in it
       // brings its evidence back (viewer.js clears data-document-focused).
@@ -42,10 +43,10 @@ export function bindPdfEnlarge(rootEl, viewer) {
         sidebar.toggleAttribute("data-document-focused", sidebarWasFocused);
       }
     }
-    // Back to fit width on leaving: a zoom chosen for the full screen is too
+    // Back to a whole page on leaving: a zoom chosen for the full screen is too
     // large for the pane. The refit keeps the page in view (PDFViewer.keepPosition).
     if (!open && viewer.manualZoom !== undefined) viewer.zoomAt("reset");
-    (open ? paper : button).focus({ preventScroll: true });
+    paper.focus({ preventScroll: true });
   }
 
   function open() {
@@ -63,35 +64,57 @@ export function bindPdfEnlarge(rootEl, viewer) {
     else show(false);
   }
 
-  button.hidden = false;
-  button.addEventListener("click", () => (isOpen() ? close() : open()), { signal });
-  controls.addEventListener("click", (event) => {
-    const action = event.target.closest?.("[data-pdf-zoom]")?.dataset.pdfZoom;
-    if (action) viewer.zoomAt(action);
-  }, { signal });
+  const toggle = () => (isOpen() ? close() : open());
   window.addEventListener("popstate", () => {
     if (isOpen() && !history.state?.[HISTORY_KEY]) show(false);
   }, { signal });
 
   // Esc leaves the enlarged view, after the layers above it: an evidence popup
   // takes Esc first (it prevents the default), and so does a claim shown in
-  // the evidence pane (it closes on Esc; the next Esc leaves the view).
+  // the evidence pane (this Esc closes it; the next Esc leaves the view).
   let claimShown = false;
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") claimShown = isOpen() && claimPaneShown(sidebar);
   }, { capture: true, signal });
   window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !isOpen() || event.defaultPrevented || claimShown || event.isComposing) return;
+    if (event.key !== "Escape" || !isOpen() || event.defaultPrevented || event.isComposing) return;
     if (event.target?.closest?.("input, select, textarea")) return;
     event.preventDefault();
-    close();
+    if (!claimShown) close();
+    else if (claimPaneShown(sidebar)) closeClaimDetail(sidebar);
+  }, { signal });
+
+  // Ctrl/Cmd + + / - / 0 zoom the paper, not the browser page: the scoped zoom
+  // (pdf-viewer.js) takes the key when the pointer is over the paper; this
+  // takes it otherwise, in the enlarged view or while the paper's pane has focus.
+  const pane = paper.closest(".lp-manuscript-pane") ?? paper;
+  window.addEventListener("keydown", (event) => {
+    const action = ZOOM_KEYS[event.key];
+    if (!action || event.defaultPrevented || !(event.ctrlKey || event.metaKey) ||
+        event.altKey || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+    if (!isOpen() && !pane.contains(document.activeElement)) return;
+    event.preventDefault();
+    viewer.zoomAt(action);
+  }, { signal });
+
+  // F opens or leaves the full-screen view (not while typing, and not with a
+  // modifier: Ctrl + F still finds text).
+  window.addEventListener("keydown", (event) => {
+    if ((event.key !== "f" && event.key !== "F") || event.defaultPrevented || event.repeat ||
+        event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+    const active = document.activeElement;
+    if (!isOpen() && active && active !== document.body && !pane.contains(active)) return;
+    event.preventDefault();
+    toggle();
   }, { signal });
 
   // Ctrl + wheel (a trackpad pinch arrives as one) and a two-finger pinch zoom
-  // the paper around the pointer while the view is enlarged.
+  // the paper around the pointer, in both views.
   let wheel = 0;
   paper.addEventListener("wheel", (event) => {
-    if (!isOpen() || !event.ctrlKey) return;
+    if (!event.ctrlKey && !event.metaKey) return;
     event.preventDefault();
     wheel += event.deltaY;
     if (Math.abs(wheel) < WHEEL_STEP) return;
@@ -100,7 +123,7 @@ export function bindPdfEnlarge(rootEl, viewer) {
   }, { passive: false, signal });
   let pinch = null;
   paper.addEventListener("touchstart", (event) => {
-    pinch = isOpen() && event.touches.length === 2 ? spread(event.touches) : null;
+    pinch = event.touches.length === 2 ? spread(event.touches) : null;
   }, { passive: true, signal });
   paper.addEventListener("touchmove", (event) => {
     if (!pinch || event.touches.length !== 2) return;
@@ -113,9 +136,13 @@ export function bindPdfEnlarge(rootEl, viewer) {
   }, { passive: false, signal });
   paper.addEventListener("touchend", () => { pinch = null; }, { signal });
 
-  return () => {
-    if (isOpen()) show(false);
-    listeners.abort();
+  return {
+    isOpen,
+    toggle,
+    destroy() {
+      if (isOpen()) show(false);
+      listeners.abort();
+    },
   };
 }
 

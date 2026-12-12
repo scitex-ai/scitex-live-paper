@@ -113,9 +113,12 @@ def test_mounted_manuscript_graph_and_private_assets(evidence_host, mounted_brow
         observed["graph_failures"] = page.locator("button.lp-graph-node[data-lp-failure]").count()
         page.locator("button.lp-graph-node[data-lp-failure]").click()
         observed["node_details"] = page.locator("#lp-dag-overlay").is_visible()
-        zoom = page.get_by_role("group", name="Evidence graph controls")
-        zoom.get_by_role("button", name="Zoom in on evidence graph").click()
-        check(zoom.get_by_text("125%", exact=True).is_visible(), "zoom.get_by_text('125%', exact=True).is_visible()")
+        # No graph buttons: Ctrl + + zooms the graph under the pointer.
+        graph_view = page.get_by_role("region", name="Evidence graph viewport")
+        check(page.locator(".lp-graph-controls button").count() == 0, "no graph control buttons")
+        graph_view.hover()
+        page.keyboard.press("Control+Equal")
+        check(graph_view.get_attribute("data-zoom") == "125", "graph_view.get_attribute('data-zoom') == '125'")
         violations.extend(page.evaluate("window.cspViolations || []"))
         refused = page.goto(base + "assets?project=bob&name=assets/paper.js")
         observed.update(refused_status=refused.status, errors=errors, failures=failures, violations=violations)
@@ -321,7 +324,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         preview = inspector.get_by_role("region", name="Claim detail")
         hover_during_scroll = preview.count() > 0
         overlay.hover()
-        preview.get_by_role("heading", name="Evidence graph (recorded-test-evidence)").wait_for()
+        preview.get_by_role("heading", name="Evidence graph", exact=True).wait_for()
         # The provider's drawing, shown as an image with one button per node.
         graph = preview.locator(".lp-claim-dag img.lp-graph-image")
         graph.wait_for()
@@ -333,15 +336,16 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         check(marked_source.get_attribute("aria-label") == "Input samples.gz", "marked_source.get_attribute('aria-label') == 'Input samples.gz'")
         check(preview.locator("button.lp-graph-node").count() == len(graph_nodes(evidence_host)), "preview.locator('button.lp-graph-node').count() == len(graph_nodes(evidence_host))")
         viewport = preview.get_by_role("region", name="Evidence graph viewport")
-        zoom_controls = preview.get_by_role("group", name="Evidence graph controls")
+        check(preview.locator(".lp-graph-controls button").count() == 0, "no graph control buttons")
         before_zoom = graph.bounding_box()["width"]
+        check(before_zoom <= viewport.bounding_box()["width"] + 1, "the graph fits its pane")
         pdf_before_zoom = document.evaluate(
             "pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClientRect().width]"
         )
-        zoom_in = zoom_controls.get_by_role("button", name="Zoom in on evidence graph")
+        viewport.hover()
         for _ in range(3):
-            zoom_in.click()
-        check(zoom_controls.get_by_text("175%", exact=True).is_visible(), "zoom_controls.get_by_text('175%', exact=True).is_visible()")
+            page.keyboard.press("Control+Equal")
+        check(viewport.get_attribute("data-zoom") == "195", "viewport.get_attribute('data-zoom') == '195'")
         check(graph.bounding_box()["width"] > before_zoom, "graph.bounding_box()['width'] > before_zoom")
         check(viewport.get_attribute("data-can-pan") is not None, "viewport.get_attribute('data-can-pan') is not None")
         viewport.scroll_into_view_if_needed()
@@ -358,17 +362,17 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         ) == pdf_before_zoom, "document.evaluate( 'pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClien")
         viewport.hover()
         page.keyboard.press("Control+-")
-        check(zoom_controls.get_by_text("150%", exact=True).is_visible(), "zoom_controls.get_by_text('150%', exact=True).is_visible()")
+        check(viewport.get_attribute("data-zoom") == "156", "viewport.get_attribute('data-zoom') == '156'")
         page.keyboard.press("Control+0")
-        check(zoom_controls.get_by_text("100%", exact=True).is_visible(), "zoom_controls.get_by_text('100%', exact=True).is_visible()")
+        check(viewport.get_attribute("data-zoom") == "100", "viewport.get_attribute('data-zoom') == '100'")
         check(document.evaluate(
             "pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClientRect().width]"
         ) == pdf_before_zoom, "document.evaluate( 'pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClien")
-        download_graph = zoom_controls.get_by_text("Download graph", exact=True)
+        # Downloads are in the graph's right-click menu.
         for format, signature in (("SVG", b"<svg"), ("PNG", bytes.fromhex("89504e470d0a1a0a"))):
-            download_graph.click()
+            viewport.click(button="right")
             with page.expect_download() as pending_graph:
-                zoom_controls.get_by_role("button", name=format, exact=True).click()
+                page.get_by_role("menuitem", name="Download " + format).click()
             image = pending_graph.value
             check(image.suggested_filename == "evidence-graph." + format.lower(), "image.suggested_filename == 'evidence-graph.' + format.lower()")
             check(image.path().read_bytes().startswith(signature), "image.path().read_bytes().startswith(signature)")

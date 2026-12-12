@@ -16,6 +16,41 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.26] - 2026-12-12
+
+### Changed
+
+- **A whole page at once.** On a desktop the PDF opens at the zoom where one
+  complete page is in view (in the reader and in full screen) instead of the
+  full width, which made a reader scroll inside every page; Ctrl + 0 returns
+  there. A phone keeps the full width, which in portrait already shows a page.
+- **No zoom or enlarge buttons.** Ctrl (or Cmd) + + / − / 0 zoom the pane that
+  has focus (the PDF or a graph) without zooming the browser page; Ctrl +
+  wheel and a pinch zoom too. Full screen is F or the PDF's right-click menu
+  (a long press on a phone); F, Esc, that menu or Back leave it. A graph's
+  zoom, fit and SVG / PNG download moved into its right-click menu, which
+  lists the shortcuts.
+- **A claim reads as a few sentences.** The selected claim, the paper page's
+  evidence panel and the claim graph page show the value and where it
+  appears, the verdict as one sentence ("✗ Not supported: Recorded source
+  value differs"), the source file by name (full path on hover), where the
+  evidence broke and the graph. Stated vs source, locators, provider codes,
+  checks, provenance and the run and file list are in one collapsed
+  "Details". No `|code|` fragments in prose; the graph page's producer footer
+  and "pruned graph · drawn by" line are gone from view.
+- **The graph fits its pane.** A claim graph opens no wider than its pane or
+  its drawing and no taller than the pane's height limit; zoom starts there.
+
+### Fixed
+
+- **A size limit is said plainly.** A paper resource over its size limit is
+  refused with a JSON 413 carrying `code: "too_large"`, `limit_bytes` and
+  `size_bytes`. The reader shows one short line in the pane that asked, such
+  as "This paper's evidence data is too large to show (limit 64 MB, this file
+  80 MB)." (in Japanese when the page's language is Japanese), instead of
+  "dag request failed: 413". A proxy's 502/503/504 without JSON reads as "The
+  server is busy" with a Try again button.
+
 ## [0.5.25] - 2026-12-12
 
 ### Added

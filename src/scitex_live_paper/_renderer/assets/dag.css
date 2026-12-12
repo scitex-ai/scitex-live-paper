@@ -80,7 +80,7 @@ body.live-paper {
 
 #lp-dag-source[data-graph-interactive] > svg {
   display: block;
-  width: calc(100% * var(--lp-graph-zoom, 1));
+  width: var(--lp-graph-width, calc(100% * var(--lp-graph-zoom, 1)));
   max-width: none !important;
   height: auto;
 }

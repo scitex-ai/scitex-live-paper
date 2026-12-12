@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title|default('Live Paper — DAG') }}</title>
 <meta name="generator" content="scitex-live-paper">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
@@ -25,32 +26,37 @@
       data-viewer-url="{{ viewer_url }}"
       data-claims-url="{{ claims_url }}"
       data-graph-controls-url="{{ graph_controls_url }}">
-  <p class="live-paper-subtitle">{{ subtitle or 'Bundle provenance graph' }}{% if mermaid_url %} · mermaid v{{ mermaid_version }} (vendored){% endif %}</p>
-
   {% if claim %}
+  {# One headline, one verdict sentence, the source file; the rest in Details. #}
   <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="Evidence state">
-    <p class="lp-claim-evidence-state">
-      <span class="lp-support-badge" data-support="{{ claim.state }}">{{ claim.symbol }} {{ claim.label }}</span>
-      <span class="lp-support-reason-text">{{ claim.reason }}</span>
-    </p>
-    <p class="lp-claim-evidence-value">Claim <code>{{ claim.claim_id }}</code>{% if claim.stated_text %}: <q>{{ claim.stated_text }}</q>{% endif %}{% if claim.location.file %} · <code>{{ claim.location.file }}{% if claim.location.line %}:{{ claim.location.line }}{% endif %}</code>{% endif %}</p>
-    <p class="lp-claim-evidence-value">Source <code>{{ claim.source.file or '(none)' }}</code>{% if claim.source.locator %} · locator <code>{{ claim.source.locator|tojson }}</code>{% else %} · no locator{% endif %}{% if claim.provider_status %} · provider verdict <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
-    {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">Stated value <code>{{ value.stated_display if value.stated_display is not none else 'not stated' }}</code> · source value <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ value.value_check.text }}</strong>{% endif %}</p>{% endif %}
+    <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (claim.stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {{ claim.location.file.split('/')|last }}{% if claim.location.line %}, line {{ claim.location.line }}{% endif %}</span>{% endif %}</p>
+    <p class="lp-claim-evidence-state lp-claim-verdict" data-support="{{ claim.state }}">{{ verdict }}</p>
+    {% if claim.source.file %}<p class="lp-claim-evidence-source">Source: <code title="{{ claim.source.file }}">{{ claim.source.file.split('/')|last }}</code></p>{% endif %}
     {% if claim.failing_nodes %}
     <div class="lp-claim-evidence-broke" aria-label="Where the evidence broke">
-      <p class="lp-claim-evidence-broke-title">Where the evidence broke ({{ claim.failing_nodes|length }} node{{ '' if claim.failing_nodes|length == 1 else 's' }}, marked FAILED in the graph):</p>
+      <p class="lp-claim-evidence-broke-title">Where the evidence broke:</p>
       <ul class="lp-failing-nodes">
-        {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ f.failure_label }}</span> {{ f.kind }} <code>{{ f.label }}</code>{% if f.detail %} · {{ f.detail }}{% endif %}</li>{% endfor %}
+        {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ f.failure_label }}</span> <code title="{{ f.label }}">{{ f.label.split('/')|last }}</code>{% if f.detail %} — {{ f.detail|plain }}{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% endif %}
-    {% if claim.details %}
-    <ul class="lp-claim-evidence-details">
-      {% for d in claim.details %}<li>{{ d }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    <p class="lp-claim-evidence-value"><a href="{{ claims_url }}">All claims</a>{% if paper_url %} · <a href="{{ paper_url }}#claim-{{ claim.claim_id }}">Show in paper</a>{% endif %}</p>
+    <p class="lp-claim-evidence-links"><a href="{{ claims_url }}">All claims</a>{% if paper_url %} · <a href="{{ paper_url }}#claim-{{ claim.claim_id }}">Show in paper</a>{% endif %}</p>
+    <details class="lp-claim-evidence-more">
+      <summary>Details</summary>
+      <p>Claim <code>{{ claim.claim_id }}</code>{% if claim.stated_text %}: <q>{{ claim.stated_text|plain }}</q>{% endif %}</p>
+      {% if subtitle %}<p class="live-paper-subtitle">{{ subtitle }}</p>{% endif %}
+      <p class="lp-claim-evidence-value">Reason: {{ claim.reason|plain }}</p>
+      <p class="lp-claim-evidence-value">Source <code>{{ claim.source.file or '(none)' }}</code>{% if claim.source.locator %} · locator <code>{{ claim.source.locator|tojson }}</code>{% else %} · no locator{% endif %}{% if claim.provider_status %} · provider verdict <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
+      {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">Stated value <code>{{ value.stated_display if value.stated_display is not none else 'not stated' }}</code> · source value <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ value.value_check.text }}</strong>{% endif %}</p>{% endif %}
+      {% if claim.details %}
+      <ul class="lp-claim-evidence-details">
+        {% for d in claim.details %}<li>{{ d|plain }}</li>{% endfor %}
+      </ul>
+      {% endif %}
+    </details>
   </section>
+  {% else %}
+  <p class="live-paper-subtitle">{{ subtitle or 'Bundle provenance graph' }}{% if mermaid_url %} · mermaid v{{ mermaid_version }} (vendored){% endif %}</p>
   {% endif %}
 
   {% if has_dag %}
@@ -76,9 +82,6 @@
   </aside>
 </main>
 
-<footer class="live-paper-footer">
-  <span>scitex-live-paper · DAG taxonomy owned upstream by the producer of <code>dag.mmd</code></span>
-</footer>
 
 <script id="lp-provenance-map" type="application/json">{{ provenance_map|tojson }}</script>
 {% if drawing %}

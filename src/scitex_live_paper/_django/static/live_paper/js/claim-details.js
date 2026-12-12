@@ -12,8 +12,9 @@ import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { displayHash } from "./hash-display.js";
-import { filePathElement, hostUrl } from "./host-links.js";
+import { fileNameElement, hostUrl } from "./host-links.js";
 import { previewButton, renderDagPane } from "./evidence-graph.js";
+import { failure, retryLabel } from "./request-errors.js";
 
 const detailRequests = new WeakMap();
 
@@ -22,6 +23,18 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined && text !== null) node.textContent = text;
   return node;
+}
+
+/** Where the claim appears: its figure, else its place in the manuscript text. */
+function whereText(claim, entry) {
+  // A figure claim's value is the figure (its name and caption) already.
+  if (claim.figure || claim.figure_id || claim.extras?.figure_id) return null;
+  const location = entry?.location;
+  const file = location?.file ?? claim.file_path;
+  const line = location?.file ? location.line : claim.line_number;
+  if (!file) return null;
+  const name = String(file).split("/").filter(Boolean).pop();
+  return line != null ? name + ", line " + line : name;
 }
 
 /**
@@ -41,35 +54,40 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Claim detail");
 
-  const header = el("div", "lp-claim-detail-header");
-  header.appendChild(el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
-  pane.appendChild(header);
-
-  pane.appendChild(el("p", "lp-claim-detail-value",
-    claimText(claim) || claim.file_path || "(no value)"));
-  const controller = new AbortController();
-  detailRequests.set(pane, controller);
-  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
+  // Visible: the value and where it appears, the verdict, the source file and
+  // the graph. Everything else is in one collapsed "Details".
+  const entry = evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
-  if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
+  const value = el("p", "lp-claim-detail-value", claimText(claim) || claim.file_path || "(no value)");
+  const where = whereText(claim, entry);
+  if (where) value.append(el("span", "lp-claim-detail-where", " — " + where));
+  pane.appendChild(value);
+
+  const more = el("details", "lp-claim-more");
+  more.append(el("summary", null, "Details"));
+  const header = el("p", "lp-claim-detail-header");
+  header.append("Claim ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  more.append(header);
+
+  if (entry) {
+    const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, more });
+  } else {
+    const status = el("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
+    status.dataset.status = claim.status || "registered";
+    pane.appendChild(status);
+  }
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
     pane.append(el("p", "lp-claim-detail-status", "Author interpretation"));
   }
 
-  const entry = evidence?.entry;
-  if (entry) {
-    const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure });
-  } else {
-    const status = el("p", "lp-claim-detail-status",
-      "status: " + (claim.status || "registered"));
-    status.dataset.status = claim.status || "registered";
-    pane.appendChild(status);
-  }
+  const controller = new AbortController();
+  detailRequests.set(pane, controller);
+  renderEvidenceDetails(pane, claim, apiBase, controller.signal);
+  if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
 
-  const sources = el("details", "lp-claim-provenance-details");
-  sources.append(el("summary", null, "Claim provenance"));
+  more.append(el("h4", null, "Claim provenance"));
   const prov = el("ul", "lp-claim-detail-provenance");
   // Project files link to the host's file page when the host supplies
   // `links` (api/claims); otherwise they stay plain text.
@@ -86,7 +104,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     if (!value) continue;
     const item = el("li");
     item.appendChild(el("span", "lp-claim-detail-prov-label", label + ": "));
-    item.appendChild(label === "hash" ? displayHash(value) : filePathElement(document, value, fileLinks));
+    item.appendChild(label === "hash" ? displayHash(value) : fileNameElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
@@ -100,15 +118,14 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     item.appendChild(show);
     prov.appendChild(item);
   }
-  if (prov.childElementCount) {
-    sources.append(prov);
-    pane.append(sources);
-  }
+  if (prov.childElementCount) more.append(prov);
+  else more.lastElementChild.remove();
+  if (entry) renderGraphNodes(more, entry);
+  pane.append(more);
 
   pane.ownerDocument.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !event.defaultPrevented && !selection.hidden) closeClaimDetail(sidebarEl);
   }, { signal: controller.signal });
-  if (entry) renderGraphNodes(pane, entry);
 
   selection.append(pane);
   sidebarEl.scrollTop = 0;
@@ -374,14 +391,23 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
       signal: requestSignal,
       headers: { Accept: "application/json" },
     }).then(async (response) => {
-      const result = await response.json();
+      const raw = await response.text();
+      let result = null;
+      try {
+        result = JSON.parse(raw);
+      } catch { /* A proxy's error page, not JSON. */ }
       if (current.signal.aborted || signal.aborted) return;
-      if (!response.ok) {
+      if (!response.ok || !result) {
+        const error = failure(response.status, result, destination);
         destination.replaceChildren(
           el("code", null, reference.script_file || reference.label),
-          el("p", null, result.error || "File preview unavailable."),
+          el("p", "lp-request-error", error.message),
         );
-        appendSourceLinks(destination, result.links, { current: true });
+        if (error.retry) {
+          destination.append(previewButton(retryLabel(destination),
+            () => load(reference, { member, destination })));
+        }
+        appendSourceLinks(destination, result?.links, { current: true });
         return;
       }
       if (result.kind === "statistics") {

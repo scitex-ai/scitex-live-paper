@@ -38,9 +38,15 @@
     var root = document.createElement('div');
     root.className = 'lp-graph-figure';
     root.style.position = 'relative';
-    // Zoom (graph-controls.js) scales through --lp-graph-zoom on an ancestor.
-    root.style.width = 'calc(100% * var(--lp-graph-zoom, 1))';
-    root.style.maxWidth = 'calc(' + drawing.width + 'px * var(--lp-graph-zoom, 1))';
+    // The whole graph in its pane: never wider than the pane or the drawing,
+    // never taller than --lp-graph-max-height. graph-controls.js, where it
+    // runs, sets --lp-graph-width on an ancestor (that fit times the zoom).
+    var w = drawing.width;
+    var h = drawing.height;
+    root.style.width = 'var(--lp-graph-width, min(100%, ' + w + 'px, calc(var(--lp-graph-max-height, 60vh) * ' +
+      (w / h).toFixed(4) + ')))';
+    root.style.maxWidth = 'none';
+    root.style.marginInline = 'auto';
     root.style.aspectRatio = drawing.width + ' / ' + drawing.height;
     root.style.background = '#ffffff';
     root.dataset.engine = drawing.engine || '';

@@ -1,4 +1,5 @@
 import { withBundleContext } from "./_utils.js";
+import { requestError, showRequestError } from "./request-errors.js";
 import { graphControls } from "../../../../_renderer/assets/graph-controls.js";
 import "../../../../_renderer/assets/graph-figure.js";
 
@@ -130,7 +131,8 @@ async function bundleGraph(body) {
   return wrap;
 }
 
-export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectReference, requireClaim, onReferences } = {}) {
+export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
+  const { signal, selectReference, requireClaim, onReferences } = options;
   let body;
   try {
     const selector = new URLSearchParams({ claim_id: claimId });
@@ -140,13 +142,15 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
       cache: "no-store",
       signal,
     });
+    if (!res.ok) throw await requestError(res, dagBox);
     body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(body.error || ("dag request failed: " + res.status));
     if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
   } catch (err) {
     if (signal?.aborted) return;
-    dagBox.replaceChildren(el("p", "lp-claim-dag-empty",
-      String((err && err.message) || "Evidence graph unavailable.")));
+    showRequestError(dagBox, err, () => {
+      dagBox.replaceChildren(el("p", "lp-claim-dag-loading", "Loading evidence graph…"));
+      void renderDagPane(dagBox, claimId, apiBase, options);
+    }, "lp-claim-dag-empty");
     return;
   }
   if (signal?.aborted) return;
@@ -170,18 +174,13 @@ export async function renderDagPane(dagBox, claimId, apiBase, { signal, selectRe
       wrap = await bundleGraph(body);
     }
     if (signal?.aborted) return;
+    // One quiet heading; the verdict is said once, above (evidence-summary.js).
     const heading = el("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
-    if (body.provider) heading.append(" (" + body.provider + ")");
+    if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
     wrap.dataset.evidenceState = body.state || "";
-    dagBox.replaceChildren(heading);
-    if (selectReference && body.reason) {
-      const status = el("p", "lp-claim-trace-status", body.state === "supported"
-        ? "Recorded trace verified" : body.reason);
-      status.dataset.state = body.state;
-      dagBox.append(status);
-    }
+    dagBox.replaceChildren(heading, wrap);
+    // No buttons: Ctrl + / − / 0, Ctrl + wheel, pinch and the right-click menu.
     if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
-    dagBox.append(wrap);
     if (claimScope) {
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
