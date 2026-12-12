@@ -2,8 +2,8 @@
 
 A real mounted Django server and the real reader over a real evidence report
 (no mocks): a `#claim-<id>` deep link opens the claim; the pane shows its
-reading-order position, the provider's reason, stated vs source value and
-the checks; Next moves along the reading order and updates the deep link;
+verdict as one sentence above its graph, with its reading-order position,
+stated vs source value and the checks in one collapsed Details; Next moves along the reading order and updates the deep link;
 the list shows each claim's evidence state, needing inspection first; the
 banner counts claims per Key state (the registry status) and per kind.
 """
@@ -83,20 +83,20 @@ def _observe(host, browser):
         summary = pane.get_by_role("region", name="Evidence assessment")
         summary.wait_for()
         graph = pane.locator(".lp-claim-dag")
-        details = summary.locator(".lp-claim-verification-details")
-        graph_first = graph.bounding_box()["y"] < summary.bounding_box()["y"]
+        details = pane.locator(".lp-claim-more")
+        verdict_first = summary.bounding_box()["y"] < graph.bounding_box()["y"]
         initially_collapsed = details.get_attribute("open") is None
         details.locator("summary").click()
         opened = {
             "claim": pane.get_attribute("data-claim-id"),
-            "graph_first": graph_first,
+            "verdict_first": verdict_first,
             "initially_collapsed": initially_collapsed,
             "close_button": pane.get_by_role("button", name="Close", exact=True).count(),
             "state": summary.locator(".lp-evidence-state").get_attribute("data-status"),
-            "position": summary.locator(".lp-claim-position").inner_text(),
-            "reason": summary.locator(".lp-claim-reason").inner_text(),
-            "values": summary.locator(".lp-claim-values dd").all_inner_texts(),
-            "checks": summary.get_by_role("list", name="Provider checks")
+            "position": details.locator(".lp-claim-position").inner_text(),
+            "verdict": summary.locator(".lp-evidence-state").inner_text(),
+            "values": details.locator(".lp-claim-values dd").all_inner_texts(),
+            "checks": details.get_by_role("list", name="Provider checks")
             .locator("li")
             .all_inner_texts(),
             "previous_enabled": summary.get_by_role(
@@ -109,7 +109,7 @@ def _observe(host, browser):
         )
         moved = {
             "hash": page.evaluate("location.hash"),
-            "position": pane.locator(".lp-claim-position").inner_text(),
+            "position": pane.locator(".lp-claim-position").text_content(),
             "next_inspection": pane.locator(".lp-next-inspection").get_attribute(
                 "data-target-claim"
             ),
@@ -156,12 +156,12 @@ def test_claim_pane_and_list_show_the_providers_evidence(
     assert observed == (
         {
             "claim": "value",
-            "graph_first": True,
+            "verdict_first": True,
             "initially_collapsed": True,
             "close_button": 0,
             "state": "not_supported",
             "position": "Claim 1 of 2 in reading order · 1 of 1 needing inspection",
-            "reason": "Reason: Recorded source value differs",
+            "verdict": "✗ Not supported: Recorded source value differs",
             "values": [
                 "20",
                 "21 ≠ differs from the stated value",

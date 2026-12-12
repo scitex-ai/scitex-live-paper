@@ -53,42 +53,51 @@ export function bindScopedZoom(surface, zoom, signal) {
   }, { once: true });
 }
 
-/** Zoom the SVG inside its own scrollable viewport. Native scrolling also
- * supports arrow keys, trackpads and touch without changing the PDF zoom. */
+/**
+ * Zoom the graph inside its own scrollable viewport, with no buttons on the
+ * page: Ctrl/Cmd + + / - / 0, Ctrl + wheel and a pinch zoom it; a right-click
+ * (or a long press) opens a small menu with zoom, fit and download. The graph
+ * opens fitted to the viewport's width and height (`max-block-size` in CSS);
+ * zoom is relative to that fit. Returns a status line for download errors.
+ */
 export function graphControls(viewport, signal) {
-  const controls = document.createElement("div");
-  controls.className = "lp-graph-controls";
-  controls.setAttribute("role", "group");
-  controls.setAttribute("aria-label", "Evidence graph controls");
+  const status = document.createElement("p");
+  status.className = "lp-graph-status";
+  status.setAttribute("role", "status");
+  // CSSOM styles: strict-CSP hosts need no stylesheet for the controls.
+  Object.assign(status.style, { margin: "0", fontSize: "0.8rem" });
   viewport.tabIndex = 0;
   viewport.setAttribute("role", "region");
   viewport.setAttribute("aria-label", "Evidence graph viewport");
+  viewport.title = "Ctrl + / − / 0 to zoom · right-click for more";
 
   let zoom = 1;
-  const step = 0.25;
-  const minimum = 0.5;
-  const maximum = 4;
-
-  function button(label, text, action) {
-    const control = document.createElement("button");
-    control.type = "button";
-    control.className = "stx-button";
-    control.setAttribute("aria-label", label);
-    control.title = label;
-    control.textContent = text;
-    control.addEventListener("click", action);
-    return control;
-  }
-
-  const out = button("Zoom out of evidence graph", "−", () => resize(zoom - step));
-  const inside = button("Zoom in on evidence graph", "+", () => resize(zoom + step));
-  const reset = button("Reset evidence graph zoom", "Reset zoom", () => resize(1, true));
-  const percent = document.createElement("output");
-  controls.append(out, inside, reset, percent, downloadMenu(viewport));
+  const factor = 1.25;
+  const minimum = 0.25;
+  const maximum = 6;
 
   function updatePan() {
     viewport.toggleAttribute("data-can-pan",
-      viewport.scrollWidth > viewport.clientWidth || viewport.scrollHeight > viewport.clientHeight);
+      viewport.scrollWidth > viewport.clientWidth + 1 || viewport.scrollHeight > viewport.clientHeight + 1);
+  }
+
+  /** The graph's width at zoom 1: the whole graph within the viewport. */
+  function fitWidth() {
+    const graph = graphElement(viewport);
+    let size;
+    try {
+      size = graphSize(graph);
+    } catch {
+      return null;
+    }
+    const style = getComputedStyle(viewport);
+    const width = viewport.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const limit = parseFloat(style.maxHeight);
+    const height = Number.isFinite(limit)
+      ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
+    if (!(width > 0)) return null;
+    // Never larger than the pane, nor than the drawing itself.
+    return size.width * Math.min(width / size.width, height / size.height, 1);
   }
 
   function resize(next, resetPosition = false, point) {
@@ -100,26 +109,74 @@ export function graphControls(viewport, signal) {
     const x = (viewport.scrollLeft + centerX) * zoom / previous - centerX;
     const y = (viewport.scrollTop + centerY) * zoom / previous - centerY;
     viewport.style.setProperty("--lp-graph-zoom", String(zoom));
+    const fit = fitWidth();
+    if (fit) viewport.style.setProperty("--lp-graph-width", Math.round(fit * zoom) + "px");
     viewport.scrollTo({
       left: resetPosition ? 0 : x,
       top: resetPosition ? 0 : y,
       behavior: "instant",
     });
-    out.disabled = zoom <= minimum;
-    inside.disabled = zoom >= maximum;
-    percent.textContent = Math.round(zoom * 100) + "%";
+    viewport.dataset.zoom = String(Math.round(zoom * 100));
     updatePan();
   }
   function shortcut(action, point) {
     if (action === "reset") resize(1, true);
-    else resize(zoom + (action === "in" ? step : -step), false, point);
+    else resize(action === "in" ? zoom * factor : zoom / factor, false, point);
   }
   bindScopedZoom(viewport, shortcut, signal);
-  bindScopedZoom(controls, (action) => shortcut(action), signal);
   resize(1);
+  // A provider drawing is an <img>: fit it again once its size is known.
+  const image = viewport.querySelector("img.lp-graph-image");
+  if (image && !image.complete) image.addEventListener("load", () => resize(zoom), { once: true });
 
-  const observer = new ResizeObserver(updatePan);
-  observer.observe(viewport);
+  // Ctrl + wheel (a trackpad pinch arrives as one) and a two-finger pinch.
+  let wheel = 0;
+  viewport.addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    wheel += event.deltaY;
+    if (Math.abs(wheel) < 40) return;
+    shortcut(wheel < 0 ? "in" : "out", { x: event.clientX, y: event.clientY });
+    wheel = 0;
+  }, { passive: false, signal });
+  let pinch = null;
+  const spread = (touches) => ({
+    distance: Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY) || 1,
+    point: { x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2 },
+  });
+  viewport.addEventListener("touchstart", (event) => {
+    pinch = event.touches.length === 2 ? spread(event.touches) : null;
+  }, { passive: true, signal });
+  viewport.addEventListener("touchmove", (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    const now = spread(event.touches);
+    const ratio = now.distance / pinch.distance;
+    if (ratio < factor && ratio > 1 / factor) return;
+    shortcut(ratio > 1 ? "in" : "out", now.point);
+    pinch = now;
+  }, { passive: false, signal });
+  viewport.addEventListener("touchend", () => { pinch = null; }, { signal });
+
+  bindGraphMenu(viewport, [
+    { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
+    { label: "Zoom out", shortcut: "Ctrl + −", run: () => shortcut("out") },
+    { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    { divider: true },
+    { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
+    { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) },
+  ], signal);
+
+  // Refit when the pane's width changes -- not on the graph's own resizes
+  // (a scrollbar appearing would otherwise refit, resize and loop).
+  let paneWidth = viewport.parentElement?.clientWidth ?? 0;
+  const observer = new ResizeObserver(() => {
+    const width = viewport.parentElement?.clientWidth ?? 0;
+    if (Math.abs(width - paneWidth) < 2) return updatePan();
+    paneWidth = width;
+    resize(zoom);
+  });
+  observer.observe(viewport.parentElement ?? viewport);
   signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
 
   let drag;
@@ -142,52 +199,146 @@ export function graphControls(viewport, signal) {
     drag = null;
     viewport.removeAttribute("data-panning");
   });
-  return controls;
+  return status;
 }
 
-function downloadMenu(viewport) {
-  const menu = document.createElement("details");
-  const title = document.createElement("summary");
-  title.textContent = "Download graph";
-  const status = document.createElement("span");
-  status.setAttribute("role", "status");
-  menu.append(title);
-  for (const format of ["svg", "png"]) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "stx-button";
-    button.textContent = format.toUpperCase();
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      status.textContent = "";
-      try {
-        const graph = graphElement(viewport);
-        let blob;
-        if (format === "svg") {
-          blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
-        } else {
-          const canvas = await graphCanvas(graph);
-          blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-        }
-        if (!blob) throw new Error("Empty graph image");
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "evidence-graph." + format;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 30000);
-        menu.open = false;
-        title.focus({ preventScroll: true });
-      } catch {
-        status.textContent = "Graph download failed. Try again.";
-      } finally {
-        button.disabled = false;
-      }
-    });
-    menu.append(button);
+async function downloadGraph(viewport, format, status) {
+  status.textContent = "";
+  try {
+    const graph = graphElement(viewport);
+    let blob;
+    if (format === "svg") {
+      blob = new Blob([graphSvg(graph)], { type: "image/svg+xml;charset=utf-8" });
+    } else {
+      const canvas = await graphCanvas(graph);
+      blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    }
+    if (!blob) throw new Error("Empty graph image");
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "evidence-graph." + format;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  } catch {
+    status.textContent = "Graph download failed. Try again.";
   }
-  menu.append(status);
-  return menu;
+}
+
+/** Long press (touch) on *element* fires the same `contextmenu` a right-click does. */
+export function bindLongPress(element, signal, delay = 550) {
+  let press = null;
+  const cancel = () => {
+    clearTimeout(press?.timer);
+    press = null;
+  };
+  element.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") return;
+    cancel();
+    const { clientX: x, clientY: y, target } = event;
+    press = { x, y, timer: setTimeout(() => {
+      press = null;
+      target.dispatchEvent(new MouseEvent("contextmenu", {
+        bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2,
+      }));
+    }, delay) };
+  }, { signal });
+  element.addEventListener("pointermove", (event) => {
+    if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) cancel();
+  }, { signal });
+  for (const type of ["pointerup", "pointercancel", "pointerleave"]) {
+    element.addEventListener(type, cancel, { signal });
+  }
+}
+
+/** A small menu of *items* ({label, shortcut, run} or {divider}) on right-click. */
+function bindGraphMenu(viewport, items, signal) {
+  let menu = null;
+  const close = () => {
+    menu?.remove();
+    menu = null;
+  };
+  function open(x, y) {
+    close();
+    menu = document.createElement("div");
+    menu.className = "lp-graph-menu";
+    menu.setAttribute("role", "menu");
+    menu.setAttribute("aria-label", "Evidence graph actions");
+    Object.assign(menu.style, {
+      position: "fixed", zIndex: "10001", minWidth: "190px", padding: "4px",
+      background: "Canvas", color: "CanvasText", border: "1px solid GrayText",
+      borderRadius: "8px", boxShadow: "0 6px 20px rgb(0 0 0 / 0.18)", font: "13px system-ui, sans-serif",
+    });
+    for (const item of items) {
+      if (item.divider) {
+        const line = document.createElement("hr");
+        line.setAttribute("role", "separator");
+        Object.assign(line.style, { border: "0", borderTop: "1px solid GrayText", margin: "4px 2px", opacity: "0.4" });
+        menu.append(line);
+        continue;
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "menuitem");
+      Object.assign(button.style, {
+        display: "flex", justifyContent: "space-between", gap: "16px", width: "100%",
+        padding: "6px 8px", border: "0", borderRadius: "5px", background: "transparent",
+        color: "inherit", font: "inherit", textAlign: "start", cursor: "pointer",
+      });
+      button.addEventListener("pointerenter", () => { button.style.background = "rgb(127 127 127 / 0.16)"; });
+      button.addEventListener("pointerleave", () => { button.style.background = "transparent"; });
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      button.append(label);
+      if (item.shortcut) {
+        const keys = document.createElement("kbd");
+        keys.textContent = item.shortcut;
+        Object.assign(keys.style, { font: "inherit", opacity: "0.6" });
+        button.append(keys);
+      }
+      button.addEventListener("click", () => {
+        close();
+        viewport.focus({ preventScroll: true });
+        item.run();
+      });
+      menu.append(button);
+    }
+    document.body.append(menu);
+    const { width, height } = menu.getBoundingClientRect();
+    menu.style.left = Math.max(4, Math.min(x, innerWidth - width - 4)) + "px";
+    menu.style.top = Math.max(4, Math.min(y, innerHeight - height - 4)) + "px";
+    menu.querySelector("button")?.focus({ preventScroll: true });
+  }
+  viewport.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    open(event.clientX, event.clientY);
+  }, { signal });
+  viewport.addEventListener("keydown", (event) => {
+    if (event.key !== "ContextMenu" && !(event.shiftKey && event.key === "F10")) return;
+    event.preventDefault();
+    const box = viewport.getBoundingClientRect();
+    open(box.left + 8, box.top + 8);
+  }, { signal });
+  bindLongPress(viewport, signal);
+  document.addEventListener("pointerdown", (event) => {
+    if (menu && !menu.contains(event.target)) close();
+  }, { capture: true, signal });
+  document.addEventListener("keydown", (event) => {
+    if (!menu) return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+      viewport.focus({ preventScroll: true });
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const buttons = [...menu.querySelectorAll("button")];
+      const index = buttons.indexOf(document.activeElement);
+      const next = (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next].focus();
+    }
+  }, { signal });
+  document.addEventListener("scroll", close, { capture: true, passive: true, signal });
+  signal?.addEventListener("abort", close, { once: true });
 }
 
 /** The drawn graph inside *root*: an inline <svg>, or the <img> of a provider

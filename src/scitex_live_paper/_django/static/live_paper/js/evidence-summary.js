@@ -7,7 +7,7 @@
 // checks, where the evidence broke, and a readable list of the graph's runs
 // and files.
 
-import { filePathElement } from "./host-links.js";
+import { fileNameElement } from "./host-links.js";
 import { displayHash } from "./hash-display.js";
 import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
 
@@ -95,7 +95,7 @@ function values(entry, sourceLinks, figure) {
   } else {
     row("Source value", absent("not reported by the evidence provider"));
   }
-  row("Source", source.file ? filePathElement(document, source.file, sourceLinks) : absent("none linked"));
+  row("Source", source.file ? fileNameElement(document, source.file, sourceLinks) : absent("none linked"));
   row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
   const where = entry.location || {};
   if (where.file) row("In the text", code(where.file + (where.line ? ":" + where.line : "")));
@@ -111,14 +111,16 @@ function broke(entry) {
   const box = el("div", "lp-claim-evidence-broke");
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", "Where the evidence broke");
-  box.append(el("p", null, `Where the evidence broke (${failing.length} node${failing.length === 1 ? "" : "s"}):`));
+  box.append(el("p", null, "Where the evidence broke:"));
   const list = el("ul", "lp-failing-nodes");
   for (const node of failing) {
     const item = el("li");
     item.dataset.failure = node.failure || "";
+    const name = String(node.label ?? "").split("/").filter(Boolean).pop() || node.label;
+    const file = el("code", null, name);
+    file.title = node.label;
     item.append(el("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
-      " " + (node.kind || "node") + " ", el("code", null, node.label),
-      node.detail ? " · " + node.detail : "");
+      " ", file, node.detail ? " — " + plainText(node.detail) : "");
     list.append(item);
   }
   box.append(list);
@@ -149,50 +151,72 @@ function nodeList(graph) {
   return box.childElementCount ? box : null;
 }
 
+/** Prose without the `|code|` fragments some providers write. */
+export function plainText(text) {
+  return String(text ?? "").replace(/\|([^|\n]+)\|/g, "$1").replace(/\s+/g, " ").trim();
+}
+
+/** "✓ Supported: matches the recorded run" -- the verdict as one sentence. */
+export function verdictText(entry) {
+  const label = String(entry.label ?? entry.state ?? "").trim();
+  const sentence = label ? label[0].toUpperCase() + label.slice(1).toLowerCase() : "";
+  const reason = plainText(entry.reason);
+  return [entry.symbol, sentence + (reason ? ": " + reason : "")].filter(Boolean).join(" ");
+}
+
 /**
- * Append the assessment of packet *entry* to *pane*.
- * ctx: {readingOrder, inspectionOrder, navigate(id), sourceLinks}.
+ * Append the assessment of packet *entry* to *pane*: the verdict as one
+ * sentence, the source file's name, where the evidence broke and the claim
+ * navigation. The rest (stated vs source, locator, provider codes, checks)
+ * goes into *ctx.more*, the claim's one collapsed "Details".
+ * ctx: {readingOrder, inspectionOrder, navigate(id), sourceLinks, figure, more}.
  */
 export function renderEvidenceSummary(pane, entry, ctx) {
   const box = el("section", "lp-evidence-summary");
   box.setAttribute("aria-label", "Evidence assessment");
-  const state = el("p", "lp-claim-status lp-evidence-state", `${entry.symbol ?? ""} ${entry.label ?? entry.state}`.trim());
+  const state = el("p", "lp-claim-status lp-evidence-state", verdictText(entry));
   state.dataset.status = entry.state;
-  box.append(state, el("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)),
-    navigation(entry, ctx));
-  const details = el("details", "lp-claim-verification-details");
-  details.append(el("summary", null, "Verification details"));
-  // A figure claim states `\ref{fig:...}`; the reader quotes its caption instead.
-  const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
-  if (quoted) {
-    const quote = el("p", "lp-claim-quote");
-    quote.append(el("q", null, quoted));
-    details.append(quote);
-  }
-  const reason = el("p", "lp-claim-reason");
-  reason.append(el("strong", null, "Reason: "), entry.reason ?? "");
-  details.append(reason, el("h3", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
-  if (Array.isArray(entry.details) && entry.details.length) {
-    const checks = el("ul", "lp-claim-checks");
-    checks.setAttribute("aria-label", "Provider checks");
-    for (const detail of entry.details) checks.append(el("li", null, format(detail)));
-    details.append(el("h3", null, "Checks"), checks);
+  box.append(state);
+  const file = entry.source?.file;
+  if (file) {
+    const source = el("p", "lp-claim-source", "Source: ");
+    source.append(fileNameElement(document, file, ctx.sourceLinks));
+    box.append(source);
   }
   if (entry.failing_nodes?.length) box.append(broke(entry));
-  box.append(details);
+  box.append(navigation(entry, ctx));
   pane.append(box);
+
+  const more = ctx.more;
+  if (more) {
+    more.append(el("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)));
+    // A figure claim states `\ref{fig:...}`; the reader quotes its caption instead.
+    const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
+    if (quoted) {
+      const quote = el("p", "lp-claim-quote");
+      quote.append(el("q", null, plainText(quoted)));
+      more.append(quote);
+    }
+    more.append(el("h4", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+    if (Array.isArray(entry.details) && entry.details.length) {
+      const checks = el("ul", "lp-claim-checks");
+      checks.setAttribute("aria-label", "Provider checks");
+      for (const detail of entry.details) checks.append(el("li", null, plainText(format(detail))));
+      more.append(el("h4", null, "Checks"), checks);
+    }
+  }
   return box;
 }
 
-/** Append the minimal graph's runs and files as a readable list (or why there is no graph). */
-export function renderGraphNodes(pane, entry) {
+/** Append the minimal graph's runs and files (or why there is no graph) to *container*. */
+export function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
-  const box = el("details", "lp-graph-nodes");
+  const box = el("section", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  box.append(el("summary", null, "Runs and files in the minimal graph"));
+  box.append(el("h4", null, "Runs and files in the minimal graph"));
   if (nodes) box.append(nodes);
-  else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", "No evidence graph: " + entry.graph_error));
+  else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
   else return null;
-  pane.append(box);
+  container.append(box);
   return box;
 }

@@ -41,7 +41,7 @@ def _selected_claim_source(host, browser):
             "button", name=CLAIM, exact=True
         ).click()
         detail = inspector.get_by_role("region", name="Claim detail")
-        detail.locator(".lp-claim-provenance-details > summary").click()
+        detail.locator(".lp-claim-more > summary").click()
         source = detail.locator(".lp-claim-detail-provenance li", has_text="source:")
         source.wait_for()
         link = source.locator("a")
@@ -68,7 +68,7 @@ def test_selected_claim_source_opens_the_host_file_page(evidence_host, mounted_b
     # Act
     observed = _selected_claim_source(evidence_host, mounted_browser)
     # Assert
-    assert observed == ("/alice/demo/blob/" + SOURCE, "_blank", SOURCE)
+    assert observed == ("/alice/demo/blob/" + SOURCE, "_blank", SOURCE.rsplit("/", 1)[-1])
 
 
 def test_selected_claim_source_stays_plain_text_without_host_links(evidence_host, mounted_browser):

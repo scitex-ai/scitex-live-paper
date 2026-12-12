@@ -121,7 +121,7 @@ def _observe(host, browser):
         figure.locator("img.lp-figure-image").wait_for()
         _shot(page, "figure-claim-pane.png")
         link = figure.locator(".lp-evidence-provenance a").first
-        pane.locator(".lp-claim-verification-details > summary").click()
+        pane.locator(".lp-claim-more > summary").click()
         selected = {
             "title": pane.locator(".lp-claim-detail-value").inner_text(),
             "figure": figure.locator(".lp-claim-figure-name").inner_text(),

@@ -20,7 +20,7 @@ from scitex_live_paper.evidence import find_claim, review_text, without_drawings
 
 from .. import services
 from .._bundle_figures import request_figures
-from .._evidence_files import DEFAULT_MAX_TEXT_BYTES, ResourceError, ResourceReader
+from .._evidence_files import DEFAULT_MAX_TEXT_BYTES, ResourceError, ResourceReader, too_large
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
 
 _CSP = (
@@ -105,7 +105,9 @@ def _page(request, kind):
                     def read_text(name):
                         nonlocal remaining
                         if type(remaining) is int and remaining <= 0:
-                            raise ResourceError("Manuscript text exceeds its size limit", 413)
+                            raise too_large(
+                                "Manuscript text exceeds its size limit", limit=limit, size=None
+                            )
                         try:
                             content = reader.read(name, limit=remaining)
                             remaining -= len(content)
@@ -131,6 +133,11 @@ def _page(request, kind):
                 response["X-Frame-Options"] = "SAMEORIGIN"
             return response
     except ResourceError as error:
+        if kind.endswith(".json"):
+            # The reader reads these: a JSON body carries the size limit.
+            return _response(
+                json.dumps(error.payload()), status=error.status, content_type="application/json"
+            )
         return _response(str(error), status=error.status, content_type="text/plain; charset=utf-8")
     except BundleMissingError:
         return _response("Paper bundle not found", status=404, content_type="text/plain")

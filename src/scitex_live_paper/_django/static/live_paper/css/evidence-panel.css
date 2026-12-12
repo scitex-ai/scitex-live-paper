@@ -223,3 +223,103 @@
     font-size: .75rem;
   }
 }
+
+/* The selected claim reads as a few sentences: the value and where it
+ * appears, the verdict, the source file, the graph. The rest is in one
+ * collapsed "Details" (claim-details.js). */
+.lp-claim-detail {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.lp-claim-detail > * { margin: 0; }
+
+.lp-claim-detail .lp-claim-detail-value {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.lp-claim-detail-where {
+  font-weight: 400;
+  color: var(--lp-muted);
+}
+
+.lp-claim-detail .lp-evidence-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.lp-claim-detail .lp-evidence-summary > * { margin: 0; }
+
+.lp-claim-detail .lp-claim-status.lp-evidence-state {
+  grid-column: 1 / -1;
+  grid-row: auto;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.lp-claim-detail .lp-evidence-state[data-status="supported"] { color: var(--lp-status-verified, #1a7f37); }
+.lp-claim-detail .lp-evidence-state[data-status="not_supported"] { color: var(--lp-status-mismatch, #cf222e); }
+
+.lp-claim-source,
+.lp-claim-detail .lp-claim-evidence-broke {
+  color: var(--lp-muted);
+}
+
+.lp-claim-detail .lp-claim-evidence-broke p,
+.lp-claim-detail .lp-failing-nodes { margin: 0; }
+
+.lp-claim-detail .lp-failing-nodes { padding-inline-start: 1.1em; }
+
+.lp-claim-detail .lp-claim-nav {
+  margin: 2px 0 0;
+  gap: 4px 12px;
+}
+
+.lp-claim-detail .lp-claim-nav button {
+  --button-height: auto;
+  inline-size: auto;
+  flex: none;
+  min-block-size: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--lp-accent);
+  font-size: 0.85rem;
+}
+
+.lp-claim-detail .lp-claim-nav button:disabled { color: var(--lp-muted); }
+
+.lp-claim-detail .lp-claim-graph-title {
+  margin: 4px 0 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--lp-muted);
+}
+
+.lp-claim-detail .lp-claim-graph-link { font-size: 0.8rem; }
+
+.lp-claim-more > summary {
+  cursor: pointer;
+  color: var(--lp-muted);
+  font-size: 0.85rem;
+}
+
+.lp-claim-more[open] { display: grid; gap: 6px; }
+
+.lp-claim-more h4 {
+  margin: 6px 0 0;
+  font-size: 0.8rem;
+  color: var(--lp-muted);
+}

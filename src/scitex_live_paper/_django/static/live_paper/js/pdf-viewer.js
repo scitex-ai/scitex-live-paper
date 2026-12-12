@@ -12,6 +12,7 @@ import { paintClaimCoverage } from "./claim-coverage.js";
 import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
+import { isNarrowReader } from "./reader-layout.js";
 
 export function toOverlay(claim) {
   const anchor = pickAnchor(claim);
@@ -71,6 +72,9 @@ export class PDFViewer {
       // the viewport, so a long paper opens and scrolls at the cost of ~3 pages.
       createPdfViewer: createPagedPdfViewer(options.createPdfViewer),
       rendererOptions: { pdfjs: this.navigation.runtime, workerSrc: options.workerSrc,
+        // Fit means a whole page at once: the reader never scrolls inside a
+        // page to read it (Ctrl + 0 returns here).
+        fitHeight: () => pageHeight(this.container),
         hooks: {
           // Every page's slot exists from the start: the rail, claim jumps and
           // notes reach a page before it is rendered.
@@ -185,19 +189,33 @@ export class PDFViewer {
     }
   }
 
+  /** Refit (a whole page) when the reader's width or height changes. */
   watchFitWidth() {
     this.resizeObserver?.disconnect();
-    let width = this.container.clientWidth;
+    const scroller = readerScroller(this.container);
+    // Refit when the width changes or something appears above the pages (the
+    // coverage line arrives after the first fit). Not when only the height
+    // changes: a phone's claim sheet would shrink the page to a stamp.
+    const above = () => this.container.getBoundingClientRect().top
+      - (scroller instanceof Element ? scroller.getBoundingClientRect().top - scroller.scrollTop : 0);
+    const size = () => [this.container.clientWidth, Math.round(above())];
+    let [width, height] = size();
     this.resizeObserver = new ResizeObserver(() => {
-      const next = this.container.clientWidth;
-      if (next <= 0 || Math.abs(next - width) < 2) return;
-      width = next;
+      const [nextWidth, nextHeight] = size();
+      if (nextWidth <= 0 || (Math.abs(nextWidth - width) < 2 && Math.abs(nextHeight - height) < 2)) return;
+      [width, height] = [nextWidth, nextHeight];
       clearTimeout(this.resizeTimer);
       if (this.manualZoom === undefined) {
         this.resizeTimer = setTimeout(() => this.queueZoom(null), 180);
       }
     });
     this.resizeObserver.observe(this.container);
+    if (scroller instanceof Element) {
+      this.resizeObserver.observe(scroller);
+      for (const child of scroller.children) {
+        if (child !== this.container) this.resizeObserver.observe(child);
+      }
+    }
   }
 
   noteTarget(page, point) {
@@ -318,6 +336,24 @@ function readerScroller(container) {
     if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
   }
   return container.ownerDocument.scrollingElement;
+}
+
+/** The height a page may take so it is seen whole: the reader's scroll box
+ * without its padding and whatever sits above the pages (the coverage line). */
+function pageHeight(container) {
+  // A phone fits the width: in portrait that already shows a whole page, and
+  // the claim sheet below the paper would otherwise shrink it to a stamp.
+  const root = container.closest("#live-paper-root");
+  if (root && isNarrowReader(root)) return null;
+  const scroller = readerScroller(container);
+  if (!(scroller instanceof Element) || scroller === container.ownerDocument.scrollingElement) return null;
+  const style = getComputedStyle(scroller);
+  const top = parseFloat(style.paddingTop) || 0;
+  const bottom = parseFloat(style.paddingBottom) || 0;
+  const above = container.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    + scroller.scrollTop - top;
+  const height = scroller.clientHeight - top - bottom - Math.max(0, above) - 2;
+  return height > 0 ? height : null;
 }
 
 function zoomNavigation(container, action) {
