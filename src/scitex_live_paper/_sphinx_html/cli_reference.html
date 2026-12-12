@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CLI Reference &mdash; SciTeX Live Paper 0.5.4 documentation</title>
+  <title>CLI Reference &mdash; SciTeX Live Paper 0.5.36 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -15,7 +15,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=e1a677a5"></script>
+      <script src="_static/documentation_options.js?v=578c9a04"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -82,7 +82,7 @@
 <p>The reference below is generated from the installed command group.</p>
 <section id="scitex-live-paper">
 <h2>scitex-live-paper<a class="headerlink" href="#scitex-live-paper" title="Link to this heading"></a></h2>
-<p>scitex-live-paper (v0.5.4) — Emit a static live-paper site from an accepted bundle.</p>
+<p>scitex-live-paper (v0.5.36) — Emit a static live-paper site from an accepted bundle.</p>
 <p>The M1 end-to-end loop: load an accepted manuscript bundle and emit a self-contained static site (viewer + claims + DAG + landing page + vendored assets) that opens straight from <a class="reference external" href="file://">file://</a> — no server required. All claim / DAG semantics come from the bundle and, optionally, an evidence provider (see docs/evidence-provider-contract.md); this CLI never invents or validates fields.</p>
 <p class="rubric">Usage</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>COMMAND<span class="o">]</span><span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
@@ -108,10 +108,8 @@
 </dd></dl>
 
 <p>Config resolution:
-–config PATH (explicit flag wins when the command accepts one)
-$SCITEX_LIVE_PAPER_CONFIG (environment override)
-&lt;project&gt;/.scitex/live-paper/config.yaml (project scope)
-~/.scitex/live-paper/config.yaml (user scope)</p>
+&lt;project&gt;/.scitex/live-paper/config.yaml (viewer project theme)
+$SCITEX_DIR/live-paper/config.yaml (standalone, default ~/.scitex)</p>
 <section id="scitex-live-paper-dev">
 <h3>dev<a class="headerlink" href="#scitex-live-paper-dev" title="Link to this heading"></a></h3>
 <p>Package developer maintenance.</p>
@@ -672,7 +670,7 @@ $ {prog} serve bundle/ –host 0.0.0.0 –port 8000  Serve on all interfaces, po
 <section id="scitex-live-paper-validate">
 <h3>validate<a class="headerlink" href="#scitex-live-paper-validate" title="Link to this heading"></a></h3>
 <p>Run a fuller pre-flight check than info.</p>
-<p>On top of bundle.load()’s syntactic checks, validate runs claim integrity (duplicate claim_ids, known lifecycle statuses, hex-shaped source_hashes) and PaperState sanity (accepted/published stages need a pinned_commit). Reports every issue as &lt;file&gt;: &lt;reason&gt;; exits 0 on clean, non-zero (issue count) otherwise.</p>
+<p>On top of bundle.load()’s syntactic checks, validate runs claim integrity (duplicate claim_ids, known lifecycle statuses, hex-shaped source_hashes, a figz/ image for every figure_id) and PaperState sanity (accepted/published stages need a pinned_commit), and checks the optional PDF anchors and citation-verification.json sidecars against the contract when present. Reports every issue as &lt;file&gt;: &lt;reason&gt;; exits 0 on clean, non-zero (issue count) otherwise.</p>
 <p class="rubric">Usage</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>validate<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>BUNDLE_PATH
 </pre></div>
