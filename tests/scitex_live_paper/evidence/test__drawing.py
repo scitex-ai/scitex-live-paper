@@ -109,7 +109,7 @@ def test_an_undrawn_graph_is_drawn_by_the_graph_render_port():
     # Arrange
     renderer = Draws()
     # Act
-    drawing = claim_drawing(_entry(GRAPH), renderer=renderer)
+    drawing = claim_drawing(_entry(GRAPH), renderer=renderer, on_demand=True)
     # Assert
     assert (drawing["engine"], renderer.calls) == (
         "test 1",
@@ -122,8 +122,8 @@ def test_the_same_graph_is_drawn_once_per_renderer():
     renderer = Draws()
     entry = _entry({**GRAPH, "summary": "cache probe"})
     # Act
-    claim_drawing(entry, renderer=renderer)
-    claim_drawing(entry, renderer=renderer)
+    claim_drawing(entry, renderer=renderer, on_demand=True)
+    claim_drawing(entry, renderer=renderer, on_demand=True)
     # Assert
     assert len(renderer.calls) == 1
 
@@ -132,7 +132,7 @@ def test_a_renderer_error_means_no_drawing():
     # Arrange
     renderer = Draws(result={"error": "no engine"})
     # Act
-    drawing = claim_drawing(_entry(GRAPH), renderer=renderer)
+    drawing = claim_drawing(_entry(GRAPH), renderer=renderer, on_demand=True)
     # Assert
     assert drawing is None
 
@@ -141,7 +141,7 @@ def test_a_crashing_renderer_means_no_drawing():
     # Arrange
     renderer = Breaks()
     # Act
-    drawing = claim_drawing(_entry(GRAPH), renderer=renderer)
+    drawing = claim_drawing(_entry(GRAPH), renderer=renderer, on_demand=True)
     # Assert
     assert drawing is None
 
@@ -160,7 +160,7 @@ def test_an_invalid_report_rendering_is_redrawn():
     renderer = Draws()
     entry = _entry({**GRAPH, "rendering": {**RENDERING, "media_type": "text/html"}})
     # Act
-    claim_drawing(entry, renderer=renderer)
+    claim_drawing(entry, renderer=renderer, on_demand=True)
     # Assert
     assert len(renderer.calls) == 1
 

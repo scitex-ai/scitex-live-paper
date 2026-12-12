@@ -17,11 +17,13 @@ from ._states import STATES
 
 __all__ = [
     "FAILURE_KIND_PATTERN",
+    "GRAPH_ID_PATTERN",
     "GRAPH_NODE_KINDS",
     "REPORT_SCHEMA",
     "REPORT_SCHEMA_VERSION",
     "ContractError",
     "EvidenceError",
+    "inline_graph_refs",
     "load_report",
     "schema_path",
     "validate_report",
@@ -32,8 +34,13 @@ REPORT_SCHEMA = "scitex-live-paper.evidence-report"
 #: accepted (minor bumps only add optional fields). 1.3.0 deprecates
 #: ``project_root`` (providers omit it) and adds ``project_name`` plus
 #: ``external`` on ``location`` / ``source``. 1.4.0 adds the optional
-#: pre-drawn ``graph.rendering`` (see :mod:`._drawing`).
-REPORT_SCHEMA_VERSION = "1.4.0"
+#: pre-drawn ``graph.rendering`` (see :mod:`._drawing`). 1.5.0 adds the
+#: optional top-level ``graphs`` map: a claim's ``graph`` may name one by
+#: ``ref`` and add its own nodes and edges (see :func:`inline_graph_refs`), so
+#: provenance shared by many claims is written once.
+REPORT_SCHEMA_VERSION = "1.5.0"
+#: A ``graphs`` key (1.5.0).
+GRAPH_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 GRAPH_NODE_KINDS = frozenset({"claim", "process", "input", "output", "other"})
 #: A node's ``failure.kind`` (1.1.0) is a short lowercase token. Any token is
 #: accepted so a later 1.x can name new kinds; unknown ones render verbatim.
@@ -104,8 +111,73 @@ def _check_external(block: Mapping[str, Any], where: str, name: str) -> None:
         _fail(where, f"{name}.external must be a boolean")
 
 
+def _resolved(base: Mapping[str, Any], own: Mapping[str, Any], where: str) -> dict:
+    """A claim's graph from a shared ``base`` and its ``own`` part (1.5.0 rule)."""
+    own_nodes, own_edges = own.get("nodes", []), own.get("edges", [])
+    if not isinstance(own_nodes, list) or not isinstance(own_edges, list):
+        _fail(where, "a graph ref's own nodes and edges must be lists")
+    by_id = {n["id"]: n for n in own_nodes if isinstance(n, Mapping) and "id" in n}
+    base_ids = {n.get("id") for n in base["nodes"] if isinstance(n, Mapping)}
+    nodes = [
+        by_id.get(n.get("id"), n) if isinstance(n, Mapping) else n
+        for n in base["nodes"]
+    ]
+    nodes += [
+        n for n in own_nodes if not (isinstance(n, Mapping) and n.get("id") in base_ids)
+    ]
+    edges, seen = [], set()
+    for edge in [*base["edges"], *own_edges]:
+        key = json.dumps(edge, sort_keys=True, default=str)
+        if key not in seen:
+            seen.add(key)
+            edges.append(edge)
+    graph = {k: v for k, v in base.items() if k not in ("nodes", "edges")}
+    graph.update({k: v for k, v in own.items() if k not in ("ref", "nodes", "edges")})
+    graph.update(nodes=nodes, edges=edges)
+    return graph
+
+
+def inline_graph_refs(report: Any) -> Any:
+    """Resolve a 1.5.0 report's graph references in place; return the report.
+
+    ``graphs`` maps an id to a graph shared by several claims. A claim whose
+    ``graph`` is ``{"ref": id, "nodes": [...], "edges": [...], ...}`` gets the
+    shared graph's nodes, each replaced by the claim's own node of the same
+    id, then the claim's other nodes; the shared edges then the claim's,
+    exact duplicates dropped; and any other key from the claim over the
+    shared graph's. ``graphs`` is removed. An unknown ref is a contract error.
+    A 1.4 report (no ``graphs``, inline graphs) is returned unchanged.
+    """
+    if not isinstance(report, dict):
+        return report
+    graphs = report.pop("graphs", None)
+    if graphs is not None and not isinstance(graphs, Mapping):
+        _fail("", "graphs must be an object")
+    for graph_id, graph in (graphs or {}).items():
+        if not isinstance(graph_id, str) or not GRAPH_ID_PATTERN.match(graph_id):
+            _fail("", f"graphs: invalid id {graph_id!r}")
+        _check_graph(graph, f"graphs[{graph_id!r}]")
+    for i, claim in enumerate(report.get("claims") or []):
+        graph = claim.get("graph") if isinstance(claim, Mapping) else None
+        if not isinstance(graph, Mapping) or "ref" not in graph:
+            continue
+        where = f"claims[{i}]"
+        base = (
+            (graphs or {}).get(graph["ref"]) if isinstance(graph["ref"], str) else None
+        )
+        if base is None:
+            _fail(where, f"graph ref {graph['ref']!r} names no entry of graphs")
+        claim["graph"] = _resolved(base, graph, where)
+    return report
+
+
 def validate_report(report: Any) -> Mapping[str, Any]:
-    """Return *report* if it conforms to contract v1; raise :class:`ContractError`."""
+    """Return *report* if it conforms to contract v1; raise :class:`ContractError`.
+
+    A 1.5.0 report's graph references are resolved first, in place
+    (:func:`inline_graph_refs`): every consumer then reads inline graphs.
+    """
+    report = inline_graph_refs(report)
     if not isinstance(report, Mapping):
         _fail("", "must be a JSON object")
     if report.get("schema") != REPORT_SCHEMA:

@@ -1,11 +1,13 @@
-"""The display slot for a claim's evidence graph: live-paper shows, never draws.
+"""The display slot for a claim's evidence graph.
 
-Who draws the graph is not live-paper's business (contract 1.4.0). A claim's
-graph arrives either already drawn (``graph.rendering``, written by the
-evidence provider, e.g. into the bundle's ``evidence-report.json``) or as
-data only; then an installed ``graph-render`` adapter (port of the
-``scitex.livepaper.renderers`` entry-point group) is asked to draw it. With
-neither, the page draws nothing and lists the graph's nodes.
+A claim's graph arrives either already drawn (``graph.rendering``, contract
+1.4.0, written by the evidence provider into the bundle's
+``evidence-report.json``) or, since contract 1.5.0 by default, as data only.
+Then the reader draws it in the browser from the graph's nodes and edges
+(``graph-layout.js``); :func:`claim_drawing` returns ``None`` and the page
+passes the data on. A ``graph-render`` adapter (port of the
+``scitex.livepaper.renderers`` entry-point group) still draws on request:
+passed as *renderer*, or the installed one with ``on_demand=True``.
 
 :func:`claim_drawing` returns what every surface displays: the SVG as an
 image source (a ``data:`` URI, so a drawing can never run script or load
@@ -138,7 +140,7 @@ def _node_label(node: Mapping[str, Any]) -> str:
 
 
 def claim_drawing(
-    entry: Mapping[str, Any], *, renderer: Any | None = None, on_demand: bool = True
+    entry: Mapping[str, Any], *, renderer: Any | None = None, on_demand: bool = False
 ) -> dict | None:
     """What to display for a packet/report *entry*'s graph, or ``None``.
 
@@ -148,8 +150,10 @@ def claim_drawing(
     drawing's units. When the provider stacked sibling nodes into one box,
     ``"stacks": [{"id", "box", "members"}]`` lists them and each member's
     node also carries ``"stack"``, ``"text"`` (its path) and ``"hash"``.
-    *renderer* is a ``graph-render`` adapter to use when the
-    graph arrives undrawn (default: the installed one, when *on_demand*).
+    With *on_demand*, a graph that arrives undrawn is drawn by *renderer* (a
+    ``graph-render`` adapter; default the installed one). Without it (the
+    default), an undrawn graph returns ``None`` and the browser draws it from
+    its data, so a page never waits on a server-side drawing.
     """
     graph = entry.get("graph")
     if not isinstance(graph, Mapping) or not graph.get("nodes"):

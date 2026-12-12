@@ -356,5 +356,7 @@
     });
   }
 
-  window.LivePaperGraphFigure = { build: build, press: press };
+  // graph-layout.js adds `layout(graph)` (a drawing from graph data).
+  window.LivePaperGraphFigure = Object.assign(window.LivePaperGraphFigure || {},
+    { build: build, press: press, stackName: stackName });
 })();
