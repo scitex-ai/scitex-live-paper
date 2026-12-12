@@ -49,6 +49,17 @@
   scroll-behavior: auto;
 }
 
+/* A phone gives the paper every pixel the host leaves: a thin edge above the
+   toolbar and none below, since the paper pads itself clear of a floating dock
+   (--lp-host-cover, below). A media query, not a container query: the root is
+   the container, and a container cannot query itself. Touch screens only, so
+   a narrow desktop window keeps its margins. */
+@media (max-width: 750px) and (pointer: coarse) {
+  #live-paper-root:has(.lp-reader-workspace) {
+    padding-block: 4px 0;
+  }
+}
+
 @container (max-width: 750px) {
   /* Under a host's floating dock (reader-layout.js measures it into
      --lp-host-cover): the last lines of the paper, or of the claim sheet when
