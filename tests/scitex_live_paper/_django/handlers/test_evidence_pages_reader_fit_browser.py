@@ -3,13 +3,16 @@
 A real mounted Django server and the real reader: a host page that fixes a
 dock over the bottom of the window does not cover the paper (the reader ends
 above it and a whole page still fits); a claim registered with `[...]` tags
-reads as its value and where it appears, with the tags gone from view; and a
-graph of fifty inputs stays legible, scrolling inside its capped pane.
+reads as its value and where it appears, with the tags gone from view; and the
+claim's evidence reads as a chain of text rows (claim, output, run, inputs),
+sibling inputs as one row that opens on a tap, on a desktop and an iPhone.
 """
 
 from __future__ import annotations
 
 import json
+
+import pytest
 
 from .test_claims_evidence_panel_browser import _prepare
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
@@ -106,41 +109,57 @@ def test_a_host_dock_never_covers_the_paper(evidence_host, mounted_browser):
     ) == (True, True, [])
 
 
-def test_a_tagged_claim_reads_as_its_value_and_a_tall_graph_stays_legible(
+def _rows(chain):
+    """The rows on view, in reading order: (kind, name, font px, depth)."""
+    return chain.evaluate(
+        """(chain) => [...chain.querySelectorAll('.lp-chain-row')].filter((r) => r.checkVisibility())
+          .map((r) => [r.querySelector('.lp-chain-kind').textContent,
+            r.querySelector('.lp-chain-name').textContent,
+            parseFloat(getComputedStyle(r).fontSize),
+            (() => { let d = 0; for (let n = r; n && n !== chain; n = n.parentElement)
+              if (n.matches('ul')) d += 1; return d; })()])"""
+    )
+
+
+def test_a_tagged_claim_reads_as_its_value_and_fifty_inputs_read_as_one_row(
     evidence_host, mounted_browser
 ):
     # Arrange
-    natural = _tall_graph(evidence_host)
+    _tall_graph(evidence_host)
     with _reader(mounted_browser, 1_440, 900, "#claim-value") as page:
         pane = page.locator("#live-paper-claims .lp-claim-detail")
         # Act
-        pane.locator(".lp-claim-dag img.lp-graph-image").wait_for()
-        page.wait_for_function(
-            "document.querySelector('.lp-claim-detail img.lp-graph-image').complete"
-        )
-        page.wait_for_timeout(500)
+        chain = pane.locator(".lp-claim-chain")
+        chain.locator(".lp-chain-stack").wait_for()
+        page.wait_for_timeout(300)
         _shot(page, "claim-title-tall-graph-desktop")
         title = pane.locator(".lp-claim-detail-value").inner_text()
         description = pane.locator(".lp-claim-detail-description").inner_text()
         full = pane.locator(".lp-claim-more").text_content()
-        graph = pane.locator(".lp-claim-dag-svg").evaluate(
-            """(view) => ({ height: view.getBoundingClientRect().height,
-              scrolls: view.scrollHeight > view.clientHeight + 1,
-              figure: view.querySelector('.lp-graph-figure').getBoundingClientRect().width })"""
-        )
+        rows = _rows(chain)
+        height = chain.bounding_box()["height"]
         errors = page.lp_errors
     # Assert: value first, no tags in view, the full text kept in Details; the
-    # graph is capped in height, scrolls, and is shown at a legible size.
+    # fifty sibling inputs are one row under the claim, at page text size.
     assert (
         title.startswith("51/51 — "),
         description.startswith("E2-1 level-1 sufficiency"),
         "[" in title + description,
         LABEL in full,
-        graph["height"] <= 0.42 * 900 + 1,
-        graph["scrolls"],
-        graph["figure"] >= 0.75 * natural - 1,
+        [(kind, name) for kind, name, _, _ in rows],
+        min(size for _, _, size, _ in rows) >= 13,
+        height < 200,
         errors,
-    ) == (True, True, False, True, True, True, True, [])
+    ) == (
+        True,
+        True,
+        False,
+        True,
+        [("claim", "value"), ("inputs", f"data/*.json ({INPUTS})")],
+        True,
+        True,
+        [],
+    )
 
 
 def test_the_tagged_claim_on_a_phone(evidence_host, mounted_browser):
@@ -233,34 +252,60 @@ def _wide_stacked_graph(host):
     return box_h
 
 
-def test_a_wide_graph_in_the_pane_keeps_10px_labels_and_opens_on_the_claim(
-    evidence_host, mounted_browser
+@pytest.mark.parametrize(
+    ("width", "height", "device"),
+    [
+        pytest.param(1_440, 900, {}, id="desktop"),
+        pytest.param(390, 844, {"is_mobile": True, "has_touch": True}, id="iphone"),
+    ],
+)
+def test_the_chain_reads_claim_output_run_inputs_and_the_inputs_open_on_a_tap(
+    evidence_host, mounted_browser, width, height, device
 ):
-    # Arrange
-    box_h = _wide_stacked_graph(evidence_host)
-    with _reader(mounted_browser, 1_440, 900, "#claim-value") as page:
+    # Arrange: claim <- out.csv <- run <- 24 inputs in data/.
+    _wide_stacked_graph(evidence_host)
+    with _reader(mounted_browser, width, height, "#claim-value", **device) as page:
         pane = page.locator("#live-paper-claims .lp-claim-detail")
+        chain = pane.locator(".lp-claim-chain")
+        stack = chain.locator(".lp-chain-stack")
+        stack.wait_for()
+        stack.evaluate(
+            "e => { e.style.scrollMarginTop = '64px'; e.scrollIntoView({ block: 'start' }); }"
+        )
+        page.wait_for_timeout(300)
+        name = "desktop" if width > 600 else "iphone13"
+        _shot(page, f"claim-chain-{name}")
+        before = _rows(chain)
         # Act
-        pane.locator(".lp-claim-dag img.lp-graph-image").wait_for()
-        page.wait_for_function(
-            "document.querySelector('.lp-claim-detail img.lp-graph-image').complete"
-        )
-        page.wait_for_timeout(600)
-        _shot(page, "claim-wide-graph-desktop")
-        measured = pane.locator(".lp-claim-dag-svg").evaluate(
-            """(view) => { const node = view.querySelector('button.lp-graph-node[data-graph-focus]');
-              const v = view.getBoundingClientRect(), n = node.getBoundingClientRect();
-              return { box: n.height, scrolls: view.scrollWidth > view.clientWidth + 1,
-                claimInView: n.left >= v.left - 1 && n.right <= v.right + 1
-                  && n.top >= v.top - 1 && n.bottom <= v.bottom + 1 }; }"""
-        )
+        if device:
+            stack.tap()
+        else:
+            stack.click()
+        opened = _rows(chain)
+        _shot(page, f"claim-chain-{name}-inputs-open")
+        tap = stack.bounding_box()["height"]
+        overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
         errors = page.lp_errors
-    # Assert: labels (about a third of a box) are 10 px or more; the pane
-    # scrolls; the claim is in view.
+    # Assert: claim, then the output, the run and its inputs as one row, each
+    # one level deeper; a tap lists the 24 inputs; text at page size; no
+    # sideways scrolling on a phone.
     assert (
-        measured["box"] * 0.32 >= 9.9,
-        measured["box"] <= box_h + 0.5,
-        measured["scrolls"],
-        measured["claimInView"],
+        [(kind, name, depth) for kind, name, _, depth in before],
+        len(opened) - len(before),
+        min(size for _, _, size, _ in opened) >= 13,
+        tap >= 24,
+        overflow,
         errors,
-    ) == (True, True, True, True, [])
+    ) == (
+        [
+            ("claim", "value", 1),
+            ("output", "out.csv", 2),
+            ("run", "run.csv", 3),
+            ("inputs", "data/*.csv (24)", 4),
+        ],
+        24,
+        True,
+        True,
+        False,
+        [],
+    )

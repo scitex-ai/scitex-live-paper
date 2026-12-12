@@ -2,7 +2,8 @@
 
 A real mounted Django server and the real reader over a real evidence report:
 the selected claim shows its value and where it appears, the verdict as one
-sentence, the source file and a graph that fits its pane; nothing else is open
+sentence, the source file and its evidence chain as text that fits its pane,
+the failing step marked; nothing else is open
 (one collapsed Details), there are no zoom or download buttons, and no raw
 `|code|` or JSON in the visible text. The claim's graph page reads the same
 way, without the producer footer.
@@ -12,8 +13,8 @@ from __future__ import annotations
 
 import pytest
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .test_claims_evidence_panel_browser import _prepare
+from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 
@@ -34,8 +35,8 @@ def test_the_selected_claim_reads_as_a_few_sentences(
     _prepare(evidence_host)
     with _reader(mounted_browser, width, height, "#claim-value", **device) as page:
         pane = page.locator("#live-paper-claims .lp-claim-detail")
-        # Act: the deep link opens the claim; its graph is drawn.
-        pane.locator(".lp-claim-dag .lp-claim-dag-svg").wait_for()
+        # Act: the deep link opens the claim; its chain is listed.
+        pane.locator(".lp-claim-dag .lp-claim-chain").wait_for()
         page.wait_for_timeout(400)
         pane.scroll_into_view_if_needed()
         _shot(page, f"claim-detail-{name}")
@@ -45,19 +46,23 @@ def test_the_selected_claim_reads_as_a_few_sentences(
         buttons = page.locator(
             ".lp-graph-controls button, .lp-pdf-enlarge, [data-pdf-zoom]"
         ).count()
-        graph = pane.locator(".lp-claim-dag-svg").bounding_box()
-        figure = pane.locator(".lp-claim-dag-svg > *").first.bounding_box()
+        graph = pane.locator(".lp-claim-chain").bounding_box()
+        chain = pane.locator(".lp-claim-chain .lp-chain").bounding_box()
+        failed = pane.locator(
+            ".lp-chain-row[data-state='failed'] .lp-chain-icon"
+        ).all_inner_texts()
         errors = page.lp_errors
-    # Assert
+    # Assert: the chain fits its pane and marks the failing step.
     assert (
         verdict.startswith("✗ Not supported: "),
         details_open,
         buttons,
         "|" in text,
         "{" in text,
-        figure["width"] <= graph["width"] + 1,
+        chain["width"] <= graph["width"] + 1,
+        bool(failed) and set(failed) == {"✗"},
         errors,
-    ) == (True, None, 0, False, False, True, [])
+    ) == (True, None, 0, False, False, True, True, [])
 
 
 @pytest.mark.parametrize(("width", "height", "device", "name"), SIZES)

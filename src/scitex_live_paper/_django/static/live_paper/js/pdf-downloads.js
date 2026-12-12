@@ -8,8 +8,10 @@ export function bindPdfDownloads(root, claims, original) {
   const buttons = [...options.querySelectorAll("button")];
   function graphSelection() {
     const detail = root.querySelector(".lp-claim-detail");
-    // A provider drawing (<img>, contract 1.4.0) or the bundle graph (<svg>).
-    const svg = detail?.querySelector(".lp-claim-dag-svg :is(img.lp-graph-image, svg)");
+    // A provider drawing (<img>, contract 1.4.0; kept unshown beside the
+    // pane's chain) or the bundle graph (<svg>).
+    const svg = detail?.querySelector(
+      ".lp-claim-chain > img.lp-graph-image, .lp-claim-dag-svg :is(img.lp-graph-image, svg)");
     return svg ? { svg, claim: detail.dataset.claimId } : null;
   }
 
