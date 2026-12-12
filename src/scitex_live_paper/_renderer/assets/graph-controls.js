@@ -7,6 +7,9 @@ export function useSharedScopedZoom(binding) {
 const zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
 /** The smallest share of a drawing's own size a fitted graph is shown at. */
 const READABLE = 0.75;
+/** The label height a fitted graph keeps (px), and a label's share of its node box. */
+const LABEL_PX = 10;
+const LABEL_SHARE = 0.32;
 
 /** Route zoom to the innermost registered surface at the current pointer position. */
 export function bindScopedZoom(surface, zoom, signal) {
@@ -98,12 +101,47 @@ export function graphControls(viewport, signal) {
     const height = Number.isFinite(limit)
       ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
-    // Never larger than the pane, nor than the drawing itself; never smaller
-    // than READABLE of the drawing either: a very tall graph (one input after
-    // another) keeps legible labels and scrolls inside its capped pane.
+    const fit = Math.min(width / size.width, height / size.height, 1);
+    // Never smaller than legible: a drawing whose node boxes say how big its
+    // labels are keeps them at LABEL_PX or more, and a large graph (a column
+    // of stacked inputs drawn left to right) scrolls inside its capped pane
+    // rather than shrinking to a thumbnail; never larger than the drawing.
+    const legible = legibleScale(size);
+    if (legible) return size.width * Math.min(Math.max(fit, legible), 1);
+    // Without node boxes: never below READABLE of a too-tall drawing.
     const fitHeight = Math.max(height / size.height, READABLE);
     return size.width * Math.min(width / size.width, fitHeight, 1);
   }
+
+  /** The scale at which the drawing's labels are LABEL_PX tall, from its node boxes. */
+  function legibleScale(size) {
+    const heights = [...viewport.querySelectorAll("button.lp-graph-node")]
+      .map((button) => parseFloat(button.style.height))
+      .filter((share) => share > 0)
+      .map((share) => share * size.height / 100)
+      .sort((a, b) => a - b);
+    if (!heights.length) return null;
+    const label = LABEL_SHARE * heights[heights.length >> 1];
+    return label > 0 ? Math.min(1, LABEL_PX / label) : null;
+  }
+
+  /**
+   * Bring the node marked `data-graph-focus` (the claim) into view at the
+   * pane's right edge: a graph drawn toward its claim then shows what the
+   * claim rests on to its left.
+   */
+  function showFocus() {
+    const node = viewport.querySelector("[data-graph-focus]");
+    if (!node || !viewport.hasAttribute("data-can-pan")) return;
+    const view = viewport.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    viewport.scrollTo({
+      left: viewport.scrollLeft + box.right - view.right + 12,
+      top: viewport.scrollTop + box.top - view.top - (view.height - box.height) / 2,
+      behavior: "instant",
+    });
+  }
+  viewport.addEventListener("lp-graph-focus", showFocus, { signal });
 
   function resize(next, resetPosition = false, point) {
     const previous = zoom;
@@ -132,7 +170,12 @@ export function graphControls(viewport, signal) {
   resize(1);
   // A provider drawing is an <img>: fit it again once its size is known.
   const image = viewport.querySelector("img.lp-graph-image");
-  if (image && !image.complete) image.addEventListener("load", () => resize(zoom), { once: true });
+  if (image && !image.complete) {
+    image.addEventListener("load", () => {
+      resize(zoom);
+      showFocus();
+    }, { once: true });
+  }
 
   // Ctrl + wheel (a trackpad pinch arrives as one) and a two-finger pinch.
   let wheel = 0;
