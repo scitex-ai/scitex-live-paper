@@ -10,6 +10,7 @@ var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset"
 var READABLE = 0.75;
 var LABEL_PX = 10;
 var LABEL_SHARE = 0.32;
+var MAX_TEXT_SCALE = 3;
 function bindScopedZoom(surface, zoom, signal) {
   if (!surface || signal?.aborted) return;
   if (sdkBinding) return sdkBinding(surface, zoom, signal, { keyboardOnly: true });
@@ -87,6 +88,8 @@ function graphControls(viewport, signal) {
     const height = Number.isFinite(limit) ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
     const fit = Math.min(width / size.width, height / size.height, 1);
+    const text2 = textScale(graph, size);
+    if (text2) return size.width * Math.max(fit, Math.min(text2, MAX_TEXT_SCALE));
     const legible = legibleScale(size);
     if (legible) return size.width * Math.min(Math.max(fit, legible), 1);
     const fitHeight = Math.max(height / size.height, READABLE);
@@ -399,6 +402,30 @@ function imageSvg(img) {
   if (!head.endsWith(";base64")) return decodeURIComponent(data);
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
+}
+var textSizes = /* @__PURE__ */ new WeakMap();
+function textScale(graph, size) {
+  if (!textSizes.has(graph)) {
+    let smallest2 = null;
+    let units2 = null;
+    try {
+      const source = isImage(graph) ? imageSvg(graph) : graph.outerHTML;
+      const sizes = [
+        ...[...source.matchAll(/font-size\s*[=:]\s*["']?([\d.]+)/g)].map((m) => Number(m[1])),
+        ...[...source.matchAll(/scale\(([\d.]+)[ ,]+-([\d.]+)\)/g)].filter((m) => m[1] === m[2]).map((m) => 100 * Number(m[1]))
+      ].filter((value) => value > 0.5);
+      const view = /viewBox\s*=\s*["']\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)/.exec(source);
+      if (sizes.length) smallest2 = Math.min(...sizes);
+      units2 = view ? Number(view[1]) : null;
+    } catch {
+      smallest2 = null;
+    }
+    textSizes.set(graph, { smallest: smallest2, units: units2 });
+  }
+  const { smallest, units } = textSizes.get(graph);
+  if (!smallest) return null;
+  const pxPerUnit = units ? size.width / units : 1;
+  return LABEL_PX / (smallest * pxPerUnit);
 }
 function graphSize(svg) {
   if (isImage(svg)) {
@@ -3069,10 +3096,14 @@ function buildChain(body, { stateKey } = {}) {
     toggle.dataset.state = state;
     toggle.dataset.stack = key;
     const label = /[*?]/.test(key) ? key : pattern(members[0]?.label) ?? key;
+    toggle.title = label;
+    const chevron = el4("span", "lp-chain-chevron", "\u25B8");
+    chevron.setAttribute("aria-hidden", "true");
     toggle.append(
       el4("span", "lp-chain-icon", ICON[state]),
       el4("span", "lp-chain-kind", "inputs"),
-      el4("span", "lp-chain-name", `${label} (${members.length})`)
+      el4("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
+      chevron
     );
     const list = el4("ul", "lp-chain-children");
     list.setAttribute("role", "group");
@@ -3119,6 +3150,10 @@ function buildChain(body, { stateKey } = {}) {
   });
   root2.dataset.stacks = String(toggles.length);
   return { root: root2, buttons };
+}
+function shortPath(path) {
+  const parts = String(path).split("/").filter(Boolean);
+  return parts.length > 3 ? "\u2026/" + parts.slice(-3).join("/") : String(path);
 }
 function pattern(path) {
   const match = /^(.*\/)?[^/]+(\.[A-Za-z0-9]+)$/.exec(String(path ?? ""));

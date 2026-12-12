@@ -153,10 +153,14 @@ export function buildChain(body, { stateKey } = {}) {
     toggle.dataset.state = state;
     toggle.dataset.stack = key;
     const label = /[*?]/.test(key) ? key : pattern(members[0]?.label) ?? key;
+    toggle.title = label;
+    const chevron = el("span", "lp-chain-chevron", "▸");
+    chevron.setAttribute("aria-hidden", "true");
     toggle.append(
       el("span", "lp-chain-icon", ICON[state]),
       el("span", "lp-chain-kind", "inputs"),
-      el("span", "lp-chain-name", `${label} (${members.length})`),
+      el("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
+      chevron,
     );
     const list = el("ul", "lp-chain-children");
     list.setAttribute("role", "group");
@@ -206,6 +210,12 @@ export function buildChain(body, { stateKey } = {}) {
   });
   root.dataset.stacks = String(toggles.length);
   return { root, buttons };
+}
+
+/** A long path as its last three parts ("…/units/full-0/*.json"); the row's title has it whole. */
+function shortPath(path) {
+  const parts = String(path).split("/").filter(Boolean);
+  return parts.length > 3 ? "…/" + parts.slice(-3).join("/") : String(path);
 }
 
 /** "dir/*.ext" for a path, or null for a path without a folder or extension. */
