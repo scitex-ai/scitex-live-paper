@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.29] - 2026-12-12
+
 ### Changed
 
 - **The claim pane lists the evidence chain as text.** The pane no longer
@@ -30,6 +32,8 @@ may change without a changelog entry.
   "Open full evidence graph" still opens the drawing, with Ctrl + / − / 0,
   Ctrl + wheel, pinch and pan.
 
+## [0.5.28] - 2026-12-12
+
 ### Fixed
 
 - **A hub's dock no longer covers the paper.** The dock on SciTeX Cloud
@@ -42,6 +46,8 @@ may change without a changelog entry.
   fitted below the scale at which its labels are 10 px tall (read from its
   node boxes); a graph larger than the pane scrolls inside it and opens with
   the claim at the pane's right edge, what it rests on beside it.
+
+## [0.5.27] - 2026-12-12
 
 ### Added
 
@@ -72,6 +78,8 @@ may change without a changelog entry.
 - **A tall graph stays legible.** A graph is never fitted below 3/4 of its
   drawn size; one too tall for its capped pane scrolls inside it instead of
   shrinking to an unreadable column.
+
+## [0.5.26] - 2026-12-12
 
 ### Changed
 
@@ -106,6 +114,8 @@ may change without a changelog entry.
   "dag request failed: 413". A proxy's 502/503/504 without JSON reads as "The
   server is busy" with a Try again button.
 
+## [0.5.25] - 2026-12-12
+
 ### Added
 
 - **Enlarge the PDF.** A toolbar button beside the theme and download icons
@@ -134,6 +144,24 @@ may change without a changelog entry.
 - **The coverage scan reads the back matter.** The bibliography used to run
   to the last page, so the tables and figure legends after it were never
   scanned. It now ends at the next heading.
+
+## [0.5.24] - 2026-12-12
+
+### Added
+
+- **Text the author marks as not a claim is not flagged.** Some numbers are
+  not results and no rule can tell them apart from one: a level name, a
+  postcode, a statistic quoted from the literature. scitex-writer's
+  `\noclaim{...}` records where such text is printed as the anchors file's
+  optional `noclaim` list of `{page, bbox}` regions (the writer also marks
+  its own word-count line and author block). `read_pdf_sidecar()` returns
+  them, `Bundle.pdf_noclaim` carries them, and `scan_coverage(...,
+  noclaim=...)` skips any finding inside a region; the coverage endpoint
+  passes them. `pdf_anchor_issues()` names a malformed region (#226).
+
+## [0.5.23] - 2026-12-12
+
+### Fixed
 
 - **JPEG figures are shown.** A bundle carries the file a figure claim
   verifies, so a figure saved as JPEG is shipped as `figz/<figure_id>.jpg`
