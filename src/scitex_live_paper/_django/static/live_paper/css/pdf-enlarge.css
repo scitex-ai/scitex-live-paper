@@ -1,0 +1,90 @@
+/* The enlarged PDF view (pdf-enlarge.js): the reader itself covers the
+ * viewport, above the host page, with the paper alone in it. A selected
+ * claim brings its evidence pane back beside (or, on a phone, below) it. */
+
+.lp-pdf-enlarge[hidden],
+.lp-pdf-zoom[hidden],
+#live-paper-root[data-manuscript-format="html"] .lp-pdf-enlarge {
+  display: none;
+}
+
+.lp-pdf-zoom:not([hidden]) {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.lp-pdf-enlarge-close,
+#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge-open {
+  display: none;
+}
+
+#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge-close {
+  display: block;
+}
+
+/* The close button sits in the top-right corner, where a full-screen view's is. */
+#live-paper-root[data-pdf-enlarged] .lp-reader-actions {
+  flex: 1;
+}
+
+#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge {
+  order: 1;
+  margin-inline-start: auto;
+}
+
+:root:has(#live-paper-root[data-pdf-enlarged]) {
+  overflow: hidden;
+}
+
+#live-paper-root[data-pdf-enlarged] {
+  /* Above the host's inline height (bindReaderLayout sets it on the element). */
+  --lp-reader-height: 100dvh !important;
+  --lp-workspace-height: calc(100dvh - 64px) !important;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  inline-size: auto;
+  max-inline-size: none;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: var(--lp-bg);
+}
+
+#live-paper-root[data-pdf-enlarged] .lp-format-tabs,
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > #live-paper-navigation {
+  display: none !important;
+}
+
+/* The rail is gone: the paper, and the evidence pane while a claim is shown.
+ * The pane's column is `auto`, so it closes to nothing when the pane is hidden. */
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace {
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  column-gap: 0 !important;
+}
+
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims {
+  inline-size: max(270px, 30cqi);
+  margin-inline-start: clamp(16px, 2vw, 28px);
+}
+
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims:is(
+    [data-document-focused], :not([data-drawer-open]):not(:has(.lp-claim-detail))) {
+  display: none !important;
+}
+
+@container (max-width: 750px) {
+  #live-paper-root[data-pdf-enlarged] .lp-reader-workspace {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  #live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims {
+    inline-size: auto;
+    margin-inline-start: 0;
+  }
+}
+
+/* The browser's own pinch would zoom the whole page; pdf-enlarge.js zooms the paper. */
+#live-paper-root[data-pdf-enlarged] .lp-reader-document {
+  touch-action: pan-x pan-y;
+}

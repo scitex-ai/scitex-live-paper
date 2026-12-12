@@ -16,6 +16,37 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.25] - 2026-12-12
+
+### Added
+
+- **Enlarge the PDF.** A toolbar button beside the theme and download icons
+  makes the reader fill the screen with the paper alone, on the page it was
+  showing. Inside, zoom with the − / + / fit-width buttons, Ctrl + wheel (or a
+  trackpad pinch) or a two-finger pinch on a phone. Claim marks stay
+  clickable: a selected claim brings its evidence beside the paper (below it
+  on a phone). Esc, the × button or the browser's Back button returns to the
+  reader on the same page; the first Esc closes a shown claim.
+
+### Fixed
+
+- **A paper with many drawn claim graphs opens.** A provider that pre-draws
+  its claim graphs writes a few hundred kB of SVG per claim, so a paper with
+  81 claims had a 25 MB evidence report. That exceeded the 16 MiB default
+  report limit, and `review.json`, `claim.json`, the graph pages and the
+  selected claim's graph (`api/dag`) all answered 413. The default
+  `SCITEX_LIVE_PAPER_MAX_REPORT_BYTES` is now 64 MiB, a worker parses an
+  unchanged report once instead of on every request, and `review.json`
+  leaves the drawings out (each claim's drawing is still served with that
+  claim), so loading the reader no longer downloads every drawing.
+- **The coverage scan skips more of what is not a result.** The confidence
+  level of an interval (`95% CI`), superscripts (footnote markers and
+  exponents), the affiliation block above the abstract, and a word-count
+  line (`6 figures, 4 tables and 4,321 words`) are no longer reported.
+- **The coverage scan reads the back matter.** The bibliography used to run
+  to the last page, so the tables and figure legends after it were never
+  scanned. It now ends at the next heading.
+
 ## [0.5.24] - 2026-12-12
 
 ### Added

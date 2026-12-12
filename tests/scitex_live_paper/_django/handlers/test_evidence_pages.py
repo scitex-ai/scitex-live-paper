@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import struct
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,10 +21,8 @@ from django.urls import include, path
 from scitex_live_paper import BundleAccessDenied, BundleContext, BundleSource, mount
 from scitex_live_paper._django._evidence_files import ResourceError, ResourceReader
 
-import sys
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
-from _reference_provider import draw  # noqa: E402 - the test provider's drawing
+from _reference_provider import draw
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "bundle-min"
 
@@ -214,12 +213,17 @@ def test_claim_json_reuses_review_packet_entry(evidence_host):
     )
     omitted = get(evidence_host, "claim.json")
     missing = get(evidence_host, "claim.json", claim_id="unknown")
+    claim = response.json()["claim"]
+    # The claim's own entry also carries the drawing that review.json leaves out.
+    drawing = claim["graph"].pop("rendering")
     # Assert
     assert (
         response.status_code,
         response["Content-Type"],
         response["Cache-Control"],
-        response.json(),
+        {**response.json(), "claim": claim},
+        drawing["media_type"],
+        "rendering" in entry["graph"],
         omitted.status_code,
         missing.status_code,
         missing.json(),
@@ -232,6 +236,8 @@ def test_claim_json_reuses_review_packet_entry(evidence_host):
             "schema_version": packet["schema_version"],
             "claim": entry,
         },
+        "image/svg+xml",
+        False,
         400,
         404,
         {"error": "claim_not_found"},

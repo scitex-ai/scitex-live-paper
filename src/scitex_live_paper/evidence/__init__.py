@@ -36,6 +36,7 @@ from ._packet import (
     iter_entries,
     review_text,
     self_proof_line,
+    without_drawings,
 )
 from ._provider import (
     ProviderNotFound,
@@ -93,5 +94,6 @@ __all__ = [
     "review_text",
     "schema_path",
     "self_proof_line",
+    "without_drawings",
     "validate_report",
 ]

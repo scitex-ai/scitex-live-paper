@@ -208,7 +208,7 @@ selectors, and every request still passes through the host resolver. These
 read routes consume a snapshot without running an evidence provider or changing
 manuscript values. A viewer with a report offers **Read manuscript with evidence**.
 
-Django settings `SCITEX_LIVE_PAPER_MAX_REPORT_BYTES` (default 16 MiB) and
+Django settings `SCITEX_LIVE_PAPER_MAX_REPORT_BYTES` (default 64 MiB) and
 `SCITEX_LIVE_PAPER_MAX_TEXT_BYTES` (default 4 MiB across manuscript files) bound
 the request's reads. Secure descriptor-relative reads require POSIX support;
 an unavailable capability returns 503. Missing, refused, invalid and oversized
