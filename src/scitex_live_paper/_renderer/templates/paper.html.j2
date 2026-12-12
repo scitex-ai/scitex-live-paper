@@ -108,6 +108,7 @@
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
 <script src="{{ graph_figure_js_url }}" defer></script>
+{% if graph_layout_js_url %}<script src="{{ graph_layout_js_url }}" defer></script>{% endif %}
 <script src="{{ paper_panel_js_url }}" defer></script>
 {% endif %}
 <script src="{{ paper_js_url }}" defer></script>

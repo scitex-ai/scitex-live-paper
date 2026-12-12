@@ -16,7 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-### Fixed
+### Added
+
+- **Evidence-report contract 1.5.0: graphs written once, drawn by the reader.**
+  - A report may carry a top-level `graphs` map. A claim's `graph` then names one by `ref` and adds only its own nodes and edges (its claim node and the edges into it). `validate_report` resolves the references, so every consumer reads the same inline graph as before. 1.4 reports are read unchanged.
+  - A graph that comes as data only (no `rendering`) is drawn in the browser by `graph-layout.js`, on the full graph page and in the static paper's claim popups. It uses a small, dependency-free layered layout read left to right toward the claim. Sibling files that share a folder, an extension and their neighbours are one stacked box with its "+n" badge. Text is 11–12 px, kept at 10 px or more by the legibility floor. The provider's drawing (`rendering`) is still shown when present.
+  - The reader no longer asks an installed `graph-render` adapter to draw on each request; `claim_drawing(..., on_demand=True)` still does.
 
 - **A claim printed in more than one place is marked at every place.**
   - The writer's anchors file points a claim's `page`/`bbox` at its first appearance and lists the later ones under `occurrences`; a value printed in the text and again in a table may list only its second place there.

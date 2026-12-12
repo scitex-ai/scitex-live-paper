@@ -172,6 +172,7 @@ def test_paper_page_ships_its_scripts_as_classic_scripts(ref_site):
     ) == (
         [
             ("assets/graph-figure.js", None),
+            ("assets/graph-layout.js", None),
             ("assets/paper-panel.js", None),
             ("assets/paper.js", None),
         ],

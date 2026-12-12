@@ -221,7 +221,11 @@ async function bootstrap() {
   const shell = document.querySelector('.lp-dag-shell');
   if (!shell) return;
 
-  const drawing = jsonScript('lp-graph-drawing');
+  // The provider's drawing (contract 1.4.0), else one drawn here from the
+  // graph's data (1.5.0 sends data only; graph-layout.js).
+  const data = jsonScript('lp-graph-data');
+  const drawing = jsonScript('lp-graph-drawing') ||
+    (data && window.LivePaperGraphFigure?.layout ? window.LivePaperGraphFigure.layout(data) : null);
   const holder = shell.querySelector('#lp-dag-source');
   if (drawing && holder && window.LivePaperGraphFigure) {
     mountDrawing(holder, drawing, jsonScript('lp-graph-nodes'));

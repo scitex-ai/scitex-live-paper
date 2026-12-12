@@ -528,3 +528,52 @@ def test_a_claim_printed_twice_is_marked_at_both_places(evidence_host, mounted_b
         errors = page.lp_errors
     # Assert: two marks with one state colour; the second place opens the claim.
     assert (len(statuses), len(set(statuses)), errors) == (2, 1, [])
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "device"),
+    [
+        pytest.param(1_440, 900, {}, id="desktop"),
+        pytest.param(390, 844, {"is_mobile": True, "has_touch": True}, id="iphone"),
+    ],
+)
+def test_the_full_graph_is_drawn_from_its_data_when_no_drawing_comes(
+    evidence_host, mounted_browser, width, height, device
+):
+    # Arrange: four results in one folder, a run and the claim; no rendering.
+    _far_inputs(evidence_host)
+    with _reader(mounted_browser, width, height, **device) as page:
+        base = page.url.split("?")[0]
+        # Act
+        page.goto(base + "graph.html?project=alice&claim_id=value")
+        page.locator("#lp-dag-source img.lp-graph-image").wait_for()
+        page.wait_for_function(
+            "document.querySelector('#lp-dag-source img.lp-graph-image').complete"
+        )
+        page.wait_for_timeout(500)
+        name = "desktop" if width > 600 else "iphone13"
+        _shot(page, f"graph-page-drawn-from-data-{name}")
+        drawn = page.evaluate(
+            """() => { const fig = document.querySelector('#lp-dag-source .lp-graph-figure');
+              const v = document.querySelector('#lp-dag-source').getBoundingClientRect();
+              const claim = document.querySelector('[data-lp-node-kind="claim"]').getBoundingClientRect();
+              const img = fig.querySelector('img');
+              return { engine: fig.dataset.engine,
+                nodes: fig.querySelectorAll('button.lp-graph-node').length,
+                stacks: [...fig.querySelectorAll('.lp-graph-stack-badge')].map((b) => b.textContent),
+                scale: img.getBoundingClientRect().width / img.naturalWidth,
+                claimInView: claim.left >= v.left - 1 && claim.right <= v.right + 1 }; }"""
+        )
+        overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
+        errors = page.lp_errors
+    # Assert: drawn here, one box per node with the four results stacked as
+    # one "+4" box, its 11 px text shown at 10 px or more, the claim in view.
+    assert (
+        drawn["engine"],
+        drawn["nodes"],
+        drawn["stacks"],
+        11 * drawn["scale"] >= 9.9,
+        drawn["claimInView"],
+        overflow,
+        errors,
+    ) == ("live-paper layout", 6, ["+4"], True, True, False, [])
