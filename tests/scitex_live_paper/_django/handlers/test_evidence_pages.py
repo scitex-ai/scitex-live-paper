@@ -593,6 +593,33 @@ def test_dag_selector_exposes_only_the_requested_claims_references(evidence_host
     ) == ("claim", references, False, 404)
 
 
+def test_dag_lists_the_claims_chain_as_nodes_and_edges(evidence_host):
+    # Arrange
+    graph = evidence_host.reports["alice"]["claims"][0]["graph"]
+    # Act
+    chain = get(evidence_host, "api/dag", claim_id="value").json()["chain"]
+    # Assert: every node in order, a run named by its script, the failing
+    # node marked, and every edge.
+    assert (
+        [(node["id"], node["index"], node["kind"]) for node in chain["nodes"]],
+        {node["file"] for node in chain["nodes"] if node["kind"] == "process"},
+        [node["id"] for node in chain["nodes"] if node["failure"]],
+        chain["edges"],
+    ) == (
+        [
+            (node["id"], index, node["kind"])
+            for index, node in enumerate(graph["nodes"])
+        ],
+        {
+            node["script"]["file"]
+            for node in graph["nodes"]
+            if node["kind"] == "process"
+        },
+        [node["id"] for node in graph["nodes"] if node.get("failure")],
+        [{"source": e["source"], "target": e["target"]} for e in graph["edges"]],
+    )
+
+
 def test_dag_hash_changes_when_reported_evidence_changes(evidence_host):
     # Arrange
     claim = evidence_host.reports["alice"]["claims"][0]

@@ -16,6 +16,22 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.29] - 2026-12-12
+
+### Changed
+
+- **The claim pane lists the evidence chain as text.** The pane no longer
+  squeezes the provider's drawing into its narrow column; it shows the
+  claim, then the output it comes from, the run that wrote it and that run's
+  inputs, one row each at the page's text size, nested from the claim back,
+  each with its state (✓ verified, ✗ failed, ⚠ missing). Sibling files the
+  provider stacked, or three or more inputs sharing a folder and an extension,
+  are one row ("config/*.yaml (2)") that opens on a click, tap, Enter or
+  Space and closes again (also on Esc); the right-click menu opens or closes
+  them all. `api/dag` returns the claim's nodes and edges as `chain` for it.
+  "Open full evidence graph" still opens the drawing, with Ctrl + / − / 0,
+  Ctrl + wheel, pinch and pan.
+
 ## [0.5.28] - 2026-12-12
 
 ### Fixed

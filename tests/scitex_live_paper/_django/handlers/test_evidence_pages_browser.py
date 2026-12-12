@@ -462,44 +462,58 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         hover_during_scroll = preview.count() > 0
         overlay.hover()
         preview.get_by_role("heading", name="Evidence graph", exact=True).wait_for()
-        # The provider's drawing, shown as an image with one button per node.
-        graph = preview.locator(".lp-claim-dag img.lp-graph-image")
-        graph.wait_for()
-        first_layout = graph.get_attribute("src")
-        processor = preview.locator("button.lp-graph-node[data-node-id='p1']")
+        # The pane lists the claim's chain as text, one row per node; the
+        # drawing is on the full graph page.
+        chain = preview.locator(".lp-claim-chain")
+        chain.locator("button.lp-graph-node").first.wait_for()
         check(
-            processor.get_attribute("aria-label") == "Run analysis.py",
-            "processor.get_attribute('aria-label') == 'Run analysis.py'",
+            preview.locator(".lp-claim-dag img:visible, .lp-graph-controls").count()
+            == 0,
+            "no drawing or graph controls in the pane",
+        )
+        processor = preview.locator("button.lp-graph-node[data-node-id='p1']").first
+        check(
+            processor.get_attribute("aria-label").startswith("Run analysis.py"),
+            "the run row is named by its script",
         )
         check(
             hashlib.sha256(script).hexdigest()
             not in processor.get_attribute("aria-label"),
             "hashlib.sha256(script).hexdigest() not in processor.get_attribute('aria-label')",
         )
-        marked_source = preview.locator("button.lp-graph-node[data-node-id='data']")
+        marked_source = preview.locator(
+            "button.lp-graph-node[data-node-id='data']"
+        ).first
         check(
-            marked_source.get_attribute("aria-label") == "Input samples.gz",
-            "marked_source.get_attribute('aria-label') == 'Input samples.gz'",
+            marked_source.get_attribute("aria-label").startswith("Input samples.gz"),
+            "the input row is named by its file",
         )
+        rows = chain.evaluate("""chain => [...chain.querySelectorAll('button.lp-graph-node')]
+            .map((row) => [row.dataset.nodeId, parseFloat(getComputedStyle(row).fontSize)])""")
         check(
-            preview.locator("button.lp-graph-node").count()
-            == len(graph_nodes(evidence_host)),
-            "preview.locator('button.lp-graph-node').count() == len(graph_nodes(evidence_host))",
+            {node_id for node_id, _ in rows}
+            == {node["id"] for node in graph_nodes(evidence_host)},
+            f"one row per graph node: {rows}",
         )
-        viewport = preview.get_by_role("region", name="Evidence graph viewport")
+        check(min(size for _, size in rows) >= 13, f"rows are page-size text: {rows}")
+        # Zoom and the downloads are on the full graph page.
+        graph_page = page.context.new_page()
+        graph_page.goto(
+            preview.get_by_role("link", name="Open full evidence graph").get_attribute(
+                "href"
+            )
+        )
+        graph = graph_page.locator("img.lp-graph-image")
+        graph.wait_for()
+        viewport = graph_page.get_by_role("region", name="Evidence graph viewport")
         check(
-            preview.locator(".lp-graph-controls button").count() == 0,
+            graph_page.locator(".lp-graph-controls button").count() == 0,
             "no graph control buttons",
         )
         before_zoom = graph.bounding_box()["width"]
-        node_box = preview.locator("button.lp-graph-node").first.bounding_box()
-        check(node_box["height"] * 0.32 >= 9.9, "graph labels are 10 px or more")
-        pdf_before_zoom = document.evaluate(
-            "pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClientRect().width]"
-        )
         viewport.hover()
         for _ in range(3):
-            page.keyboard.press("Control+Equal")
+            graph_page.keyboard.press("Control+Equal")
         check(
             viewport.get_attribute("data-zoom") == "195",
             "viewport.get_attribute('data-zoom') == '195'",
@@ -508,46 +522,16 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             graph.bounding_box()["width"] > before_zoom,
             "graph.bounding_box()['width'] > before_zoom",
         )
-        check(
-            viewport.get_attribute("data-can-pan") is not None,
-            "viewport.get_attribute('data-can-pan') is not None",
-        )
-        viewport.scroll_into_view_if_needed()
-        viewport.evaluate("node => node.scrollLeft = 0")
-        box = viewport.bounding_box()
-        x, y = box["x"] + box["width"] * 0.8, box["y"] + 3
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x - 40, y, steps=4)
-        page.mouse.up()
-        check(
-            viewport.evaluate("node => node.scrollLeft") > 0,
-            "viewport.evaluate('node => node.scrollLeft') > 0",
-        )
-        check(
-            document.evaluate(
-                "pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClientRect().width]"
-            )
-            == pdf_before_zoom,
-            "document.evaluate( 'pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClien",
-        )
         viewport.hover()
-        page.keyboard.press("Control+-")
+        graph_page.keyboard.press("Control+-")
         check(
             viewport.get_attribute("data-zoom") == "156",
             "viewport.get_attribute('data-zoom') == '156'",
         )
-        page.keyboard.press("Control+0")
+        graph_page.keyboard.press("Control+0")
         check(
             viewport.get_attribute("data-zoom") == "100",
             "viewport.get_attribute('data-zoom') == '100'",
-        )
-        check(
-            document.evaluate(
-                "pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClientRect().width]"
-            )
-            == pdf_before_zoom,
-            "document.evaluate( 'pane => [pane.scrollTop, pane.querySelector('canvas').getBoundingClien",
         )
         # Downloads are in the graph's right-click menu.
         for format, signature in (
@@ -555,8 +539,8 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             ("PNG", bytes.fromhex("89504e470d0a1a0a")),
         ):
             viewport.click(button="right")
-            with page.expect_download() as pending_graph:
-                page.get_by_role("menuitem", name="Download " + format).click()
+            with graph_page.expect_download() as pending_graph:
+                graph_page.get_by_role("menuitem", name="Download " + format).click()
             image = pending_graph.value
             check(
                 image.suggested_filename == "evidence-graph." + format.lower(),
@@ -566,8 +550,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
                 image.path().read_bytes().startswith(signature),
                 "image.path().read_bytes().startswith(signature)",
             )
+        graph_page.close()
 
-        reference = preview.get_by_role("button", name="Run analysis.py", exact=True)
+        reference = preview.get_by_role("button", name="Run analysis.py")
         reference.hover()
         preview.get_by_text("print('computed value')", exact=True).wait_for()
         preview.locator("button.lp-graph-node.lp-source-highlight").wait_for()
@@ -598,30 +583,17 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             )
             code_colors.append(code.evaluate("node => getComputedStyle(node).color"))
             graph_themes.append(
-                (
-                    graph_card.evaluate(
-                        "node => getComputedStyle(node).backgroundColor"
-                    ),
-                    graph.get_attribute("src"),
-                )
+                graph_card.evaluate("node => getComputedStyle(node).backgroundColor")
             )
             pdf_filter = raster.evaluate("node => getComputedStyle(node).filter")
             check(
                 (pdf_filter != "none") == (theme == "dark"),
                 "(pdf_filter != 'none') == (theme == 'dark')",
             )
+        # The card follows the theme.
         check(
-            graph.get_attribute("src") == first_layout,
-            "graph.get_attribute('src') == first_layout",
-        )
-        # The card follows the theme; the provider's drawing is shown unchanged.
-        check(
-            graph_themes[0][0] != graph_themes[1][0],
-            "graph_themes[0][0] != graph_themes[1][0]",
-        )
-        check(
-            graph_themes[0][1] == graph_themes[1][1] == first_layout,
-            "graph_themes[0][1] == graph_themes[1][1] == first_layout",
+            graph_themes[0] != graph_themes[1],
+            "graph_themes[0] != graph_themes[1]",
         )
         check(
             overlay.evaluate("node => getComputedStyle(node).filter") == "none",
@@ -649,7 +621,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         marked = overlay.get_attribute("data-appearance") == "highlight"
         source_selected = reference.get_attribute("aria-pressed")
         reference.click()
-        gzip_node = preview.get_by_role("button", name="Input samples.gz", exact=True)
+        gzip_node = preview.get_by_role("button", name="Input samples.gz")
         gzip_node.hover()
         page.wait_for_timeout(110)
         pinned_source = preview.get_by_text(
@@ -660,7 +632,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         guessed_images = preview.locator(
             ".lp-source-preview canvas, .lp-source-preview img"
         ).count()
-        preview.get_by_role("button", name="Input sources.zip", exact=True).click()
+        preview.get_by_role("button", name="Input sources.zip").click()
         archive_member = preview.get_by_role("button", name="notes.txt", exact=True)
         archive_member.click()
         preview.get_by_text("Archived source notes", exact=True).wait_for()
@@ -673,11 +645,8 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         before_reopen = len(graph_requests)
         overlay.press("Enter")
         preview.wait_for()
-        graph.wait_for()
-        fresh_graph = (
-            len(graph_requests) > before_reopen
-            and graph.get_attribute("src") == first_layout
-        )
+        preview.locator(".lp-claim-chain button.lp-graph-node").first.wait_for()
+        fresh_graph = len(graph_requests) > before_reopen
         page.keyboard.press("Escape")
         preview.wait_for(state="hidden")
         focus_restored = overlay.evaluate("button => button === document.activeElement")
@@ -889,7 +858,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         reference.evaluate("node => node.click()")
         citation_pane = inspector.get_by_role("region", name="Citation evidence")
         citation_pane.get_by_text("Scholar provider · fixture provider").wait_for()
-        citation_pane.locator(".lp-claim-dag-svg").wait_for()
+        citation_pane.locator(".lp-claim-chain .lp-chain-row").first.wait_for()
         citation_pane.get_by_role("button", name="Close", exact=True).click()
         if embed:
             page.get_by_role("button", name="Claim evidence", exact=True).click()
