@@ -323,3 +323,23 @@
   font-size: 0.8rem;
   color: var(--lp-muted);
 }
+
+/* What the claim is: at most two lines (the full registration is in Details). */
+.lp-claim-detail-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--lp-muted);
+  font-size: 0.85rem;
+}
+
+.lp-claim-detail-label {
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+  color: var(--lp-muted);
+}
+
+/* A tall graph scrolls inside its capped pane (graph-controls.js). */
+.lp-claim-detail .lp-claim-dag-svg { overflow: auto; }

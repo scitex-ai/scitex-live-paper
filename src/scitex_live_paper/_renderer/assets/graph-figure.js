@@ -61,8 +61,10 @@
     // runs, sets --lp-graph-width on an ancestor (that fit times the zoom).
     var w = drawing.width;
     var h = drawing.height;
-    root.style.width = 'var(--lp-graph-width, min(100%, ' + w + 'px, calc(var(--lp-graph-max-height, 60vh) * ' +
-      (w / h).toFixed(4) + ')))';
+    // ...nor narrower than 3/4 of the drawing (labels stay legible; a very
+    // tall graph scrolls inside its capped pane), as graph-controls.js.
+    root.style.width = 'var(--lp-graph-width, min(100%, ' + w + 'px, max(calc(var(--lp-graph-max-height, 60vh) * ' +
+      (w / h).toFixed(4) + '), ' + Math.round(0.75 * w) + 'px)))';
     root.style.maxWidth = 'none';
     root.style.marginInline = 'auto';
     root.style.aspectRatio = drawing.width + ' / ' + drawing.height;

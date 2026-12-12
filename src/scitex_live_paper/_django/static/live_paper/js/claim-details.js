@@ -7,7 +7,7 @@ import { withBundleContext } from "./_utils.js";
 // provenance (source file/hash/session, anchor), and the claim's evidence
 // graph (evidence-graph.js) with file previews.
 
-import { claimText, figureName } from "./claim-order.js";
+import { claimText, displayValue, figureName, withoutTags } from "./claim-order.js";
 import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
@@ -58,16 +58,31 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   // the graph. Everything else is in one collapsed "Details".
   const entry = evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
-  const value = el("p", "lp-claim-detail-value", claimText(claim) || claim.file_path || "(no value)");
+  // The title is the value and where it appears; what the claim is (its
+  // registered description, without `[...]` tags) is a short second line,
+  // and the full registration text is in Details.
+  const figureClaim = Boolean(claim.figure?.label);
+  const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
+  const value = el("p", "lp-claim-detail-value",
+    stated || claimText(claim) || claim.file_path || "(no value)");
   const where = whereText(claim, entry);
   if (where) value.append(el("span", "lp-claim-detail-where", " — " + where));
   pane.appendChild(value);
+  const description = figureClaim ? null : withoutTags(claim.label);
+  if (description && description !== stated) {
+    const line = el("p", "lp-claim-detail-description", description);
+    line.title = description;
+    pane.appendChild(line);
+  }
 
   const more = el("details", "lp-claim-more");
   more.append(el("summary", null, "Details"));
   const header = el("p", "lp-claim-detail-header");
   header.append("Claim ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
+  if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
+    more.append(el("p", "lp-claim-detail-label", claim.label.trim()));
+  }
 
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
