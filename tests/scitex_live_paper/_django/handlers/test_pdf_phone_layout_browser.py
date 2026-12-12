@@ -74,6 +74,46 @@ def test_on_a_phone_the_paper_takes_most_of_the_screen_and_clears_the_dock(
     ) == (True, True, True, [])
 
 
+#: The hub on an iPhone 13 today, measured on dev: its 45 px header, and an app
+#: header wrapped to three rows (125 px against the reader's own 52 px one).
+HUB_TODAY = 45 + (125 - 52)
+
+
+def test_with_the_hubs_three_row_header_the_paper_still_takes_two_thirds(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _phone(mounted_browser, 390, 664) as page:
+        page.evaluate(HOST, [HUB_TODAY, DOCK])
+        page.wait_for_timeout(1_500)
+        # Act
+        pane = page.evaluate(MEASURE)
+        _shot(page, "phone-paper-hub-three-row-header")
+        scrolls = page.evaluate(
+            "document.scrollingElement.scrollHeight > innerHeight + 1"
+        )
+        errors = page.lp_errors
+    # Assert: at least 65% of the screen, and the page itself does not scroll.
+    assert (
+        round((pane["bottom"] - pane["top"]) / pane["window"], 3) >= 0.65,
+        scrolls,
+        errors,
+    ) == (True, False, [])
+
+
+def test_a_desktop_keeps_the_readers_margins(evidence_host, mounted_browser):
+    # Arrange
+    with _reader(mounted_browser, 1_440, 900) as page:
+        # Act
+        padding = page.evaluate(
+            """() => { const s = getComputedStyle(document.querySelector('#live-paper-root'));
+              return [parseFloat(s.paddingTop), parseFloat(s.paddingBottom)]; }"""
+        )
+    # Assert: the phone's thin edges do not reach a desktop.
+    assert min(padding) >= 12
+
+
 def test_a_phone_turned_sideways_fits_the_page_to_the_width(
     evidence_host, mounted_browser
 ):
