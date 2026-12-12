@@ -158,3 +158,54 @@ mark.lp-claim-span sup {
   letter-spacing: 0.04em;
 }
 
+
+/* A claim's evidence reads as a few sentences: the value and where it
+ * appears, the verdict, the source file and the graph. Everything else is
+ * in one collapsed "Details" (paper-panel.js, dag.html.j2). */
+.lp-claim-panel-value,
+.lp-claim-evidence-headline {
+  margin: 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lp-claim-panel-where,
+.lp-claim-evidence-where,
+.lp-claim-panel-source,
+.lp-claim-evidence-source {
+  font-weight: 400;
+  color: #57606a;
+}
+
+.lp-claim-panel-source,
+.lp-claim-evidence-source { font-size: 13px; }
+
+.lp-claim-verdict { margin: 4px 0; font-weight: 600; }
+.lp-claim-verdict[data-support="supported"] { color: var(--lp-support-supported, #1a7f37); }
+.lp-claim-verdict[data-support="not_supported"] { color: var(--lp-support-not_supported, #cf222e); }
+.lp-claim-verdict[data-support="not_checkable"] { color: var(--lp-support-not_checkable, #9a6700); }
+
+.lp-claim-panel-more,
+.lp-claim-evidence-more { margin-top: 10px; font-size: 13px; }
+
+.lp-claim-panel-more > summary,
+.lp-claim-evidence-more > summary {
+  cursor: pointer;
+  color: #57606a;
+}
+
+.lp-claim-panel-more h4 { margin: 10px 0 4px; font-size: 12px; color: #57606a; }
+
+/* The graph fits its pane (graph-figure.js): no taller than this. */
+.lp-claim-graph { --lp-graph-max-height: 42vh; margin: 8px 0; }
+.lp-dag-figure { --lp-graph-max-height: 68vh; }
+
+@media (prefers-color-scheme: dark) {
+  .lp-claim-panel-where,
+  .lp-claim-evidence-where,
+  .lp-claim-panel-source,
+  .lp-claim-evidence-source,
+  .lp-claim-panel-more > summary,
+  .lp-claim-evidence-more > summary,
+  .lp-claim-panel-more h4 { color: #8b949e; }
+}

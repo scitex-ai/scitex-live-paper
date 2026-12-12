@@ -1,4 +1,5 @@
 import { withBundleContext } from "./_utils.js";
+import { requestError } from "./request-errors.js";
 import { provenanceUrl } from "./host-links.js";
 
 // Port-events bus — DOM side of the contract §3 envelope.
@@ -44,7 +45,7 @@ export function bindPortEvents(rootEl, apiBase) {
       .catch((err) => {
         renderEvidencePopup(rootEl, {
           title: port + ":" + target,
-          html: "<p class=\"lp-evidence-error\">Evidence unavailable.</p>",
+          html: "<p class=\"lp-evidence-error\">" + escapeHtml(err?.message || "Evidence unavailable.") + "</p>",
           provenance: [],
           _error: String(err),
         });
@@ -52,13 +53,17 @@ export function bindPortEvents(rootEl, apiBase) {
   });
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
 /** Fetch the fragment a port renders for *target* (rejects on an error response). */
 export async function fetchPortFragment(apiBase, port, target, { signal } = {}) {
   const url = apiBase + "port/" + encodeURIComponent(port) + "/" + encodeURIComponent(target);
   const response = await fetch(withBundleContext(url), { headers: { Accept: "application/json" }, signal });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error || ("port request failed: " + response.status));
-  return body;
+  if (!response.ok) throw await requestError(response, document.getElementById("live-paper-root"));
+  return response.json();
 }
 
 export function renderEvidencePopup(rootEl, fragment) {

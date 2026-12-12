@@ -22,10 +22,10 @@ from __future__ import annotations
 import hashlib
 import re
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 try:
     from jinja2 import Environment, FileSystemLoader, select_autoescape
@@ -74,11 +74,13 @@ class DagArtifacts:
 
 
 def _jinja_env() -> Environment:
-    return Environment(
+    env = Environment(
         loader=FileSystemLoader(str(_TEMPLATES_DIR)),
         autoescape=select_autoescape(["html", "htm", "xml", "j2"]),
         keep_trailing_newline=True,
     )
+    env.filters["plain"] = plain_text
+    return env
 
 
 def _copy_into(out_dir: Path, rel_dest: str, source: Path) -> Path:
@@ -204,7 +206,9 @@ def _graph_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
     nodes = []
     for node in (graph or {}).get("nodes") or []:
         script = node.get("script") if isinstance(node.get("script"), Mapping) else {}
-        failure = node.get("failure") if isinstance(node.get("failure"), Mapping) else None
+        failure = (
+            node.get("failure") if isinstance(node.get("failure"), Mapping) else None
+        )
         nodes.append(
             {
                 "id": node["id"],
@@ -247,11 +251,16 @@ def render_claim_graph(
     template = _jinja_env().get_template("dag.html.j2")
     asset = asset_url if asset_url is not None else str
     html = template.render(
+        verdict=verdict_text(entry),
         title=f"Live Paper — evidence graph for {claim_id}",
         subtitle=(
             f"Minimal evidence graph of claim {claim_id}"
             + (f" · {summary}" if summary else "")
-            + (f" · drawn by {drawing['engine']}" if drawing and drawing["engine"] else "")
+            + (
+                f" · drawn by {drawing['engine']}"
+                if drawing and drawing["engine"]
+                else ""
+            )
         ),
         claim=entry,
         value=value_presentation(entry),
@@ -273,6 +282,26 @@ def render_claim_graph(
     dest = out_dir / claim_graph_filename(claim_id)
     dest.write_text(html, encoding="utf-8")
     return dest
+
+
+_PIPE_CODE = re.compile(r"\|([^|\n]+)\|")
+
+
+def plain_text(text: Any) -> str:
+    """Prose without the ``|code|`` fragments some providers write."""
+    return " ".join(_PIPE_CODE.sub(r"\1", "" if text is None else str(text)).split())
+
+
+def verdict_text(entry: Mapping[str, Any]) -> str:
+    """The verdict as one sentence: ``✓ Supported by evidence: <reason>``."""
+    label = str(entry.get("label") or entry.get("state") or "").strip()
+    sentence = label[:1].upper() + label[1:].lower()
+    reason = plain_text(entry.get("reason"))
+    return " ".join(
+        part
+        for part in (entry.get("symbol"), sentence + (f": {reason}" if reason else ""))
+        if part
+    )
 
 
 def _collect_source_hashes(bundle: Bundle) -> dict[str, str]:

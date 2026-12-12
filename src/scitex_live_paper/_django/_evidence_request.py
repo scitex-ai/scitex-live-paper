@@ -27,7 +27,7 @@ from scitex_live_paper.evidence import (
 from scitex_live_paper.evidence.citations import stream_sha256
 
 from . import services
-from ._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader
+from ._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader, too_large
 
 log = slogging.getLogger(__name__)
 
@@ -83,7 +83,9 @@ def read_report(root, limit):
         with reader.open_regular_file("evidence-report.json") as stream:
             info = os.fstat(stream.fileno())
             if info.st_size > limit:
-                raise ResourceError("Paper resource exceeds its size limit", 413)
+                raise too_large(
+                    "Paper resource exceeds its size limit", limit=limit, size=info.st_size
+                )
             key = (str(root), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
             with _REPORTS_LOCK:
                 if key in _REPORTS:
@@ -91,7 +93,7 @@ def read_report(root, limit):
                     return _REPORTS[key]
             raw = stream.read(limit + 1)
     if len(raw) > limit:
-        raise ResourceError("Paper resource exceeds its size limit", 413)
+        raise too_large("Paper resource exceeds its size limit", limit=limit, size=None)
     try:
         snapshot = json.loads(raw)
     except (UnicodeDecodeError, ValueError):

@@ -172,7 +172,7 @@
     } else {
       row('Source value', absent('not reported by the evidence provider'));
     }
-    row('Source', src.file ? code(src.file) : absent('none linked'));
+    row('Source', src.file ? el('dd', {}, [fileName(src.file)]) : absent('none linked'));
     row('Locator', present(src.locator) ? code(fmt(src.locator)) : absent('none'));
     if (c.location && c.location.file) {
       row('In the text', code(c.location.file + (c.location.line ? ':' + c.location.line : '')));
@@ -188,19 +188,19 @@
       var idx = nodes.findIndex(function (n) { return n.id === f.id; });
       var btn = null;
       if (idx >= 0) {
-        btn = el('button', { type: 'button', class: 'lp-failing-node-show', text: 'Details' });
+        btn = el('button', { type: 'button', class: 'lp-failing-node-show', text: 'Show' });
         btn.addEventListener('click', function () { select(idx, true); });
       }
       return el('li', { class: 'lp-failing-node', 'data-failure': f.failure, 'data-node-id': f.id }, [
         el('span', { class: 'lp-failure-badge', text: FAILURE_MARK + ' ' + f.failure_label }), ' ',
-        f.kind + ' ', el('code', { text: f.label }), f.detail ? ' · ' + f.detail : '', ' ', btn,
+        fileName(f.label), f.detail ? ' — ' + plain(f.detail) : '', ' ', btn,
       ]);
     });
     var n = items.length;
     return el('div', { class: 'lp-claim-evidence-broke', role: 'group', 'aria-label': 'Where the evidence broke' }, [
       el('p', {
         class: 'lp-claim-evidence-broke-title',
-        text: 'Where the evidence broke (' + n + ' node' + (n === 1 ? '' : 's') + ', marked FAILED in the graph):',
+        text: 'Where the evidence broke:',
       }),
       el('ul', { class: 'lp-failing-nodes' }, items),
     ]);
@@ -233,71 +233,63 @@
     holder.setAttribute('data-lp-rendered', '');
   }
 
-  function graphSection(ctx, c, select, refs) {
-    var out = [el('h3', { text: 'Minimal evidence graph' })];
-    if (!c.graph) {
-      out.push(el('p', {
-        class: 'lp-dag-empty',
-        text: 'No evidence graph for this claim' + (c.graph_error ? ': ' + c.graph_error : '') + '.',
-      }));
-      return out;
-    }
-    if (c.graph.summary) out.push(el('p', { class: 'lp-graph-summary', text: c.graph.summary }));
-    refs.graph = el('div', {
-      class: 'lp-claim-graph', role: 'group',
-      'aria-label': 'Minimal evidence graph (the node list below has the same nodes)',
-    });
-    refs.list = el('ul', { class: 'lp-graph-node-list', 'aria-label': 'Graph nodes' },
-      c.graph.nodes.map(function (n, i) {
-        var b = el('button', {
-          type: 'button', 'data-lp-node-index': String(i), 'aria-pressed': 'false',
-          'data-lp-failure': n.failure ? n.failure.kind : null,
-        }, [
-          el('span', { class: 'lp-node-kind', text: KIND_TITLE[n.kind] || n.kind }),
-          el('span', { class: 'lp-node-label', text: n.label }),
-          n.failure ? el('span', { class: 'lp-failure-badge', text: FAILURE_MARK + ' ' + failureLabel(c, n) }) : null,
-        ]);
-        b.addEventListener('click', function () { select(i, false); });
-        return el('li', {}, [b]);
-      }));
-    out.push(refs.graph,
-      el('p', { class: 'lp-graph-hint', text: 'Select a node (in the graph or below) for its file, hash and run.' }),
-      refs.list, refs.details);
-    drawGraph(ctx, c, refs.graph, select);
-    return out;
-  }
-
   // ---------------------------------------------------------------- panel
 
+  /** Prose without the `|code|` fragments some providers write. */
+  function plain(text) {
+    return String(present(text) ? text : '').replace(/\|([^|\n]+)\|/g, '$1').replace(/\s+/g, ' ').trim();
+  }
+
+  /** A file's name, its full path on hover. */
+  function fileName(path) {
+    var name = String(path).split('/').filter(Boolean).pop() || String(path);
+    return el('code', { text: name, title: String(path) });
+  }
+
+  /** "✓ Supported: matches the recorded run" -- the verdict as one sentence. */
+  function verdict(c) {
+    var label = String(c.label || c.state || '').trim();
+    var sentence = label ? label.charAt(0).toUpperCase() + label.slice(1).toLowerCase() : '';
+    var reason = plain(c.reason);
+    return [c.symbol, sentence + (reason ? ': ' + reason : '')].filter(Boolean).join(' ');
+  }
+
+  /** "0.91 — paper.tex, line 2": the value and where it appears. */
+  function valueLine(c) {
+    var stated = present(c.stated_display) ? c.stated_display
+      : (present(c.stated_value) ? fmt(c.stated_value) : (c.stated_text || c.claim_id));
+    var line = el('p', { class: 'lp-claim-panel-value', text: plain(stated) });
+    var where = c.location && c.location.file;
+    if (where) {
+      var name = String(where).split('/').filter(Boolean).pop();
+      line.append(el('span', {
+        class: 'lp-claim-panel-where', title: String(where),
+        text: ' — ' + name + (c.location.line ? ', line ' + c.location.line : ''),
+      }));
+    }
+    return line;
+  }
+
   /**
-   * Fill the panel for claim *c*.
+   * Fill the panel for claim *c*: the value and where it appears, the verdict
+   * as one sentence, the source file, where the evidence broke, the graph and
+   * the claim navigation. The rest is in one collapsed "Details".
    * ctx: {titleEl, body, readingOrder, inspectionOrder, inText(id),
    *       isCurrent(id), navigate(id)}
    */
   function render(ctx, c) {
     renderSeq++;
-    ctx.titleEl.textContent = '';
-    ctx.titleEl.append(
-      el('span', { class: 'lp-support-badge', 'data-support': c.state, text: c.symbol + ' ' + c.label }),
-      ' Claim ', el('code', { text: c.claim_id }));
+    ctx.titleEl.textContent = 'Claim';
     var body = ctx.body;
     body.textContent = '';
 
-    var ri = ctx.readingOrder.indexOf(c.claim_id);
-    var ii = ctx.inspectionOrder.indexOf(c.claim_id);
-    var nInsp = ctx.inspectionOrder.length;
-    body.append(el('p', {
-      class: 'lp-claim-panel-position',
-      text: 'Claim ' + (ri + 1) + ' of ' + ctx.readingOrder.length + ' in reading order · ' +
-        (ii >= 0 ? (ii + 1) + ' of ' + nInsp + ' needing inspection' : 'supported (' + nInsp + ' need inspection)') +
-        (ctx.inText(c.claim_id) ? '' : ' · not found in the rendered text'),
-    }));
-
-    // Node selection is shared by the SVG, the node list, and the
-    // "where the evidence broke" list.
+    var more = el('details', { class: 'lp-claim-panel-more' }, [el('summary', { text: 'Details' })]);
+    // Node selection is shared by the graph, the node list, and the
+    // "where the evidence broke" list; it opens Details to show the node.
     var refs = { graph: null, list: null, details: el('div', { class: 'lp-node-details-host', 'aria-live': 'polite' }) };
     function select(i, focusList) {
       if (!c.graph || !c.graph.nodes[i]) return;
+      more.open = true;
       [refs.graph, refs.list].forEach(function (root) {
         if (!root) return;
         root.querySelectorAll('[data-lp-node-index]').forEach(function (x) {
@@ -311,6 +303,27 @@
       refs.details.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
     }
 
+    body.append(valueLine(c));
+    body.append(el('p', { class: 'lp-claim-panel-verdict lp-claim-verdict', 'data-support': c.state, text: verdict(c) }));
+    if (c.source && c.source.file) {
+      body.append(el('p', { class: 'lp-claim-panel-source' }, ['Source: ', fileName(c.source.file)]));
+    }
+    if (c.failing_nodes && c.failing_nodes.length) body.append(renderBroke(c, select));
+
+    if (c.graph) {
+      refs.graph = el('div', {
+        class: 'lp-claim-graph', role: 'group',
+        'aria-label': 'Minimal evidence graph (Details lists the same nodes)',
+      });
+      body.append(refs.graph);
+      drawGraph(ctx, c, refs.graph, select);
+    } else {
+      body.append(el('p', {
+        class: 'lp-dag-empty',
+        text: 'No evidence graph for this claim' + (c.graph_error ? ': ' + plain(c.graph_error) : '') + '.',
+      }));
+    }
+
     var navBtn = function (label, cls, target) {
       var b = el('button', { type: 'button', class: cls, text: label });
       if (target === null) b.disabled = true;
@@ -320,30 +333,56 @@
       }
       return b;
     };
-    var srcIdx = sourceNode(c);
-    var srcBtn = null;
-    if (srcIdx !== null) {
-      srcBtn = el('button', { type: 'button', class: 'lp-source-node-btn', text: 'Source node details' });
-      srcBtn.addEventListener('click', function () { select(srcIdx, true); });
-    }
     body.append(el('div', { class: 'lp-claim-panel-nav', role: 'group', 'aria-label': 'Claim navigation' }, [
-      navBtn('← Previous claim', 'lp-prev-claim', step(ctx.readingOrder, c.claim_id, -1)),
-      navBtn('Next claim →', 'lp-next-claim', step(ctx.readingOrder, c.claim_id, 1)),
+      navBtn('← Previous', 'lp-prev-claim', step(ctx.readingOrder, c.claim_id, -1)),
+      navBtn('Next →', 'lp-next-claim', step(ctx.readingOrder, c.claim_id, 1)),
       navBtn(FAILURE_MARK + ' Next needing inspection', 'lp-next-inspection',
         nextInspection(ctx.inspectionOrder, c.claim_id)),
-      srcBtn,
-      c.graph_url ? el('a', { href: c.graph_url, class: 'lp-graph-page-link', text: 'Open full graph page ↗' }) : null,
+      c.graph_url ? el('a', { href: c.graph_url, class: 'lp-graph-page-link', text: 'Full graph' }) : null,
     ]));
 
-    if (c.stated_text) body.append(el('p', { class: 'lp-claim-panel-quote' }, [el('q', { text: c.stated_text })]));
-    body.append(el('p', { class: 'lp-claim-panel-reason' }, [el('strong', { text: 'Reason: ' }), c.reason]));
-    body.append(el('h3', { text: 'Stated vs source' }), renderValues(c));
-    if (c.failing_nodes && c.failing_nodes.length) body.append(renderBroke(c, select));
+    // Details: everything a reviewer may want, nothing a reader must read.
+    var ri = ctx.readingOrder.indexOf(c.claim_id);
+    var ii = ctx.inspectionOrder.indexOf(c.claim_id);
+    var nInsp = ctx.inspectionOrder.length;
+    more.append(el('p', {}, ['Claim ', el('code', { text: c.claim_id })]));
+    more.append(el('p', {
+      class: 'lp-claim-panel-position',
+      text: 'Claim ' + (ri + 1) + ' of ' + ctx.readingOrder.length + ' in reading order · ' +
+        (ii >= 0 ? (ii + 1) + ' of ' + nInsp + ' needing inspection' : 'supported (' + nInsp + ' need inspection)') +
+        (ctx.inText(c.claim_id) ? '' : ' · not found in the rendered text'),
+    }));
+    if (c.stated_text) more.append(el('p', { class: 'lp-claim-panel-quote' }, [el('q', { text: plain(c.stated_text) })]));
+    more.append(el('p', { class: 'lp-claim-panel-reason' }, [el('strong', { text: 'Reason: ' }), plain(c.reason)]));
+    more.append(el('h4', { text: 'Stated vs source' }), renderValues(c));
     if (c.details && c.details.length) {
-      body.append(el('ul', { class: 'lp-claim-evidence-details' },
-        c.details.map(function (d) { return el('li', { text: d }); })));
+      more.append(el('ul', { class: 'lp-claim-evidence-details' },
+        c.details.map(function (d) { return el('li', { text: plain(d) }); })));
     }
-    graphSection(ctx, c, select, refs).forEach(function (n) { body.append(n); });
+    if (c.graph) {
+      if (c.graph.summary) more.append(el('p', { class: 'lp-graph-summary', text: plain(c.graph.summary) }));
+      refs.list = el('ul', { class: 'lp-graph-node-list', 'aria-label': 'Graph nodes' },
+        c.graph.nodes.map(function (n, i) {
+          var b = el('button', {
+            type: 'button', 'data-lp-node-index': String(i), 'aria-pressed': 'false',
+            'data-lp-failure': n.failure ? n.failure.kind : null, title: n.label,
+          }, [
+            el('span', { class: 'lp-node-kind', text: KIND_TITLE[n.kind] || n.kind }),
+            el('span', { class: 'lp-node-label', text: String(n.label).split('/').filter(Boolean).pop() || n.label }),
+            n.failure ? el('span', { class: 'lp-failure-badge', text: FAILURE_MARK + ' ' + failureLabel(c, n) }) : null,
+          ]);
+          b.addEventListener('click', function () { select(i, false); });
+          return el('li', {}, [b]);
+        }));
+      var srcIdx = sourceNode(c);
+      var srcBtn = null;
+      if (srcIdx !== null) {
+        srcBtn = el('button', { type: 'button', class: 'lp-source-node-btn', text: 'Source node details' });
+        srcBtn.addEventListener('click', function () { select(srcIdx, true); });
+      }
+      more.append(el('h4', { text: 'Runs and files' }), srcBtn, refs.list, refs.details);
+    }
+    body.append(more);
     body.scrollTop = 0;
   }
 

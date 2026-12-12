@@ -126,7 +126,7 @@ def test_not_supported_claim_shows_the_broken_node_in_the_graph(page):
         broken.count(),
         broken.first.get_attribute("data-lp-failure"),
         "evidence broke here" in broken.first.get_attribute("aria-label"),
-        "Where the evidence broke (1 node" in _panel(page).text_content(),
+        "Where the evidence broke:" in _panel(page).text_content(),
     ) == ("not_supported", 1, "changed", True, True)
 
 
@@ -135,6 +135,7 @@ def test_panel_shows_stated_vs_source_value(page):
     _load(page)
     # Act
     page.click("mark#claim-n_rows a")
+    _panel(page).locator(".lp-claim-panel-more > summary").click()
     text = _panel(page).locator(".lp-claim-values").inner_text()
     # Assert
     assert ("3" in text, "2" in text, "differs from the stated value" in text) == (
@@ -249,10 +250,12 @@ def test_keyboard_only_walk_through_the_claims(page):
     _load(page)
     page.focus("mark#claim-auc a")
     # Act: open with Enter, jump to the next claim needing inspection, open
-    # the source node's details, then close with Esc — keyboard only.
+    # Details and the source node's details, then close with Esc — keyboard only.
     page.keyboard.press("Enter")
     opened = page.evaluate("document.activeElement.id")
     page.locator("#lp-claim-panel .lp-next-inspection").focus()
+    page.keyboard.press("Enter")
+    page.locator("#lp-claim-panel .lp-claim-panel-more > summary").focus()
     page.keyboard.press("Enter")
     page.locator("#lp-claim-panel .lp-source-node-btn").focus()
     page.keyboard.press("Enter")
@@ -263,7 +266,7 @@ def test_keyboard_only_walk_through_the_claims(page):
     # Assert
     assert (
         opened,
-        "results/results.json" in focused_node,
+        "results.json" in focused_node,
         "MISMATCHED" in focused_node.upper(),
         page.evaluate("document.activeElement.closest('mark')?.id"),
     ) == ("lp-claim-panel-title", True, True, "claim-n_rows")
@@ -393,6 +396,7 @@ def test_supported_claim_with_a_numeric_string_source_shows_equal(
     pg.goto(url)
     pg.wait_for_selector("html[data-lp-paper-ready]", state="attached")
     pg.click("mark#claim-auc a")
+    _panel(pg).locator(".lp-claim-panel-more > summary").click()
     values = _panel(pg).locator(".lp-claim-values").inner_text()
     relation = (
         _panel(pg).locator("[data-value-relation]").get_attribute("data-value-relation")

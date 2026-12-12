@@ -29,6 +29,16 @@ export function provenanceUrl(href) {
   }
 }
 
+/** As filePathElement, showing only the file's name; the full path is its title. */
+export function fileNameElement(doc, path, links) {
+  const node = filePathElement(doc, path, links);
+  const code = node.matches("code") ? node : node.querySelector("code");
+  const name = String(path).split("/").filter(Boolean).pop() || String(path);
+  if (code) code.textContent = name;
+  node.title = String(path);
+  return node;
+}
+
 /**
  * A project path as `<a><code>path</code></a>` to the host's file page
  * (opened in a new tab) when the host linked it, otherwise as `<code>`.

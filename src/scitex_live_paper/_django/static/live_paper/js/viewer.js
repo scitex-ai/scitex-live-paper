@@ -40,7 +40,7 @@ import { createEventLog, bindEventLog } from "./event-log.js";
 import { fetchComments, showComments } from "./comments.js";
 import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
-import { fetchReviewPacket, renderTraceSummary } from "./trace-banner.js";
+import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
 import {
@@ -184,8 +184,9 @@ async function boot(rootEl) {
   // The provider's review packet: evidence state per claim, the banner's
   // state counters, and the reading / inspection orders the claim pane
   // navigates. The claims list shows claims needing inspection first.
-  const packet = bundleInfo ? await fetchReviewPacket(apiBase) : null;
-  renderTraceSummary(rootEl, apiBase, packet, claimsPayload);
+  const { packet, failure: packetFailure } = bundleInfo
+    ? await loadReviewPacket(apiBase) : { packet: null, failure: null };
+  renderTraceSummary(rootEl, apiBase, packet, claimsPayload, packetFailure);
   const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
   if (claimsPayload) claimsPayload.claims = evidence.ordered;
   const links = bindClaimDeepLinks(evidence.reading, (id) => {
@@ -207,11 +208,9 @@ async function boot(rootEl) {
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));
-    const next = await fetchReviewPacket(apiBase);
-    if (next) {
-      evidence.update(next);
-      renderTraceSummary(rootEl, apiBase, next, claimsPayload);
-    }
+    const { packet: next, failure } = await loadReviewPacket(apiBase);
+    if (next) evidence.update(next);
+    if (next || failure) renderTraceSummary(rootEl, apiBase, next, claimsPayload, failure);
   });
 
   // Explicit selections from the list, pane or links request PDF navigation.
@@ -374,7 +373,7 @@ async function boot(rootEl) {
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
   if (await viewer.load()) {
-    bindPdfEnlarge(rootEl, viewer);
+    viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
   }
   const shareStatus = bindShare(rootEl);

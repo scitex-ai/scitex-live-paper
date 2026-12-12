@@ -1245,7 +1245,7 @@
 
 :is(.lp-rich-preview, .lp-claim-detail) .lp-claim-dag-svg svg {
   display: block;
-  width: calc(100% * var(--lp-graph-zoom, 1));
+  width: var(--lp-graph-width, calc(100% * var(--lp-graph-zoom, 1)));
   max-width: none !important; /* Mermaid writes an inline max-width. */
   height: auto;
 }

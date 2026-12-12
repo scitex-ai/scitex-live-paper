@@ -1,5 +1,6 @@
-import { fetchOrNull, withBundleContext } from "./_utils.js";
+import { withBundleContext } from "./_utils.js";
 import { claimSummaryElement } from "./claim-summary.js";
+import { requestError, showRequestError } from "./request-errors.js";
 
 // The summary in All claims: the counts per Key state and per
 // kind, the provider's review packet, and the bundle's optional reproduction
@@ -10,10 +11,29 @@ export function reviewPacketUrl(apiBase) {
   return new URL("../review.json", new URL(apiBase, location.href)).href;
 }
 
+/**
+ * The provider's review packet (null when the bundle has none) and, when it
+ * could not be read because it is over its size limit or the server is busy,
+ * the worded failure to show the reader (request-errors.js).
+ */
+export async function loadReviewPacket(apiBase) {
+  try {
+    const response = await fetch(withBundleContext(reviewPacketUrl(apiBase)),
+      { headers: { Accept: "application/json" } });
+    if (response.ok) {
+      const packet = await response.json();
+      return { packet: packet?.counts ? packet : null, failure: null };
+    }
+    const failure = await requestError(response);
+    return { packet: null, failure: response.status === 413 || failure.retry ? failure : null };
+  } catch {
+    return { packet: null, failure: null };
+  }
+}
+
 /** The provider's review packet, or null when the bundle has none. */
 export async function fetchReviewPacket(apiBase) {
-  const packet = await fetchOrNull(reviewPacketUrl(apiBase));
-  return packet?.counts ? packet : null;
+  return (await loadReviewPacket(apiBase)).packet;
 }
 
 /** The provider's name as a link to its review packet, or null without a packet. */
@@ -33,15 +53,23 @@ function providerLink(apiBase, packet) {
  * The banner: the claims counted per Key state and per kind (claim-summary.js),
  * then the provider's review packet link and the bundle's reproduction receipt.
  * `claimsPayload` is the claims API response (claims + legend); `packet` the
- * provider's review packet, or null.
+ * provider's review packet, or null; `failure` why it could not be read, which
+ * the banner says in plain words (with "Try again" when that may help).
  */
-export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload) {
+export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure = null) {
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
   const summary = claimSummaryElement(
     claimsPayload?.claims, claimsPayload?.legend, claimsPayload?.citations);
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
+  if (failure) {
+    const note = document.createElement("div");
+    // Retrying reloads the packet the way a re-verification does (viewer.js).
+    showRequestError(note, failure, () => rootEl.dispatchEvent(
+      new CustomEvent("live-paper:evidence-updated")));
+    extras.push(note.firstElementChild);
+  }
   banner.replaceChildren(summary, ...extras.filter(Boolean));
   banner.hidden = false;
 }

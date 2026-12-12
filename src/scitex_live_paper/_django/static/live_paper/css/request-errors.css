@@ -1,0 +1,12 @@
+/* A failed reader request in plain words (request-errors.js), with an
+ * optional "Try again" button on the same line. */
+.lp-request-error {
+  margin: 0;
+  color: var(--lp-muted);
+  font-size: 0.875rem;
+}
+
+.lp-request-retry {
+  margin-inline-start: 6px;
+  --button-height: 28px;
+}

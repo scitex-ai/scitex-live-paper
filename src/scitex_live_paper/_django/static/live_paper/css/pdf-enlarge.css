@@ -2,36 +2,6 @@
  * viewport, above the host page, with the paper alone in it. A selected
  * claim brings its evidence pane back beside (or, on a phone, below) it. */
 
-.lp-pdf-enlarge[hidden],
-.lp-pdf-zoom[hidden],
-#live-paper-root[data-manuscript-format="html"] .lp-pdf-enlarge {
-  display: none;
-}
-
-.lp-pdf-zoom:not([hidden]) {
-  display: inline-flex;
-  gap: 4px;
-}
-
-.lp-pdf-enlarge-close,
-#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge-open {
-  display: none;
-}
-
-#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge-close {
-  display: block;
-}
-
-/* The close button sits in the top-right corner, where a full-screen view's is. */
-#live-paper-root[data-pdf-enlarged] .lp-reader-actions {
-  flex: 1;
-}
-
-#live-paper-root[data-pdf-enlarged] .lp-pdf-enlarge {
-  order: 1;
-  margin-inline-start: auto;
-}
-
 :root:has(#live-paper-root[data-pdf-enlarged]) {
   overflow: hidden;
 }
@@ -85,6 +55,11 @@
 }
 
 /* The browser's own pinch would zoom the whole page; pdf-enlarge.js zooms the paper. */
-#live-paper-root[data-pdf-enlarged] .lp-reader-document {
+#live-paper-root .lp-reader-document {
   touch-action: pan-x pan-y;
+}
+
+/* Context menus (the PDF's, the graph's) open above the full-screen view. */
+:root:has(#live-paper-root[data-pdf-enlarged]) :is(.stx-app-context-menu, .rpdf-context-menu, .lp-graph-menu) {
+  z-index: 10002 !important;
 }

@@ -16,9 +16,40 @@ DEFAULT_MAX_TEXT_BYTES = 4 * 1024 * 1024
 
 
 class ResourceError(Exception):
-    def __init__(self, message: str, status: int):
+    """A refused paper resource read, with the HTTP status to answer.
+
+    A size refusal (413) carries the configured *limit* and the resource's
+    *size* in bytes (when known), so the reader can say how far over it is.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status: int,
+        *,
+        limit: int | None = None,
+        size: int | None = None,
+    ):
         self.status = status
+        self.limit = limit
+        self.size = size
         super().__init__(message)
+
+    def payload(self) -> dict:
+        """The JSON error body: ``error``, plus ``code``/``limit_bytes``/``size_bytes`` for a 413."""
+        body: dict = {"error": str(self)}
+        if self.status == 413:
+            body["code"] = "too_large"
+            if self.limit is not None:
+                body["limit_bytes"] = self.limit
+            if self.size is not None:
+                body["size_bytes"] = self.size
+        return body
+
+
+def too_large(message: str, *, limit: int, size: int | None) -> ResourceError:
+    """The 413 refusal of a resource over its *limit* (*size* when it is known)."""
+    return ResourceError(message, 413, limit=limit, size=size)
 
 
 def _filesystem_error(error: OSError) -> ResourceError:
@@ -146,10 +177,17 @@ class ResourceReader:
                 if not stat.S_ISREG(info.st_mode):
                     raise ResourceError("Paper resource must be a regular file", 403)
                 if info.st_size > limit:
-                    raise ResourceError("Paper resource exceeds its size limit", 413)
+                    raise too_large(
+                        "Paper resource exceeds its size limit",
+                        limit=limit,
+                        size=info.st_size,
+                    )
                 content = stream.read(limit + 1)
                 if len(content) > limit:
-                    raise ResourceError("Paper resource exceeds its size limit", 413)
+                    # Grew since fstat: its full size is not known.
+                    raise too_large(
+                        "Paper resource exceeds its size limit", limit=limit, size=None
+                    )
                 return content
         except OSError as error:
             raise _filesystem_error(error) from None
