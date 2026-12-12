@@ -209,3 +209,7 @@ mark.lp-claim-span sup {
   .lp-claim-evidence-more > summary,
   .lp-claim-panel-more h4 { color: #8b949e; }
 }
+
+/* A tall graph scrolls inside its capped pane (graph-figure.js). */
+.lp-claim-graph { max-height: var(--lp-graph-max-height); overflow: auto; }
+.lp-dag-figure { max-height: var(--lp-graph-max-height); overflow: auto; }

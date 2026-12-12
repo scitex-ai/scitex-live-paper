@@ -198,7 +198,11 @@ export class PDFViewer {
     // changes: a phone's claim sheet would shrink the page to a stamp.
     const above = () => this.container.getBoundingClientRect().top
       - (scroller instanceof Element ? scroller.getBoundingClientRect().top - scroller.scrollTop : 0);
-    const size = () => [this.container.clientWidth, Math.round(above())];
+    // ...and when the height a page may take changes (a host's dock or
+    // stylesheet arriving late). On a phone that height is null (fit width),
+    // so its claim sheet opening below the paper changes nothing.
+    const size = () => [this.container.clientWidth,
+      Math.round(above()) * 100_000 + Math.round(pageHeight(this.container) ?? 0)];
     let [width, height] = size();
     this.resizeObserver = new ResizeObserver(() => {
       const [nextWidth, nextHeight] = size();
@@ -352,7 +356,8 @@ function pageHeight(container) {
   const bottom = parseFloat(style.paddingBottom) || 0;
   const above = container.getBoundingClientRect().top - scroller.getBoundingClientRect().top
     + scroller.scrollTop - top;
-  const height = scroller.clientHeight - top - bottom - Math.max(0, above) - 2;
+  // A small gap below the page, so its bottom edge is seen to end.
+  const height = scroller.clientHeight - top - bottom - Math.max(0, above) - 8;
   return height > 0 ? height : null;
 }
 

@@ -79,13 +79,46 @@ export function bindPdfTheme(rootEl) {
   });
 }
 
+/**
+ * How far the host's fixed elements (outside the reader) reach up over the
+ * bottom of the window across the reader's width, in px; at most a quarter
+ * of the window, so a full-page overlay never squeezes the reader away.
+ */
+export function hostCover(rootEl) {
+  const box = rootEl.getBoundingClientRect();
+  const doc = rootEl.ownerDocument;
+  const y = window.innerHeight - 2;
+  let cover = 0;
+  for (const fraction of [0.15, 0.5, 0.85]) {
+    const x = box.left + box.width * fraction;
+    for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
+      if (rootEl.contains(element) || element.contains(rootEl)) continue;
+      const fixed = fixedAncestor(element);
+      if (!fixed || fixed.contains(rootEl)) continue;
+      cover = Math.max(cover, window.innerHeight - fixed.getBoundingClientRect().top);
+    }
+  }
+  return Math.min(cover, window.innerHeight / 4);
+}
+
+function fixedAncestor(element) {
+  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+    const position = getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") return node;
+  }
+  return null;
+}
+
 export function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
     const bottom = shell?.getBoundingClientRect().bottom;
-    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
+    // End above whatever the host page fixes over the bottom of the window (a
+    // dock, a chat button), so the paper's last lines are never covered.
+    const visible = window.innerHeight - hostCover(rootEl);
+    const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     // The workspace's own height (below the toolbar and banners), which the
     // narrow-screen claim sheet takes a share of (reader-pages.css).
@@ -104,6 +137,9 @@ export function bindReaderLayout(rootEl) {
   if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
   fitReader();
+  // A host's dock mounts after the reader: measure again once it is there.
+  window.addEventListener("load", fitReader, { once: true });
+  setTimeout(fitReader, 1_500);
 
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");

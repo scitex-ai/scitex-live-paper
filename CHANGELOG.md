@@ -16,6 +16,22 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A host's dock no longer covers the paper.** The reader ends above what
+  the host page fixes over the bottom of the window (a dock, a chat button),
+  measured again once the host has mounted it, and the PDF refits when the
+  height a page may take changes, so a whole page stays in view; a small gap
+  shows where the page ends.
+- **A claim's title is its value.** The selected claim reads as its value and
+  where it appears ("51/51 — abstract.tex, line 10"); what the claim is
+  follows on at most two lines, without the leading `[...]` tags a
+  registration may carry (also in the claim list); the full text is in
+  Details.
+- **A tall graph stays legible.** A graph is never fitted below 3/4 of its
+  drawn size; one too tall for its capped pane scrolls inside it instead of
+  shrinking to an unreadable column.
+
 ### Changed
 
 - **A whole page at once.** On a desktop the PDF opens at the zoom where one

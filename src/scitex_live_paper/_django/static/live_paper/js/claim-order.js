@@ -183,5 +183,15 @@ export function claimText(claim) {
     const name = figureName(figure);
     return figure.caption ? `${name} — ${captionTitle(figure.caption)}` : name;
   }
-  return claim?.label || claim?.claim_value || null;
+  return withoutTags(claim?.label) || claim?.claim_value || null;
+}
+
+/**
+ * Text without the leading `[...]` tags a registration may carry
+ * (`[batch_a] [dev, tool 1.2] Sufficiency: 51/51` reads
+ * `Sufficiency: 51/51`); null for no text.
+ */
+export function withoutTags(text) {
+  if (typeof text !== "string") return null;
+  return text.replace(/^\s*(?:\[[^\]\n]*\]\s*)+/, "").trim() || null;
 }
