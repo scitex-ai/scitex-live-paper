@@ -16,6 +16,31 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.30] - 2026-12-12
+
+### Performance
+
+- **The coverage check is scanned once per version.** `api/claim-coverage`
+  keeps its result in the host's Django cache under a digest of everything
+  the scan reads (the PDF, every claim's printed boxes and type, citation
+  keys, the legend, not-a-claim regions, and the versions of this package and
+  PyMuPDF), so a repeat load is a cache read and any change scans again.
+- **The scan itself is faster, with the same findings.** It looks for tables
+  only on pages where a table can change the result: a page with a number no
+  claim covers, or with a table caption. Table detection is the scan's
+  dearest step when PyMuPDF's optional layout model is installed. On a
+  synthetic 902-claim, 46-page bundle the first scan fell from 4.4 s to
+  0.9 s; on a real 42-page manuscript it fell from 6.2 s to 3.8 s, and both
+  gave identical findings.
+- **The reader page no longer parses the evidence report.** It decides
+  whether to offer the HTML view from the bundle's own claim list. The
+  report is read when a claim's evidence is first opened, and its review
+  packet is built once and reused for every claim until the report file
+  changes. Before, every claim opened copied, validated and indexed the
+  whole report. On a synthetic 43 MiB report the reader page fell from
+  2.0 s to 0.04 s, and opening a claim fell from about 1.7 s each time to
+  0.01 s after the first.
+
 ## [0.5.29] - 2026-12-12
 
 ### Changed

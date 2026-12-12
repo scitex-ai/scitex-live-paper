@@ -40,6 +40,8 @@ reported.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from collections import defaultdict
 
 from ._coverage._layout import (
@@ -79,6 +81,28 @@ from ._pdf_anchors import _valid_anchor
 MAX_PDF_BYTES = 32 * 1_024 * 1_024
 _MAX_PAGES = 150
 _MAX_FINDINGS = 2_000
+
+
+def _needs_tables(text_candidates, page, pymupdf, anchors, unclaimed):
+    """Whether this page's tables can change what the scan reports.
+
+    Table detection is the scan's dearest step (with PyMuPDF's optional
+    layout model installed, a tenth of a second or more per page). A table
+    matters only for a number no claim covers (it is judged with its table)
+    and for a table caption (reported unless its table is); on a page with
+    neither, every number is covered whether or not it sits in a table, so
+    the result is the same without looking for tables.
+    """
+    for kind, _label, rect in text_candidates:
+        if kind == "table":
+            return True
+        if kind == "number":
+            box = _pdf_box(rect, page, pymupdf)
+            if not _covered_by_claim(kind, box, anchors) and not _not_a_claim(
+                box, unclaimed
+            ):
+                return True
+    return False
 
 
 def _text_candidates(context):
@@ -132,7 +156,9 @@ def _text_candidates(context):
             labels.append(lead.span())
         lead = _BOLD_LEAD.match(text)
         if lead and all(
-            char["bold"] for char in chars[lead.start() : lead.end()] if char["c"].isdigit()
+            char["bold"]
+            for char in chars[lead.start() : lead.end()]
+            if char["c"].isdigit()
         ):
             labels.append(lead.span())
         for match in _NUMBER.finditer(text):
@@ -249,7 +275,6 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
         for page, (number, lines) in zip(paper.pages(stop=checked_pages), pages):
             images = page.get_image_info()
             candidates = list(_figure_candidates(images, page.rect.get_area()))
-            tables = page.find_tables().tables
             if not "".join(line["text"] for line in lines).strip() and images:
                 complete = False
             links = [
@@ -261,6 +286,13 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
                 page=page, lines=lines, legend=_legend_regions(page, lines, phrases)
             )
             text_candidates = list(_text_candidates(context))
+            tables = (
+                page.find_tables().tables
+                if _needs_tables(
+                    text_candidates, page, pymupdf, by_page[number], unclaimed[number]
+                )
+                else []
+            )
             table_numbers = defaultdict(list)
             for kind, label, rect in text_candidates:
                 if kind != "number":
@@ -340,6 +372,43 @@ def scan_coverage(pdf: bytes, claims, citations=(), legend=None, noclaim=()):
     """
     if not pdf or len(pdf) > MAX_PDF_BYTES:
         return {"state": "unavailable", "findings": []}
+    anchors, cite_keys = _scan_inputs(claims, citations)
+    try:
+        return _scan(pdf, anchors, cite_keys, legend, noclaim)
+    except (ImportError, OSError, RuntimeError, ValueError):
+        return {"state": "unavailable", "findings": []}
+
+
+def coverage_key(pdf: bytes, claims, citations=(), legend=None, noclaim=()) -> str:
+    """A digest of everything :func:`scan_coverage` reads, for caching its result.
+
+    It covers the PDF bytes, every claim's printed boxes and type (from
+    ``claims.json`` and the PDF anchors file), the registered citation keys,
+    the legend, the not-a-claim regions, and the versions of this package and
+    of PyMuPDF, so a changed input or an upgraded scan never reuses a result.
+    """
+    from importlib.metadata import PackageNotFoundError, version
+
+    def installed(name):
+        try:
+            return version(name)
+        except PackageNotFoundError:
+            return None
+
+    anchors, cite_keys = _scan_inputs(claims, citations)
+    inputs = {
+        "scan": [installed("scitex-live-paper"), installed("pymupdf")],
+        "anchors": sorted(anchors, key=repr),
+        "citations": sorted(cite_keys),
+        "legend": legend,
+        "noclaim": list(noclaim),
+    }
+    digest = hashlib.sha256(pdf)
+    digest.update(json.dumps(inputs, sort_keys=True, default=repr).encode())
+    return digest.hexdigest()
+
+
+def _scan_inputs(claims, citations):
     anchors = [
         (page, claim.claim_type, box)
         for claim in claims
@@ -348,7 +417,4 @@ def scan_coverage(pdf: bytes, claims, citations=(), legend=None, noclaim=()):
     cite_keys = {
         f"cite.{entry['cite_key']}" for entry in citations if entry.get("cite_key")
     }
-    try:
-        return _scan(pdf, anchors, cite_keys, legend, noclaim)
-    except (ImportError, OSError, RuntimeError, ValueError):
-        return {"state": "unavailable", "findings": []}
+    return anchors, cite_keys
