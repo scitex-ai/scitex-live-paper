@@ -3,6 +3,7 @@
 // project picker. Vanilla ES module, split out of viewer.js.
 
 import { bindTabs } from "./claims-sidebar.js";
+import { hostCover } from "../../../../_renderer/assets/graph-controls.js";
 
 /** The reader's single-column layout (viewer.css: @container max-width 750px). */
 export function isNarrowReader(rootEl) {
@@ -77,46 +78,6 @@ export function bindPdfTheme(rootEl) {
       localStorage.setItem(key, picker.value);
     } catch { /* The displayed preference still applies for this session. */ }
   });
-}
-
-/** The bottom band of the window searched for host overlays, in px. */
-const BAND = 120;
-
-/**
- * The host's fixed elements (outside the reader) over the bottom of the
- * window across the reader's width -- a dock that floats a few px above the
- * edge included -- and how far up they reach, in px: `{cover, elements}`.
- * The cover is at most a quarter of the window, so a full-page overlay never
- * squeezes the reader away.
- */
-export function hostCover(rootEl) {
-  const box = rootEl.getBoundingClientRect();
-  const doc = rootEl.ownerDocument;
-  const elements = new Set();
-  let cover = 0;
-  for (let y = window.innerHeight - 2; y > window.innerHeight - BAND; y -= 12) {
-    for (const fraction of [0.05, 0.25, 0.5, 0.75, 0.95]) {
-      const x = box.left + box.width * fraction;
-      for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
-        if (rootEl.contains(element) || element.contains(rootEl)) continue;
-        const fixed = fixedAncestor(element);
-        if (!fixed || fixed.contains(rootEl) || elements.has(fixed)) continue;
-        elements.add(fixed);
-        const rect = fixed.getBoundingClientRect();
-        // Only what sits at the bottom: not a full-height side panel.
-        if (rect.top > window.innerHeight / 2) cover = Math.max(cover, window.innerHeight - rect.top);
-      }
-    }
-  }
-  return { cover: Math.min(cover, window.innerHeight / 4), elements };
-}
-
-function fixedAncestor(element) {
-  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
-    const position = getComputedStyle(node).position;
-    if (position === "fixed" || position === "sticky") return node;
-  }
-  return null;
 }
 
 export function bindReaderLayout(rootEl) {

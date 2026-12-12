@@ -16,6 +16,18 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.32] - 2026-12-12
+
+### Fixed
+
+- **The full evidence graph works on a phone.** The graph page opens with
+  the claim's node in view, scrolled there when the drawing is wider than the
+  screen. A stacked box's "+n" badge sits inside the box at its left, so the
+  screen edge never cuts it. The page also leaves room for a host's dock
+  fixed over the bottom of the window, as the reader does: the same
+  measurement, shared from `graph-controls.js`, re-measured when the dock
+  mounts or changes size.
+
 ## [0.5.31] - 2026-12-12
 
 ### Fixed
