@@ -217,6 +217,32 @@ function mountDrawing(holder, drawing, nodes) {
   holder.replaceChildren(figure.root);
 }
 
+/**
+ * A soft fade on a side of the graph's viewport with more of the graph
+ * beyond it (the view opens on the claim, so often on the left): a hint to
+ * scroll, no buttons. Kept current as the view scrolls, zooms or resizes.
+ */
+function fadeEdges(view) {
+  const update = () => {
+    // A margin, not a node: a few px of drawing beyond an edge is no "more".
+    const left = view.scrollLeft > 24;
+    const right = view.scrollLeft + view.clientWidth < view.scrollWidth - 24;
+    view.toggleAttribute('data-more-left', left);
+    view.toggleAttribute('data-more-right', right);
+    const mask = left || right
+      ? `linear-gradient(to right, ${left ? 'transparent, #000 48px' : '#000'}, ` +
+        `${right ? '#000 calc(100% - 48px), transparent' : '#000'})`
+      : '';
+    view.style.maskImage = mask;
+    view.style.webkitMaskImage = mask;
+  };
+  view.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(view);
+  const figure = view.querySelector('.lp-graph-figure');
+  if (figure) new ResizeObserver(update).observe(figure);
+  update();
+}
+
 async function bootstrap() {
   const shell = document.querySelector('.lp-dag-shell');
   if (!shell) return;
@@ -245,12 +271,15 @@ async function bootstrap() {
   const graph = shell.querySelector("#lp-dag-source");
   if (graph?.querySelector("svg, img.lp-graph-image") && shell.dataset.graphControlsUrl) {
     try {
-      const { graphControls, keepClearOfHost } = await import(
-        new URL(shell.dataset.graphControlsUrl, document.baseURI));
-      // Leave room for a host's dock over the bottom of the window (dag.css).
-      keepClearOfHost(shell);
+      const { graphControls } = await import(new URL(shell.dataset.graphControlsUrl, document.baseURI));
+      if (shell.dataset.hostCoverUrl) {
+        // Leave room for a host's dock over the bottom of the window (dag.css).
+        const { keepClearOfHost } = await import(new URL(shell.dataset.hostCoverUrl, document.baseURI));
+        keepClearOfHost(shell);
+      }
       graph.setAttribute("data-graph-interactive", "");
       graph.before(graphControls(graph));
+      fadeEdges(graph);
       requestAnimationFrame(() => graph.dispatchEvent(new Event("lp-graph-focus")));
     } catch (error) {
       console.warn("Evidence graph controls unavailable:", error);

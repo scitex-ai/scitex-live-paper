@@ -464,34 +464,6 @@ async function graphCanvas(svg) {
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
-var BAND = 120;
-function hostCover(rootEl) {
-  const box = rootEl.getBoundingClientRect();
-  const doc = rootEl.ownerDocument;
-  const elements = /* @__PURE__ */ new Set();
-  let cover = 0;
-  for (let y = window.innerHeight - 2; y > window.innerHeight - BAND; y -= 12) {
-    for (const fraction of [0.05, 0.25, 0.5, 0.75, 0.95]) {
-      const x = box.left + box.width * fraction;
-      for (const element2 of doc.elementsFromPoint?.(x, y) ?? []) {
-        if (rootEl.contains(element2) || element2.contains(rootEl)) continue;
-        const fixed = fixedAncestor(element2);
-        if (!fixed || fixed.contains(rootEl) || elements.has(fixed)) continue;
-        elements.add(fixed);
-        const rect = fixed.getBoundingClientRect();
-        if (rect.top > window.innerHeight / 2) cover = Math.max(cover, window.innerHeight - rect.top);
-      }
-    }
-  }
-  return { cover: Math.min(cover, window.innerHeight / 4), elements };
-}
-function fixedAncestor(element2) {
-  for (let node = element2; node && node.nodeType === 1; node = node.parentElement) {
-    const position = getComputedStyle(node).position;
-    if (position === "fixed" || position === "sticky") return node;
-  }
-  return null;
-}
 
 // src/scitex_live_paper/_django/static/live_paper/js/_utils.js
 function normalizeBase(base) {
@@ -4997,6 +4969,36 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
       btn.textContent = "Re-verify";
     }
   }
+}
+
+// src/scitex_live_paper/_renderer/assets/host-cover.js
+var BAND = 120;
+function hostCover(rootEl) {
+  const box = rootEl.getBoundingClientRect();
+  const doc = rootEl.ownerDocument;
+  const elements = /* @__PURE__ */ new Set();
+  let cover = 0;
+  for (let y = window.innerHeight - 2; y > window.innerHeight - BAND; y -= 12) {
+    for (const fraction of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+      const x = box.left + box.width * fraction;
+      for (const element2 of doc.elementsFromPoint?.(x, y) ?? []) {
+        if (rootEl.contains(element2) || element2.contains(rootEl)) continue;
+        const fixed = fixedAncestor(element2);
+        if (!fixed || fixed.contains(rootEl) || elements.has(fixed)) continue;
+        elements.add(fixed);
+        const rect = fixed.getBoundingClientRect();
+        if (rect.top > window.innerHeight / 2) cover = Math.max(cover, window.innerHeight - rect.top);
+      }
+    }
+  }
+  return { cover: Math.min(cover, window.innerHeight / 4), elements };
+}
+function fixedAncestor(element2) {
+  for (let node = element2; node && node.nodeType === 1; node = node.parentElement) {
+    const position = getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") return node;
+  }
+  return null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/reader-layout.js
