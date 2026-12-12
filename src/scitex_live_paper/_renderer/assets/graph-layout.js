@@ -32,6 +32,8 @@
   var ROW_GAP = 20;
   /** Member lines a stacked box lists before "+n more". */
   var SHOWN = 5;
+  /** Sibling entries (boxes or rows) before single files merge into wider groups. */
+  var SHOWN_GROUPS = 8;
   var MAX_CHARS = 42;
   /** Room above a stacked box's title for its "+n" badge (graph-figure.js). */
   var BADGE_ROOM = 14;
@@ -80,28 +82,80 @@
     });
   }
 
-  /** The graph's units: a node, or a stack of sibling files. */
+  function commonFolder(paths) {
+    var parts = paths.map(function (p) { return folder(p).split('/').filter(Boolean); });
+    var shared = [];
+    for (var i = 0; parts.every(function (q) { return i < q.length && q[i] === parts[0][i]; }); i++) {
+      shared.push(parts[0][i]);
+    }
+    return shared.length ? shared.join('/') + '/' : '';
+  }
+
+  /**
+   * Sibling files as groups, in their order: [{ id, label, members: [id] }].
+   * *items* are { id, kind, text } of one node's inputs (or of files with the
+   * same neighbours). Files of one kind group by their folder
+   * ("data/raw/*.csv"); files at the top level, by their type ("*.csv"). When that still leaves more than *limit* entries,
+   * single files of one kind with the same name (or extension) merge under
+   * their common folder ("runs/**\/result.json"). A group of one is a plain
+   * file (label null). Shared by the chain list and the layout.
+   */
+  function groupSiblings(items, limit) {
+    var groups = [];
+    var byKey = {};
+    items.forEach(function (item) {
+      var groupable = item.kind === 'input' || item.kind === 'output';
+      // Files at the top of the project group only with files of their own type.
+      var dir = folder(item.text);
+      var key = !groupable ? 'node|' + item.id
+        : item.kind + '|' + dir + (dir ? '' : '|' + extension(item.text));
+      if (!byKey[key]) groups.push(byKey[key] = { members: [] });
+      byKey[key].members.push(item);
+    });
+    if (groups.length > limit) {
+      var merged = [];
+      var byName = {};
+      groups.forEach(function (group) {
+        var only = group.members.length === 1 ? group.members[0] : null;
+        if (!only || (only.kind !== 'input' && only.kind !== 'output')) {
+          merged.push(group);
+          return;
+        }
+        var base = only.text.slice(only.text.lastIndexOf('/') + 1);
+        var key = only.kind + '|' + base;
+        if (!byName[key]) merged.push(byName[key] = { members: [], name: base });
+        byName[key].members.push(only);
+      });
+      groups = merged;
+    }
+    return groups.map(function (group) {
+      var ids = group.members.map(function (m) { return m.id; });
+      if (ids.length < 2) return { id: ids[0], label: null, members: ids };
+      var texts = group.members.map(function (m) { return m.text; });
+      var label = group.name
+        ? commonFolder(texts) + '**/' + group.name
+        : window.LivePaperGraphFigure.stackName(texts);
+      return { id: 'stack:' + ids[0], label: label, members: ids };
+    });
+  }
+
+  /** The graph's units: a node, or a stack of sibling files with the same neighbours. */
   function unitsOf(nodes, byId) {
-    var groups = {};
-    var units = [];
+    var sets = {};
+    var order = [];
     nodes.forEach(function (n) {
       var info = byId[n.id];
-      var unit;
-      if (n.kind === 'input' || n.kind === 'output') {
-        var text = nodeText(n);
-        var key = [n.kind, folder(text), extension(text), info.preds.slice().sort().join(','),
-          info.succs.slice().sort().join(',')].join('|');
-        unit = groups[key];
-        if (!unit) {
-          unit = groups[key] = { id: 'stack:' + n.id, members: [] };
-          units.push(unit);
-        }
-        unit.members.push(n.id);
-      } else {
-        unit = { id: n.id, members: [n.id] };
+      var key = [info.preds.slice().sort().join(','), info.succs.slice().sort().join(',')].join('|');
+      if (!sets[key]) order.push(sets[key] = []);
+      sets[key].push({ id: n.id, kind: n.kind, text: nodeText(n) });
+    });
+    var units = [];
+    order.forEach(function (items) {
+      groupSiblings(items, SHOWN_GROUPS).forEach(function (group) {
+        var unit = { id: group.id, label: group.label, members: group.members };
+        group.members.forEach(function (id) { byId[id].unit = unit; });
         units.push(unit);
-      }
-      info.unit = unit;
+      });
     });
     return units;
   }
@@ -163,7 +217,8 @@
       var texts = unit.members.map(function (id) { return nodeText(byId[id].node); });
       var shown = texts.slice(0, SHOWN).map(function (t) { return t.slice(t.lastIndexOf('/') + 1); });
       if (texts.length > SHOWN) shown.push('+' + (texts.length - SHOWN) + ' more');
-      return { title: shorten(lastParts(window.LivePaperGraphFigure.stackName(texts)) + ' (' + texts.length + ')'),
+      return { title: shorten(lastParts(unit.label || window.LivePaperGraphFigure.stackName(texts)) +
+        ' (' + texts.length + ')'),
         kind: KIND_LINE[first.kind] || 'Node', rest: shown.map(shorten) };
     }
     var hash = nodeHash(first);
@@ -303,5 +358,6 @@
     };
   }
 
-  window.LivePaperGraphFigure = Object.assign(window.LivePaperGraphFigure || {}, { layout: layout });
+  window.LivePaperGraphFigure = Object.assign(window.LivePaperGraphFigure || {},
+    { layout: layout, groupSiblings: groupSiblings });
 })();

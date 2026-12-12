@@ -333,3 +333,35 @@ def test_a_stack_opens_on_a_phone(evidence_host, stack_browser):
         errors = page.lp_errors
     # Assert
     assert (shown, errors) == ([RAW], [])
+
+
+GRAPH_LAYOUT_JS = GRAPH_FIGURE_JS.with_name("graph-layout.js")
+
+
+def test_sibling_files_group_by_folder_then_by_name_across_folders(stack_browser):
+    # Arrange: graph-figure.js + graph-layout.js alone, on a blank page. A run
+    # reads three scripts in one folder, two configs in another, and twelve
+    # result files each in its own run folder.
+    browser, _ = stack_browser
+    page = browser.new_page()
+    page.add_script_tag(path=str(GRAPH_FIGURE_JS))
+    page.add_script_tag(path=str(GRAPH_LAYOUT_JS))
+    items = [{"id": f"s{i}", "kind": "input", "text": f"scripts/eval/s{i}.py"} for i in range(3)]
+    items += [{"id": f"c{i}", "kind": "input", "text": f"config/c{i}.yaml"} for i in range(2)]
+    items += [
+        {"id": f"r{i}", "kind": "input", "text": f"runs/units/run{i:02d}/result.json"}
+        for i in range(12)
+    ]
+    # Act
+    groups = page.evaluate(
+        "(items) => window.LivePaperGraphFigure.groupSiblings(items, 8)"
+        ".map((g) => [g.label, g.members.length])",
+        items,
+    )
+    page.close()
+    # Assert: folders first; then the single result files merge by name.
+    assert groups == [
+        ["scripts/eval/*.py", 3],
+        ["config/*.yaml", 2],
+        ["runs/units/**/result.json", 12],
+    ]
