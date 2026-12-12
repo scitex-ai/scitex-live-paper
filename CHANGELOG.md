@@ -16,7 +16,7 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.32] - 2026-12-12
+## [0.5.33] - 2026-12-12
 
 ### Fixed
 
@@ -26,6 +26,10 @@ may change without a changelog entry.
   - The PDF download with highlights marks every place too.
   - The coverage check counts every place as registered, so repeated table cells are no longer reported, and neither are the tables they made look unregistered.
 - **A coverage table box fits its table.** The dashed box of a table with unregistered values is the union of the table's cells; PyMuPDF's own table box could reach past the table's right edge and over its caption.
+
+## [0.5.32] - 2026-12-12
+
+### Fixed
 
 - **The full evidence graph works on a phone.** The graph page opens with
   the claim's node in view, scrolled there when the drawing is wider than the
