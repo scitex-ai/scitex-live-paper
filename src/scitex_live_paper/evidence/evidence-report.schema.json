@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://scitex.ai/schemas/scitex-live-paper/evidence-report/1.4.0",
+  "$id": "https://scitex.ai/schemas/scitex-live-paper/evidence-report/1.6.0",
   "title": "scitex-live-paper evidence report",
-  "description": "What an evidence provider supplies to scitex-live-paper: one entry per REGISTERED claim with its evidence state, a one-line reason, its source and locator, and its minimal evidence graph. Text that is not a registered claim never appears. Versioned by schema_version (semver): a MINOR bump only adds optional fields; a MAJOR bump changes or removes fields. Paths (location.file, source.file, graph node labels, and any path inside a details string) name an in-project file relative to the project root and a file outside the root by its absolute path (marked external: true where the field has one). The report never needs to name the project root itself. See docs/evidence-provider-contract.md.",
+  "description": "What an evidence provider supplies to scitex-live-paper: one entry per REGISTERED claim with its evidence state, a one-line reason, its source and locator, and its minimal evidence graph. Text that is not a registered claim never appears. Versioned by schema_version (semver): a MINOR bump only adds optional fields; a MAJOR bump changes or removes fields. Paths (location.file, source.file, graph node labels, and any path inside a details string) name an in-project file relative to the project root and a file outside the root by its absolute path (marked external: true where the field has one). The report never needs to name the project root itself. See docs/evidence-provider-contract.md. 1.5.0 adds the optional top-level graphs map (graph id -> graph) and lets a claim's graph refer to one of its entries ({\"ref\": id, ...}) instead of carrying the whole graph inline; see $defs.graph_ref for how a reader resolves a reference. 1.6.0 lets a claim rest on other claims: a graph may hold several claim nodes (the claim itself and the claims it rests on, upstream ones too), joined by edges of kind supports from the supporting node to the supported one, and any node may carry its own state.",
   "type": "object",
   "required": [
     "schema",
@@ -51,20 +51,20 @@
       ],
       "description": "Added in 1.3.0. The project's directory or display name (e.g. the root's basename), never a path."
     },
-    "claims": {
-      "type": "array",
-      "items": {
-        "$ref": "#/$defs/claim"
-      }
-    },
     "graphs": {
       "type": "object",
-      "description": "Added in 1.5.0. Graphs shared by several claims, written once: a claim's graph names one by ref (see $defs/graphRef). Keys are short ids a provider derives from the content (e.g. a hash).",
+      "description": "Added in 1.5.0. Graphs shared by several claims, stored once: graph id -> graph. A claim's graph refers to an entry by {\"ref\": id}. A provider derives an id from the graph's content (e.g. \"g\" + the first 16 hex digits of the SHA-256 of the graph's canonical JSON, sorted keys and no whitespace); a consumer treats ids as opaque.",
       "propertyNames": {
         "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/graph"
+        "$ref": "#/$defs/inline_graph"
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/claim"
       }
     }
   },
@@ -195,18 +195,18 @@
           }
         },
         "graph": {
-          "description": "Minimal evidence graph. Omit the key to have scitex-live-paper ask the provider on demand; null means the claim has no graph.",
-          "anyOf": [
+          "oneOf": [
             {
               "type": "null"
             },
             {
-              "$ref": "#/$defs/graph"
+              "$ref": "#/$defs/inline_graph"
             },
             {
-              "$ref": "#/$defs/graphRef"
+              "$ref": "#/$defs/graph_ref"
             }
-          ]
+          ],
+          "description": "Minimal evidence graph. Omit the key to have scitex-live-paper ask the provider on demand; null means the claim has no graph. Since 1.5.0 it may instead refer to a graph in the top-level graphs map (see $defs.graph_ref)."
         },
         "graph_error": {
           "type": [
@@ -278,6 +278,10 @@
               },
               "author_registered": {
                 "type": "boolean"
+              },
+              "state": {
+                "$ref": "#/$defs/state",
+                "description": "Added in 1.6.0. This node's own evidence state, e.g. for a claim node the state of that claim (a claim this one rests on). Absent: not stated."
               },
               "failure": {
                 "oneOf": [
@@ -375,12 +379,27 @@
         }
       }
     },
-    "graphRef": {
+    "inline_graph": {
+      "description": "Added in 1.5.0. A graph given in full: a graph without ref.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/graph"
+        },
+        {
+          "not": {
+            "required": [
+              "ref"
+            ]
+          }
+        }
+      ]
+    },
+    "graph_ref": {
       "type": "object",
+      "description": "Added in 1.5.0. A claim's graph as a reference to graphs[ref] plus the claim's own part. nodes and edges default to []. A reader resolves it: nodes = the referenced graph's nodes, a node whose id the claim's nodes also hold replaced by the claim's version, followed by the claim's nodes that are not in the referenced graph; edges = the referenced graph's edges followed by the claim's, exact duplicates dropped; every other key (summary, rendering, ...) from the claim's object over the referenced graph's; ref itself dropped. A ref that names no entry of graphs is a contract error.",
       "required": [
         "ref"
       ],
-      "description": "Added in 1.5.0. A claim's graph as a reference to an entry of the top-level graphs map plus the claim's own nodes and edges. The reader resolves it: the shared graph's nodes, each replaced by the claim's own node of the same id, then the claim's other nodes; the shared edges then the claim's, exact duplicates dropped; any other key from the claim over the shared graph's.",
       "properties": {
         "ref": {
           "type": "string",
@@ -422,6 +441,10 @@
               },
               "author_registered": {
                 "type": "boolean"
+              },
+              "state": {
+                "$ref": "#/$defs/state",
+                "description": "Added in 1.6.0. This node's own evidence state, e.g. for a claim node the state of that claim (a claim this one rests on). Absent: not stated."
               },
               "failure": {
                 "oneOf": [

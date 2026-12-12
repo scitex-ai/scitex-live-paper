@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **A sentence shows what it rests on.** Hover a sentence claim, or tap it on a phone, and a line runs from it to each value, statistic, figure or table it rests on. Each support glows in its own state's colour, a failing support's line is red, and a short note names what fails. A support on a page out of view is a "p. N" marker at the edge of the paper; it jumps there. Citations and files a sentence rests on are named in the note. Nothing on the page moves: the lines are one layer over the paper.
+- **Evidence-report contract 1.6.0** (scitex-clew 0.56): a claim's graph may carry the claims it rests on as `claim` nodes, joined by `supports` edges, each node with its own `state`. The schema is vendored verbatim, an unknown node state is refused, and `api/claim-supports` lists each claim's direct supports from the report.
+
 ### Changed
 
 - **On a phone the reader keeps only a thin edge around the paper.** 4 px above its toolbar and none below (the paper already pads itself clear of a floating dock); a touch screen only, so a narrow desktop window keeps its margins. With the hub's header still three rows tall on an iPhone 13, the paper now takes two thirds of the screen once the hub stops reserving a band for its dock on this page (it no longer needs to: the reader clears the dock and the launcher itself).
