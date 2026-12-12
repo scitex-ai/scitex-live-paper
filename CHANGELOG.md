@@ -16,6 +16,20 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Stacked boxes open in place.** When the evidence provider draws sibling
+  files as one box ("data/raw/*.csv (12)", `rendering.stacks` in contract
+  1.4.0), the box carries a "+12" mark. Clicking or tapping it, or Enter /
+  Space when it has focus, lists its files over the box: one node per file
+  with its path and a short hash, each opening the same details as any other
+  node. Clicking again (or Esc) closes it. The graph's right-click menu adds
+  "Expand all stacks" and "Collapse all". Open stacks stay open while the
+  reader is open, also when the claim is shown again. All of it happens in
+  the page, with no request to the server; graphs without stacks are
+  unchanged. `claim_drawing()` passes the stacks on (`stacks`, and per member
+  `stack`, `text` and `hash`).
+
 ### Fixed
 
 - **A host's dock no longer covers the paper.** The reader ends above what

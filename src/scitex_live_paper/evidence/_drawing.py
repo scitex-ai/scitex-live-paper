@@ -145,7 +145,10 @@ def claim_drawing(
     ``{"src": data URI, "width", "height", "engine",
     "nodes": [{"id", "index", "box": [x, y, w, h], "label"}]}`` where
     ``index`` is the node's position in ``graph.nodes`` and ``box`` is in the
-    drawing's units. *renderer* is a ``graph-render`` adapter to use when the
+    drawing's units. When the provider stacked sibling nodes into one box,
+    ``"stacks": [{"id", "box", "members"}]`` lists them and each member's
+    node also carries ``"stack"``, ``"text"`` (its path) and ``"hash"``.
+    *renderer* is a ``graph-render`` adapter to use when the
     graph arrives undrawn (default: the installed one, when *on_demand*).
     """
     graph = entry.get("graph")
@@ -159,7 +162,9 @@ def claim_drawing(
         return None
     index = {node["id"]: i for i, node in enumerate(graph["nodes"])}
     encoded = base64.b64encode(rendering["data"].encode("utf-8")).decode("ascii")
-    return {
+    stacks = _stacks(rendering, index)
+    stack_of = {member: s["id"] for s in stacks for member in s["members"]}
+    drawing = {
         "src": f"data:{_MEDIA_TYPE};base64,{encoded}",
         "width": float(rendering["width"]),
         "height": float(rendering["height"]),
@@ -170,8 +175,57 @@ def claim_drawing(
                 "index": index[node_id],
                 "box": [float(v) for v in box],
                 "label": _node_label(graph["nodes"][index[node_id]]),
+                **(
+                    _member(graph["nodes"][index[node_id]], stack_of[node_id])
+                    if node_id in stack_of
+                    else {}
+                ),
             }
             for node_id, box in rendering["nodes"].items()
             if node_id in index
         ],
+    }
+    if stacks:
+        drawing["stacks"] = stacks
+    return drawing
+
+
+def _stacks(rendering: Mapping[str, Any], index: Mapping[str, int]) -> list[dict]:
+    """The drawing's stacked boxes: ``[{"id", "box", "members"}]``.
+
+    A provider may draw sibling nodes as one box (``rendering.stacks``:
+    ``{stack id: [member node ids]}``; every member's box is the stacked
+    box). Members that are not drawn nodes of the graph are dropped, a node
+    belongs to one stack at most, and a stack needs two members; anything
+    malformed is ignored and the members show as plain nodes.
+    """
+    stacks = rendering.get("stacks")
+    if not isinstance(stacks, Mapping):
+        return []
+    boxes, taken, out = rendering["nodes"], set(), []
+    for stack_id, members in stacks.items():
+        if not isinstance(stack_id, str) or not isinstance(members, (list, tuple)):
+            continue
+        ids = [
+            m
+            for m in dict.fromkeys(m for m in members if isinstance(m, str))
+            if m in index and m in boxes and m not in taken
+        ]
+        if len(ids) < 2:
+            continue
+        taken.update(ids)
+        out.append(
+            {"id": stack_id, "box": [float(v) for v in boxes[ids[0]]], "members": ids}
+        )
+    return out
+
+
+def _member(node: Mapping[str, Any], stack_id: str) -> dict:
+    """What a stack member shows when its stack is opened: path and digest."""
+    script = node.get("script") if isinstance(node.get("script"), Mapping) else {}
+    digest = script.get("hash") or node.get("hash")
+    return {
+        "stack": stack_id,
+        "text": str(script.get("file") or node["label"]),
+        "hash": digest if isinstance(digest, str) else None,
     }

@@ -143,10 +143,16 @@ function graphControls(viewport, signal) {
   viewport.addEventListener("touchend", () => {
     pinch = null;
   }, { signal });
+  const stacks = viewport.querySelector(".lp-graph-stack") ? [
+    { divider: true },
+    { label: "Expand all stacks", run: () => setStacks(viewport, true) },
+    { label: "Collapse all", run: () => setStacks(viewport, false) }
+  ] : [];
   bindGraphMenu(viewport, [
     { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
     { label: "Zoom out", shortcut: "Ctrl + \u2212", run: () => shortcut("out") },
     { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    ...stacks,
     { divider: true },
     { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
     { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) }
@@ -188,6 +194,11 @@ function graphControls(viewport, signal) {
     viewport.removeAttribute("data-panning");
   });
   return status;
+}
+function setStacks(viewport, expanded) {
+  for (const figure of viewport.querySelectorAll(".lp-graph-figure")) {
+    figure.dispatchEvent(new CustomEvent("lp-graph-stacks", { detail: { expanded } }));
+  }
 }
 async function downloadGraph(viewport, format2, status) {
   status.textContent = "";
@@ -2924,6 +2935,7 @@ function renderGraphNodes(container, entry) {
     var root2 = document.createElement("div");
     root2.className = "lp-graph-figure";
     root2.style.position = "relative";
+    root2.style.isolation = "isolate";
     var w = drawing.width;
     var h = drawing.height;
     root2.style.width = "var(--lp-graph-width, min(100%, " + w + "px, max(calc(var(--lp-graph-max-height, 60vh) * " + (w / h).toFixed(4) + "), " + Math.round(0.75 * w) + "px)))";
@@ -2943,9 +2955,7 @@ function renderGraphNodes(container, entry) {
     img.style.height = "auto";
     img.draggable = false;
     root2.appendChild(img);
-    var buttons = [];
-    (drawing.nodes || []).forEach(function(node) {
-      var box = node.box;
+    function nodeButton(node) {
       var button = document.createElement("button");
       button.type = "button";
       button.className = "lp-graph-node";
@@ -2954,11 +2964,6 @@ function renderGraphNodes(container, entry) {
       button.setAttribute("aria-label", node.label);
       button.setAttribute("aria-pressed", "false");
       button.title = node.label;
-      button.style.position = "absolute";
-      button.style.left = pct(box[0], drawing.width);
-      button.style.top = pct(box[1], drawing.height);
-      button.style.width = pct(box[2], drawing.width);
-      button.style.height = pct(box[3], drawing.height);
       button.style.margin = "0";
       button.style.padding = "0";
       button.style.border = "0";
@@ -2987,10 +2992,282 @@ function renderGraphNodes(container, entry) {
           opts.onPreview(node, button);
         });
       }
-      root2.appendChild(button);
-      buttons.push(button);
+      return button;
+    }
+    var stacks = validStacks(drawing);
+    var stackOf = {};
+    stacks.forEach(function(stack) {
+      stack.members.forEach(function(id) {
+        stackOf[id] = stack;
+      });
     });
+    var buttons = [];
+    (drawing.nodes || []).forEach(function(node) {
+      var button = nodeButton(node);
+      buttons.push(button);
+      var stack = stackOf[node.id];
+      if (stack) {
+        (stack.buttons = stack.buttons || []).push({ node, button });
+        return;
+      }
+      var box = node.box;
+      button.style.position = "absolute";
+      button.style.left = pct(box[0], drawing.width);
+      button.style.top = pct(box[1], drawing.height);
+      button.style.width = pct(box[2], drawing.width);
+      button.style.height = pct(box[3], drawing.height);
+      root2.appendChild(button);
+    });
+    function reserve() {
+      var below = 0;
+      root2.querySelectorAll(".lp-graph-stack").forEach(function(holder) {
+        if (holder.querySelector('[aria-expanded="true"]')) {
+          below = Math.max(below, holder.offsetTop + holder.offsetHeight - root2.clientHeight);
+        }
+      });
+      root2.style.marginBottom = below > 0 ? Math.ceil(below + 6) + "px" : "";
+    }
+    var toggles = stacks.filter(function(stack) {
+      return stack.buttons;
+    }).map(function(stack) {
+      return mountStack(root2, drawing, stack, opts.stateKey, reserve);
+    });
+    if (toggles.length) {
+      if (window.ResizeObserver) new ResizeObserver(reserve).observe(root2);
+      root2.dataset.stacks = String(toggles.length);
+      root2.addEventListener("lp-graph-stacks", function(event) {
+        var expanded = !!(event.detail && event.detail.expanded);
+        toggles.forEach(function(toggle) {
+          toggle.set(expanded);
+        });
+      });
+    }
     return { root: root2, buttons };
+  }
+  function validStacks(drawing) {
+    if (!Array.isArray(drawing.stacks)) return [];
+    var drawn = {};
+    (drawing.nodes || []).forEach(function(node) {
+      drawn[node.id] = true;
+    });
+    var taken = {};
+    var out = [];
+    drawing.stacks.forEach(function(stack) {
+      if (!stack || typeof stack.id !== "string" || !Array.isArray(stack.members) || !Array.isArray(stack.box) || stack.box.length !== 4) return;
+      var members = stack.members.filter(function(id) {
+        var ok = typeof id === "string" && drawn[id] && !taken[id];
+        if (ok) taken[id] = true;
+        return ok;
+      });
+      if (members.length > 1) out.push({ id: stack.id, box: stack.box, members });
+    });
+    return out;
+  }
+  var opened = /* @__PURE__ */ new Map();
+  function stackName(texts) {
+    var dirs = texts.map(function(t) {
+      return t.slice(0, t.lastIndexOf("/") + 1);
+    });
+    var dir = dirs.every(function(d) {
+      return d === dirs[0];
+    }) ? dirs[0] : "";
+    var exts = texts.map(function(t) {
+      var base = t.slice(t.lastIndexOf("/") + 1);
+      var dot = base.lastIndexOf(".");
+      return dot > 0 ? base.slice(dot) : "";
+    });
+    var ext = exts.every(function(e) {
+      return e === exts[0];
+    }) ? exts[0] : "";
+    return dir + "*" + ext;
+  }
+  function shortHash(hash) {
+    if (typeof hash !== "string" || !hash) return "";
+    return hash.slice(hash.indexOf(":") + 1).slice(0, 8);
+  }
+  function badge(text2) {
+    var mark = document.createElement("span");
+    mark.className = "lp-graph-stack-badge";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = text2;
+    Object.assign(mark.style, {
+      position: "absolute",
+      right: "-6px",
+      top: "-8px",
+      minWidth: "1.6em",
+      padding: "1px 5px",
+      borderRadius: "999px",
+      background: "#1769aa",
+      color: "#ffffff",
+      font: "600 11px/1.4 system-ui, sans-serif",
+      textAlign: "center",
+      boxShadow: "0 1px 3px rgb(0 0 0 / 0.3)",
+      pointerEvents: "none"
+    });
+    return mark;
+  }
+  function mountStack(root2, drawing, stack, stateKey, reserve) {
+    var box = stack.box;
+    var count = stack.buttons.length;
+    var texts = stack.buttons.map(function(m) {
+      return m.node.text || m.node.label;
+    });
+    var name = stackName(texts) + " (" + count + ")";
+    var key = stateKey ? stateKey + "\0" + stack.id : null;
+    var holder = document.createElement("div");
+    holder.className = "lp-graph-stack";
+    holder.dataset.stackId = stack.id;
+    Object.assign(holder.style, {
+      position: "absolute",
+      top: pct(box[1], drawing.height),
+      zIndex: "1",
+      minWidth: pct(box[2], drawing.width),
+      height: pct(box[3], drawing.height)
+    });
+    if (box[0] + box[2] / 2 > drawing.width * 0.6) {
+      holder.style.right = pct(drawing.width - box[0] - box[2], drawing.width);
+    } else {
+      holder.style.left = pct(box[0], drawing.width);
+    }
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "lp-graph-stack-toggle";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.title = name + " \xB7 click to list the " + count + " files";
+    var title = document.createElement("span");
+    title.className = "lp-graph-stack-title";
+    title.textContent = name;
+    var mark = badge("+" + count);
+    toggle.append(title, mark);
+    Object.assign(toggle.style, {
+      position: "relative",
+      display: "block",
+      width: "100%",
+      height: "100%",
+      margin: "0",
+      padding: "0",
+      border: "0",
+      borderRadius: "6px",
+      background: "transparent",
+      color: "#1f2328",
+      cursor: "pointer",
+      outlineOffset: "2px",
+      textAlign: "start",
+      font: "600 12px/1.3 system-ui, sans-serif"
+    });
+    var list = document.createElement("div");
+    list.className = "lp-graph-stack-members";
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", name);
+    list.hidden = true;
+    Object.assign(list.style, {
+      flexDirection: "column",
+      gap: "2px",
+      padding: "2px 4px 4px",
+      maxHeight: "16em",
+      overflowY: "auto"
+    });
+    stack.buttons.forEach(function(member) {
+      var button = member.button;
+      button.dataset.stackId = stack.id;
+      Object.assign(button.style, {
+        position: "relative",
+        display: "flex",
+        justifyContent: "space-between",
+        gap: "10px",
+        alignItems: "baseline",
+        width: "100%",
+        minHeight: "24px",
+        padding: "3px 6px",
+        border: "1px solid #d0d7de",
+        background: "#f6f8fa",
+        color: "#1f2328",
+        font: "12px/1.3 system-ui, sans-serif",
+        textAlign: "start",
+        whiteSpace: "nowrap"
+      });
+      var label = document.createElement("span");
+      label.className = "lp-graph-stack-member-label";
+      label.textContent = member.node.text || member.node.label;
+      var hash = shortHash(member.node.hash);
+      button.append(label);
+      if (hash) {
+        var code = document.createElement("code");
+        code.className = "lp-graph-stack-member-hash";
+        code.textContent = hash;
+        Object.assign(code.style, { font: "11px ui-monospace, monospace", opacity: "0.7" });
+        button.append(code);
+      }
+      list.append(button);
+    });
+    holder.append(toggle, list);
+    root2.appendChild(holder);
+    function pressed() {
+      return stack.buttons.some(function(m) {
+        return m.button.getAttribute("aria-pressed") === "true";
+      });
+    }
+    function paint() {
+      var expanded = toggle.getAttribute("aria-expanded") === "true";
+      toggle.style.outline = !expanded && pressed() ? PRESSED : toggle.dataset.hover ? HOVER : "";
+    }
+    function set(expanded) {
+      toggle.setAttribute("aria-expanded", String(expanded));
+      toggle.setAttribute("aria-label", name + (expanded ? ", expanded" : ", stacked"));
+      list.hidden = !expanded;
+      list.style.display = expanded ? "flex" : "none";
+      mark.textContent = expanded ? "\u2212" : "+" + count;
+      title.style.display = expanded ? "inline" : "none";
+      toggle.style.padding = expanded ? "4px 6px" : "0";
+      toggle.style.height = expanded ? "auto" : "100%";
+      Object.assign(holder.style, expanded ? {
+        height: "auto",
+        background: "#ffffff",
+        border: "1px solid #8c959f",
+        borderRadius: "8px",
+        boxShadow: "0 6px 18px rgb(0 0 0 / 0.18)",
+        zIndex: "2",
+        width: "max-content",
+        maxWidth: "min(28em, 100%)"
+      } : {
+        height: pct(box[3], drawing.height),
+        background: "transparent",
+        border: "0",
+        boxShadow: "none",
+        zIndex: "1",
+        width: pct(box[2], drawing.width),
+        maxWidth: ""
+      });
+      if (key) {
+        if (expanded) opened.set(key, true);
+        else opened.delete(key);
+      }
+      paint();
+      reserve();
+    }
+    toggle.addEventListener("click", function() {
+      set(toggle.getAttribute("aria-expanded") !== "true");
+    });
+    holder.addEventListener("keydown", function(event) {
+      if (event.key !== "Escape" || list.hidden) return;
+      event.preventDefault();
+      event.stopPropagation();
+      set(false);
+      toggle.focus();
+    });
+    toggle.addEventListener("pointerenter", function() {
+      toggle.dataset.hover = "1";
+      paint();
+    });
+    toggle.addEventListener("pointerleave", function() {
+      delete toggle.dataset.hover;
+      paint();
+    });
+    stack.buttons.forEach(function(m) {
+      new MutationObserver(paint).observe(m.button, { attributes: true, attributeFilter: ["aria-pressed"] });
+    });
+    set(!!(key && opened.get(key)));
+    return { set };
   }
   function press(buttons, selected) {
     buttons.forEach(function(button) {
@@ -3140,7 +3417,11 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     let wrap;
     let buttons = [];
     if (claimScope && body.drawing) {
-      const figure = window.LivePaperGraphFigure.build(body.drawing, { alt: "Evidence graph of claim " + claimId });
+      const figure = window.LivePaperGraphFigure.build(body.drawing, {
+        alt: "Evidence graph of claim " + claimId,
+        stateKey: claimId
+        // open stacks stay open when the pane draws this graph again
+      });
       wrap = el4("div", "lp-claim-dag-svg");
       wrap.append(figure.root);
       buttons = figure.buttons;
