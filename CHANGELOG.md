@@ -16,11 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.38] - 2026-12-13
+## [0.5.39] - 2026-12-13
 
 ### Changed
 
 - **On a phone the reader keeps only a thin edge around the paper.** 4 px above its toolbar and none below (the paper already pads itself clear of a floating dock); a touch screen only, so a narrow desktop window keeps its margins. With the hub's header still three rows tall on an iPhone 13, the paper now takes two thirds of the screen once the hub stops reserving a band for its dock on this page (it no longer needs to: the reader clears the dock and the launcher itself).
+
+## [0.5.38] - 2026-12-13
+
+### Changed
 
 - **On a phone the paper takes the screen.** It runs on under a host's floating dock (the hub's) instead of stopping above it; the dock's height is measured and kept as padding, so the last line of the paper, or of the claim sheet open below it, still scrolls clear. On an iPhone 13 with the hub's header and dock the paper now gets at least 65% of the visible height.
 - **A phone turned sideways fits the page to the width.** It is wide enough for the desktop layout, but a whole page in its short pane was a stamp (119 px wide); a touch screen under 500 px tall now fits the width. A desktop keeps the whole page in a short pane.
