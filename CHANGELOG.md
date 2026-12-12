@@ -16,6 +16,16 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The PDF pane gives the paper its full height.** The coverage check left the space above the paper for the claims pane: under "All claims" it reads "Coverage check · No unregistered items detected", or the number of findings, which open into a list. Choosing a finding shows its place in the paper (on a phone the pane closes first).
+- **No toolbar buttons over the paper.** Colour theme, download (plain, with highlights, with highlights and the selected graph), copy link and the repository link are in the paper's right-click menu, each action with its shortcut: Full screen (F), Open in new window (Shift + F), Zoom in (Ctrl + +), Zoom out (Ctrl + −), Fit page (Ctrl + 0), Fit width (W). A long press opens the same menu on a phone. What the hidden controls report (preparing, copied, an export error) shows as a short note; when the clipboard refuses, the link to copy still shows. Ctrl + + / − / 0 go to the paper unless another control has focus.
+
+### Added
+
+- **Fit width.** W, or "Fit width" in the menu, fits the page to the pane's width; Ctrl + 0 or "Fit page" returns to one whole page, the default. Each fit follows the pane as it resizes.
+- **Open in a new window.** Shift + F, or the menu, opens the reader in a new tab with the paper full screen and its claim marks (`?lp_view=full`). Esc leaves full screen.
+
 ### Fixed
 
 - **The full graph page shows the claim's value as the reader's pane does.** It takes the bundle's own claim, as the manuscript states it (e.g. `0.62`), instead of the evidence report's unrounded recorded value (`0.6246690245170765`).

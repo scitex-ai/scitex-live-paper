@@ -63,3 +63,27 @@
 :root:has(#live-paper-root[data-pdf-enlarged]) :is(.stx-app-context-menu, .rpdf-context-menu, .lp-graph-menu) {
   z-index: 10002 !important;
 }
+
+/* No toolbar buttons: theme, downloads, share and the repository link are in
+ * the PDF's right-click menu (pdf-context-menu.js); their controls stay in the
+ * page for it to drive, and their status lines show as notes. Only the format
+ * tabs, the phone's evidence toggle and, when the clipboard refuses, the link
+ * to copy stay in view. */
+.lp-reader-actions > :is(.lp-pdf-theme-label, .lp-pdf-download, a.stx-button),
+.lp-reader-actions > .lp-share > :not(input) {
+  display: none !important;
+}
+
+.lp-reader-note {
+  position: fixed;
+  inset-block-end: 24px;
+  inset-inline-start: 50%;
+  z-index: 10001;
+  margin: 0;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  translate: -50% 0;
+  color: var(--lp-bg);
+  background: var(--lp-fg);
+  font-size: 0.85rem;
+}
