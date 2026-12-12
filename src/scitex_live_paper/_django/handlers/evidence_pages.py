@@ -12,15 +12,21 @@ try:
 except ImportError as exc:
     raise ImportError("Evidence pages require scitex-live-paper[server]") from exc
 
+from scitex_live_paper._renderer._values import display_value
 from scitex_live_paper._renderer.dag import render_claim_graph
-from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper._renderer.paper import manuscript_text_entries, render_paper
+from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import BundleMissingError
 from scitex_live_paper.evidence import find_claim, review_text, without_drawings
 
 from .. import services
 from .._bundle_figures import request_figures
-from .._evidence_files import DEFAULT_MAX_TEXT_BYTES, ResourceError, ResourceReader, too_large
+from .._evidence_files import (
+    DEFAULT_MAX_TEXT_BYTES,
+    ResourceError,
+    ResourceReader,
+    too_large,
+)
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
 
 _CSP = (
@@ -30,8 +36,27 @@ _CSP = (
 )
 
 
+def _shown_value(request, claim_id):
+    """The claim's value as the reader's pane shows it, or None.
+
+    The pane shows the bundle's own claim (``claims.json``: its value as the
+    manuscript states it, e.g. ``0.62``); the evidence report may carry the
+    unrounded recorded value. The graph page shows the same text.
+    """
+    try:
+        bundle = services.get_request_bundle_state(request).bundle
+    except (BundleMissingError, RuntimeError):
+        return None
+    claim = next((c for c in bundle.claims if c.claim_id == claim_id), None)
+    if claim is None:
+        return None
+    return display_value(claim.claim_value, claim.extras.get("label"))
+
+
 def _response(body, *, status=200, content_type="text/html; charset=utf-8"):
-    return _private_response(HttpResponse(body, status=status, content_type=content_type))
+    return _private_response(
+        HttpResponse(body, status=status, content_type=content_type)
+    )
 
 
 def _private_response(response):
@@ -45,7 +70,9 @@ def _private_response(response):
 
 def _page(request, kind):
     if request.method not in {"GET", "HEAD"}:
-        response = _response("Method not allowed", status=405, content_type="text/plain")
+        response = _response(
+            "Method not allowed", status=405, content_type="text/plain"
+        )
         response["Allow"] = "GET, HEAD"
         return response
     try:
@@ -70,18 +97,24 @@ def _page(request, kind):
                     content_type="application/json",
                 )
             return _response(
-                json.dumps({
-                    "schema": packet["schema"],
-                    "schema_version": packet["schema_version"],
-                    "claim": entry,
-                }),
+                json.dumps(
+                    {
+                        "schema": packet["schema"],
+                        "schema_version": packet["schema_version"],
+                        "claim": entry,
+                    }
+                ),
                 content_type="application/json",
             )
         if kind == "review.txt":
-            return _response(review_text(packet), content_type="text/plain; charset=utf-8")
+            return _response(
+                review_text(packet), content_type="text/plain; charset=utf-8"
+            )
         inline_paper = kind == "paper.html" and request.GET.get("inline") == "1"
+
         def asset(name):
             return resource_url(request, "assets", name=name)
+
         paper_url = resource_url(request, "paper.html")
         with TemporaryDirectory(prefix="live-paper-request-") as temporary:
             if kind == "graph.html":
@@ -89,44 +122,72 @@ def _page(request, kind):
                 if entry is None:
                     raise ResourceError("Registered claim not found", 404)
                 page = render_claim_graph(
-                    entry, temporary, viewer_url=paper_url, claims_url=paper_url,
-                    paper_url=paper_url, asset_url=asset,
+                    entry,
+                    temporary,
+                    viewer_url=paper_url,
+                    claims_url=paper_url,
+                    paper_url=paper_url,
+                    asset_url=asset,
+                    stated_display=_shown_value(request, entry["claim_id"]),
                 )
             else:
-                limit = getattr(settings, "SCITEX_LIVE_PAPER_MAX_TEXT_BYTES", DEFAULT_MAX_TEXT_BYTES)
+                limit = getattr(
+                    settings, "SCITEX_LIVE_PAPER_MAX_TEXT_BYTES", DEFAULT_MAX_TEXT_BYTES
+                )
                 with ResourceReader(root) as reader:
                     compiled_html = read_compiled_manuscript(reader, limit)
                     if compiled_html is None and not manuscript_text_entries(packet):
                         bundle = services.get_request_bundle_state(request).bundle
-                        if not inline_paper and bundle.manuscript_path.suffix.lower() == ".pdf":
-                            return _private_response(HttpResponseRedirect(resource_url(request, "")))
-                        raise ResourceError("No registered manuscript text is available", 404)
+                        if (
+                            not inline_paper
+                            and bundle.manuscript_path.suffix.lower() == ".pdf"
+                        ):
+                            return _private_response(
+                                HttpResponseRedirect(resource_url(request, ""))
+                            )
+                        raise ResourceError(
+                            "No registered manuscript text is available", 404
+                        )
                     remaining = limit
+
                     def read_text(name):
                         nonlocal remaining
                         if type(remaining) is int and remaining <= 0:
                             raise too_large(
-                                "Manuscript text exceeds its size limit", limit=limit, size=None
+                                "Manuscript text exceeds its size limit",
+                                limit=limit,
+                                size=None,
                             )
                         try:
                             content = reader.read(name, limit=remaining)
                             remaining -= len(content)
                             return content.decode("utf-8")
                         except UnicodeDecodeError:
-                            raise ResourceError("Manuscript text must be UTF-8", 400) from None
+                            raise ResourceError(
+                                "Manuscript text must be UTF-8", 400
+                            ) from None
+
                     def list_names(directory):
                         try:
                             return reader.names(directory)
                         except ResourceError:
                             return []
+
                     result = render_paper(
-                        packet, temporary, claims_url=paper_url,
-                        read_text=read_text, asset_url=asset, inline=inline_paper,
-                        compiled_html=compiled_html, figures=request_figures(request),
+                        packet,
+                        temporary,
+                        claims_url=paper_url,
+                        read_text=read_text,
+                        asset_url=asset,
+                        inline=inline_paper,
+                        compiled_html=compiled_html,
+                        figures=request_figures(request),
                         list_names=list_names,
                     )
                 if result is None:
-                    raise ResourceError("No registered manuscript text is available", 404)
+                    raise ResourceError(
+                        "No registered manuscript text is available", 404
+                    )
                 page = result.paper_html
             response = _response(page.read_bytes())
             if inline_paper:
@@ -136,11 +197,17 @@ def _page(request, kind):
         if kind.endswith(".json"):
             # The reader reads these: a JSON body carries the size limit.
             return _response(
-                json.dumps(error.payload()), status=error.status, content_type="application/json"
+                json.dumps(error.payload()),
+                status=error.status,
+                content_type="application/json",
             )
-        return _response(str(error), status=error.status, content_type="text/plain; charset=utf-8")
+        return _response(
+            str(error), status=error.status, content_type="text/plain; charset=utf-8"
+        )
     except BundleMissingError:
-        return _response("Paper bundle not found", status=404, content_type="text/plain")
+        return _response(
+            "Paper bundle not found", status=404, content_type="text/plain"
+        )
 
 
 def handle_paper(request):
@@ -168,26 +235,44 @@ def handle_evidence_asset(request):
     from scitex_sdk.ui import get_static_dir
 
     if request.method not in {"GET", "HEAD"}:
-        response = _response("Method not allowed", status=405, content_type="text/plain")
+        response = _response(
+            "Method not allowed", status=405, content_type="text/plain"
+        )
         response["Allow"] = "GET, HEAD"
         return response
     renderer = Path(__file__).parents[2] / "_renderer" / "assets"
-    assets = {"assets/" + name: renderer / name for name in (
-        "claims.css", "support.css", "paper.css", "paper-panel.js", "paper.js",
-        "dag.css", "dag.js", "graph-controls.js", "graph-figure.js", "graph-layout.js",
-        "sdk-header-slot.js",
-    )}
-    assets.update({
-        "assets/mermaid/mermaid.min.js": MERMAID_JS,
-        "assets/sdk-app-header.css": get_static_dir() / "css/app/app-header.css",
-        "assets/sdk-app-header.js": get_static_dir() / "js/app/app-header.js",
-    })
+    assets = {
+        "assets/" + name: renderer / name
+        for name in (
+            "claims.css",
+            "support.css",
+            "paper.css",
+            "paper-panel.js",
+            "paper.js",
+            "dag.css",
+            "dag.js",
+            "graph-controls.js",
+            "graph-figure.js",
+            "graph-layout.js",
+            "host-cover.js",
+            "sdk-header-slot.js",
+        )
+    }
+    assets.update(
+        {
+            "assets/mermaid/mermaid.min.js": MERMAID_JS,
+            "assets/sdk-app-header.css": get_static_dir() / "css/app/app-header.css",
+            "assets/sdk-app-header.js": get_static_dir() / "js/app/app-header.js",
+        }
+    )
     path = assets.get(request.GET.get("name", ""))
     if path is None:
         return _response("Paper asset not found", status=404, content_type="text/plain")
     try:
         content = path.read_bytes()
     except OSError:
-        return _response("Paper asset is unavailable", status=503, content_type="text/plain")
+        return _response(
+            "Paper asset is unavailable", status=503, content_type="text/plain"
+        )
     content_type = "text/css" if path.suffix == ".css" else "text/javascript"
     return _response(content, content_type=content_type + "; charset=utf-8")

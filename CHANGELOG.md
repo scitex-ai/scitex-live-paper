@@ -18,6 +18,10 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **The full graph page shows the claim's value as the reader's pane does.** It takes the bundle's own claim, as the manuscript states it (e.g. `0.62`), instead of the evidence report's unrounded recorded value (`0.6246690245170765`).
+- **A graph wider than its view hints at what lies beyond.** The view opens on the claim. When more of the graph is left (or right) of the view, that edge fades softly; a few pixels of margin do not count. A graph that fits by width at legible text shows whole, with no fade. No buttons.
+- The host-dock measurement moved from `graph-controls.js` to its own module, `host-cover.js`, which the reader and the graph page share.
+
 - **Without a provider drawing, files still group as before.** The evidence chain and the graph drawn from data share one rule (`groupSiblings` in `graph-layout.js`). Sibling files group by folder ("scripts/_runner/*.py (11)"). When that still leaves more than eight entries, single files of one name merge under their common folder ("…/overhead/**/result.json (708)"). The old view grouped them the same way through the provider's stacks. Before, a data-only report listed 744 separate `result.json` rows.
 
 ### Added

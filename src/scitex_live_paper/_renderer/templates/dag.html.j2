@@ -25,7 +25,8 @@
 <main class="lp-dag-shell"
       data-viewer-url="{{ viewer_url }}"
       data-claims-url="{{ claims_url }}"
-      data-graph-controls-url="{{ graph_controls_url }}">
+      data-graph-controls-url="{{ graph_controls_url }}"
+      data-host-cover-url="{{ host_cover_url|default('') }}">
   {% if claim %}
   {# One headline, one verdict sentence, the source file; the rest in Details. #}
   <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="Evidence state">

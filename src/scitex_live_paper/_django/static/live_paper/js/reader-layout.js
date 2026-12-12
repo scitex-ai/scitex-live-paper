@@ -3,7 +3,7 @@
 // project picker. Vanilla ES module, split out of viewer.js.
 
 import { bindTabs } from "./claims-sidebar.js";
-import { hostCover } from "../../../../_renderer/assets/graph-controls.js";
+import { hostCover } from "../../../../_renderer/assets/host-cover.js";
 
 /** The reader's single-column layout (viewer.css: @container max-width 750px). */
 export function isNarrowReader(rootEl) {

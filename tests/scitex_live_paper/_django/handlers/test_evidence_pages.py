@@ -198,6 +198,33 @@ def test_all_page_assets_and_review_graph_links_keep_host_selectors(evidence_hos
     ) == (True, True, ".", 20, 21, 200, True, True, True)
 
 
+def test_graph_page_shows_the_claims_value_as_the_reader_pane_does(evidence_host):
+    # Arrange: the report records the unrounded value; the bundle's claim, as
+    # the manuscript states it, is 0.62 (what the reader's pane shows).
+    evidence_host.reports["alice"]["claims"][0]["stated_value"] = 0.6246690245170765
+    registry = evidence_host.roots["alice"] / "claims.json"
+    claims = json.loads(registry.read_text())
+    claims["claims"].append(
+        {
+            "claim_id": "value",
+            "file_path": "paper.tex",
+            "claim_type": "value",
+            "claim_value": "0.62",
+        }
+    )
+    registry.write_text(json.dumps(claims))
+
+    # Act
+    html = get(evidence_host, "graph.html", claim_id="value").content.decode()
+
+    # Assert
+    headline = html.split('class="lp-claim-evidence-headline">', 1)[1].split("<", 1)[0]
+    assert (headline.strip().startswith("0.62"), "0.6246690245170765" in html) == (
+        True,
+        False,
+    )
+
+
 def test_claim_json_reuses_review_packet_entry(evidence_host):
     # Arrange
     packet = get(
