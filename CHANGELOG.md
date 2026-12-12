@@ -16,7 +16,7 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.31] - 2026-12-12
+## [0.5.32] - 2026-12-12
 
 ### Fixed
 
@@ -27,6 +27,10 @@ may change without a changelog entry.
   fixed over the bottom of the window, as the reader does: the same
   measurement, shared from `graph-controls.js`, re-measured when the dock
   mounts or changes size.
+
+## [0.5.31] - 2026-12-12
+
+### Fixed
 
 - **A group row in the evidence chain shows that it opens.** It carries a
   small chevron that turns when the row is open (a glyph, not a button).
