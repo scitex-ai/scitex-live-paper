@@ -163,7 +163,10 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     let wrap;
     let buttons = [];
     if (claimScope && body.drawing) {
-      const figure = window.LivePaperGraphFigure.build(body.drawing, { alt: "Evidence graph of claim " + claimId });
+      const figure = window.LivePaperGraphFigure.build(body.drawing, {
+        alt: "Evidence graph of claim " + claimId,
+        stateKey: claimId, // open stacks stay open when the pane draws this graph again
+      });
       wrap = el("div", "lp-claim-dag-svg");
       wrap.append(figure.root);
       buttons = figure.buttons;
