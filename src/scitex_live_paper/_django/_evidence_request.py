@@ -8,6 +8,7 @@ import os
 import threading
 from collections import OrderedDict
 from collections.abc import Mapping
+from pathlib import Path
 
 try:
     from django.conf import settings
@@ -17,7 +18,6 @@ except ImportError as exc:
 import scitex_logging as slogging
 
 from scitex_live_paper._renderer._compiled_paper import COMPILED_PAPER, COMPILED_SCHEMA
-from scitex_live_paper._renderer.paper import manuscript_text_entries
 from scitex_live_paper._self_proof import SELF_PROOF_FILENAME, parse_self_proof
 from scitex_live_paper.evidence import (
     ContractError,
@@ -27,7 +27,12 @@ from scitex_live_paper.evidence import (
 from scitex_live_paper.evidence.citations import stream_sha256
 
 from . import services
-from ._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader, too_large
+from ._evidence_files import (
+    DEFAULT_MAX_REPORT_BYTES,
+    ResourceError,
+    ResourceReader,
+    too_large,
+)
 
 log = slogging.getLogger(__name__)
 
@@ -79,18 +84,25 @@ def read_report(root, limit):
     opened file's device, inode, size and modification time, so a rewritten
     report is read again; reports over *limit* bytes are refused (413).
     """
+    return _read_report(root, limit)[1]
+
+
+def _read_report(root, limit):
+    """``(identity, snapshot)`` of the bundle's report: see :func:`read_report`."""
     with ResourceReader(root) as reader:
         with reader.open_regular_file("evidence-report.json") as stream:
             info = os.fstat(stream.fileno())
             if info.st_size > limit:
                 raise too_large(
-                    "Paper resource exceeds its size limit", limit=limit, size=info.st_size
+                    "Paper resource exceeds its size limit",
+                    limit=limit,
+                    size=info.st_size,
                 )
             key = (str(root), info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
             with _REPORTS_LOCK:
                 if key in _REPORTS:
                     _REPORTS.move_to_end(key)
-                    return _REPORTS[key]
+                    return key, _REPORTS[key]
             raw = stream.read(limit + 1)
     if len(raw) > limit:
         raise too_large("Paper resource exceeds its size limit", limit=limit, size=None)
@@ -105,14 +117,25 @@ def read_report(root, limit):
             and len(_REPORTS) > 1
         ):
             _REPORTS.popitem(last=False)
-    return snapshot
+            _PACKETS.clear()  # packets refer to reports by identity
+    return key, snapshot
+
+
+#: Review packets built from a cached report, per worker: building one copies,
+#: validates and indexes every claim (seconds for a 900-claim report), and the
+#: reader asks for it on every claim it opens. Keyed by the report's identity,
+#: the self-proof receipt and the page's graph links, so any change rebuilds.
+_PACKETS: OrderedDict = OrderedDict()
+_MAX_PACKETS = 8
 
 
 def request_evidence(request):
     """Copy a host snapshot or read the canonical report inside its bundle.
 
     The report's project_root is metadata, never a filesystem capability.
-    No provider is invoked and the host's snapshot is never modified.
+    No provider is invoked and the host's snapshot is never modified. A
+    packet built from the bundle's own report file is reused until the file
+    changes: callers read it and never modify it.
     """
     context = getattr(request, "live_paper_context", None)
     root = getattr(context, "resource_root", None)
@@ -121,13 +144,33 @@ def request_evidence(request):
     if root is None or snapshot is None:
         bundle = services.get_request_bundle_state(request).bundle
     root = root if root is not None else bundle.root
-    if snapshot is None:
-        limit = getattr(
-            settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES
-        )
-        snapshot = read_report(bundle.root, limit)
-    report = copy.deepcopy(snapshot)
     self_proof = read_self_proof(root)
+    if snapshot is not None:
+        return root, _build_packet(request, snapshot, self_proof)
+    limit = getattr(
+        settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES
+    )
+    identity, snapshot = _read_report(bundle.root, limit)
+    key = (identity, repr(self_proof), resource_url(request, "graph.html"))
+    with _REPORTS_LOCK:
+        if key in _PACKETS:
+            _PACKETS.move_to_end(key)
+            return root, _PACKETS[key]
+    packet = _build_packet(request, snapshot, self_proof)
+    with _REPORTS_LOCK:
+        for stale in [
+            k for k in _PACKETS if k[0][0] == identity[0] and k[0] != identity
+        ]:
+            del _PACKETS[stale]  # this bundle's report was rewritten
+        _PACKETS[key] = packet
+        while len(_PACKETS) > _MAX_PACKETS:
+            _PACKETS.popitem(last=False)
+    return root, packet
+
+
+def _build_packet(request, snapshot, self_proof):
+    """Validate a copy of *snapshot* and build its review packet (400 if invalid)."""
+    report = copy.deepcopy(snapshot)
     try:
         validate_report(report)
         for claim in report["claims"]:
@@ -152,7 +195,31 @@ def request_evidence(request):
         packet = build_review_packet(report, urls, self_proof=self_proof)
     except (ContractError, KeyError, TypeError, ValueError):
         raise ResourceError("Invalid evidence report contract", 400) from None
-    return root, packet
+    return packet
+
+
+def _claim_files(request):
+    """``(root, files)``: the manuscript file of every claim, without the report.
+
+    From the host's report snapshot when it gave one; else from the bundle's
+    claim list, once the bundle's report is known to exist (404 otherwise).
+    """
+    context = getattr(request, "live_paper_context", None)
+    root = getattr(context, "resource_root", None)
+    snapshot = getattr(context, "evidence_report", None)
+    if snapshot is not None:
+        claims = snapshot.get("claims") if isinstance(snapshot, Mapping) else None
+        files = [
+            claim["location"].get("file")
+            for claim in claims or ()
+            if isinstance(claim, Mapping) and isinstance(claim.get("location"), Mapping)
+        ]
+        return root, [name for name in files if isinstance(name, str)]
+    bundle = services.get_request_bundle_state(request).bundle
+    with ResourceReader(bundle.root) as reader:
+        reader.check_regular_file("evidence-report.json")
+    root = root if root is not None else bundle.root
+    return root, [claim.file_path for claim in bundle.claims]
 
 
 def read_compiled_manuscript(reader, limit):
@@ -181,7 +248,14 @@ def read_compiled_manuscript(reader, limit):
 
 
 def manuscript_url(request, *, inline=False):
-    """Offer the HTML reader when the authorized report names manuscript text."""
+    """Offer the HTML reader when the paper's claims sit in manuscript text.
+
+    The reader page asks this on every load, so it never parses the evidence
+    report (tens of megabytes for a large paper): it checks that the report
+    exists and reads the claims' files from the bundle's own claim list (or
+    the host's report snapshot), which name the same manuscript files. The
+    report itself is read when a claim's evidence or the HTML is opened.
+    """
     from scitex_live_paper.bundle import BundleMissingError
 
     context = getattr(request, "live_paper_context", None)
@@ -194,16 +268,16 @@ def manuscript_url(request, *, inline=False):
             return None
     parameters = {"inline": "1"} if inline else {}
     try:
-        root, review = request_evidence(request)
+        root, files = _claim_files(request)
     except BundleMissingError:
         return None
     except ResourceError as error:
         if error.status == 404:
             return None
-        # A present, invalid or inaccessible report still has an actionable
-        # route; opening it surfaces the precise refusal instead of hiding it.
+        # A present but inaccessible report still has an actionable route;
+        # opening it surfaces the precise refusal instead of hiding it.
         return resource_url(request, "paper.html", **parameters)
-    if not manuscript_text_entries(review):
+    if not any(name and Path(name).suffix.lower() != ".pdf" for name in files):
         try:
             with ResourceReader(root) as reader:
                 reader.check_regular_file(COMPILED_PAPER)
