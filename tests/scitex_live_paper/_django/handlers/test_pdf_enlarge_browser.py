@@ -285,3 +285,199 @@ def test_phone_enlarged_view_fills_the_screen_and_back_returns(
         True,
         [],
     )
+
+
+def _menu_labels(page):
+    """The PDF context menu's entries: (label, shortcut text)."""
+    page.evaluate(
+        """() => { const pdf = document.querySelector('.lp-reader-document');
+          const b = pdf.getBoundingClientRect();
+          const x = b.left + b.width / 2, y = b.top + Math.min(b.height / 2, 200);
+          document.elementFromPoint(x, y).dispatchEvent(new MouseEvent('contextmenu',
+            { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 })); }"""
+    )
+    page.get_by_role("menuitem").first.wait_for()
+    labels = page.get_by_role("menuitem").all_inner_texts()
+    page.keyboard.press("Escape")
+    return [" ".join(label.split()) for label in labels]
+
+
+def test_every_reader_action_is_in_the_menu_with_its_shortcut_and_no_toolbar_buttons(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    with _reader(mounted_browser, 1_440, 900) as page:
+        page.wait_for_timeout(500)
+        # Act
+        labels = _menu_labels(page)
+        buttons = page.locator(".lp-reader-actions .stx-button:visible").count()
+        errors = page.lp_errors
+    # Assert: each action is listed, with its key where it has one; the
+    # toolbar shows no buttons on a desktop.
+    wanted = [
+        "Full screen F",
+        "Open in new window Shift + F",
+        "Zoom in Ctrl + +",
+        "Zoom out Ctrl + −",
+        "Fit page Ctrl + 0",
+        "Fit width W",
+        "Download PDF",
+        "Copy link",
+    ]
+    assert (
+        [w for w in wanted if not any(label.startswith(w) for label in labels)],
+        [label for label in labels if not label.strip()],
+        buttons,
+        errors,
+    ) == ([], [], 0, [])
+
+
+def test_the_paper_opens_in_a_new_window_full_screen_with_its_marks(
+    evidence_host, mounted_browser
+):
+    # Arrange: a paper with a claim marked on its first page.
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 1_440, 900) as page:
+        base = page.url
+        # Act: what "Open in new window" (and Shift + F) opens.
+        page.goto(base + ("&" if "?" in base else "?") + "lp_view=full")
+        page.wait_for_selector("#live-paper-pdf .stx-pdf-page canvas")
+        page.wait_for_function(ENLARGED)
+        page.locator("#live-paper-pdf [data-overlay-id]").first.wait_for()
+        _shot(page, "pdf-open-in-new-window")
+        marks = page.locator("#live-paper-pdf [data-overlay-id]").count()
+        page.keyboard.press("Escape")
+        page.wait_for_function("!(" + ENLARGED + ")")
+        errors = page.lp_errors
+    # Assert: the reader, full screen with its claim marks; Esc returns.
+    assert (marks > 0, errors) == (True, [])
+
+
+def test_w_fits_the_width_and_ctrl_0_fits_the_page_again(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 1_440, 900) as page:
+        page.wait_for_timeout(500)
+        width = lambda: page.locator("#live-paper-pdf > :first-child").bounding_box()[
+            "width"
+        ]
+        fit_page = width()
+        pane = lambda: page.locator(".lp-reader-document").bounding_box()["width"]
+        # Act: nothing has focus and the pointer is off the paper; the keys
+        # still go to the paper.
+        page.evaluate("document.activeElement?.blur()")
+        page.keyboard.press("w")
+        page.wait_for_timeout(800)
+        fit_width, wide_pane = width(), pane()
+        _shot(page, "pdf-fit-width")
+        page.set_viewport_size({"width": 1_100, "height": 900})
+        page.wait_for_timeout(1_200)
+        narrower, narrow_pane = width(), pane()
+        page.set_viewport_size({"width": 1_440, "height": 900})
+        page.wait_for_timeout(1_200)
+        page.keyboard.press("Control+0")
+        page.wait_for_timeout(800)
+        back = width()
+        errors = page.lp_errors
+    # Assert: W fills the pane's width and keeps filling it as the pane
+    # narrows; Ctrl + 0 returns to the whole page.
+    assert (
+        fit_width > fit_page * 1.2,
+        fit_width >= 0.85 * wide_pane,
+        narrower < fit_width and narrower >= 0.85 * narrow_pane,
+        abs(back - fit_page) <= 2,
+        errors,
+    ) == (True, True, True, True, [])
+
+
+_OPEN_VALUE_LINES = (
+    ("Accuracy on held trials reached", "Recall in the first cohort was"),
+    ("Sensitivity after tuning climbed to", "Specificity for late seizures fell to"),
+    ("Mean latency across sessions was", "The pooled effect size came to"),
+)
+
+
+def _paper_with_open_values(host):
+    """Three pages of results whose values no claim marks: coverage findings."""
+    import pymupdf
+
+    pdf = pymupdf.open()
+    for number in range(3):
+        page = pdf.new_page(width=595, height=842)
+        page.insert_text(
+            (72, 90), f"{number + 1}. Results", fontname="hebo", fontsize=12
+        )
+        # Distinct wording on every page: lines repeated across pages are
+        # running headers to the scan, never findings.
+        for row, words in enumerate(_OPEN_VALUE_LINES[number]):
+            page.insert_text(
+                (72, 140 + 90 * row),
+                f"{words} {41.5 + 7 * row + number:.1f} overall.",
+                fontname="helv",
+                fontsize=11,
+            )
+    root = host.roots["alice"]
+    (root / "manuscript.pdf").write_bytes(pdf.tobytes())
+    pdf.close()
+    for stale in ("pdf-anchors.json", "manuscript.pdf-anchors.json"):
+        (root / stale).unlink(missing_ok=True)
+
+
+def _coverage(page):
+    status = page.locator("#lp-all-claims-panel #live-paper-coverage")
+    page.wait_for_function(
+        "/Coverage check/.test(document.querySelector('#live-paper-coverage')?.textContent || '')"
+    )
+    return status
+
+
+def test_the_coverage_check_sits_in_the_claims_pane_and_locates_its_findings(
+    evidence_host, mounted_browser
+):
+    # Arrange: three pages whose result values no claim marks.
+    _paper_with_open_values(evidence_host)
+    with _reader(mounted_browser, 1_440, 900) as page:
+        status = _coverage(page)
+        above_paper = page.locator(".lp-reader-document #live-paper-coverage").count()
+        findings = status.locator(".lp-coverage-findings button")
+        # Act: open the list and choose the last finding.
+        status.locator("summary").click()
+        findings.last.click()
+        page.wait_for_timeout(800)
+        _shot(page, "coverage-in-claims-pane")
+        in_view = page.evaluate(
+            """() => { const s = document.querySelector('.lp-reader-document').getBoundingClientRect();
+              return [...document.querySelectorAll('.lp-coverage-mark')].some((m) => {
+                const r = m.getBoundingClientRect(); return r.top >= s.top && r.bottom <= s.bottom; }); }"""
+        )
+        count = findings.count()
+        errors = page.lp_errors
+    # Assert: the line is in the claims pane, not above the paper; a chosen
+    # finding's dashed mark is in view.
+    assert (above_paper, count > 0, in_view, errors) == (0, True, True, [])
+
+
+def test_on_a_phone_a_chosen_finding_closes_the_pane_and_shows_its_mark(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _paper_with_open_values(evidence_host)
+    with _reader(mounted_browser, 390, 844, is_mobile=True, has_touch=True) as page:
+        page.get_by_role("button", name="Claim evidence", exact=True).click()
+        status = _coverage(page)
+        status.locator("summary").click()
+        _shot(page, "coverage-in-claims-pane-iphone13")
+        # Act
+        status.locator(".lp-coverage-findings button").last.click()
+        page.wait_for_timeout(800)
+        _shot(page, "coverage-located-iphone13")
+        drawer_open = page.locator("#live-paper-claims").is_visible()
+        in_view = page.evaluate(
+            """() => [...document.querySelectorAll('.lp-coverage-mark')].some((m) => {
+                const r = m.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })"""
+        )
+        errors = page.lp_errors
+    # Assert
+    assert (drawer_open, in_view, errors) == (False, True, [])
