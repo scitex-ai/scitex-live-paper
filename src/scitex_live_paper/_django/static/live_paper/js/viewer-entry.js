@@ -5108,7 +5108,9 @@ function bindReaderLayout(rootEl) {
       watched.add(element2);
       observer.observe(element2);
     }
-    const visible = window.innerHeight - host.cover;
+    const narrow = isNarrowReader(rootEl);
+    rootEl.style.setProperty("--lp-host-cover", (narrow ? host.cover : 0) + "px");
+    const visible = window.innerHeight - (narrow ? 0 : host.cover);
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     const workspace2 = rootEl.querySelector(".lp-reader-workspace");
@@ -5516,6 +5518,8 @@ function readerScroller(container) {
 function pageHeight(container) {
   const root2 = container.closest("#live-paper-root");
   if (root2 && isNarrowReader(root2)) return null;
+  const view = container.ownerDocument.defaultView;
+  if (view?.matchMedia?.("(pointer: coarse)").matches && view.innerHeight < 500) return null;
   const scroller = readerScroller(container);
   if (!(scroller instanceof Element) || scroller === container.ownerDocument.scrollingElement) return null;
   const style = getComputedStyle(scroller);

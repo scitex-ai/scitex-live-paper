@@ -50,6 +50,14 @@
 }
 
 @container (max-width: 750px) {
+  /* Under a host's floating dock (reader-layout.js measures it into
+     --lp-host-cover): the last lines of the paper, or of the claim sheet when
+     it is open below the paper, scroll clear of it. */
+  .lp-reader-document,
+  .lp-reader-workspace > .live-paper-claims:is([data-drawer-open], :has(.lp-claim-detail)) {
+    padding-block-end: calc(clamp(6px, 1vw, 16px) + var(--lp-host-cover, 0px));
+  }
+
   /* The claim sheet sits BELOW the paper in the layout and takes at most 2/5
      of the workspace (scrolling inside; viewer.js measures the workspace):
      the paper keeps the rest instead of being covered (it hid ~70% of a phone). */

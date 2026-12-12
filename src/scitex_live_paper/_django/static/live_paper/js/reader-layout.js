@@ -96,7 +96,12 @@ export function bindReaderLayout(rootEl) {
       watched.add(element);
       observer.observe(element);
     }
-    const visible = window.innerHeight - host.cover;
+    // On a phone the paper runs on under a floating dock (every line still
+    // scrolls clear of it: reader-pages.css pads the paper and the claim
+    // sheet by --lp-host-cover); on a wider screen it ends above the dock.
+    const narrow = isNarrowReader(rootEl);
+    rootEl.style.setProperty("--lp-host-cover", (narrow ? host.cover : 0) + "px");
+    const visible = window.innerHeight - (narrow ? 0 : host.cover);
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     // The workspace's own height (below the toolbar and banners), which the
