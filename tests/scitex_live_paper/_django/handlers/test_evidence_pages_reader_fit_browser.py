@@ -309,3 +309,103 @@ def test_the_chain_reads_claim_output_run_inputs_and_the_inputs_open_on_a_tap(
         False,
         [],
     )
+
+
+FAR = "/scratch/someone/paper-runs/e5-cost/units/full-0"
+
+
+def _far_inputs(host):
+    """Claim "value" resting on four results kept far down an absolute path."""
+    _prepare(host)
+    nodes = [
+        {"id": f"in{i}", "kind": "input", "label": f"{FAR}/r{i}.json"} for i in range(4)
+    ]
+    nodes += [
+        {"id": "run", "kind": "process", "label": "scripts/sum.py"},
+        {"id": "claim", "kind": "claim", "label": "value"},
+    ]
+    graph = host.reports["alice"]["claims"][0]["graph"]
+    graph["nodes"] = nodes
+    graph["edges"] = [{"source": f"in{i}", "target": "run"} for i in range(4)] + [
+        {"source": "run", "target": "claim"}
+    ]
+    graph.pop("rendering", None)
+
+
+def test_a_group_row_shows_a_chevron_that_turns_and_a_short_path(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _far_inputs(evidence_host)
+    with _reader(mounted_browser, 1_440, 900, "#claim-value") as page:
+        stack = page.locator("#live-paper-claims .lp-claim-chain .lp-chain-stack")
+        stack.wait_for()
+        chevron = stack.locator(".lp-chain-chevron")
+        before = (
+            chevron.inner_text(),
+            chevron.evaluate("e => getComputedStyle(e).transform"),
+        )
+        # Act
+        stack.click()
+        page.wait_for_timeout(200)
+        after = chevron.evaluate("e => getComputedStyle(e).transform")
+        _shot(page, "claim-chain-group-row-open")
+        name = stack.locator(".lp-chain-name").inner_text()
+        title = stack.get_attribute("title")
+        errors = page.lp_errors
+    # Assert: a chevron (not a button) that turns when the row opens; the
+    # long folder shown by its last parts, whole on hover.
+    assert (before, after != "none", name, title, errors) == (
+        ("▸", "none"),
+        True,
+        "…/units/full-0/*.json (4)",
+        f"{FAR}/*.json",
+        [],
+    )
+
+
+def _small_text_drawing(host, glyph=0.045):
+    """A provider drawing whose text is glyph outlines at 4.5 units (matplotlib's form)."""
+    _prepare(host)
+    graph = host.reports["alice"]["claims"][0]["graph"]
+    width, height = 800, 1_200
+    text = (
+        f'<g transform="translate(40 60) scale({glyph} -{glyph})">'
+        '<path d="M0 0 L100 0 L100 100 Z"/></g>'
+    )
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}"><rect x="20" y="20" width="200" height="80" '
+        f'fill="#eef" stroke="#335"/>{text}</svg>'
+    )
+    graph["rendering"] = {
+        "media_type": "image/svg+xml",
+        "data": svg,
+        "width": width,
+        "height": height,
+        "nodes": {node["id"]: [20, 20, 200, 80] for node in graph["nodes"]},
+        "engine": "reference 1.0",
+    }
+    return 100 * glyph
+
+
+def test_the_full_graph_shows_its_smallest_text_at_10px(evidence_host, mounted_browser):
+    # Arrange: a drawing whose smallest text is 4.5 px at its own size.
+    smallest = _small_text_drawing(evidence_host)
+    with _reader(mounted_browser, 1_440, 900) as page:
+        base = page.url.split("?")[0]
+        # Act
+        page.goto(base + "graph.html?project=alice&claim_id=value")
+        image = page.locator("#lp-dag-source img.lp-graph-image")
+        image.wait_for()
+        page.wait_for_function(
+            "document.querySelector('#lp-dag-source img.lp-graph-image').complete"
+        )
+        page.wait_for_timeout(400)
+        _shot(page, "graph-page-small-text")
+        scale = image.evaluate("img => img.getBoundingClientRect().width / img.naturalWidth")
+        overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
+        errors = page.lp_errors
+    # Assert: enlarged until that text is 10 px; the page itself does not
+    # scroll sideways (the graph scrolls in its own viewport).
+    assert (smallest * scale >= 9.9, overflow, errors) == (True, False, [])
