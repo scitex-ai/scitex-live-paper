@@ -158,10 +158,17 @@ export function graphControls(viewport, signal) {
   }, { passive: false, signal });
   viewport.addEventListener("touchend", () => { pinch = null; }, { signal });
 
+  // A drawing with stacked boxes (graph-figure.js) can open or close them all.
+  const stacks = viewport.querySelector(".lp-graph-stack") ? [
+    { divider: true },
+    { label: "Expand all stacks", run: () => setStacks(viewport, true) },
+    { label: "Collapse all", run: () => setStacks(viewport, false) },
+  ] : [];
   bindGraphMenu(viewport, [
     { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
     { label: "Zoom out", shortcut: "Ctrl + −", run: () => shortcut("out") },
     { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    ...stacks,
     { divider: true },
     { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
     { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) },
@@ -200,6 +207,13 @@ export function graphControls(viewport, signal) {
     viewport.removeAttribute("data-panning");
   });
   return status;
+}
+
+/** Open or close every stacked box in *viewport* (graph-figure.js listens). */
+function setStacks(viewport, expanded) {
+  for (const figure of viewport.querySelectorAll(".lp-graph-figure")) {
+    figure.dispatchEvent(new CustomEvent("lp-graph-stacks", { detail: { expanded } }));
+  }
 }
 
 async function downloadGraph(viewport, format, status) {

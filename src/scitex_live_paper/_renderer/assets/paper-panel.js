@@ -218,6 +218,7 @@
     }
     var built = figure.build(c.drawing, {
       alt: 'Minimal evidence graph of claim ' + c.claim_id,
+      stateKey: c.claim_id,
       onSelect: function (node) { select(node.index, false); },
     });
     built.buttons.forEach(function (button) {
