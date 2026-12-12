@@ -7,6 +7,7 @@ function useSharedScopedZoom(binding) {
   sdkBinding = binding;
 }
 var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
+var READABLE = 0.75;
 function bindScopedZoom(surface, zoom, signal) {
   if (!surface || signal?.aborted) return;
   if (sdkBinding) return sdkBinding(surface, zoom, signal, { keyboardOnly: true });
@@ -83,7 +84,8 @@ function graphControls(viewport, signal) {
     const limit = parseFloat(style.maxHeight);
     const height = Number.isFinite(limit) ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
-    return size.width * Math.min(width / size.width, height / size.height, 1);
+    const fitHeight = Math.max(height / size.height, READABLE);
+    return size.width * Math.min(width / size.width, fitHeight, 1);
   }
   function resize(next, resetPosition = false, point) {
     const previous = zoom;
@@ -1907,7 +1909,11 @@ function claimText(claim) {
     const name = figureName(figure);
     return figure.caption ? `${name} \u2014 ${captionTitle(figure.caption)}` : name;
   }
-  return claim?.label || claim?.claim_value || null;
+  return withoutTags(claim?.label) || claim?.claim_value || null;
+}
+function withoutTags(text2) {
+  if (typeof text2 !== "string") return null;
+  return text2.replace(/^\s*(?:\[[^\]\n]*\]\s*)+/, "").trim() || null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
@@ -2932,7 +2938,7 @@ function renderGraphNodes(container, entry) {
     root2.style.isolation = "isolate";
     var w = drawing.width;
     var h = drawing.height;
-    root2.style.width = "var(--lp-graph-width, min(100%, " + w + "px, calc(var(--lp-graph-max-height, 60vh) * " + (w / h).toFixed(4) + ")))";
+    root2.style.width = "var(--lp-graph-width, min(100%, " + w + "px, max(calc(var(--lp-graph-max-height, 60vh) * " + (w / h).toFixed(4) + "), " + Math.round(0.75 * w) + "px)))";
     root2.style.maxWidth = "none";
     root2.style.marginInline = "auto";
     root2.style.aspectRatio = drawing.width + " / " + drawing.height;
@@ -3558,15 +3564,30 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.setAttribute("aria-label", "Claim detail");
   const entry = evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
-  const value = el5("p", "lp-claim-detail-value", claimText(claim) || claim.file_path || "(no value)");
+  const figureClaim = Boolean(claim.figure?.label);
+  const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
+  const value = el5(
+    "p",
+    "lp-claim-detail-value",
+    stated || claimText(claim) || claim.file_path || "(no value)"
+  );
   const where = whereText(claim, entry);
   if (where) value.append(el5("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
+  const description = figureClaim ? null : withoutTags(claim.label);
+  if (description && description !== stated) {
+    const line = el5("p", "lp-claim-detail-description", description);
+    line.title = description;
+    pane.appendChild(line);
+  }
   const more = el5("details", "lp-claim-more");
   more.append(el5("summary", null, "Details"));
   const header = el5("p", "lp-claim-detail-header");
   header.append("Claim ", el5("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
+  if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
+    more.append(el5("p", "lp-claim-detail-label", claim.label.trim()));
+  }
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, more });
@@ -4415,13 +4436,37 @@ function bindPdfTheme(rootEl) {
     }
   });
 }
+function hostCover(rootEl) {
+  const box = rootEl.getBoundingClientRect();
+  const doc = rootEl.ownerDocument;
+  const y = window.innerHeight - 2;
+  let cover = 0;
+  for (const fraction of [0.15, 0.5, 0.85]) {
+    const x = box.left + box.width * fraction;
+    for (const element2 of doc.elementsFromPoint?.(x, y) ?? []) {
+      if (rootEl.contains(element2) || element2.contains(rootEl)) continue;
+      const fixed = fixedAncestor(element2);
+      if (!fixed || fixed.contains(rootEl)) continue;
+      cover = Math.max(cover, window.innerHeight - fixed.getBoundingClientRect().top);
+    }
+  }
+  return Math.min(cover, window.innerHeight / 4);
+}
+function fixedAncestor(element2) {
+  for (let node = element2; node && node.nodeType === 1; node = node.parentElement) {
+    const position = getComputedStyle(node).position;
+    if (position === "fixed" || position === "sticky") return node;
+  }
+  return null;
+}
 function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
     const bottom = shell?.getBoundingClientRect().bottom;
-    const height = Math.floor(Math.min(bottom ?? window.innerHeight, window.innerHeight) - top);
+    const visible = window.innerHeight - hostCover(rootEl);
+    const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     const workspace2 = rootEl.querySelector(".lp-reader-workspace");
     if (workspace2 && height > 0) {
@@ -4437,6 +4482,8 @@ function bindReaderLayout(rootEl) {
   if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
   fitReader();
+  window.addEventListener("load", fitReader, { once: true });
+  setTimeout(fitReader, 1500);
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
   toggle.addEventListener("click", () => {
@@ -4653,7 +4700,10 @@ var PDFViewer = class {
     this.resizeObserver?.disconnect();
     const scroller = readerScroller(this.container);
     const above = () => this.container.getBoundingClientRect().top - (scroller instanceof Element ? scroller.getBoundingClientRect().top - scroller.scrollTop : 0);
-    const size = () => [this.container.clientWidth, Math.round(above())];
+    const size = () => [
+      this.container.clientWidth,
+      Math.round(above()) * 1e5 + Math.round(pageHeight(this.container) ?? 0)
+    ];
     let [width, height] = size();
     this.resizeObserver = new ResizeObserver(() => {
       const [nextWidth, nextHeight] = size();
@@ -4804,7 +4854,7 @@ function pageHeight(container) {
   const top = parseFloat(style.paddingTop) || 0;
   const bottom = parseFloat(style.paddingBottom) || 0;
   const above = container.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - top;
-  const height = scroller.clientHeight - top - bottom - Math.max(0, above) - 2;
+  const height = scroller.clientHeight - top - bottom - Math.max(0, above) - 8;
   return height > 0 ? height : null;
 }
 function zoomNavigation(container, action) {
