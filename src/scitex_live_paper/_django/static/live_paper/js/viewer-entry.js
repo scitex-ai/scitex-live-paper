@@ -1405,7 +1405,8 @@ function bindPdfContextMenu({
       commands.push(
         { label: "Zoom in", shortcut: "Ctrl + +", onSelect: () => zoom("in", point) },
         { label: "Zoom out", shortcut: "Ctrl + \u2212", onSelect: () => zoom("out", point) },
-        { label: "Fit width", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) }
+        { label: "Fit page", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) },
+        { label: "Fit width", shortcut: "W", onSelect: () => zoom("fit-width", point) }
       );
     }
     if (!commands.length) return false;
@@ -2205,7 +2206,8 @@ function markCitationLinks(surface, annotations, mark, select) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
-async function showClaimCoverage(apiBase, viewer, status) {
+var KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
+async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
   if (!status) return;
   status.hidden = false;
   status.textContent = "Checking for unregistered claims\u2026";
@@ -2220,7 +2222,28 @@ async function showClaimCoverage(apiBase, viewer, status) {
     }
     viewer.setCoverage(findings);
     const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
-    status.textContent = findings.length ? `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)` : `${scope} \xB7 No unregistered items detected`;
+    if (!findings.length) {
+      status.textContent = `${scope} \xB7 No unregistered items detected`;
+      return;
+    }
+    const details = document.createElement("details");
+    details.className = "lp-coverage-findings";
+    const summary = document.createElement("summary");
+    summary.textContent = `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)`;
+    const list = document.createElement("ol");
+    for (const finding of findings) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `p. ${finding.page} \xB7 ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
+      button.addEventListener("click", () => (locate ?? ((f) => viewer.navigation?.goTo(f)))(
+        { page: finding.page, bbox: finding.bbox }
+      ));
+      item.append(button);
+      list.append(item);
+    }
+    details.append(summary, list);
+    status.replaceChildren(details);
   } catch {
     status.textContent = "Coverage check unavailable";
   }
@@ -2280,10 +2303,10 @@ async function postComment(apiBase, { body, target, author, kind }) {
   }
   return payload.comment;
 }
-function showComments(panel, { apiBase, page, note, claimId, onComments }) {
+function showComments(panel, { apiBase, page, note: note2, claimId, onComments }) {
   const targetControl = el2("label", null, "Attach to");
   const select = el2("select", "stx-select");
-  if (note) select.add(new Option(`PDF page ${page} \xB7 note location`, "note"));
+  if (note2) select.add(new Option(`PDF page ${page} \xB7 note location`, "note"));
   if (page) select.add(new Option(`PDF page ${page}`, "page"));
   if (claimId) select.add(new Option(`Claim \xB7 ${claimId}`, "claim"));
   targetControl.append(select);
@@ -2304,7 +2327,7 @@ function showComments(panel, { apiBase, page, note, claimId, onComments }) {
       return comments.map(toDiscussion);
     },
     post: select.options.length ? async (body) => {
-      const target = select.value === "claim" ? { claim_id: claimId } : select.value === "note" ? note : { page };
+      const target = select.value === "claim" ? { claim_id: claimId } : select.value === "note" ? note2 : { page };
       const entry = await postComment(apiBase, { body, target });
       comments.push(entry);
       onComments(comments);
@@ -2544,10 +2567,10 @@ function appendFragment(container, fragment) {
     }
     container.appendChild(list);
   } else {
-    const note = document.createElement("p");
-    note.className = "lp-evidence-no-provenance";
-    note.textContent = fragment._error || "No provenance links.";
-    container.appendChild(note);
+    const note2 = document.createElement("p");
+    note2.className = "lp-evidence-no-provenance";
+    note2.textContent = fragment._error || "No provenance links.";
+    container.appendChild(note2);
   }
   return body;
 }
@@ -2975,7 +2998,7 @@ function renderGraphNodes(container, entry) {
 
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-chain.js
 var ORDER = { claim: 0, output: 1, process: 2, input: 3 };
-var KIND = { claim: "claim", output: "output", process: "run", input: "input" };
+var KIND2 = { claim: "claim", output: "output", process: "run", input: "input" };
 var SHOWN = 8;
 var GROUP = 3;
 var openStacks = /* @__PURE__ */ new Map();
@@ -3031,7 +3054,7 @@ function buildChain(body, { stateKey } = {}) {
     button.setAttribute("aria-label", `${NAME[node.kind] ?? node.kind} ${path ?? name}, ${WORD[state]}` + (node.failure_label ? ` (${node.failure_label})` : ""));
     button.append(
       el4("span", "lp-chain-icon", ICON[state]),
-      el4("span", "lp-chain-kind", KIND[node.kind] ?? node.kind),
+      el4("span", "lp-chain-kind", KIND2[node.kind] ?? node.kind),
       el4("span", "lp-chain-name", name)
     );
     if (node.failure_label || node.detail) {
@@ -4676,8 +4699,8 @@ function _applyResultToRow(result) {
   if (badge) {
     badge.dataset.status = nextStatus;
     badge.textContent = nextStatus;
-    const note = result.reason || result.error || "";
-    if (note) badge.title = String(note).slice(0, 240);
+    const note2 = result.reason || result.error || "";
+    if (note2) badge.title = String(note2).slice(0, 240);
     else badge.removeAttribute("title");
   }
 }
@@ -5213,9 +5236,10 @@ var PDFViewer = class {
       rendererOptions: {
         pdfjs: this.navigation.runtime,
         workerSrc: options.workerSrc,
-        // Fit means a whole page at once: the reader never scrolls inside a
-        // page to read it (Ctrl + 0 returns here).
-        fitHeight: () => pageHeight(this.container),
+        // Fit page (the default) means a whole page at once: the reader
+        // never scrolls inside a page to read it (Ctrl + 0 returns here);
+        // fit width (W) fills the pane's width instead.
+        fitHeight: () => this.fitMode === "width" ? null : pageHeight(this.container),
         hooks: {
           // Every page's slot exists from the start: the rail, claim jumps and
           // notes reach a page before it is rendered.
@@ -5391,7 +5415,8 @@ var PDFViewer = class {
   zoomAt(action, point) {
     if (!this.loaded) return false;
     clearTimeout(this.resizeTimer);
-    if (action === "reset") {
+    if (action === "reset" || action === "fit-width") {
+      this.fitMode = action === "fit-width" ? "width" : "page";
       this.manualZoom = void 0;
     } else {
       const current = this.manualZoom ?? this.provider.renderer.getScale();
@@ -5631,6 +5656,141 @@ function pdfColor(style, status) {
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-enlarge.js
+var ENLARGED = "data-pdf-enlarged";
+var HISTORY_KEY = "livePaperPdfEnlarged";
+var ZOOM_KEYS = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
+var WHEEL_STEP = 40;
+var PINCH_STEP = 1.2;
+function bindPdfEnlarge(rootEl, viewer) {
+  const paper = rootEl.querySelector(".lp-reader-document");
+  if (!paper) return { isOpen: () => false, toggle() {
+  }, destroy() {
+  } };
+  const sidebar = rootEl.querySelector("#live-paper-claims");
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  const isOpen = () => rootEl.hasAttribute(ENLARGED);
+  let sidebarWasFocused = false;
+  function show(open2) {
+    if (open2 === isOpen()) return;
+    rootEl.toggleAttribute(ENLARGED, open2);
+    if (sidebar) {
+      if (open2) {
+        sidebarWasFocused = sidebar.hasAttribute("data-document-focused");
+        sidebar.setAttribute("data-document-focused", "");
+      } else {
+        sidebar.toggleAttribute("data-document-focused", sidebarWasFocused);
+      }
+    }
+    if (!open2 && viewer.manualZoom !== void 0) viewer.zoomAt("reset");
+    paper.focus({ preventScroll: true });
+  }
+  function open() {
+    if (isOpen()) return;
+    if (!history.state?.[HISTORY_KEY]) {
+      history.pushState({ ...history.state ?? {}, [HISTORY_KEY]: true }, "");
+    }
+    show(true);
+  }
+  function close() {
+    if (!isOpen()) return;
+    if (history.state?.[HISTORY_KEY]) history.back();
+    else show(false);
+  }
+  const toggle = () => isOpen() ? close() : open();
+  window.addEventListener("popstate", () => {
+    if (isOpen() && !history.state?.[HISTORY_KEY]) show(false);
+  }, { signal });
+  let claimShown = false;
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") claimShown = isOpen() && claimPaneShown(sidebar);
+  }, { capture: true, signal });
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !isOpen() || event.defaultPrevented || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea")) return;
+    event.preventDefault();
+    if (!claimShown) close();
+    else if (claimPaneShown(sidebar)) closeClaimDetail(sidebar);
+  }, { signal });
+  const pane = paper.closest(".lp-manuscript-pane") ?? paper;
+  window.addEventListener("keydown", (event) => {
+    const action = ZOOM_KEYS[event.key];
+    if (!action || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+    const focus = document.activeElement;
+    const elsewhere = focus && focus !== document.body && !pane.contains(focus);
+    if (!isOpen() && elsewhere) return;
+    event.preventDefault();
+    viewer.zoomAt(action);
+  }, { signal });
+  window.addEventListener("keydown", (event) => {
+    const key = event.key?.toLowerCase();
+    if (key !== "f" && key !== "w" || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+    const active = document.activeElement;
+    if (!isOpen() && active && active !== document.body && !pane.contains(active)) return;
+    event.preventDefault();
+    if (key === "w") viewer.zoomAt("fit-width");
+    else if (event.shiftKey) window.open(fullWindowUrl(), "_blank", "noopener");
+    else toggle();
+  }, { signal });
+  let wheel = 0;
+  paper.addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    wheel += event.deltaY;
+    if (Math.abs(wheel) < WHEEL_STEP) return;
+    viewer.zoomAt(wheel < 0 ? "in" : "out", { x: event.clientX, y: event.clientY });
+    wheel = 0;
+  }, { passive: false, signal });
+  let pinch = null;
+  paper.addEventListener("touchstart", (event) => {
+    pinch = event.touches.length === 2 ? spread(event.touches) : null;
+  }, { passive: true, signal });
+  paper.addEventListener("touchmove", (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    const now = spread(event.touches);
+    const ratio = now.distance / pinch.distance;
+    if (ratio < PINCH_STEP && ratio > 1 / PINCH_STEP) return;
+    viewer.zoomAt(ratio > 1 ? "in" : "out", now.center);
+    pinch = now;
+  }, { passive: false, signal });
+  paper.addEventListener("touchend", () => {
+    pinch = null;
+  }, { signal });
+  return {
+    isOpen,
+    toggle,
+    destroy() {
+      if (isOpen()) show(false);
+      listeners.abort();
+    }
+  };
+}
+function claimPaneShown(sidebar) {
+  const selection = sidebar?.querySelector("#lp-selection-panel");
+  return Boolean(selection && !sidebar.hidden && !sidebar.hasAttribute("data-document-focused") && !selection.hidden && selection.querySelector(".lp-claim-detail"));
+}
+function spread(touches) {
+  const [a, b] = [touches[0], touches[1]];
+  return {
+    distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
+    center: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }
+  };
+}
+var FULL_WINDOW_PARAM = "lp_view";
+function fullWindowUrl(href = location.href) {
+  const url = new URL(href);
+  url.searchParams.set(FULL_WINDOW_PARAM, "full");
+  return url.href;
+}
+function bindOpenInNewWindow(rootEl, viewer) {
+  const opened = new URL(location.href).searchParams.get(FULL_WINDOW_PARAM) === "full";
+  if (opened && viewer.fullScreen && !viewer.fullScreen.isOpen()) viewer.fullScreen.toggle();
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-context-menu.js
 function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
   const pdf = viewer.container;
@@ -5644,7 +5804,7 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
       const index = [...pdf.querySelectorAll(PAGE)].indexOf(target.closest(PAGE));
       const page = index >= 0 ? index + 1 : viewer.currentPage();
       if (!page) return [];
-      const note = index >= 0 && viewer.noteTarget(page, point);
+      const note2 = index >= 0 && viewer.noteTarget(page, point);
       const overlay = target.closest(".lp-rich-overlay");
       const entries = [];
       if (overlay) entries.push({ label: "View claim evidence", onSelect: () => {
@@ -5652,8 +5812,8 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
         overlay.click();
       } });
       entries.push({
-        label: note ? "Add note here" : "Comment on this page",
-        onSelect: () => commentOnPage(page, note)
+        label: note2 ? "Add note here" : "Comment on this page",
+        onSelect: () => commentOnPage(page, note2)
       });
       const fullScreen = viewer.fullScreen;
       if (fullScreen) {
@@ -5663,15 +5823,89 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
           onSelect: () => fullScreen.toggle()
         });
       }
+      entries.push({
+        label: "Open in new window",
+        shortcut: "Shift + F",
+        onSelect: () => window.open(fullWindowUrl(), "_blank", "noopener")
+      });
+      const actions = readerActions(pdf.closest("#live-paper-root"));
+      if (actions.length) entries.push({ kind: "divider" }, ...actions);
       return entries;
     }
   });
   const touch = new AbortController();
   bindLongPress(pdf, touch.signal);
+  const relay = relayStatuses(pdf.closest("#live-paper-root"));
   return () => {
     touch.abort();
+    relay?.disconnect();
     stop();
   };
+}
+var THEMES = ["auto", "light", "dark"];
+var THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
+function readerActions(root2) {
+  if (!root2) return [];
+  const entries = [];
+  const download = root2.querySelector(".lp-pdf-download:not([hidden])");
+  if (download) {
+    entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
+    for (const button of download.querySelectorAll("button[data-pdf-export]")) {
+      entries.push({
+        label: "Download " + button.textContent.trim().toLowerCase(),
+        disabled: button.disabled,
+        onSelect: () => button.click()
+      });
+    }
+  }
+  const theme = root2.querySelector(".lp-pdf-theme-label:not([hidden]) .lp-pdf-theme");
+  if (theme) {
+    const next = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length];
+    entries.push({
+      label: `PDF colours: ${THEME_WORD[next]}`,
+      onSelect: () => {
+        theme.value = next;
+        theme.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    });
+  }
+  const share = root2.querySelector(".lp-share:not([hidden])");
+  if (share) {
+    entries.push({
+      label: "Copy link",
+      onSelect: () => share.querySelector("button").click()
+    });
+  }
+  const repository = root2.querySelector(".lp-reader-actions > a.stx-button[href]");
+  if (repository) {
+    entries.push({ label: repository.textContent.trim(), onSelect: () => repository.click() });
+  }
+  return entries;
+}
+function relayStatuses(root2) {
+  const toolbar = root2?.querySelector(".lp-reader-actions");
+  if (!toolbar) return null;
+  const said = /* @__PURE__ */ new WeakMap();
+  const show = () => {
+    for (const status of toolbar.querySelectorAll('[role="status"]')) {
+      const text2 = status.textContent.trim();
+      if (text2 && said.get(status) !== text2) note(root2, text2);
+      said.set(status, text2);
+    }
+  };
+  const observer = new MutationObserver(show);
+  observer.observe(toolbar, { childList: true, characterData: true, subtree: true });
+  show();
+  return observer;
+}
+function note(root2, text2) {
+  for (const earlier of root2.querySelectorAll(":scope > .lp-reader-note")) earlier.remove();
+  const shown = document.createElement("p");
+  shown.className = "lp-reader-note";
+  shown.setAttribute("role", "status");
+  shown.textContent = text2;
+  root2.append(shown);
+  setTimeout(() => shown.remove(), 2500);
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/re-review-badge.js
@@ -5845,11 +6079,11 @@ function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure2 = n
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
   if (failure2) {
-    const note = document.createElement("div");
-    showRequestError(note, failure2, () => rootEl.dispatchEvent(
+    const note2 = document.createElement("div");
+    showRequestError(note2, failure2, () => rootEl.dispatchEvent(
       new CustomEvent("live-paper:evidence-updated")
     ));
-    extras.push(note.firstElementChild);
+    extras.push(note2.firstElementChild);
   }
   banner.replaceChildren(summary, ...extras.filter(Boolean));
   banner.hidden = false;
@@ -5951,126 +6185,6 @@ function applyAttribution(listEl, attribution) {
   }
   item.append(label);
   listEl.append(item);
-}
-
-// src/scitex_live_paper/_django/static/live_paper/js/pdf-enlarge.js
-var ENLARGED = "data-pdf-enlarged";
-var HISTORY_KEY = "livePaperPdfEnlarged";
-var ZOOM_KEYS = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
-var WHEEL_STEP = 40;
-var PINCH_STEP = 1.2;
-function bindPdfEnlarge(rootEl, viewer) {
-  const paper = rootEl.querySelector(".lp-reader-document");
-  if (!paper) return { isOpen: () => false, toggle() {
-  }, destroy() {
-  } };
-  const sidebar = rootEl.querySelector("#live-paper-claims");
-  const listeners = new AbortController();
-  const { signal } = listeners;
-  const isOpen = () => rootEl.hasAttribute(ENLARGED);
-  let sidebarWasFocused = false;
-  function show(open2) {
-    if (open2 === isOpen()) return;
-    rootEl.toggleAttribute(ENLARGED, open2);
-    if (sidebar) {
-      if (open2) {
-        sidebarWasFocused = sidebar.hasAttribute("data-document-focused");
-        sidebar.setAttribute("data-document-focused", "");
-      } else {
-        sidebar.toggleAttribute("data-document-focused", sidebarWasFocused);
-      }
-    }
-    if (!open2 && viewer.manualZoom !== void 0) viewer.zoomAt("reset");
-    paper.focus({ preventScroll: true });
-  }
-  function open() {
-    if (isOpen()) return;
-    if (!history.state?.[HISTORY_KEY]) {
-      history.pushState({ ...history.state ?? {}, [HISTORY_KEY]: true }, "");
-    }
-    show(true);
-  }
-  function close() {
-    if (!isOpen()) return;
-    if (history.state?.[HISTORY_KEY]) history.back();
-    else show(false);
-  }
-  const toggle = () => isOpen() ? close() : open();
-  window.addEventListener("popstate", () => {
-    if (isOpen() && !history.state?.[HISTORY_KEY]) show(false);
-  }, { signal });
-  let claimShown = false;
-  window.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") claimShown = isOpen() && claimPaneShown(sidebar);
-  }, { capture: true, signal });
-  window.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || !isOpen() || event.defaultPrevented || event.isComposing) return;
-    if (event.target?.closest?.("input, select, textarea")) return;
-    event.preventDefault();
-    if (!claimShown) close();
-    else if (claimPaneShown(sidebar)) closeClaimDetail(sidebar);
-  }, { signal });
-  const pane = paper.closest(".lp-manuscript-pane") ?? paper;
-  window.addEventListener("keydown", (event) => {
-    const action = ZOOM_KEYS[event.key];
-    if (!action || event.defaultPrevented || !(event.ctrlKey || event.metaKey) || event.altKey || event.isComposing) return;
-    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
-    if (!isOpen() && !pane.contains(document.activeElement)) return;
-    event.preventDefault();
-    viewer.zoomAt(action);
-  }, { signal });
-  window.addEventListener("keydown", (event) => {
-    if (event.key !== "f" && event.key !== "F" || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
-    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
-    const active = document.activeElement;
-    if (!isOpen() && active && active !== document.body && !pane.contains(active)) return;
-    event.preventDefault();
-    toggle();
-  }, { signal });
-  let wheel = 0;
-  paper.addEventListener("wheel", (event) => {
-    if (!event.ctrlKey && !event.metaKey) return;
-    event.preventDefault();
-    wheel += event.deltaY;
-    if (Math.abs(wheel) < WHEEL_STEP) return;
-    viewer.zoomAt(wheel < 0 ? "in" : "out", { x: event.clientX, y: event.clientY });
-    wheel = 0;
-  }, { passive: false, signal });
-  let pinch = null;
-  paper.addEventListener("touchstart", (event) => {
-    pinch = event.touches.length === 2 ? spread(event.touches) : null;
-  }, { passive: true, signal });
-  paper.addEventListener("touchmove", (event) => {
-    if (!pinch || event.touches.length !== 2) return;
-    event.preventDefault();
-    const now = spread(event.touches);
-    const ratio = now.distance / pinch.distance;
-    if (ratio < PINCH_STEP && ratio > 1 / PINCH_STEP) return;
-    viewer.zoomAt(ratio > 1 ? "in" : "out", now.center);
-    pinch = now;
-  }, { passive: false, signal });
-  paper.addEventListener("touchend", () => {
-    pinch = null;
-  }, { signal });
-  return {
-    isOpen,
-    toggle,
-    destroy() {
-      if (isOpen()) show(false);
-      listeners.abort();
-    }
-  };
-}
-function claimPaneShown(sidebar) {
-  const selection = sidebar?.querySelector("#lp-selection-panel");
-  return Boolean(selection && !sidebar.hidden && !sidebar.hasAttribute("data-document-focused") && !selection.hidden && selection.querySelector(".lp-claim-detail"));
-}
-function spread(touches) {
-  const [a, b] = [touches[0], touches[1]];
-  return {
-    distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
-    center: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }
-  };
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
@@ -6285,12 +6399,12 @@ async function boot(rootEl) {
     console.warn("[live-paper] comments boot fetch failed", err);
   }
   let commentTarget;
-  function openComments(sidebar, { page, note, focus }) {
+  function openComments(sidebar, { page, note: note2, focus }) {
     const panel = sidebar.querySelector("#lp-comments-panel");
     const ready = showComments(panel, {
       apiBase,
       page,
-      note,
+      note: note2,
       claimId: sidebar.querySelector("#lp-selection-panel .lp-claim-detail")?.dataset.claimId,
       onComments: (comments) => viewer.setComments(comments)
     });
@@ -6311,14 +6425,14 @@ async function boot(rootEl) {
     import(menuUrl).then(({ ContextMenu }) => {
       viewer.stopContextMenu = bindPdfContextMenu2(ContextMenu, viewer, {
         revealSidebar: () => showEvidenceDrawer(rootEl),
-        commentOnPage(page, note) {
+        commentOnPage(page, note2) {
           const sidebar = ensureClaimsSidebar(rootEl);
           showEvidenceDrawer(rootEl);
           const tab = sidebar.querySelector("#lp-comments-tab");
           if (tab.getAttribute("aria-selected") === "true") {
-            openComments(sidebar, { page, note, focus: true });
+            openComments(sidebar, { page, note: note2, focus: true });
           } else {
-            commentTarget = { page, note, focus: true };
+            commentTarget = { page, note: note2, focus: true };
             tab.click();
             commentTarget = null;
           }
@@ -6329,7 +6443,14 @@ async function boot(rootEl) {
   }
   if (await viewer.load()) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
-    void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"));
+    bindOpenInNewWindow(rootEl, viewer);
+    void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"), {
+      // On a phone the pane covers the paper: close it so the mark shows.
+      locate(target) {
+        if (isNarrowReader(rootEl)) hideEvidenceDrawer(rootEl);
+        viewer.navigation.goTo(target);
+      }
+    });
   }
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {

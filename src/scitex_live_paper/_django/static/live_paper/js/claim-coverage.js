@@ -1,6 +1,13 @@
 import { withBundleContext } from "./_utils.js";
 
-export async function showClaimCoverage(apiBase, viewer, status) {
+const KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
+
+/**
+ * The coverage check, shown in the claims pane (not above the paper): one
+ * line, and with findings a collapsed list of them; each finding, chosen,
+ * brings its dashed amber mark into view (*locate*({page, bbox})).
+ */
+export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
   if (!status) return;
   status.hidden = false;
   status.textContent = "Checking for unregistered claims…";
@@ -15,9 +22,28 @@ export async function showClaimCoverage(apiBase, viewer, status) {
     }
     viewer.setCoverage(findings);
     const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
-    status.textContent = findings.length
-      ? `${scope} · ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)`
-      : `${scope} · No unregistered items detected`;
+    if (!findings.length) {
+      status.textContent = `${scope} · No unregistered items detected`;
+      return;
+    }
+    const details = document.createElement("details");
+    details.className = "lp-coverage-findings";
+    const summary = document.createElement("summary");
+    summary.textContent = `${scope} · ${findings.length} unregistered ` +
+      `${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)`;
+    const list = document.createElement("ol");
+    for (const finding of findings) {
+      const item = document.createElement("li");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = `p. ${finding.page} · ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
+      button.addEventListener("click", () => (locate ?? ((f) => viewer.navigation?.goTo(f)))(
+        { page: finding.page, bbox: finding.bbox }));
+      item.append(button);
+      list.append(item);
+    }
+    details.append(summary, list);
+    status.replaceChildren(details);
   } catch {
     status.textContent = "Coverage check unavailable";
   }

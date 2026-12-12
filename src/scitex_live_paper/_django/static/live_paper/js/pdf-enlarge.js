@@ -86,28 +86,35 @@ export function bindPdfEnlarge(rootEl, viewer) {
 
   // Ctrl/Cmd + + / - / 0 zoom the paper, not the browser page: the scoped zoom
   // (pdf-viewer.js) takes the key when the pointer is over the paper; this
-  // takes it otherwise, in the enlarged view or while the paper's pane has focus.
+  // takes it otherwise, unless another control (the claims pane, a menu) has
+  // focus: the paper is what the reader page is for.
   const pane = paper.closest(".lp-manuscript-pane") ?? paper;
   window.addEventListener("keydown", (event) => {
     const action = ZOOM_KEYS[event.key];
     if (!action || event.defaultPrevented || !(event.ctrlKey || event.metaKey) ||
         event.altKey || event.isComposing) return;
     if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
-    if (!isOpen() && !pane.contains(document.activeElement)) return;
+    const focus = document.activeElement;
+    const elsewhere = focus && focus !== document.body && !pane.contains(focus);
+    if (!isOpen() && elsewhere) return;
     event.preventDefault();
     viewer.zoomAt(action);
   }, { signal });
 
-  // F opens or leaves the full-screen view (not while typing, and not with a
-  // modifier: Ctrl + F still finds text).
+  // F opens or leaves the full-screen view, Shift + F opens the reader in a
+  // new window (full screen), W fits the page width (not while typing, and
+  // not with Ctrl / Cmd / Alt: Ctrl + F still finds text).
   window.addEventListener("keydown", (event) => {
-    if ((event.key !== "f" && event.key !== "F") || event.defaultPrevented || event.repeat ||
+    const key = event.key?.toLowerCase();
+    if ((key !== "f" && key !== "w") || event.defaultPrevented || event.repeat ||
         event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
     if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
     const active = document.activeElement;
     if (!isOpen() && active && active !== document.body && !pane.contains(active)) return;
     event.preventDefault();
-    toggle();
+    if (key === "w") viewer.zoomAt("fit-width");
+    else if (event.shiftKey) window.open(fullWindowUrl(), "_blank", "noopener");
+    else toggle();
   }, { signal });
 
   // Ctrl + wheel (a trackpad pinch arrives as one) and a two-finger pinch zoom
@@ -159,4 +166,23 @@ function spread(touches) {
     distance: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1,
     center: { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 },
   };
+}
+
+/** The query parameter that opens the reader straight in its full-screen view. */
+export const FULL_WINDOW_PARAM = "lp_view";
+
+/** This reader's address, opening in its full-screen view (claim marks and all). */
+export function fullWindowUrl(href = location.href) {
+  const url = new URL(href);
+  url.searchParams.set(FULL_WINDOW_PARAM, "full");
+  return url.href;
+}
+
+/**
+ * In a window opened by "Open in new window" (the right-click menu, or
+ * Shift + F), the full-screen view from the start; Esc, F or Back leave it.
+ */
+export function bindOpenInNewWindow(rootEl, viewer) {
+  const opened = new URL(location.href).searchParams.get(FULL_WINDOW_PARAM) === "full";
+  if (opened && viewer.fullScreen && !viewer.fullScreen.isOpen()) viewer.fullScreen.toggle();
 }

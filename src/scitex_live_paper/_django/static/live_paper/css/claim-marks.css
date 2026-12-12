@@ -231,3 +231,31 @@
 @media print {
   .lp-claim-legend { display: none !important; }
 }
+
+/* The coverage check in the claims pane (claim-coverage.js): one line, and
+ * with findings a collapsed list; each finding brings its mark into view. */
+#lp-all-claims-panel .lp-coverage-status {
+  margin-block-end: 0.5rem;
+  border-radius: 6px;
+}
+
+.lp-coverage-findings > summary {
+  cursor: pointer;
+}
+
+.lp-coverage-findings ol {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.2rem;
+  max-block-size: 14rem;
+  overflow: auto;
+}
+
+.lp-coverage-findings button {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--lp-accent);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}

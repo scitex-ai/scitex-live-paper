@@ -95,9 +95,10 @@ export class PDFViewer {
       // the viewport, so a long paper opens and scrolls at the cost of ~3 pages.
       createPdfViewer: createPagedPdfViewer(options.createPdfViewer),
       rendererOptions: { pdfjs: this.navigation.runtime, workerSrc: options.workerSrc,
-        // Fit means a whole page at once: the reader never scrolls inside a
-        // page to read it (Ctrl + 0 returns here).
-        fitHeight: () => pageHeight(this.container),
+        // Fit page (the default) means a whole page at once: the reader
+        // never scrolls inside a page to read it (Ctrl + 0 returns here);
+        // fit width (W) fills the pane's width instead.
+        fitHeight: () => (this.fitMode === "width" ? null : pageHeight(this.container)),
         hooks: {
           // Every page's slot exists from the start: the rail, claim jumps and
           // notes reach a page before it is rendered.
@@ -269,7 +270,9 @@ export class PDFViewer {
   zoomAt(action, point) {
     if (!this.loaded) return false;
     clearTimeout(this.resizeTimer);
-    if (action === "reset") {
+    if (action === "reset" || action === "fit-width") {
+      // Ctrl + 0: fit page; W: fit width. Either is kept as the pane resizes.
+      this.fitMode = action === "fit-width" ? "width" : "page";
       this.manualZoom = undefined;
     } else {
       const current = this.manualZoom ?? this.provider.renderer.getScale();

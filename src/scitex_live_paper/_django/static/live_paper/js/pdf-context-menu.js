@@ -1,5 +1,6 @@
 import { bindPdfContextMenu as attachContextMenu } from "./pdf-provider.js";
 import { PAGE } from "./pdf-viewer.js";
+import { fullWindowUrl } from "./pdf-enlarge.js";
 import { bindLongPress } from "../../../../_renderer/assets/graph-controls.js";
 
 export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
@@ -34,14 +35,106 @@ export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealS
           onSelect: () => fullScreen.toggle(),
         });
       }
+      // The reader in a new window, full screen with its marks (pdf-enlarge.js).
+      entries.push({
+        label: "Open in new window",
+        shortcut: "Shift + F",
+        onSelect: () => window.open(fullWindowUrl(), "_blank", "noopener"),
+      });
+      const actions = readerActions(pdf.closest("#live-paper-root"));
+      if (actions.length) entries.push({ kind: "divider" }, ...actions);
       return entries;
     },
   });
   // A long press on a phone opens the same menu as a right-click.
   const touch = new AbortController();
   bindLongPress(pdf, touch.signal);
+  const relay = relayStatuses(pdf.closest("#live-paper-root"));
   return () => {
     touch.abort();
+    relay?.disconnect();
     stop();
   };
+}
+
+const THEMES = ["auto", "light", "dark"];
+const THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
+
+/**
+ * The reader's own actions, in the menu rather than as toolbar buttons: the
+ * toolbar's controls stay in the page, out of sight, and each entry drives
+ * one of them. A short note says what happened where the toolbar used to.
+ */
+function readerActions(root) {
+  if (!root) return [];
+  const entries = [];
+  const download = root.querySelector(".lp-pdf-download:not([hidden])");
+  if (download) {
+    entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
+    for (const button of download.querySelectorAll("button[data-pdf-export]")) {
+      entries.push({
+        label: "Download " + button.textContent.trim().toLowerCase(),
+        disabled: button.disabled,
+        onSelect: () => button.click(),
+      });
+    }
+  }
+  const theme = root.querySelector(".lp-pdf-theme-label:not([hidden]) .lp-pdf-theme");
+  if (theme) {
+    const next = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length];
+    entries.push({
+      label: `PDF colours: ${THEME_WORD[next]}`,
+      onSelect: () => {
+        theme.value = next;
+        theme.dispatchEvent(new Event("change", { bubbles: true }));
+      },
+    });
+  }
+  const share = root.querySelector(".lp-share:not([hidden])");
+  if (share) {
+    entries.push({
+      label: "Copy link",
+      onSelect: () => share.querySelector("button").click(),
+    });
+  }
+  // The repository link only: the download link (inside .lp-pdf-download) is
+  // an icon with no text.
+  const repository = root.querySelector(".lp-reader-actions > a.stx-button[href]");
+  if (repository) {
+    entries.push({ label: repository.textContent.trim(), onSelect: () => repository.click() });
+  }
+  return entries;
+}
+
+/**
+ * The toolbar's controls are out of sight, and so are their status lines
+ * ("Preparing PDF…", "Paper link copied.", an export error, "This claim is
+ * unavailable…"): each new status shows as a note instead.
+ */
+function relayStatuses(root) {
+  const toolbar = root?.querySelector(".lp-reader-actions");
+  if (!toolbar) return null;
+  const said = new WeakMap();
+  const show = () => {
+    for (const status of toolbar.querySelectorAll('[role="status"]')) {
+      const text = status.textContent.trim();
+      if (text && said.get(status) !== text) note(root, text);
+      said.set(status, text);
+    }
+  };
+  const observer = new MutationObserver(show);
+  observer.observe(toolbar, { childList: true, characterData: true, subtree: true });
+  show();
+  return observer;
+}
+
+/** A brief status note at the bottom of the reader (no buttons to keep it). */
+function note(root, text) {
+  for (const earlier of root.querySelectorAll(":scope > .lp-reader-note")) earlier.remove();
+  const shown = document.createElement("p");
+  shown.className = "lp-reader-note";
+  shown.setAttribute("role", "status");
+  shown.textContent = text;
+  root.append(shown);
+  setTimeout(() => shown.remove(), 2_500);
 }

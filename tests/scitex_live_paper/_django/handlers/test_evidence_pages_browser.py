@@ -63,6 +63,41 @@ def mounted_browser():
             browser.close()
 
 
+def _pdf_menu(page, name):
+    """Choose *name* in the PDF's right-click menu (theme, downloads, ... live there)."""
+    # On a page in view, dispatched to the page itself: on a phone the
+    # evidence sheet may cover the middle of the pane.
+    # The menu closes when the page scrolls (a tab chosen just before may still
+    # be scrolling its pane into view): open it again, as a reader would.
+    item = page.get_by_role("menuitem", name=name, exact=True)
+    for _ in range(3):
+        _open_pdf_menu(page)
+        page.wait_for_timeout(400)
+        if item.count():
+            break
+    item.click()
+
+
+def _open_pdf_menu(page):
+    page.evaluate(
+        """() => { const pdf = document.querySelector('#live-paper-pdf');
+          const pane = document.querySelector('.lp-reader-document').getBoundingClientRect();
+          for (const sheet of pdf.children) {
+            const b = sheet.getBoundingClientRect();
+            const top = Math.max(b.top, pane.top), bottom = Math.min(b.bottom, pane.bottom);
+            if (bottom - top < 20) continue;
+            const x = b.left + b.width / 2, y = top + Math.min((bottom - top) / 2, 120);
+            // The rendered page itself (the menu opens on .stx-pdf-page): what
+            // is under the point may be a link, which takes the click, or the
+            // phone's evidence sheet.
+            const target = sheet.querySelector('.stx-pdf-page');
+            if (!target) continue;
+            target.dispatchEvent(new MouseEvent('contextmenu',
+              { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }));
+            return; } }"""
+    )
+
+
 def graph_nodes(host):
     return host.reports["alice"]["claims"][0]["graph"]["nodes"]
 
@@ -318,48 +353,26 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         response = page.goto(base + f"?project=alice&embed={int(embed)}")
         document = page.get_by_role("region", name="Manuscript", exact=True)
         document.locator("canvas").first.wait_for()
-        page.get_by_role("link", name="Download PDF", exact=True).wait_for()
+        page.wait_for_function("!document.querySelector('.lp-pdf-download').hidden")
         toolbar = page.get_by_role("region", name="Manuscript information")
         stage_notice = toolbar.get_by_role("note")
         check(
             stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
             "the stage notice is readable in the toolbar",
         )
-        controls = toolbar.locator(".lp-reader-actions .stx-button:visible")
-        theme_icon = toolbar.locator(".lp-pdf-theme-label")
+        # No toolbar buttons: theme, downloads, share are in the PDF's menu;
+        # only the evidence toggle shows, on a phone.
+        shown = toolbar.locator(".lp-reader-actions .stx-button:visible").evaluate_all(
+            "nodes => nodes.map((node) => node.className)"
+        )
         check(
-            theme_icon.bounding_box()["width"] == theme_icon.bounding_box()["height"],
-            "the theme selector is a square icon control",
+            all("lp-reader-evidence-toggle" in name for name in shown),
+            f"no toolbar buttons but the evidence toggle: {shown}",
         )
         check(
             toolbar.locator(".lp-claim-legend").count() == 0,
             "the claim key no longer occupies the reader toolbar",
         )
-        bounds = controls.evaluate_all("""nodes => nodes.map(node => {
-            const {top, height} = node.getBoundingClientRect();
-            return {top, height};
-        })""")
-        check(
-            len(bounds) >= 4 and len({control["height"] for control in bounds}) == 1,
-            f"toolbar controls share one height: {bounds}",
-        )
-        if not embed:
-            format_row = toolbar.get_by_role("tablist", name="Manuscript format")
-            check(
-                format_row.bounding_box()["y"] < bounds[0]["top"] + bounds[0]["height"],
-                "the format tabs and PDF controls share the same toolbar row",
-            )
-            check(
-                len({control["top"] for control in bounds}) == 1,
-                f"desktop toolbar controls align in one row: {bounds}",
-            )
-            notice = stage_notice.bounding_box()
-            check(
-                bounds[0]["top"] <= notice["y"]
-                and notice["y"] + notice["height"]
-                <= bounds[0]["top"] + bounds[0]["height"],
-                "desktop stage notice fits within the toolbar row",
-            )
         navigation = page.get_by_role("navigation", name="PDF navigation")
         navigation_toggle = navigation.locator(".rpdf-nav-toggle")
         # The page rail starts open beside the paper, minimized on a phone.
@@ -380,10 +393,6 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         check(
             not page.get_by_text("Archive event log", exact=True).count(),
             "not page.get_by_text('Archive event log', exact=True).count()",
-        )
-        check(
-            page.get_by_role("combobox", name="PDF theme").is_visible(),
-            "page.get_by_role('combobox', name='PDF theme').is_visible()",
         )
         root = page.locator("#live-paper-root")
         root.evaluate("node => node.dataset.paperStage = 'preprint'")
@@ -427,8 +436,12 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         })""")
         page.mouse.move(pdf["x"] + pdf["width"] / 2, pdf["y"] + pdf["height"] / 2)
         page.mouse.wheel(0, 450)
+        # The wheel scrolls the paper when it overflows its pane (on a phone
+        # the fixture's two pages may now fit whole); either way it moves
+        # neither the host page nor the claims pane.
         page.wait_for_function(
-            "document.querySelector('.lp-reader-document').scrollTop > 0"
+            """() => { const node = document.querySelector('.lp-reader-document');
+              return node.scrollTop > 0 || node.scrollHeight <= node.clientHeight + 1; }"""
         )
         isolated_scroll = document.evaluate(
             """(node, before) =>
@@ -567,7 +580,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             file_action.get_attribute("target"),
         )
         code = preview.locator(".lp-source-preview pre")
-        pdf_theme = page.get_by_role("combobox", name="PDF theme")
+        pdf_theme = page.locator(".lp-pdf-theme")
         check(pdf_theme.input_value() == "auto", "pdf_theme.input_value() == 'auto'")
         raster = document.locator(".stx-pdf-page > canvas:first-child").first
         graph_card = preview.locator(".lp-claim-dag")
@@ -599,12 +612,12 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             overlay.evaluate("node => getComputedStyle(node).filter") == "none",
             "overlay.evaluate('node => getComputedStyle(node).filter') == 'none'",
         )
-        pdf_theme.select_option("light")
+        _pdf_menu(page, "PDF colours: light")
         check(
             raster.evaluate("node => getComputedStyle(node).filter") == "none",
             "raster.evaluate('node => getComputedStyle(node).filter') == 'none'",
         )
-        pdf_theme.select_option("dark")
+        _pdf_menu(page, "PDF colours: dark")
         check(
             "invert" in raster.evaluate("node => getComputedStyle(node).filter"),
             "'invert' in raster.evaluate('node => getComputedStyle(node).filter')",
@@ -613,7 +626,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             page.evaluate("localStorage.getItem('live-paper.pdf-theme')") == "dark",
             "page.evaluate('localStorage.getItem('live-paper.pdf-theme')') == 'dark'",
         )
-        pdf_theme.select_option("auto")
+        _pdf_menu(page, "PDF colours: match app")
         source_lists = preview.get_by_text("Browse sources", exact=True).count()
         source_link_is_claim_bound = "claim_id=value" in preview.get_by_role(
             "link", name="Open full evidence graph"
@@ -709,16 +722,15 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         all_claims_tab.press("ArrowLeft")
         preview.wait_for()
         with page.expect_download() as pending:
-            page.get_by_role("link", name="Download PDF", exact=True).click()
+            _pdf_menu(page, "Download PDF")
         download = pending.value
         exports = []
         # Every page has a slot from the start; only pages near the viewport are
         # rendered (js/pdf-pages.js), so counting rendered pages is timing-dependent.
         page_count = document.locator(".lp-pdf-page-slot").count()
         for title in ("With highlights", "With highlights and selected graph"):
-            page.locator("[aria-label='PDF download options']").click()
             with page.expect_download() as generated:
-                page.get_by_role("button", name=title, exact=True).click()
+                _pdf_menu(page, "Download " + title.lower())
             file = generated.value.path().read_bytes()
             count = page.evaluate(
                 """async encoded => {
@@ -891,21 +903,25 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             navigation_toggle.evaluate("node => node === document.activeElement"),
             "navigation_toggle.evaluate('node => node === document.activeElement')",
         )
-        share = page.get_by_role("button", name="Share", exact=True)
         page.evaluate(
             "Object.defineProperty(navigator, 'clipboard', {value: undefined})"
         )
         if embed:
             page.get_by_role("button", name="Claim evidence", exact=True).click()
         inspector.get_by_role("tab", name="All claims", exact=False).click()
-        share.click()
+        # No clipboard: "Copy link" shows the link to copy, and says so.
+        _pdf_menu(page, "Copy link")
+        check(
+            page.locator(".lp-reader-note").inner_text() == "Copy the selected link.",
+            "without a clipboard the menu's Copy link says to copy the shown link",
+        )
         paper_link = page.get_by_role("textbox", name="Share link").input_value()
         check(
             paper_link == base + "?project=alice&shared=1",
             "paper_link == base + '?project=alice&shared=1'",
         )
         row.click()
-        share.click()
+        _pdf_menu(page, "Copy link")
         claim_link = page.get_by_role("textbox", name="Share link").input_value()
         check(
             claim_link == paper_link + "&claim=value",
