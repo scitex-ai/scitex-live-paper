@@ -1405,8 +1405,7 @@ function bindPdfContextMenu({
       commands.push(
         { label: "Zoom in", shortcut: "Ctrl + +", onSelect: () => zoom("in", point) },
         { label: "Zoom out", shortcut: "Ctrl + \u2212", onSelect: () => zoom("out", point) },
-        { label: "Fit page", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) },
-        { label: "Fit width", shortcut: "W", onSelect: () => zoom("fit-width", point) }
+        { label: "Fit width", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) }
       );
     }
     if (!commands.length) return false;
@@ -5799,7 +5798,9 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
     container: pdf,
     scrollContainer: pdf.closest(".lp-reader-document") || pdf,
     canOpen: () => viewer.loaded,
-    zoom: (action, point) => viewer.zoomAt(action, point),
+    // The zoom entries are the reader's own (below), not the provider's: its
+    // "Fit width" names what is here "Fit page" (pdf-provider.js is a copy of
+    // Rich PDF's and stays byte-identical, scripts/sync-rich-pdf.py).
     items(target, point) {
       const index = [...pdf.querySelectorAll(PAGE)].indexOf(target.closest(PAGE));
       const page = index >= 0 ? index + 1 : viewer.currentPage();
@@ -5830,6 +5831,14 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
       });
       const actions = readerActions(pdf.closest("#live-paper-root"));
       if (actions.length) entries.push({ kind: "divider" }, ...actions);
+      const zoom = (action) => () => viewer.zoomAt(action, point);
+      entries.push(
+        { kind: "divider" },
+        { label: "Zoom in", shortcut: "Ctrl + +", onSelect: zoom("in") },
+        { label: "Zoom out", shortcut: "Ctrl + \u2212", onSelect: zoom("out") },
+        { label: "Fit page", shortcut: "Ctrl + 0", onSelect: zoom("reset") },
+        { label: "Fit width", shortcut: "W", onSelect: zoom("fit-width") }
+      );
       return entries;
     }
   });

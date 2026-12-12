@@ -789,8 +789,7 @@ export function bindPdfContextMenu({ ContextMenu, container, scrollContainer = c
       commands.push(
         { label: "Zoom in", shortcut: "Ctrl + +", onSelect: () => zoom("in", point) },
         { label: "Zoom out", shortcut: "Ctrl + −", onSelect: () => zoom("out", point) },
-        { label: "Fit page", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) },
-        { label: "Fit width", shortcut: "W", onSelect: () => zoom("fit-width", point) },
+        { label: "Fit width", shortcut: "Ctrl + 0", onSelect: () => zoom("reset", point) },
       );
     }
     if (!commands.length) return false;
