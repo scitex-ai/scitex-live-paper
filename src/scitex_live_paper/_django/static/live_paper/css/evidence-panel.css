@@ -411,6 +411,16 @@
 
 .lp-chain-more .lp-chain-name { color: var(--lp-accent); }
 
+/* A group row opens in place: a small chevron says so, and turns when open. */
+.lp-chain-stack .lp-chain-name { color: var(--lp-accent); }
+.lp-chain-chevron {
+  align-self: center;
+  color: var(--lp-muted);
+  font-size: 0.75rem;
+  transition: transform 0.12s ease;
+}
+.lp-chain-stack[aria-expanded="true"] .lp-chain-chevron { transform: rotate(90deg); }
+
 .lp-chain-again {
   display: block;
   padding-inline-start: calc(1em + 10px);

@@ -10,6 +10,8 @@ const READABLE = 0.75;
 /** The label height a fitted graph keeps (px), and a label's share of its node box. */
 const LABEL_PX = 10;
 const LABEL_SHARE = 0.32;
+/** The most a drawing is enlarged past its own size to make its text legible. */
+const MAX_TEXT_SCALE = 3;
 
 /** Route zoom to the innermost registered surface at the current pointer position. */
 export function bindScopedZoom(surface, zoom, signal) {
@@ -102,10 +104,13 @@ export function graphControls(viewport, signal) {
       ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
     const fit = Math.min(width / size.width, height / size.height, 1);
-    // Never smaller than legible: a drawing whose node boxes say how big its
-    // labels are keeps them at LABEL_PX or more, and a large graph (a column
-    // of stacked inputs drawn left to right) scrolls inside its capped pane
-    // rather than shrinking to a thumbnail; never larger than the drawing.
+    // Never smaller than legible: the drawing's smallest text (a stacked
+    // box's member lines, read from the SVG) is shown at LABEL_PX or more,
+    // enlarged past the drawing's own size when it is set that small, and a
+    // large graph scrolls rather than shrinking to a thumbnail.
+    const text = textScale(graph, size);
+    if (text) return size.width * Math.max(fit, Math.min(text, MAX_TEXT_SCALE));
+    // Else from its node boxes, never larger than the drawing.
     const legible = legibleScale(size);
     if (legible) return size.width * Math.min(Math.max(fit, legible), 1);
     // Without node boxes: never below READABLE of a too-tall drawing.
@@ -421,6 +426,40 @@ function imageSvg(img) {
   if (!head.endsWith(";base64")) return decodeURIComponent(data);
   const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
   return new TextDecoder().decode(bytes);
+}
+
+const textSizes = new WeakMap();
+
+/**
+ * The scale (relative to the drawing's own size) at which its smallest text
+ * is LABEL_PX tall, or null when the drawing does not say. Text is read from
+ * the SVG itself: `font-size` on text, or, for a drawing whose text is set as
+ * glyph outlines (matplotlib, so figrecipe), each run's `scale(s -s)`, which
+ * is a font size of 100·s. Sizes are in viewBox units.
+ */
+function textScale(graph, size) {
+  if (!textSizes.has(graph)) {
+    let smallest = null;
+    let units = null;
+    try {
+      const source = isImage(graph) ? imageSvg(graph) : graph.outerHTML;
+      const sizes = [
+        ...[...source.matchAll(/font-size\s*[=:]\s*["']?([\d.]+)/g)].map((m) => Number(m[1])),
+        ...[...source.matchAll(/scale\(([\d.]+)[ ,]+-([\d.]+)\)/g)]
+          .filter((m) => m[1] === m[2]).map((m) => 100 * Number(m[1])),
+      ].filter((value) => value > 0.5);
+      const view = /viewBox\s*=\s*["']\s*[-\d.]+[ ,]+[-\d.]+[ ,]+([\d.]+)/.exec(source);
+      if (sizes.length) smallest = Math.min(...sizes);
+      units = view ? Number(view[1]) : null;
+    } catch {
+      smallest = null;
+    }
+    textSizes.set(graph, { smallest, units });
+  }
+  const { smallest, units } = textSizes.get(graph);
+  if (!smallest) return null;
+  const pxPerUnit = units ? size.width / units : 1;
+  return LABEL_PX / (smallest * pxPerUnit);
 }
 
 function graphSize(svg) {

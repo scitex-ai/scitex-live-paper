@@ -16,6 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A group row in the evidence chain shows that it opens.** It carries a
+  small chevron that turns when the row is open (a glyph, not a button).
+  A long absolute folder shows only its last three parts
+  ("…/units/full-0/*.json (708)"); hovering shows the whole path.
+- **The full evidence graph is legible.** The graph page reads the drawing's
+  smallest text from its SVG: `font-size`, or the glyph scale of text set as
+  outlines, as matplotlib (so figrecipe) writes it. It shows the drawing at
+  least at the size where that text is 10 px. This enlarges the drawing past
+  its own size when needed, at most 3×, and the graph scrolls in its own
+  viewport. Before, a stacked box's member lines were about 5 px at fit.
+
 ### Performance
 
 - **The coverage check is scanned once per version.** `api/claim-coverage`
