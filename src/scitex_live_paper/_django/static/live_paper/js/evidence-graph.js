@@ -3,6 +3,8 @@ import { requestError, showRequestError } from "./request-errors.js";
 import { buildChain } from "./evidence-chain.js";
 import { bindGraphMenu, graphControls } from "../../../../_renderer/assets/graph-controls.js";
 import "../../../../_renderer/assets/graph-figure.js";
+// groupSiblings: the chain groups files as the drawn graph does.
+import "../../../../_renderer/assets/graph-layout.js";
 
 // The claim's evidence graph pane. A claim graph (`api/dag?claim_id=`) is
 // DISPLAYED, never drawn here: the evidence provider (or a graph-render

@@ -102,15 +102,25 @@ export function buildChain(body, { stateKey } = {}) {
     const list = el("ul", "lp-chain-children");
     list.setAttribute("role", "group");
     const groups = [];
-    const byStack = new Map();
-    for (const node of ids) {
-      const key = stackOf.get(node.id) ?? autoStack(node, ids);
-      if (!key) { groups.push(node); continue; }
-      if (!byStack.has(key)) {
-        byStack.set(key, []);
-        groups.push({ stack: key, members: byStack.get(key) });
+    const group = window.LivePaperGraphFigure?.groupSiblings;
+    if (!stackOf.size && group) {
+      // No provider drawing to follow: the reader's own grouping, as the
+      // graph it draws (graph-layout.js).
+      for (const g of group(ids.map((n) => ({ id: n.id, kind: n.kind, text: String(n.label) })), SHOWN)) {
+        const members = g.members.map((member) => nodes.get(member));
+        groups.push(g.label ? { stack: g.label, members } : members[0]);
       }
-      byStack.get(key).push(node);
+    } else {
+      const byStack = new Map();
+      for (const node of ids) {
+        const key = stackOf.get(node.id) ?? autoStack(node, ids);
+        if (!key) { groups.push(node); continue; }
+        if (!byStack.has(key)) {
+          byStack.set(key, []);
+          groups.push({ stack: key, members: byStack.get(key) });
+        }
+        byStack.get(key).push(node);
+      }
     }
     // A stack of one (the only member on the claim's path) is a plain row.
     const items = groups.flatMap((group) => !group.stack ? [item(group)]

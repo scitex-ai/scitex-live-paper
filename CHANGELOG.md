@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Without a provider drawing, files still group as before.** The evidence chain and the graph drawn from data share one rule (`groupSiblings` in `graph-layout.js`). Sibling files group by folder ("scripts/_runner/*.py (11)"). When that still leaves more than eight entries, single files of one name merge under their common folder ("…/overhead/**/result.json (708)"). The old view grouped them the same way through the provider's stacks. Before, a data-only report listed 744 separate `result.json` rows.
+
 ### Added
 
 - **Evidence-report contract 1.5.0: graphs written once, drawn by the reader.**
