@@ -16,12 +16,18 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.34] - 2026-12-12
+
 ### Added
 
 - **Evidence-report contract 1.5.0: graphs written once, drawn by the reader.**
   - A report may carry a top-level `graphs` map. A claim's `graph` then names one by `ref` and adds only its own nodes and edges (its claim node and the edges into it). `validate_report` resolves the references, so every consumer reads the same inline graph as before. 1.4 reports are read unchanged.
   - A graph that comes as data only (no `rendering`) is drawn in the browser by `graph-layout.js`, on the full graph page and in the static paper's claim popups. It uses a small, dependency-free layered layout read left to right toward the claim. Sibling files that share a folder, an extension and their neighbours are one stacked box with its "+n" badge. Text is 11–12 px, kept at 10 px or more by the legibility floor. The provider's drawing (`rendering`) is still shown when present.
   - The reader no longer asks an installed `graph-render` adapter to draw on each request; `claim_drawing(..., on_demand=True)` still does.
+
+## [0.5.33] - 2026-12-12
+
+### Fixed
 
 - **A claim printed in more than one place is marked at every place.**
   - The writer's anchors file points a claim's `page`/`bbox` at its first appearance and lists the later ones under `occurrences`; a value printed in the text and again in a table may list only its second place there.
@@ -30,6 +36,10 @@ may change without a changelog entry.
   - The coverage check counts every place as registered, so repeated table cells are no longer reported, and neither are the tables they made look unregistered.
 - **A coverage table box fits its table.** The dashed box of a table with unregistered values is the union of the table's cells; PyMuPDF's own table box could reach past the table's right edge and over its caption.
 
+## [0.5.32] - 2026-12-12
+
+### Fixed
+
 - **The full evidence graph works on a phone.** The graph page opens with
   the claim's node in view, scrolled there when the drawing is wider than the
   screen. A stacked box's "+n" badge sits inside the box at its left, so the
@@ -37,6 +47,10 @@ may change without a changelog entry.
   fixed over the bottom of the window, as the reader does: the same
   measurement, shared from `graph-controls.js`, re-measured when the dock
   mounts or changes size.
+
+## [0.5.31] - 2026-12-12
+
+### Fixed
 
 - **A group row in the evidence chain shows that it opens.** It carries a
   small chevron that turns when the row is open (a glyph, not a button).
@@ -48,6 +62,8 @@ may change without a changelog entry.
   least at the size where that text is 10 px. This enlarges the drawing past
   its own size when needed, at most 3×, and the graph scrolls in its own
   viewport. Before, a stacked box's member lines were about 5 px at fit.
+
+## [0.5.30] - 2026-12-12
 
 ### Performance
 
@@ -72,6 +88,8 @@ may change without a changelog entry.
   2.0 s to 0.04 s, and opening a claim fell from about 1.7 s each time to
   0.01 s after the first.
 
+## [0.5.29] - 2026-12-12
+
 ### Changed
 
 - **The claim pane lists the evidence chain as text.** The pane no longer
@@ -86,6 +104,8 @@ may change without a changelog entry.
   "Open full evidence graph" still opens the drawing, with Ctrl + / − / 0,
   Ctrl + wheel, pinch and pan.
 
+## [0.5.28] - 2026-12-12
+
 ### Fixed
 
 - **A hub's dock no longer covers the paper.** The dock on SciTeX Cloud
@@ -98,6 +118,8 @@ may change without a changelog entry.
   fitted below the scale at which its labels are 10 px tall (read from its
   node boxes); a graph larger than the pane scrolls inside it and opens with
   the claim at the pane's right edge, what it rests on beside it.
+
+## [0.5.27] - 2026-12-12
 
 ### Added
 
@@ -128,6 +150,8 @@ may change without a changelog entry.
 - **A tall graph stays legible.** A graph is never fitted below 3/4 of its
   drawn size; one too tall for its capped pane scrolls inside it instead of
   shrinking to an unreadable column.
+
+## [0.5.26] - 2026-12-12
 
 ### Changed
 
@@ -162,6 +186,8 @@ may change without a changelog entry.
   "dag request failed: 413". A proxy's 502/503/504 without JSON reads as "The
   server is busy" with a Try again button.
 
+## [0.5.25] - 2026-12-12
+
 ### Added
 
 - **Enlarge the PDF.** A toolbar button beside the theme and download icons
@@ -190,6 +216,24 @@ may change without a changelog entry.
 - **The coverage scan reads the back matter.** The bibliography used to run
   to the last page, so the tables and figure legends after it were never
   scanned. It now ends at the next heading.
+
+## [0.5.24] - 2026-12-12
+
+### Added
+
+- **Text the author marks as not a claim is not flagged.** Some numbers are
+  not results and no rule can tell them apart from one: a level name, a
+  postcode, a statistic quoted from the literature. scitex-writer's
+  `\noclaim{...}` records where such text is printed as the anchors file's
+  optional `noclaim` list of `{page, bbox}` regions (the writer also marks
+  its own word-count line and author block). `read_pdf_sidecar()` returns
+  them, `Bundle.pdf_noclaim` carries them, and `scan_coverage(...,
+  noclaim=...)` skips any finding inside a region; the coverage endpoint
+  passes them. `pdf_anchor_issues()` names a malformed region (#226).
+
+## [0.5.23] - 2026-12-12
+
+### Fixed
 
 - **JPEG figures are shown.** A bundle carries the file a figure claim
   verifies, so a figure saved as JPEG is shipped as `figz/<figure_id>.jpg`
