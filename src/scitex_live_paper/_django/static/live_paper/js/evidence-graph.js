@@ -206,6 +206,12 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
         }
         if (body.claim_id) button.addEventListener("click", () => navigateClaim(button, body.claim_id));
       }
+      // A graph larger than its pane opens on the claim (graph-controls.js).
+      const claimNode = buttons.find((button) => button.dataset.graphKind === "claim");
+      if (claimNode) {
+        claimNode.dataset.graphFocus = "";
+        requestAnimationFrame(() => wrap.dispatchEvent(new Event("lp-graph-focus")));
+      }
       onReferences?.(body.references);
     }
   } catch (err) {

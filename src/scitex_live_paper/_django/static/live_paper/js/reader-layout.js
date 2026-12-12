@@ -79,26 +79,36 @@ export function bindPdfTheme(rootEl) {
   });
 }
 
+/** The bottom band of the window searched for host overlays, in px. */
+const BAND = 120;
+
 /**
- * How far the host's fixed elements (outside the reader) reach up over the
- * bottom of the window across the reader's width, in px; at most a quarter
- * of the window, so a full-page overlay never squeezes the reader away.
+ * The host's fixed elements (outside the reader) over the bottom of the
+ * window across the reader's width -- a dock that floats a few px above the
+ * edge included -- and how far up they reach, in px: `{cover, elements}`.
+ * The cover is at most a quarter of the window, so a full-page overlay never
+ * squeezes the reader away.
  */
 export function hostCover(rootEl) {
   const box = rootEl.getBoundingClientRect();
   const doc = rootEl.ownerDocument;
-  const y = window.innerHeight - 2;
+  const elements = new Set();
   let cover = 0;
-  for (const fraction of [0.15, 0.5, 0.85]) {
-    const x = box.left + box.width * fraction;
-    for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
-      if (rootEl.contains(element) || element.contains(rootEl)) continue;
-      const fixed = fixedAncestor(element);
-      if (!fixed || fixed.contains(rootEl)) continue;
-      cover = Math.max(cover, window.innerHeight - fixed.getBoundingClientRect().top);
+  for (let y = window.innerHeight - 2; y > window.innerHeight - BAND; y -= 12) {
+    for (const fraction of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+      const x = box.left + box.width * fraction;
+      for (const element of doc.elementsFromPoint?.(x, y) ?? []) {
+        if (rootEl.contains(element) || element.contains(rootEl)) continue;
+        const fixed = fixedAncestor(element);
+        if (!fixed || fixed.contains(rootEl) || elements.has(fixed)) continue;
+        elements.add(fixed);
+        const rect = fixed.getBoundingClientRect();
+        // Only what sits at the bottom: not a full-height side panel.
+        if (rect.top > window.innerHeight / 2) cover = Math.max(cover, window.innerHeight - rect.top);
+      }
     }
   }
-  return Math.min(cover, window.innerHeight / 4);
+  return { cover: Math.min(cover, window.innerHeight / 4), elements };
 }
 
 function fixedAncestor(element) {
@@ -112,12 +122,20 @@ function fixedAncestor(element) {
 export function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
+  const watched = new Set();
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
     const bottom = shell?.getBoundingClientRect().bottom;
     // End above whatever the host page fixes over the bottom of the window (a
-    // dock, a chat button), so the paper's last lines are never covered.
-    const visible = window.innerHeight - hostCover(rootEl);
+    // dock, a chat button), so the paper's last lines are never covered; a
+    // dock that grows or shrinks (minimized, expanded) is measured again.
+    const host = hostCover(rootEl);
+    for (const element of host.elements) {
+      if (watched.has(element)) continue;
+      watched.add(element);
+      observer.observe(element);
+    }
+    const visible = window.innerHeight - host.cover;
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     // The workspace's own height (below the toolbar and banners), which the
@@ -137,9 +155,16 @@ export function bindReaderLayout(rootEl) {
   if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
   fitReader();
-  // A host's dock mounts after the reader: measure again once it is there.
+  // A host's dock mounts after the reader: measure again once it is there --
+  // on load, when the host adds to <body>, and once more a little later.
   window.addEventListener("load", fitReader, { once: true });
+  let pending = 0;
+  new MutationObserver(() => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(fitReader);
+  }).observe(rootEl.ownerDocument.body, { childList: true });
   setTimeout(fitReader, 1_500);
+  setTimeout(fitReader, 4_000);
 
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");

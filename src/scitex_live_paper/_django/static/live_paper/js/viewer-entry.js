@@ -8,6 +8,8 @@ function useSharedScopedZoom(binding) {
 }
 var zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
 var READABLE = 0.75;
+var LABEL_PX = 10;
+var LABEL_SHARE = 0.32;
 function bindScopedZoom(surface, zoom, signal) {
   if (!surface || signal?.aborted) return;
   if (sdkBinding) return sdkBinding(surface, zoom, signal, { keyboardOnly: true });
@@ -84,9 +86,30 @@ function graphControls(viewport, signal) {
     const limit = parseFloat(style.maxHeight);
     const height = Number.isFinite(limit) ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
+    const fit = Math.min(width / size.width, height / size.height, 1);
+    const legible = legibleScale(size);
+    if (legible) return size.width * Math.min(Math.max(fit, legible), 1);
     const fitHeight = Math.max(height / size.height, READABLE);
     return size.width * Math.min(width / size.width, fitHeight, 1);
   }
+  function legibleScale(size) {
+    const heights = [...viewport.querySelectorAll("button.lp-graph-node")].map((button) => parseFloat(button.style.height)).filter((share) => share > 0).map((share) => share * size.height / 100).sort((a, b) => a - b);
+    if (!heights.length) return null;
+    const label = LABEL_SHARE * heights[heights.length >> 1];
+    return label > 0 ? Math.min(1, LABEL_PX / label) : null;
+  }
+  function showFocus() {
+    const node = viewport.querySelector("[data-graph-focus]");
+    if (!node || !viewport.hasAttribute("data-can-pan")) return;
+    const view = viewport.getBoundingClientRect();
+    const box = node.getBoundingClientRect();
+    viewport.scrollTo({
+      left: viewport.scrollLeft + box.right - view.right + 12,
+      top: viewport.scrollTop + box.top - view.top - (view.height - box.height) / 2,
+      behavior: "instant"
+    });
+  }
+  viewport.addEventListener("lp-graph-focus", showFocus, { signal });
   function resize(next, resetPosition = false, point) {
     const previous = zoom;
     zoom = Math.max(minimum, Math.min(maximum, next));
@@ -113,7 +136,12 @@ function graphControls(viewport, signal) {
   bindScopedZoom(viewport, shortcut, signal);
   resize(1);
   const image = viewport.querySelector("img.lp-graph-image");
-  if (image && !image.complete) image.addEventListener("load", () => resize(zoom), { once: true });
+  if (image && !image.complete) {
+    image.addEventListener("load", () => {
+      resize(zoom);
+      showFocus();
+    }, { once: true });
+  }
   let wheel = 0;
   viewport.addEventListener("wheel", (event) => {
     if (!event.ctrlKey && !event.metaKey) return;
@@ -3461,6 +3489,11 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
         }
         if (body.claim_id) button.addEventListener("click", () => navigateClaim(button, body.claim_id));
       }
+      const claimNode = buttons.find((button) => button.dataset.graphKind === "claim");
+      if (claimNode) {
+        claimNode.dataset.graphFocus = "";
+        requestAnimationFrame(() => wrap.dispatchEvent(new Event("lp-graph-focus")));
+      }
       onReferences?.(body.references);
     }
   } catch (err) {
@@ -4436,21 +4469,26 @@ function bindPdfTheme(rootEl) {
     }
   });
 }
+var BAND = 120;
 function hostCover(rootEl) {
   const box = rootEl.getBoundingClientRect();
   const doc = rootEl.ownerDocument;
-  const y = window.innerHeight - 2;
+  const elements = /* @__PURE__ */ new Set();
   let cover = 0;
-  for (const fraction of [0.15, 0.5, 0.85]) {
-    const x = box.left + box.width * fraction;
-    for (const element2 of doc.elementsFromPoint?.(x, y) ?? []) {
-      if (rootEl.contains(element2) || element2.contains(rootEl)) continue;
-      const fixed = fixedAncestor(element2);
-      if (!fixed || fixed.contains(rootEl)) continue;
-      cover = Math.max(cover, window.innerHeight - fixed.getBoundingClientRect().top);
+  for (let y = window.innerHeight - 2; y > window.innerHeight - BAND; y -= 12) {
+    for (const fraction of [0.05, 0.25, 0.5, 0.75, 0.95]) {
+      const x = box.left + box.width * fraction;
+      for (const element2 of doc.elementsFromPoint?.(x, y) ?? []) {
+        if (rootEl.contains(element2) || element2.contains(rootEl)) continue;
+        const fixed = fixedAncestor(element2);
+        if (!fixed || fixed.contains(rootEl) || elements.has(fixed)) continue;
+        elements.add(fixed);
+        const rect = fixed.getBoundingClientRect();
+        if (rect.top > window.innerHeight / 2) cover = Math.max(cover, window.innerHeight - rect.top);
+      }
     }
   }
-  return Math.min(cover, window.innerHeight / 4);
+  return { cover: Math.min(cover, window.innerHeight / 4), elements };
 }
 function fixedAncestor(element2) {
   for (let node = element2; node && node.nodeType === 1; node = node.parentElement) {
@@ -4462,10 +4500,17 @@ function fixedAncestor(element2) {
 function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
+  const watched = /* @__PURE__ */ new Set();
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
     const bottom = shell?.getBoundingClientRect().bottom;
-    const visible = window.innerHeight - hostCover(rootEl);
+    const host = hostCover(rootEl);
+    for (const element2 of host.elements) {
+      if (watched.has(element2)) continue;
+      watched.add(element2);
+      observer.observe(element2);
+    }
+    const visible = window.innerHeight - host.cover;
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     const workspace2 = rootEl.querySelector(".lp-reader-workspace");
@@ -4483,7 +4528,13 @@ function bindReaderLayout(rootEl) {
   window.addEventListener("resize", fitReader);
   fitReader();
   window.addEventListener("load", fitReader, { once: true });
+  let pending = 0;
+  new MutationObserver(() => {
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(fitReader);
+  }).observe(rootEl.ownerDocument.body, { childList: true });
   setTimeout(fitReader, 1500);
+  setTimeout(fitReader, 4e3);
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
   toggle.addEventListener("click", () => {

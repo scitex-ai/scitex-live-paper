@@ -16,6 +16,21 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.28] - 2026-12-12
+
+### Fixed
+
+- **A hub's dock no longer covers the paper.** The dock on SciTeX Cloud
+  floats 10 px above the bottom edge, so the earlier check (one line at the
+  very bottom) missed it. The reader now searches the bottom 120 px of the
+  window across its width for the host's fixed elements, uses their actual
+  bounding boxes, watches them for size changes (a minimized dock that
+  expands) and measures again when the host adds to the page.
+- **A large claim graph is legible in the pane.** A provider drawing is never
+  fitted below the scale at which its labels are 10 px tall (read from its
+  node boxes); a graph larger than the pane scrolls inside it and opens with
+  the claim at the pane's right edge, what it rests on beside it.
+
 ## [0.5.27] - 2026-12-12
 
 ### Added
