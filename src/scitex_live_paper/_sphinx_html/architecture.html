@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SciTeX Scientific Paper Architecture &mdash; SciTeX Live Paper 0.5.4 documentation</title>
+  <title>SciTeX Scientific Paper Architecture &mdash; SciTeX Live Paper 0.5.36 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -15,7 +15,7 @@
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=e1a677a5"></script>
+      <script src="_static/documentation_options.js?v=578c9a04"></script>
       <script src="_static/doctools.js?v=9bcbadda"></script>
       <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
@@ -513,7 +513,7 @@ window.runMermaid = runMermaid;</script>
     WriterCore[&quot;Writer&lt;br/&gt;Claim integration&quot;] --&gt; ClewCore
     Execution[&quot;Host&lt;br/&gt;Execution service&quot;] --&gt; ClewCore
     Execution --&gt; StatsCore[&quot;Stats&lt;br/&gt;Core library&quot;]
-    </pre><p>Live Paper never imports Clew. Clew owns the adapter (<code class="docutils literal notranslate"><span class="pre">scitex_clew._evidence_provider</span></code>), registers it under the <code class="docutils literal notranslate"><span class="pre">scitex.livepaper.renderers</span></code> entry point, and returns reports in Live Paper’s versioned evidence-report contract (schema 1.3.0, master copy in Live Paper). Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.</p>
+    </pre><p>Live Paper never imports Clew. Clew owns the adapter (<code class="docutils literal notranslate"><span class="pre">scitex_clew._evidence_provider</span></code>), registers it under the <code class="docutils literal notranslate"><span class="pre">scitex.livepaper.renderers</span></code> entry point, and returns reports in Live Paper’s versioned evidence-report contract (schema 1.4.0, master copy in Live Paper). Claim graphs have one drawer: figrecipe owns the graph-rendering engine (<code class="docutils literal notranslate"><span class="pre">figrecipe.diagram.render_graph</span></code>: layout with Graphviz when installed, SVG, styling). Clew supplies the graph data and passes it to figrecipe, into the report’s <code class="docutils literal notranslate"><span class="pre">graph.rendering</span></code> and through the <code class="docutils literal notranslate"><span class="pre">graph-render</span></code> port (<code class="docutils literal notranslate"><span class="pre">clew-graph</span></code> entry point). Live Paper owns only the display slot: it shows the drawing as an image with one button per node and contains no claim-graph drawing code. The hub draws nothing; it serves Live Paper’s pages. Writer uses its claim registration connector. A connector can call a library locally or an authorized service API without changing the viewer. Stats returns result artifacts and receipts, which the author can reference from Writer. Artifact movement is described in the workflow below rather than drawn as a second kind of arrow.</p>
 <p>SDK supplies shared UI and PDF primitives plus the contracts for host capabilities. Each application’s GUI and CLI can call its own core library. Keeping the component separate from the application shell allows reuse without bringing the shell’s navigation into another app.</p>
 </section>
 <section id="package-responsibilities">
