@@ -403,7 +403,9 @@ def test_the_full_graph_shows_its_smallest_text_at_10px(evidence_host, mounted_b
         )
         page.wait_for_timeout(400)
         _shot(page, "graph-page-small-text")
-        scale = image.evaluate("img => img.getBoundingClientRect().width / img.naturalWidth")
+        scale = image.evaluate(
+            "img => img.getBoundingClientRect().width / img.naturalWidth"
+        )
         overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
         errors = page.lp_errors
     # Assert: enlarged until that text is 10 px; the page itself does not
@@ -414,7 +416,9 @@ def test_the_full_graph_shows_its_smallest_text_at_10px(evidence_host, mounted_b
 def _wide_drawing_with_a_stack(host):
     """Claim "value" at the right of a wide drawing; three inputs stacked at its left."""
     _prepare(host)
-    nodes = [{"id": f"in{i}", "kind": "input", "label": f"data/in{i}.csv"} for i in range(3)]
+    nodes = [
+        {"id": f"in{i}", "kind": "input", "label": f"data/in{i}.csv"} for i in range(3)
+    ]
     nodes += [
         {"id": "run", "kind": "process", "label": "scripts/fit.py"},
         {"id": "claim", "kind": "claim", "label": "value"},
@@ -455,9 +459,7 @@ def test_the_full_graph_on_a_phone_opens_on_the_claim_and_clears_the_dock(
 ):
     # Arrange
     _wide_drawing_with_a_stack(evidence_host)
-    with _reader(
-        mounted_browser, 390, 844, is_mobile=True, has_touch=True
-    ) as page:
+    with _reader(mounted_browser, 390, 844, is_mobile=True, has_touch=True) as page:
         base = page.url.split("?")[0]
         # Act: open the graph page; then a host dock floats in over its bottom.
         page.goto(base + "graph.html?project=alice&claim_id=value")
@@ -498,3 +500,31 @@ def test_the_full_graph_on_a_phone_opens_on_the_claim_and_clears_the_dock(
     # Assert: the claim is in view, the badge sits inside its box, the graph
     # ends above the dock, and the page does not scroll sideways.
     assert (claim, badge, cleared, overflow, errors) == (True, True, True, False, [])
+
+
+def test_a_claim_printed_twice_is_marked_at_both_places(evidence_host, mounted_browser):
+    # Arrange: claim "value" is printed again lower on the page (a table cell);
+    # the anchors list only that second place under `occurrences`.
+    _prepare(evidence_host)
+    registry = evidence_host.roots["alice"] / "claims.json"
+    claims = json.loads(registry.read_text())
+    for claim in claims["claims"]:
+        if claim["claim_id"] == "value":
+            claim["anchor"]["occurrences"] = [{"page": 1, "bbox": [300, 400, 340, 420]}]
+    registry.write_text(json.dumps(claims))
+    with _reader(mounted_browser, 1_440, 900) as page:
+        marks = page.locator('#live-paper-pdf [data-overlay-id="value"]')
+        page.wait_for_function(
+            """document.querySelectorAll('#live-paper-pdf [data-overlay-id="value"]').length === 2"""
+        )
+        statuses = marks.evaluate_all("ms => ms.map((m) => m.dataset.status)")
+        # Act: select the claim from its second place.
+        page.mouse.move(5, 5)
+        marks.nth(1).click()
+        page.wait_for_function(
+            "document.querySelector('#live-paper-claims .lp-claim-detail')?.dataset.claimId === 'value'"
+        )
+        _shot(page, "claim-printed-twice")
+        errors = page.lp_errors
+    # Assert: two marks with one state colour; the second place opens the claim.
+    assert (len(statuses), len(set(statuses)), errors) == (2, 1, [])
