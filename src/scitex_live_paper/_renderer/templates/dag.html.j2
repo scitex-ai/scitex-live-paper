@@ -61,8 +61,9 @@
 
   {% if has_dag %}
   <pre class="mermaid" id="lp-dag-source">{{ dag_source }}</pre>
-  {% elif drawing %}
-  {# The provider's drawing; dag.js lays a button over each node box. #}
+  {% elif drawing or graph_data %}
+  {# The provider's drawing, or one dag.js draws from the graph's data
+     (graph-layout.js); dag.js lays a button over each node box. #}
   <div class="lp-dag-figure" id="lp-dag-source"></div>
   {% elif claim and graph_nodes %}
   <p class="lp-dag-empty">No drawing of this graph is available. Its nodes:</p>
@@ -84,10 +85,12 @@
 
 
 <script id="lp-provenance-map" type="application/json">{{ provenance_map|tojson }}</script>
-{% if drawing %}
-<script id="lp-graph-drawing" type="application/json">{{ drawing|tojson }}</script>
+{% if drawing or graph_data %}
+<script id="lp-graph-drawing" type="application/json">{{ drawing|default(none)|tojson }}</script>
 <script id="lp-graph-nodes" type="application/json">{{ graph_nodes|tojson }}</script>
+<script id="lp-graph-data" type="application/json">{{ graph_data|default(none)|tojson }}</script>
 <script src="{{ graph_figure_url }}"></script>
+{% if graph_layout_url %}<script src="{{ graph_layout_url }}"></script>{% endif %}
 {% endif %}
 <script type="module" src="{{ sdk_header_js_url }}"></script>
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>

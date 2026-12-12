@@ -208,7 +208,9 @@
 
   function drawGraph(ctx, c, holder, select) {
     var figure = window.LivePaperGraphFigure;
-    if (!c.drawing) {
+    // Without the provider's drawing, draw the graph from its data.
+    var drawing = c.drawing || (figure && figure.layout && c.graph ? figure.layout(c.graph) : null);
+    if (!drawing) {
       holder.textContent = 'No drawing of this graph is available; its nodes are listed below.';
       return;
     }
@@ -216,7 +218,7 @@
       holder.textContent = 'The graph figure script did not load; the graph’s nodes are listed below.';
       return;
     }
-    var built = figure.build(c.drawing, {
+    var built = figure.build(drawing, {
       alt: 'Minimal evidence graph of claim ' + c.claim_id,
       stateKey: c.claim_id,
       onSelect: function (node) { select(node.index, false); },

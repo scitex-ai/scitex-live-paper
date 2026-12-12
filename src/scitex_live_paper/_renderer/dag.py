@@ -172,6 +172,7 @@ def _copy_dag_assets(out_dir: Path) -> tuple[Path, Path, Path]:
     js_dest = _copy_into(out_dir, "assets/dag.js", _DAG_JS)
     _copy_into(out_dir, "assets/graph-controls.js", _ASSETS_DIR / "graph-controls.js")
     _copy_into(out_dir, "assets/graph-figure.js", _ASSETS_DIR / "graph-figure.js")
+    _copy_into(out_dir, "assets/graph-layout.js", _ASSETS_DIR / "graph-layout.js")
     # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
     # site so the component mounts over http(s). file:// keeps the static
     # fallback title line (module scripts don't run there — documented in
@@ -245,7 +246,7 @@ def render_claim_graph(
     _copy_into(out_dir, "assets/support.css", _ASSETS_DIR / "support.css")
     claim_id = entry["claim_id"]
     graph = entry.get("graph")
-    drawing = claim_drawing(entry, renderer=renderer)
+    drawing = claim_drawing(entry, renderer=renderer, on_demand=renderer is not None)
     summary = graph.get("summary") if graph else None
 
     template = _jinja_env().get_template("dag.html.j2")
@@ -274,6 +275,10 @@ def render_claim_graph(
         graph_controls_url=asset("assets/graph-controls.js"),
         mermaid_url=None,
         graph_figure_url=asset("assets/graph-figure.js"),
+        graph_layout_url=asset("assets/graph-layout.js"),
+        # Without a drawing, the page draws the graph from its data.
+        graph_data=None if drawing or not graph else {
+            "nodes": graph.get("nodes") or [], "edges": graph.get("edges") or []},
         viewer_url=viewer_url,
         claims_url=claims_url,
         provenance_map={},

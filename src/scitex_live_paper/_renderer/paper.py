@@ -38,7 +38,6 @@ from markupsafe import Markup, escape
 from scitex_live_paper.evidence import (
     SYMBOLS,
     claim_drawing,
-    graph_renderer,
     iter_entries,
     self_proof_line,
 )
@@ -71,6 +70,7 @@ _PAPER_ASSETS = (
     "support.css",
     "paper.css",
     "graph-figure.js",
+    "graph-layout.js",
     "paper-panel.js",
     "paper.js",
 )
@@ -179,13 +179,14 @@ def claims_data(review: Mapping[str, Any]) -> list[dict[str, Any]]:
     provider reported no source value).
     """
     out = []
-    renderer = graph_renderer()
     for e in iter_entries(review):
         item = {k: e.get(k) for k in _CLIENT_KEYS}
         item.update(value_presentation(e))
         if isinstance(item.get("graph"), Mapping):
             item["graph"] = {k: v for k, v in item["graph"].items() if k != "rendering"}
-        item["drawing"] = claim_drawing(e, renderer=renderer)
+        # The provider's drawing; else the browser draws the graph from its
+        # data (graph-layout.js).
+        item["drawing"] = claim_drawing(e)
         out.append(item)
     return out
 
@@ -341,6 +342,7 @@ def render_paper(
         support_css_url=asset("assets/support.css"),
         paper_css_url=asset("assets/paper.css"),
         graph_figure_js_url=asset("assets/graph-figure.js"),
+        graph_layout_js_url=asset("assets/graph-layout.js"),
         paper_panel_js_url=asset("assets/paper-panel.js"),
         paper_js_url=asset("assets/paper.js"),
         **header_context(project_label=project_label, asset_url=asset_url),

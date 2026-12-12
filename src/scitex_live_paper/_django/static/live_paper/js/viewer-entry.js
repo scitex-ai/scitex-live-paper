@@ -3546,7 +3546,10 @@ function pattern(path) {
       button.setAttribute("aria-pressed", String(button === selected));
     });
   }
-  window.LivePaperGraphFigure = { build, press };
+  window.LivePaperGraphFigure = Object.assign(
+    window.LivePaperGraphFigure || {},
+    { build, press, stackName }
+  );
 })();
 
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-graph.js

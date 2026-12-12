@@ -83,7 +83,7 @@ def test_claim_page_ships_the_figure_script(tmp_path):
     assert (out / "assets" / "graph-figure.js").is_file()
 
 
-def test_undrawn_graph_lists_its_nodes(tmp_path):
+def test_undrawn_graph_ships_its_data_for_the_browser_to_draw(tmp_path):
     # Arrange: no rendering and a renderer that declines to draw.
     graph = {k: v for k, v in ENTRY["graph"].items() if k != "rendering"}
     entry = {**ENTRY, "graph": graph}
@@ -93,6 +93,11 @@ def test_undrawn_graph_lists_its_nodes(tmp_path):
             return {"error": "no engine"}
 
     # Act
-    html = render_claim_graph(entry, tmp_path / "site", renderer=Declines()).read_text()
-    # Assert
-    assert "No drawing of this graph is available" in html and "results.json" in html
+    out = tmp_path / "site"
+    html = render_claim_graph(entry, out, renderer=Declines()).read_text()
+    # Assert: a figure holder, the graph's data and the layout script.
+    assert (
+        'id="lp-dag-source"' in html,
+        'id="lp-graph-data"' in html and "results.json" in html,
+        (out / "assets" / "graph-layout.js").is_file(),
+    ) == (True, True, True)
