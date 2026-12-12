@@ -122,8 +122,10 @@ def _placement(anchor: dict) -> dict[str, Any]:
     """The fields a reader uses: page, bbox and, when valid, bar_x and occurrences.
 
     ``occurrences`` (every place the claim is printed: the writer's
-    ``occurrences``, else its ``rects``) is kept when it lists more than the
-    anchor itself, each entry a valid ``{"page", "bbox"}``.
+    ``occurrences``, else its ``rects``) is kept when it names a place other
+    than the anchor itself, each entry a valid ``{"page", "bbox"}``. A writer
+    may or may not list the first appearance there; a claim printed twice
+    (in the text and in a table) may list only its second.
     """
     placed = {"page": anchor["page"], "bbox": anchor["bbox"]}
     if _valid_bar_x(anchor):
@@ -137,7 +139,8 @@ def _placement(anchor: dict) -> dict[str, Any]:
             for item in listed[:_MAX_OCCURRENCES]
             if _valid_anchor(item)
         ]
-        if len(valid) > 1:
+        own = {"page": anchor["page"], "bbox": anchor["bbox"]}
+        if any(item != own for item in valid):
             placed["occurrences"] = valid
             break
     return placed

@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.33] - 2026-12-12
+
+### Fixed
+
+- **A claim printed in more than one place is marked at every place.**
+  - The writer's anchors file points a claim's `page`/`bbox` at its first appearance and lists the later ones under `occurrences`; a value printed in the text and again in a table may list only its second place there.
+  - The anchors reader used to drop an `occurrences` list of one, and the reader drew only the first place. Now every place gets a mark: the same claim, the same state colour, and selecting any of them selects all.
+  - The PDF download with highlights marks every place too.
+  - The coverage check counts every place as registered, so repeated table cells are no longer reported, and neither are the tables they made look unregistered.
+- **A coverage table box fits its table.** The dashed box of a table with unregistered values is the union of the table's cells; PyMuPDF's own table box could reach past the table's right edge and over its caption.
+
 ## [0.5.32] - 2026-12-12
 
 ### Fixed

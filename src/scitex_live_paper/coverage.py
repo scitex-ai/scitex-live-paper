@@ -83,6 +83,23 @@ _MAX_PAGES = 150
 _MAX_FINDINGS = 2_000
 
 
+def _table_box(table):
+    """A found table's box: the union of its cells.
+
+    PyMuPDF's ``table.bbox`` can reach past the table's right edge and up over
+    its caption; the cells are where its values are printed.
+    """
+    cells = [cell for cell in table.cells if cell]
+    if not cells:
+        return tuple(table.bbox)
+    return (
+        min(c[0] for c in cells),
+        min(c[1] for c in cells),
+        max(c[2] for c in cells),
+        max(c[3] for c in cells),
+    )
+
+
 def _needs_tables(text_candidates, page, pymupdf, anchors, unclaimed):
     """Whether this page's tables can change what the scan reports.
 
@@ -287,7 +304,7 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
             )
             text_candidates = list(_text_candidates(context))
             tables = (
-                page.find_tables().tables
+                [_table_box(table) for table in page.find_tables().tables]
                 if _needs_tables(
                     text_candidates, page, pymupdf, by_page[number], unclaimed[number]
                 )
@@ -298,9 +315,9 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
                 if kind != "number":
                     continue
                 for index, table in enumerate(tables):
-                    if _intersection_fraction(rect, table.bbox) >= 0.65:
+                    if _intersection_fraction(rect, table) >= 0.65:
                         table_numbers[index].append(rect)
-            regions = [("table", "Table", table.bbox) for table in tables]
+            regions = [("table", "Table", table) for table in tables]
             regions += candidates
             for kind, label, rect in text_candidates:
                 if kind in {"figure", "table"} and _caption_has_region(kind, regions):
@@ -311,7 +328,7 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
                 ):
                     continue  # a cross-reference, citation, URL or DOI
                 if kind == "number" and any(
-                    _intersection_fraction(rect, table.bbox) >= 0.65 for table in tables
+                    _intersection_fraction(rect, table) >= 0.65 for table in tables
                 ):
                     continue  # judged with its table below
                 candidates.append((kind, label, rect))
@@ -327,7 +344,7 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
                     )
                 ]
                 if cells:  # a table with values no claim marks
-                    candidates.append(("table", "Table", table.bbox))
+                    candidates.append(("table", "Table", table))
             if citation_keys:
                 candidates.extend(
                     ("reference", name.removeprefix("cite."), link["from"])
