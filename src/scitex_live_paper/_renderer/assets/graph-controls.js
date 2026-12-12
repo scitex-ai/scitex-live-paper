@@ -5,6 +5,8 @@ export function useSharedScopedZoom(binding) {
   sdkBinding = binding;
 }
 const zoomKeys = { __proto__: null, "+": "in", "=": "in", "-": "out", "0": "reset" };
+/** The smallest share of a drawing's own size a fitted graph is shown at. */
+const READABLE = 0.75;
 
 /** Route zoom to the innermost registered surface at the current pointer position. */
 export function bindScopedZoom(surface, zoom, signal) {
@@ -96,8 +98,11 @@ export function graphControls(viewport, signal) {
     const height = Number.isFinite(limit)
       ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
-    // Never larger than the pane, nor than the drawing itself.
-    return size.width * Math.min(width / size.width, height / size.height, 1);
+    // Never larger than the pane, nor than the drawing itself; never smaller
+    // than READABLE of the drawing either: a very tall graph (one input after
+    // another) keeps legible labels and scrolls inside its capped pane.
+    const fitHeight = Math.max(height / size.height, READABLE);
+    return size.width * Math.min(width / size.width, fitHeight, 1);
   }
 
   function resize(next, resetPosition = false, point) {
@@ -158,10 +163,17 @@ export function graphControls(viewport, signal) {
   }, { passive: false, signal });
   viewport.addEventListener("touchend", () => { pinch = null; }, { signal });
 
+  // A drawing with stacked boxes (graph-figure.js) can open or close them all.
+  const stacks = viewport.querySelector(".lp-graph-stack") ? [
+    { divider: true },
+    { label: "Expand all stacks", run: () => setStacks(viewport, true) },
+    { label: "Collapse all", run: () => setStacks(viewport, false) },
+  ] : [];
   bindGraphMenu(viewport, [
     { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
     { label: "Zoom out", shortcut: "Ctrl + −", run: () => shortcut("out") },
     { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    ...stacks,
     { divider: true },
     { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
     { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) },
@@ -200,6 +212,13 @@ export function graphControls(viewport, signal) {
     viewport.removeAttribute("data-panning");
   });
   return status;
+}
+
+/** Open or close every stacked box in *viewport* (graph-figure.js listens). */
+function setStacks(viewport, expanded) {
+  for (const figure of viewport.querySelectorAll(".lp-graph-figure")) {
+    figure.dispatchEvent(new CustomEvent("lp-graph-stacks", { detail: { expanded } }));
+  }
 }
 
 async function downloadGraph(viewport, format, status) {

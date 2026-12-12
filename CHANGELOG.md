@@ -16,6 +16,38 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.27] - 2026-12-12
+
+### Added
+
+- **Stacked boxes open in place.** When the evidence provider draws sibling
+  files as one box ("data/raw/*.csv (12)", `rendering.stacks` in contract
+  1.4.0), the box carries a "+12" mark. Clicking or tapping it, or Enter /
+  Space when it has focus, lists its files over the box: one node per file
+  with its path and a short hash, each opening the same details as any other
+  node. Clicking again (or Esc) closes it. The graph's right-click menu adds
+  "Expand all stacks" and "Collapse all". Open stacks stay open while the
+  reader is open, also when the claim is shown again. All of it happens in
+  the page, with no request to the server; graphs without stacks are
+  unchanged. `claim_drawing()` passes the stacks on (`stacks`, and per member
+  `stack`, `text` and `hash`).
+
+### Fixed
+
+- **A host's dock no longer covers the paper.** The reader ends above what
+  the host page fixes over the bottom of the window (a dock, a chat button),
+  measured again once the host has mounted it, and the PDF refits when the
+  height a page may take changes, so a whole page stays in view; a small gap
+  shows where the page ends.
+- **A claim's title is its value.** The selected claim reads as its value and
+  where it appears ("51/51 — abstract.tex, line 10"); what the claim is
+  follows on at most two lines, without the leading `[...]` tags a
+  registration may carry (also in the claim list); the full text is in
+  Details.
+- **A tall graph stays legible.** A graph is never fitted below 3/4 of its
+  drawn size; one too tall for its capped pane scrolls inside it instead of
+  shrinking to an unreadable column.
+
 ## [0.5.26] - 2026-12-12
 
 ### Changed

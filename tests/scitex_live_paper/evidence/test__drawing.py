@@ -200,3 +200,84 @@ def test_graph_render_is_a_registrable_port():
     registry.register(GRAPH_RENDER_PORT, adapter, name="test")
     # Assert
     assert isinstance(registry.resolve(GRAPH_RENDER_PORT, name="test"), GraphRenderPort)
+
+
+# -- stacked sibling nodes (one drawn box, every member kept) ---------------
+
+STACKED_GRAPH = {
+    "nodes": [
+        {"id": "p", "kind": "process", "label": "run-1"},
+        *(
+            {
+                "id": f"r{i}",
+                "kind": "input",
+                "label": f"data/raw/{name}.csv",
+                "hash": "sha256:" + name * 12,
+            }
+            for i, name in enumerate("abc")
+        ),
+        {"id": "c", "kind": "claim", "label": "k"},
+    ],
+    "edges": [],
+}
+STACK_BOX = [0, 0, 4, 2]
+STACKED = {
+    **RENDERING,
+    "nodes": {
+        "p": [5, 0, 2, 2],
+        "r0": STACK_BOX,
+        "r1": STACK_BOX,
+        "r2": STACK_BOX,
+        "c": [8, 0, 2, 2],
+    },
+    "stacks": {"stack:f1": ["r0", "r1", "r2"]},
+}
+
+
+def test_a_stacked_box_is_listed_with_its_members_in_order():
+    # Arrange
+    entry = _entry({**STACKED_GRAPH, "rendering": STACKED})
+    # Act
+    stacks = claim_drawing(entry, on_demand=False)["stacks"]
+    # Assert
+    assert stacks == [
+        {"id": "stack:f1", "box": [0.0, 0.0, 4.0, 2.0], "members": ["r0", "r1", "r2"]}
+    ]
+
+
+def test_a_stack_member_carries_its_path_and_digest():
+    # Arrange
+    entry = _entry({**STACKED_GRAPH, "rendering": STACKED})
+    # Act
+    member = claim_drawing(entry, on_demand=False)["nodes"][1]
+    # Assert
+    assert (member["stack"], member["text"], member["hash"]) == (
+        "stack:f1",
+        "data/raw/a.csv",
+        "sha256:" + "a" * 12,
+    )
+
+
+def test_a_drawing_without_stacks_keeps_its_old_shape():
+    # Arrange
+    entry = _entry({**GRAPH, "rendering": RENDERING})
+    # Act
+    drawing = claim_drawing(entry, on_demand=False)
+    # Assert
+    assert ("stacks" in drawing, sorted(drawing["nodes"][0])) == (
+        False,
+        ["box", "id", "index", "label"],
+    )
+
+
+def test_a_malformed_or_single_member_stack_is_ignored():
+    # Arrange: unknown members drop, and one member left is no stack.
+    rendering = {
+        **STACKED,
+        "stacks": {"stack:f1": ["r0", "ghost"], "stack:f2": "r1", 3: ["r1", "r2"]},
+    }
+    entry = _entry({**STACKED_GRAPH, "rendering": rendering})
+    # Act
+    drawing = claim_drawing(entry, on_demand=False)
+    # Assert
+    assert ("stacks" in drawing, valid_rendering(rendering)) == (False, True)
