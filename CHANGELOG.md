@@ -18,6 +18,14 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **The full evidence graph works on a phone.** The graph page opens with
+  the claim's node in view, scrolled there when the drawing is wider than the
+  screen. A stacked box's "+n" badge sits inside the box at its left, so the
+  screen edge never cuts it. The page also leaves room for a host's dock
+  fixed over the bottom of the window, as the reader does: the same
+  measurement, shared from `graph-controls.js`, re-measured when the dock
+  mounts or changes size.
+
 - **A group row in the evidence chain shows that it opens.** It carries a
   small chevron that turns when the row is open (a glyph, not a button).
   A long absolute folder shows only its last three parts

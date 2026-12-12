@@ -60,6 +60,8 @@ body.live-paper {
   max-width: 1100px;
   margin: 0 auto;
   padding: 24px;
+  /* A host's dock fixed over the bottom of the window (dag.js). */
+  padding-block-end: calc(24px + var(--lp-host-cover, 0px));
 }
 
 .mermaid {
@@ -74,7 +76,7 @@ body.live-paper {
 
 #lp-dag-source[data-graph-interactive] {
   display: block;
-  max-block-size: 68vh;
+  max-block-size: calc(68vh - var(--lp-host-cover, 0px));
   overscroll-behavior: contain;
 }
 

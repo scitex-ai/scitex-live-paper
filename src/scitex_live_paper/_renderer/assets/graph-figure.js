@@ -211,7 +211,9 @@
     mark.setAttribute('aria-hidden', 'true');
     mark.textContent = text;
     Object.assign(mark.style, {
-      position: 'absolute', right: '-6px', top: '-8px', minWidth: '1.6em',
+      // Inside the box, at its left: never cut off where the box meets the
+      // edge of a narrow screen.
+      position: 'absolute', left: '6px', top: '6px', minWidth: '1.6em',
       padding: '1px 5px', borderRadius: '999px', background: '#1769aa', color: '#ffffff',
       font: '600 11px/1.4 system-ui, sans-serif', textAlign: 'center',
       boxShadow: '0 1px 3px rgb(0 0 0 / 0.3)', pointerEvents: 'none',

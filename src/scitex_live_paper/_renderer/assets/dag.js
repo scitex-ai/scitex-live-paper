@@ -211,6 +211,8 @@ function mountDrawing(holder, drawing, nodes) {
     if (!info) return;
     button.setAttribute('data-lp-node-kind', info.kind);
     if (info.failure) button.setAttribute('data-lp-failure', info.failure.toLowerCase());
+    // The view opens on the claim (graph-controls.js), however narrow the screen.
+    if (info.kind === 'claim') button.dataset.graphFocus = '';
   });
   holder.replaceChildren(figure.root);
 }
@@ -239,9 +241,13 @@ async function bootstrap() {
   const graph = shell.querySelector("#lp-dag-source");
   if (graph?.querySelector("svg, img.lp-graph-image") && shell.dataset.graphControlsUrl) {
     try {
-      const { graphControls } = await import(new URL(shell.dataset.graphControlsUrl, document.baseURI));
-      graph.before(graphControls(graph));
+      const { graphControls, keepClearOfHost } = await import(
+        new URL(shell.dataset.graphControlsUrl, document.baseURI));
+      // Leave room for a host's dock over the bottom of the window (dag.css).
+      keepClearOfHost(shell);
       graph.setAttribute("data-graph-interactive", "");
+      graph.before(graphControls(graph));
+      requestAnimationFrame(() => graph.dispatchEvent(new Event("lp-graph-focus")));
     } catch (error) {
       console.warn("Evidence graph controls unavailable:", error);
     }

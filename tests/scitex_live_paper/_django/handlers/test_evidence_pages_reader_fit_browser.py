@@ -409,3 +409,92 @@ def test_the_full_graph_shows_its_smallest_text_at_10px(evidence_host, mounted_b
     # Assert: enlarged until that text is 10 px; the page itself does not
     # scroll sideways (the graph scrolls in its own viewport).
     assert (smallest * scale >= 9.9, overflow, errors) == (True, False, [])
+
+
+def _wide_drawing_with_a_stack(host):
+    """Claim "value" at the right of a wide drawing; three inputs stacked at its left."""
+    _prepare(host)
+    nodes = [{"id": f"in{i}", "kind": "input", "label": f"data/in{i}.csv"} for i in range(3)]
+    nodes += [
+        {"id": "run", "kind": "process", "label": "scripts/fit.py"},
+        {"id": "claim", "kind": "claim", "label": "value"},
+    ]
+    boxes = {f"in{i}": [20, 20, 240, 160] for i in range(3)}
+    boxes.update({"run": [620, 60, 220, 60], "claim": [1080, 60, 220, 60]})
+    parts = [
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="#eef" stroke="#335"/>'
+        f'<text x="{x + 8}" y="{y + 24}" font-size="12">{name}</text>'
+        for name, (x, y, w, h) in (
+            ("data/*.csv (3)", boxes["in0"]),
+            ("scripts/fit.py", boxes["run"]),
+            ("value", boxes["claim"]),
+        )
+    ]
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1400" '
+        'viewBox="0 0 1320 1400">' + "".join(parts) + "</svg>"
+    )
+    graph = host.reports["alice"]["claims"][0]["graph"]
+    graph["nodes"] = nodes
+    graph["edges"] = [{"source": f"in{i}", "target": "run"} for i in range(3)] + [
+        {"source": "run", "target": "claim"}
+    ]
+    graph["rendering"] = {
+        "media_type": "image/svg+xml",
+        "data": svg,
+        "width": 1320,
+        "height": 1_400,
+        "nodes": boxes,
+        "engine": "reference 1.0",
+        "stacks": {"stack:in": [f"in{i}" for i in range(3)]},
+    }
+
+
+def test_the_full_graph_on_a_phone_opens_on_the_claim_and_clears_the_dock(
+    evidence_host, mounted_browser
+):
+    # Arrange
+    _wide_drawing_with_a_stack(evidence_host)
+    with _reader(
+        mounted_browser, 390, 844, is_mobile=True, has_touch=True
+    ) as page:
+        base = page.url.split("?")[0]
+        # Act: open the graph page; then a host dock floats in over its bottom.
+        page.goto(base + "graph.html?project=alice&claim_id=value")
+        view = page.locator("#lp-dag-source[data-graph-interactive]")
+        view.wait_for()
+        page.wait_for_function(
+            "document.querySelector('#lp-dag-source img.lp-graph-image').complete"
+        )
+        page.wait_for_timeout(500)
+        claim = page.evaluate(
+            """() => { const v = document.querySelector('#lp-dag-source').getBoundingClientRect();
+              const n = document.querySelector('[data-lp-node-kind="claim"]').getBoundingClientRect();
+              return n.left >= v.left - 1 && n.right <= v.right + 1; }"""
+        )
+        badge = page.evaluate(
+            """() => { const t = document.querySelector('.lp-graph-stack-toggle').getBoundingClientRect();
+              const b = document.querySelector('.lp-graph-stack-badge').getBoundingClientRect();
+              return b.left >= t.left && b.right <= t.right && b.top >= t.top; }"""
+        )
+        page.evaluate(
+            """() => { const dock = document.createElement('nav');
+              Object.assign(dock.style, { position: 'fixed', bottom: '10px', left: '50%',
+                width: '120px', marginLeft: '-60px', height: '44px', background: '#333',
+                zIndex: 10050 });
+              document.body.append(dock); }"""
+        )
+        page.wait_for_timeout(600)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        page.wait_for_timeout(200)
+        _shot(page, "graph-page-iphone13-claim-dock")
+        cleared = page.evaluate(
+            """() => { const dock = document.body.lastElementChild.getBoundingClientRect();
+              const view = document.querySelector('#lp-dag-source').getBoundingClientRect();
+              return view.bottom <= dock.top + 1; }"""
+        )
+        overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
+        errors = page.lp_errors
+    # Assert: the claim is in view, the badge sits inside its box, the graph
+    # ends above the dock, and the page does not scroll sideways.
+    assert (claim, badge, cleared, overflow, errors) == (True, True, True, False, [])
