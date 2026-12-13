@@ -54,6 +54,9 @@ def bundle_info(request) -> Mapping[str, Any]:
     # to the SPA. Absent → field is null + SPA hides the badge entirely.
     context = getattr(request, "live_paper_context", None)
     re_review_badge = getattr(context, "re_review_badge", None) if context else None
+    # The paper's version from its repository's tags (paper-version/1), when
+    # the host describes it: the same label the reader's notice shows.
+    paper_version = getattr(context, "paper_version", None) if context else None
 
     return {
         "claim_count": state.claim_count,
@@ -61,6 +64,7 @@ def bundle_info(request) -> Mapping[str, Any]:
         "manuscript": manuscript_name,
         "dag_present": bool(bundle.dag.strip()),
         "bundle_path": str(state.bundle_path),
+        "paper_version": paper_version.to_dict() if paper_version is not None else None,
         "paper_state": {
             "stage": ps.stage,
             "stage_stated": bundle.stage_stated,
