@@ -37,8 +37,11 @@ REPORT_SCHEMA = "scitex-live-paper.evidence-report"
 #: pre-drawn ``graph.rendering`` (see :mod:`._drawing`). 1.5.0 adds the
 #: optional top-level ``graphs`` map: a claim's ``graph`` may name one by
 #: ``ref`` and add its own nodes and edges (see :func:`inline_graph_refs`), so
-#: provenance shared by many claims is written once.
-REPORT_SCHEMA_VERSION = "1.5.0"
+#: provenance shared by many claims is written once. 1.6.0 adds a node's own
+#: optional ``state``: a claim that rests on others carries one ``claim`` node
+#: per upstream claim (``input`` per pinned file), each with its state, joined
+#: by ``supports`` edges (see :mod:`._supports`).
+REPORT_SCHEMA_VERSION = "1.6.0"
 #: A ``graphs`` key (1.5.0).
 GRAPH_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 GRAPH_NODE_KINDS = frozenset({"claim", "process", "input", "output", "other"})
@@ -96,6 +99,9 @@ def _check_graph(graph: Any, where: str) -> None:
         if n["kind"] not in GRAPH_NODE_KINDS:
             _fail(where, f"unknown node kind {n['kind']!r}")
         _check_failure(n.get("failure"), where, n["id"])
+        # 1.6.0: a node's own state (a claim this one rests on, say).
+        if n.get("state") is not None and n["state"] not in STATES:
+            _fail(where, f"node {n['id']!r}: unknown state {n['state']!r}")
         ids.add(n["id"])
     for e in edges:
         if not isinstance(e, Mapping) or "source" not in e or "target" not in e:
