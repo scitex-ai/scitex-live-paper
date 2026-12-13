@@ -262,6 +262,10 @@ class Bundle:
     figz_dir: Path
     schema_version: str | None = None
     paper_state: PaperState = field(default_factory=_default_paper_state)
+    #: The bundle states its lifecycle (a ``state.yaml``). Only a stated stage
+    #: is shown to readers (the stage notice, the page watermark); an unstated
+    #: one is the default above, which a reader is never told.
+    stage_stated: bool = False
     pdf_anchors_path: Path | None = None
     pdf_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
     pdf_noclaim: list[dict[str, Any]] = field(default_factory=list)
@@ -540,6 +544,7 @@ def load(path: str | Path) -> Bundle:
         figz_dir=figz_dir,
         schema_version=schema_version,
         paper_state=paper_state,
+        stage_stated=(root / "state.yaml").is_file(),
         pdf_anchors_path=pdf_anchors_path,
         pdf_anchors=pdf_anchors,
         pdf_noclaim=pdf_noclaim,

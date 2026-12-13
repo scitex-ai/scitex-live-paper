@@ -12,7 +12,8 @@
   --lp-workspace-height: calc(100dvh - 64px) !important;
   position: fixed;
   inset: 0;
-  z-index: 10000;
+  /* Above a host's floating dock and its menus (the hub's sit at 10050-10070). */
+  z-index: 10100;
   inline-size: auto;
   max-inline-size: none;
   margin: 0;
@@ -23,6 +24,22 @@
 
 #live-paper-root[data-pdf-enlarged] .lp-format-tabs,
 #live-paper-root[data-pdf-enlarged] .lp-reader-workspace > #live-paper-navigation {
+  display: none !important;
+}
+
+/* The status row (format tabs, the phone's evidence toggle, the stage notice)
+ * takes no room: a mark on the paper brings its evidence. Its notes stay, fixed
+ * over the paper. */
+#live-paper-root[data-pdf-enlarged] .live-paper-status {
+  position: absolute;
+  inline-size: 0;
+  block-size: 0;
+  margin: 0;
+  overflow: visible;
+}
+
+#live-paper-root[data-pdf-enlarged] .live-paper-status > :not(.lp-reader-actions),
+#live-paper-root[data-pdf-enlarged] .lp-reader-evidence-toggle {
   display: none !important;
 }
 
@@ -61,7 +78,7 @@
 
 /* Context menus (the PDF's, the graph's) open above the full-screen view. */
 :root:has(#live-paper-root[data-pdf-enlarged]) :is(.stx-app-context-menu, .rpdf-context-menu, .lp-graph-menu) {
-  z-index: 10002 !important;
+  z-index: 10102 !important;
 }
 
 /* No toolbar buttons: theme, downloads, share and the repository link are in
@@ -78,7 +95,7 @@
   position: fixed;
   inset-block-end: 24px;
   inset-inline-start: 50%;
-  z-index: 10001;
+  z-index: 10101;
   margin: 0;
   padding: 0.4rem 0.8rem;
   border-radius: 6px;
