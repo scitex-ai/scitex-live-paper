@@ -1,0 +1,101 @@
+/* The claims pane folds to the right edge (claims-pane.js): a slim tab stays,
+ * and the paper takes the freed width. Wide readers only; a narrow reader's
+ * pane is the evidence drawer. */
+
+.lp-claims-fold {
+  display: none;
+}
+
+@container (min-width: 751px) {
+  .lp-reader-workspace > .live-paper-claims:not([hidden]) {
+    position: relative;
+  }
+
+  /* Open: a small handle on the pane's inner edge folds it away. */
+  .lp-claims-fold {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    z-index: 3;
+    inset-block-start: 6px;
+    inset-inline-start: -12px;
+    inline-size: 22px;
+    block-size: 22px;
+    padding: 0;
+    border: 1px solid var(--lp-border);
+    border-radius: 50%;
+    color: var(--lp-fg);
+    background: var(--lp-raised);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+  }
+
+  .lp-claims-fold::before {
+    content: "\203A"; /* › : fold to the right */
+    font-size: 16px;
+  }
+
+  .lp-claims-fold:hover,
+  .lp-claims-fold:focus-visible {
+    border-color: var(--lp-accent);
+  }
+
+  /* Folded: the pane is the tab alone, a slim strip at the right edge. */
+  .lp-reader-workspace:has(> .live-paper-claims[data-pane-folded]:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+
+  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden])):has(> .live-paper-claims[data-pane-folded]:not([hidden])) {
+    grid-template-columns: var(--lp-nav-width) minmax(0, 1fr) 28px;
+  }
+
+  .live-paper-claims[data-pane-folded] {
+    display: flex !important;
+    flex-direction: column;
+    align-self: stretch;
+    block-size: auto !important;
+    max-block-size: none !important;
+    padding: 0 !important;
+    overflow: hidden;
+    border: 0;
+    background: none;
+  }
+
+  .live-paper-claims[data-pane-folded] > :not(.lp-claims-fold) {
+    display: none !important;
+  }
+
+  .live-paper-claims[data-pane-folded] > .lp-claims-fold {
+    position: static;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    inline-size: 28px;
+    block-size: auto;
+    padding-block: 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+  }
+
+  /* The label alone runs down the strip; the arrow above it stays upright. */
+  .live-paper-claims[data-pane-folded] > .lp-claims-fold > span {
+    writing-mode: vertical-rl;
+  }
+
+  .live-paper-claims[data-pane-folded] > .lp-claims-fold::before {
+    content: "\2039"; /* ‹ : unfold to the left */
+  }
+}
+
+/* The full-screen view shows the paper alone; a folded pane stays out of it. */
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims[data-pane-folded] {
+  display: none !important;
+}
+
+@media print {
+  .lp-claims-fold { display: none !important; }
+}

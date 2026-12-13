@@ -43,6 +43,15 @@ export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealS
         shortcut: "Shift + F",
         onSelect: () => window.open(fullWindowUrl(), "_blank", "noopener"),
       });
+      // The claims pane folds to the right edge (claims-pane.js).
+      const claimsPane = pdf.closest("#live-paper-root")?._lpClaimsPane;
+      if (claimsPane?.available()) {
+        entries.push({
+          label: claimsPane.isFolded() ? "Show claims pane" : "Hide claims pane",
+          shortcut: "C",
+          onSelect: () => claimsPane.toggle(),
+        });
+      }
       const actions = readerActions(pdf.closest("#live-paper-root"));
       if (actions.length) entries.push({ kind: "divider" }, ...actions);
       const zoom = (action) => () => viewer.zoomAt(action, point);
