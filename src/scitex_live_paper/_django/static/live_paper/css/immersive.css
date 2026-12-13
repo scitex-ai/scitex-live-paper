@@ -1,0 +1,18 @@
+/* Immersive reading on a phone (immersive.js): while the reader scrolls the
+ * paper down, the host hides its chrome (the contract's `data-stx-immersive`)
+ * and the reader drops its own -- the status row (format tabs, the evidence
+ * toggle, the stage notice) and the page rail -- as the full-screen view does.
+ * Scrolling up, or a tap at the top edge, brings everything back. A mark on
+ * the paper still opens its evidence. */
+
+:root[data-stx-immersive~="scroll"] #live-paper-root .live-paper-status {
+  display: none !important;
+}
+
+:root[data-stx-immersive~="scroll"] #live-paper-root .lp-reader-workspace > #live-paper-navigation {
+  display: none !important;
+}
+
+:root[data-stx-immersive~="scroll"] #live-paper-root .lp-reader-workspace {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
