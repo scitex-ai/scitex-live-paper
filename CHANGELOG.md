@@ -16,11 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.42] - 2026-12-13
+## [0.5.43] - 2026-12-13
 
 ### Added
 
 - **The paper's version from its repository's tags.** A host that keeps the paper in a repository describes where it stands, like `git describe --tags` (contract `paper-version/1`, `BundleContext.paper_version`, `scitex_live_paper.PaperVersion`). The reader's one version line, the same on desktop and phone, reads `v1.2.0` on a tag, `v1.2.0 + 3 changes (work in progress)` after it, and `Work in progress (no version tag)` when nothing is tagged. Any tag name is shown exactly as written (`v1.2.3-alpha`, `v1.2.9a`, `submitted`); nothing is parsed or interpreted. With tags, the line opens the paper's snapshot history: every tag with its date, newest first in tag-date order, each just one snapshot (a published version is one tag among others). `bundle-info` carries the same record with its `label`. Live Paper never reads a repository; without a record the bundle's `state.yaml` notice stays.
+
+## [0.5.42] - 2026-12-13
+
+### Added
 
 - **Immersive reading on a phone.** Scrolling the paper down hides the host's header, dock and launcher, the app header, the reader's status row and its page rail; the paper refits to the freed height (at least 90% of the screen, also in a 580 px in-app browser). Scrolling up, reaching the top, or a tap at the top edge of the screen brings them back. The full-screen view asks for the same. Live Paper only sets `data-stx-immersive` on `<html>` (the SDK's immersive contract, `docs/ui/immersive-contract.md`); the host and the SDK hide their own chrome (hub `host-immersive.css`, scitex-sdk `app-header.css`). Desktop is unchanged.
 
