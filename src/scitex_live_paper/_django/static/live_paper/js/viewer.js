@@ -53,6 +53,7 @@ import {
   showEvidenceDrawer,
 } from "./reader-layout.js";
 import { showClaimCoverage } from "./claim-coverage.js";
+import { bindClaimSupports } from "./claim-supports.js";
 import { bindOpenInNewWindow, bindPdfEnlarge } from "./pdf-enlarge.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
@@ -376,6 +377,7 @@ async function boot(rootEl) {
   if (await viewer.load()) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     bindOpenInNewWindow(rootEl, viewer);
+    bindClaimSupports(rootEl, viewer, apiBase);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"), {
       // On a phone the pane covers the paper: close it so the mark shows.
       locate(target) {

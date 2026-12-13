@@ -34,7 +34,8 @@ logic in ``views.py``.
 
 from __future__ import annotations
 
-from typing import Callable, Dict
+from collections.abc import Callable
+from typing import Dict
 
 from .claims import handle_claims
 from .comments import handle_comments
@@ -54,11 +55,12 @@ from .evidence_pages import (
 from .evidence_preview import handle_evidence_preview
 from .pdf import handle_pdf
 from .reverify import handle_reverify, handle_reverify_all
+from .supports import handle_claim_supports
 
 HandlerFn = Callable[..., object]
 
 # fmt: off
-HANDLERS: Dict[str, HandlerFn] = {
+HANDLERS: dict[str, HandlerFn] = {
     "paper.html":         handle_paper,
     "graph.html":         handle_graph,
     "preview.json":       handle_evidence_preview,
@@ -70,6 +72,7 @@ HANDLERS: Dict[str, HandlerFn] = {
     "api/bundle-info":    bundle_info,
     "api/claims":         handle_claims,
     "api/claim-coverage": handle_claim_coverage,
+    "api/claim-supports": handle_claim_supports,
     "api/dashboard":      handle_dashboard,
     "api/pdf":            handle_pdf,
     "api/dag":            handle_dag,
@@ -82,7 +85,6 @@ HANDLERS: Dict[str, HandlerFn] = {
 
 __all__ = [
     "HANDLERS",
-    "ping",
     "bundle_info",
     "handle_claims",
     "handle_dag",
@@ -91,4 +93,5 @@ __all__ = [
     "handle_pdf",
     "handle_reverify",
     "handle_reverify_all",
+    "ping",
 ]

@@ -1,0 +1,91 @@
+/* Spines from a sentence claim to the claims it rests on (js/claim-supports.js).
+ * One fixed layer over the paper's pane: it lets the pointer through (only the
+ * "p. N" markers take it), so nothing in the page moves or stops responding.
+ * Colours are the marks' own (claim-marks.css): a support glows in its state. */
+
+#live-paper-root {
+  --lp-support-supported: var(--lp-mark-verified, #2da44e);
+  --lp-support-not_supported: var(--lp-mark-failed, #cf222e);
+  --lp-support-not_checkable: var(--lp-mark-suspect, #d29922);
+  --lp-support-unknown: color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.lp-support-layer {
+  position: fixed;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.lp-support-layer[hidden] {
+  display: none;
+}
+
+.lp-support-spines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.lp-support-spines line {
+  stroke: var(--lp-support-unknown);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.lp-support-spines line[data-state="supported"] { stroke: var(--lp-support-supported); }
+.lp-support-spines line[data-state="not_supported"] { stroke: var(--lp-support-not_supported); stroke-width: 2.5; }
+.lp-support-spines line[data-state="not_checkable"] { stroke: var(--lp-support-not_checkable); }
+.lp-support-spines line.lp-support-away { stroke-dasharray: 4 4; }
+
+/* A lit support: an outline and a soft glow in its state's colour. Scoped as
+   the marks are (claim-marks.css), so it wins over a mark's own outline. */
+.pdf-viewer-host .lp-rich-overlay.lp-support-lit {
+  --lp-support-glow: var(--lp-support-unknown);
+  outline: 2px solid var(--lp-support-glow);
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--lp-support-glow) 28%, transparent);
+}
+
+.pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="supported"] { --lp-support-glow: var(--lp-support-supported); }
+.pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="not_supported"] { --lp-support-glow: var(--lp-support-not_supported); }
+.pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="not_checkable"] { --lp-support-glow: var(--lp-support-not_checkable); }
+
+.lp-support-chip {
+  position: absolute;
+  min-inline-size: 48px;
+  padding: 2px 8px;
+  border: 1px solid var(--lp-support-unknown);
+  border-radius: 999px;
+  background: var(--lp-raised, #fff);
+  color: inherit;
+  font: 600 12px/1.6 system-ui, sans-serif;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lp-support-chip[data-side="top"] { top: 4px; }
+.lp-support-chip[data-side="bottom"] { bottom: 4px; }
+.lp-support-chip[data-state="supported"] { border-color: var(--lp-support-supported); }
+.lp-support-chip[data-state="not_supported"] { border-color: var(--lp-support-not_supported); color: var(--lp-support-not_supported); }
+
+.lp-support-tip {
+  position: absolute;
+  max-inline-size: 256px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--lp-fg, #1f2430);
+  color: var(--lp-bg, #fff);
+  font: 12px/1.5 system-ui, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media print {
+  .lp-support-layer { display: none !important; }
+}
