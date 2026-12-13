@@ -16,7 +16,7 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.40] - 2026-12-13
+## [0.5.41] - 2026-12-13
 
 ### Added
 
@@ -26,6 +26,10 @@ may change without a changelog entry.
 ### Changed
 
 - **Only a stated stage reaches the reader.** The stage notice ("Work in progress · Not peer-reviewed") and the "Preprint" mark on the pages show only when the bundle states its stage in `state.yaml`; a bundle that states nothing used to get the default stage's page mark. `bundle-info`'s `paper_state` gains `stage_stated`.
+
+## [0.5.40] - 2026-12-13
+
+### Added
 
 - **A sentence shows what it rests on.** Hover a sentence claim, or tap it on a phone, and a line runs from it to each value, statistic, figure or table it rests on. Each support glows in its own state's colour, a failing support's line is red, and a short note names what fails. A support on a page out of view is a "p. N" marker at the edge of the paper; it jumps there. Citations and files a sentence rests on are named in the note. Nothing on the page moves: the lines are one layer over the paper.
 - **Evidence-report contract 1.6.0** (scitex-clew 0.56): a claim's graph may carry the claims it rests on as `claim` nodes, joined by `supports` edges, each node with its own `state`. The schema is vendored verbatim, an unknown node state is refused, and `api/claim-supports` lists each claim's direct supports from the report.
