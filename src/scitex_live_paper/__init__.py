@@ -41,6 +41,7 @@ from ._types import (
     ReReviewBadge,
     ReReviewStatus,
 )
+from ._paper_version import PaperVersion, TagRef
 from .bundle import Bundle, BundleError, BundleMissingError, Claim
 
 
@@ -106,6 +107,8 @@ def mount(resolver):
 
 
 __all__ = [
+    "PaperVersion",
+    "TagRef",
     "get_frontend_package_dir",
     "__version__",
     # bundle model — owned upstream by the claim registry that produced claims.json, mirrored here
