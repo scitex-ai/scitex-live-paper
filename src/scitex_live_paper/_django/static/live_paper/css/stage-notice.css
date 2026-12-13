@@ -7,3 +7,50 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
+
+/* With version tags (paper-version/1): the label opens the list of tags and
+ * their dates, newest first, in the same quiet type. */
+.lp-stage-versions {
+  position: relative;
+}
+
+.lp-stage-versions > summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.lp-stage-versions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-stage-versions > summary::after {
+  content: " \25BE"; /* ▾ */
+}
+
+.lp-stage-versions > ul {
+  position: absolute;
+  z-index: 20;
+  inset-inline-end: 0;
+  margin: 4px 0 0;
+  padding: 6px 10px;
+  min-inline-size: 12rem;
+  max-block-size: 50vh;
+  overflow: auto;
+  list-style: none;
+  color: var(--lp-fg);
+  background: var(--lp-raised);
+  border: 1px solid var(--lp-border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+.lp-stage-versions li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 2px;
+}
+
+.lp-stage-versions time {
+  color: var(--lp-muted);
+}

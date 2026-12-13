@@ -25,6 +25,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from ._paper_version import PaperVersion, TagRef
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -381,8 +383,19 @@ class BundleContext:
     #: Authorized root for manuscript resources; defaults to the bundle root.
     #: Report metadata never supplies filesystem authority.
     resource_root: Path | None = None
+    #: Where the paper stands against its repository's tags, as the host
+    #: describes it (``paper-version/1``, :mod:`._paper_version`): a
+    #: :class:`PaperVersion` or the plain record. ``None`` → the host keeps no
+    #: version history; the reader falls back to the bundle's ``state.yaml``.
+    paper_version: Any = None
 
     def __post_init__(self) -> None:
+        if self.paper_version is not None and not isinstance(
+            self.paper_version, PaperVersion
+        ):
+            object.__setattr__(
+                self, "paper_version", PaperVersion.from_mapping(self.paper_version)
+            )
         # ``RendererOptions`` carries renderer-display knobs; default to
         # an empty options object so hosts can construct minimally.
         if self.options is None:
