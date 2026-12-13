@@ -1,0 +1,58 @@
+/* The one-tap full screen on a touch screen (pdf-full-screen-button.js): a
+ * small round button over the paper's top-right corner. Not on desktop. */
+
+.lp-full-screen-button {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  /* The button's corner: the paper's panel; the paper scrolls under it. */
+  .lp-format-panel:has(> .lp-reader-document) {
+    position: relative;
+  }
+
+  .lp-full-screen-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    z-index: 4;
+    inset-block-start: 8px;
+    inset-inline-end: 8px;
+    inline-size: 36px;
+    block-size: 36px;
+    padding: 0;
+    border: 1px solid var(--lp-border);
+    border-radius: 50%;
+    color: var(--lp-fg);
+    background: color-mix(in srgb, var(--lp-raised) 85%, transparent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+    touch-action: manipulation;
+  }
+
+  /* Four corner brackets: open; pointing in: leave. */
+  .lp-full-screen-button::before {
+    content: "";
+    inline-size: 16px;
+    block-size: 16px;
+    background:
+      linear-gradient(currentColor, currentColor) 0 0 / 6px 2px,
+      linear-gradient(currentColor, currentColor) 0 0 / 2px 6px,
+      linear-gradient(currentColor, currentColor) 100% 0 / 6px 2px,
+      linear-gradient(currentColor, currentColor) 100% 0 / 2px 6px,
+      linear-gradient(currentColor, currentColor) 0 100% / 6px 2px,
+      linear-gradient(currentColor, currentColor) 0 100% / 2px 6px,
+      linear-gradient(currentColor, currentColor) 100% 100% / 6px 2px,
+      linear-gradient(currentColor, currentColor) 100% 100% / 2px 6px;
+    background-repeat: no-repeat;
+  }
+
+  .lp-full-screen-button[data-open]::before {
+    inline-size: 12px;
+    block-size: 12px;
+  }
+}
+
+@media print {
+  .lp-full-screen-button { display: none !important; }
+}

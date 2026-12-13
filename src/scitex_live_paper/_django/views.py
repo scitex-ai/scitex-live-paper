@@ -220,7 +220,7 @@ def _stage_notice(context) -> str:
         bundle = source.load()
     except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
         return ""
-    if not (Path(bundle.root) / "state.yaml").is_file():
+    if not bundle.stage_stated:
         return ""
     return bundle.paper_state.reader_notice() or ""
 

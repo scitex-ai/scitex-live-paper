@@ -63,6 +63,7 @@ def bundle_info(request) -> Mapping[str, Any]:
         "bundle_path": str(state.bundle_path),
         "paper_state": {
             "stage": ps.stage,
+            "stage_stated": bundle.stage_stated,
             "header_label": ps.header_label(),
             "journal": ps.journal,
             "doi": ps.doi,

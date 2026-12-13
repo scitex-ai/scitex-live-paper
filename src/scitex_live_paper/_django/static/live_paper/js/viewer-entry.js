@@ -5833,6 +5833,14 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
         shortcut: "Shift + F",
         onSelect: () => window.open(fullWindowUrl(), "_blank", "noopener")
       });
+      const claimsPane = pdf.closest("#live-paper-root")?._lpClaimsPane;
+      if (claimsPane?.available()) {
+        entries.push({
+          label: claimsPane.isFolded() ? "Show claims pane" : "Hide claims pane",
+          shortcut: "C",
+          onSelect: () => claimsPane.toggle()
+        });
+      }
       const actions = readerActions(pdf.closest("#live-paper-root"));
       if (actions.length) entries.push({ kind: "divider" }, ...actions);
       const zoom = (action) => () => viewer.zoomAt(action, point);
@@ -6400,6 +6408,93 @@ function nearest(element2, start, view) {
   };
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claims-pane.js
+var FOLDED = "data-pane-folded";
+var STORAGE_KEY = "livePaper.claimsPane";
+function bindClaimsPane(rootEl) {
+  const pane = rootEl.querySelector("#live-paper-claims");
+  if (!pane) return null;
+  const tab = document.createElement("button");
+  tab.type = "button";
+  tab.className = "lp-claims-fold";
+  tab.setAttribute("aria-controls", pane.id);
+  tab.title = "Claims pane (C)";
+  pane.prepend(tab);
+  const isFolded = () => pane.hasAttribute(FOLDED);
+  function show(folded, remember) {
+    pane.toggleAttribute(FOLDED, folded);
+    tab.setAttribute("aria-expanded", String(!folded));
+    tab.setAttribute("aria-label", folded ? "Show claims pane" : "Hide claims pane");
+    const label = document.createElement("span");
+    label.textContent = "Claims";
+    tab.replaceChildren(...folded ? [label] : []);
+    if (remember) store(folded ? "folded" : "open");
+  }
+  const toggle = () => show(!isFolded(), true);
+  show(read() === "folded", false);
+  tab.addEventListener("click", toggle);
+  rootEl.addEventListener("live-paper:claim", (event) => {
+    if (!event.detail?.preview && isFolded()) show(false, false);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key?.toLowerCase() !== "c" || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing) return;
+    if (event.target?.closest?.("input, select, textarea, [contenteditable]:not([contenteditable=false])")) return;
+    if (pane.hidden || isNarrowReader(rootEl)) return;
+    event.preventDefault();
+    toggle();
+  });
+  const api = { isFolded, toggle, available: () => !pane.hidden && !isNarrowReader(rootEl) };
+  rootEl._lpClaimsPane = api;
+  return api;
+}
+function read() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+function store(value) {
+  try {
+    localStorage.setItem(STORAGE_KEY, value);
+  } catch {
+  }
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-full-screen-button.js
+var ENLARGED2 = "data-pdf-enlarged";
+function bindFullScreenButton(rootEl, viewer) {
+  const fullScreen = viewer.fullScreen;
+  const paper = rootEl.querySelector(".lp-reader-document");
+  if (!fullScreen || !paper) return null;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lp-full-screen-button";
+  paper.parentElement.append(button);
+  const sync = () => {
+    const open = fullScreen.isOpen();
+    button.setAttribute("aria-label", open ? "Leave full screen" : "Full screen");
+    button.toggleAttribute("data-open", open);
+    if (!open && document.fullscreenElement) document.exitFullscreen().catch(() => {
+    });
+  };
+  new MutationObserver(sync).observe(rootEl, { attributes: true, attributeFilter: [ENLARGED2] });
+  sync();
+  button.addEventListener("click", () => {
+    if (fullScreen.isOpen()) {
+      fullScreen.toggle();
+      return;
+    }
+    fullScreen.toggle();
+    const page = document.documentElement;
+    if (document.fullscreenEnabled && !document.fullscreenElement && page.requestFullscreen) {
+      page.requestFullscreen({ navigationUI: "hide" }).catch(() => {
+      });
+    }
+  });
+  return button;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -6430,6 +6525,7 @@ async function boot(rootEl) {
     return;
   }
   bindReaderLayout(rootEl);
+  bindClaimsPane(rootEl);
   bindPdfTheme(rootEl);
   bindPortEvents(rootEl, apiBase);
   const eventLog = createEventLog();
@@ -6480,7 +6576,7 @@ async function boot(rootEl) {
     }
     setStatus(bundleInfo);
     applyClaimLegend(rootEl, claimsPayload?.legend);
-    rootEl.dataset.paperStage = bundleInfo.paper_state?.stage || "";
+    rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
     rootEl._livePaperBundle = bundleInfo;
   } catch (err) {
@@ -6657,6 +6753,7 @@ async function boot(rootEl) {
   if (await viewer.load()) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     bindOpenInNewWindow(rootEl, viewer);
+    bindFullScreenButton(rootEl, viewer);
     bindClaimSupports(rootEl, viewer, apiBase);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"), {
       // On a phone the pane covers the paper: close it so the mark shows.

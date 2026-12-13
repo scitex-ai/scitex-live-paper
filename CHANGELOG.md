@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.41] - 2026-12-13
+
+### Added
+
+- **One tap to read full screen on a phone.** A small button at the paper's top-right corner (touch screens only) opens the full-screen view, which now covers the host's header and floating dock and drops the reader's own status row; where the browser lets a page do it (not iPhone Safari or in-app browsers), it hides the browser's bars too. The paper then takes at least 90% of the screen, also in a short in-app browser (580 px). A second tap, Back or Esc returns. Desktop is unchanged.
+- **The claims pane folds to the right edge.** C, the small handle on the pane's edge, or "Hide claims pane" in the right-click menu folds it to a slim "Claims" tab; the paper takes the freed width. The choice is remembered in this browser; choosing a claim on the paper unfolds it for that claim. Wide readers only (a phone's pane is the evidence drawer).
+
+### Changed
+
+- **Only a stated stage reaches the reader.** The stage notice ("Work in progress · Not peer-reviewed") and the "Preprint" mark on the pages show only when the bundle states its stage in `state.yaml`; a bundle that states nothing used to get the default stage's page mark. `bundle-info`'s `paper_state` gains `stage_stated`.
+
 ## [0.5.40] - 2026-12-13
 
 ### Added
