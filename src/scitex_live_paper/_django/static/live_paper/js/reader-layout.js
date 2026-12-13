@@ -120,6 +120,10 @@ export function bindReaderLayout(rootEl) {
   const workspace = rootEl.querySelector(".lp-reader-workspace");
   if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
+  // The host hides or shows its chrome for the immersive contract (immersive.js).
+  new MutationObserver(() => requestAnimationFrame(fitReader)).observe(document.documentElement, {
+    attributes: true, attributeFilter: ["data-stx-immersive"],
+  });
   fitReader();
   // A host's dock mounts after the reader: measure again once it is there --
   // on load, when the host adds to <body>, and once more a little later.

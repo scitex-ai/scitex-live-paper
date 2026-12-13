@@ -57,6 +57,7 @@ import { bindClaimSupports } from "./claim-supports.js";
 import { bindOpenInNewWindow, bindPdfEnlarge } from "./pdf-enlarge.js";
 import { bindClaimsPane } from "./claims-pane.js";
 import { bindFullScreenButton } from "./pdf-full-screen-button.js";
+import { bindScrollImmersive } from "./immersive.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -383,6 +384,7 @@ async function boot(rootEl) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     bindOpenInNewWindow(rootEl, viewer);
     bindFullScreenButton(rootEl, viewer);
+    bindScrollImmersive(rootEl, () => isNarrowReader(rootEl));
     bindClaimSupports(rootEl, viewer, apiBase);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"), {
       // On a phone the pane covers the paper: close it so the mark shows.

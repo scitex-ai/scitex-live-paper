@@ -5126,6 +5126,10 @@ function bindReaderLayout(rootEl) {
   const workspace = rootEl.querySelector(".lp-reader-workspace");
   if (workspace) observer.observe(workspace);
   window.addEventListener("resize", fitReader);
+  new MutationObserver(() => requestAnimationFrame(fitReader)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-stx-immersive"]
+  });
   fitReader();
   window.addEventListener("load", fitReader, { once: true });
   let pending = 0;
@@ -5659,6 +5663,57 @@ function pdfColor(style, status) {
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/immersive.js
+var IMMERSIVE = "data-stx-immersive";
+var reasons = /* @__PURE__ */ new Set();
+function setImmersive(reason, on) {
+  if (on) reasons.add(reason);
+  else reasons.delete(reason);
+  const root2 = document.documentElement;
+  if (reasons.size) root2.setAttribute(IMMERSIVE, [...reasons].sort().join(" "));
+  else root2.removeAttribute(IMMERSIVE);
+}
+var TRAVEL = 24;
+var TOP = 80;
+var EDGE = 32;
+function bindScrollImmersive(rootEl, isNarrow) {
+  const paper = rootEl.querySelector(".lp-reader-document");
+  if (!paper) return () => {
+  };
+  const phone = () => matchMedia("(pointer: coarse)").matches && isNarrow();
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  let last = paper.scrollTop;
+  let travel = 0;
+  let hidden = false;
+  const show = (hide) => {
+    if (hide === hidden) return;
+    hidden = hide;
+    setImmersive("scroll", hide);
+  };
+  paper.addEventListener("scroll", () => {
+    const top = paper.scrollTop;
+    const delta = top - last;
+    last = top;
+    if (!phone() || top < TOP) {
+      travel = 0;
+      show(false);
+      return;
+    }
+    if (Math.sign(delta) !== Math.sign(travel)) travel = 0;
+    travel += delta;
+    if (travel > TRAVEL) show(true);
+    else if (travel < -TRAVEL) show(false);
+  }, { passive: true, signal });
+  window.addEventListener("pointerdown", (event) => {
+    if (hidden && event.clientY <= EDGE) show(false);
+  }, { capture: true, signal });
+  return () => {
+    show(false);
+    listeners.abort();
+  };
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-enlarge.js
 var ENLARGED = "data-pdf-enlarged";
 var HISTORY_KEY = "livePaperPdfEnlarged";
@@ -5678,6 +5733,7 @@ function bindPdfEnlarge(rootEl, viewer) {
   function show(open2) {
     if (open2 === isOpen()) return;
     rootEl.toggleAttribute(ENLARGED, open2);
+    setImmersive("full", open2);
     if (sidebar) {
       if (open2) {
         sidebarWasFocused = sidebar.hasAttribute("data-document-focused");
@@ -6754,6 +6810,7 @@ async function boot(rootEl) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     bindOpenInNewWindow(rootEl, viewer);
     bindFullScreenButton(rootEl, viewer);
+    bindScrollImmersive(rootEl, () => isNarrowReader(rootEl));
     bindClaimSupports(rootEl, viewer, apiBase);
     void showClaimCoverage(apiBase, viewer, rootEl.querySelector("#live-paper-coverage"), {
       // On a phone the pane covers the paper: close it so the mark shows.

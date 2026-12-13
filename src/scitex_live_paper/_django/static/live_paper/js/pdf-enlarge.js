@@ -6,6 +6,7 @@
 // 0, Ctrl + wheel or a pinch. Vanilla ES module.
 
 import { closeClaimDetail } from "./claim-details.js";
+import { setImmersive } from "./immersive.js";
 
 const ENLARGED = "data-pdf-enlarged";
 /** The history entry the enlarged view adds, so Back on a phone leaves it. */
@@ -33,6 +34,8 @@ export function bindPdfEnlarge(rootEl, viewer) {
   function show(open) {
     if (open === isOpen()) return;
     rootEl.toggleAttribute(ENLARGED, open);
+    // Ask the host to hide its own chrome (header, dock) while it is open.
+    setImmersive("full", open);
     if (sidebar) {
       // The enlarged view opens on the paper alone; a claim selected in it
       // brings its evidence back (viewer.js clears data-document-focused).
