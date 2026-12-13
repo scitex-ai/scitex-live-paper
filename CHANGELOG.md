@@ -16,11 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.41] - 2026-12-13
+## [0.5.42] - 2026-12-13
 
 ### Added
 
 - **Immersive reading on a phone.** Scrolling the paper down hides the host's header, dock and launcher, the app header, the reader's status row and its page rail; the paper refits to the freed height (at least 90% of the screen, also in a 580 px in-app browser). Scrolling up, reaching the top, or a tap at the top edge of the screen brings them back. The full-screen view asks for the same. Live Paper only sets `data-stx-immersive` on `<html>` (the SDK's immersive contract, `docs/ui/immersive-contract.md`); the host and the SDK hide their own chrome (hub `host-immersive.css`, scitex-sdk `app-header.css`). Desktop is unchanged.
+
+## [0.5.41] - 2026-12-13
+
+### Added
 
 - **One tap to read full screen on a phone.** A small button at the paper's top-right corner (touch screens only) opens the full-screen view, which now covers the host's header and floating dock and drops the reader's own status row; where the browser lets a page do it (not iPhone Safari or in-app browsers), it hides the browser's bars too. The paper then takes at least 90% of the screen, also in a short in-app browser (580 px). A second tap, Back or Esc returns. Desktop is unchanged.
 - **The claims pane folds to the right edge.** C, the small handle on the pane's edge, or "Hide claims pane" in the right-click menu folds it to a slim "Claims" tab; the paper takes the freed width. The choice is remembered in this browser; choosing a claim on the paper unfolds it for that claim. Wide readers only (a phone's pane is the evidence drawer).
