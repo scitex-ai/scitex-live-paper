@@ -247,6 +247,7 @@ def handle_evidence_asset(request):
             "claims.css",
             "support.css",
             "paper.css",
+            "claim-panel.css",
             "paper-panel.js",
             "paper.js",
             "dag.css",

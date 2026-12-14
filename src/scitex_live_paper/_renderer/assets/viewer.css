@@ -151,7 +151,7 @@ body.live-paper {
 .lp-viewer-claim-panel dl { margin: 12px 0 0; }
 .lp-viewer-claim-panel dt { font-size: 12px; color: var(--lp-muted); margin-top: 8px; }
 .lp-viewer-claim-panel dd { margin: 2px 0 0; word-break: break-word; }
-body.lp-viewer-panel-open .live-paper-viewer-shell { padding-right: 400px; }
+body.lp-viewer-panel-open .live-paper-viewer-shell { padding-right: calc(var(--lp-panel-width, 380px) + 20px); }
 @media (max-width: 760px) {
   body.lp-viewer-panel-open .live-paper-viewer-shell { padding-right: 20px; }
 }
@@ -159,4 +159,69 @@ body.lp-viewer-panel-open .live-paper-viewer-shell { padding-right: 400px; }
 .lp-error {
   color: var(--lp-overlay-border-failed);
   padding: 12px 0;
+}
+
+/* Pages & bookmarks rail (viewer-nav.js), as in the hub reader. */
+.lp-viewer-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: 200px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-right: 1px solid var(--lp-border);
+  font-size: 13px;
+}
+.lp-viewer-nav[hidden] { display: none; }
+.lp-viewer-nav[data-collapsed] { width: 36px; }
+.lp-viewer-nav-head { display: flex; align-items: center; gap: 6px; padding: 8px; }
+.lp-viewer-nav-title { flex: 1; font-weight: 600; }
+.lp-viewer-nav-toggle,
+.lp-viewer-nav-tabs button {
+  border: 1px solid var(--lp-border);
+  background: #f6f8fa;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 8px;
+}
+.lp-viewer-nav-tabs { display: flex; gap: 4px; padding: 0 8px 8px; }
+.lp-viewer-nav-tabs button[aria-pressed="true"] { background: #1e293b; color: #fff; border-color: #1e293b; }
+.lp-viewer-nav-content { flex: 1; overflow: auto; padding: 0 8px 12px; }
+.lp-viewer-nav-pages { list-style: none; margin: 0; padding: 0; }
+.lp-viewer-nav-pages button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--lp-muted);
+}
+.lp-viewer-nav-pages canvas { border: 1px solid var(--lp-border); background: #fff; max-width: 100%; }
+.lp-viewer-nav-pages button[aria-current="page"] { border-color: #1e293b; color: var(--lp-fg); }
+.lp-viewer-nav-bookmarks { list-style: none; margin: 0; padding-left: 0; }
+.lp-viewer-nav-bookmarks .lp-viewer-nav-bookmarks { padding-left: 12px; }
+.lp-viewer-nav-bookmarks button {
+  border: 0;
+  background: none;
+  padding: 3px 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: #0969da;
+}
+body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
+@media (max-width: 760px) {
+  body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 20px; }
+  .lp-viewer-nav:not([data-collapsed]) { width: 80vw; box-shadow: 4px 0 16px rgba(0, 0, 0, 0.16); }
 }

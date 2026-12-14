@@ -6,7 +6,9 @@
 <meta name="generator" content="scitex-live-paper">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
 <link rel="stylesheet" href="{{ css_url }}">
-</head>
+{% if evidence %}<link rel="stylesheet" href="{{ support_css_url }}">
+<link rel="stylesheet" href="{{ claim_panel_css_url }}">
+{% endif %}</head>
 <body class="live-paper">
 {% set file_url_notice_page = "viewer.html" %}{% include "_file_url_notice.html.j2" %}
 {# Canonical SDK AppHeader (header-parity rule): the component builds the
@@ -22,6 +24,9 @@
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
 </div>
 
+{# Pages & bookmarks rail, filled by viewer-nav.js once the PDF is open. #}
+<nav id="lp-viewer-nav" class="lp-viewer-nav" aria-label="Pages and bookmarks" hidden></nav>
+
 <main class="live-paper-viewer-shell">
   <p class="live-paper-subtitle">PDF.js viewer · claim anchors overlay</p>
   <div id="live-paper-pdf-host"
@@ -32,7 +37,24 @@
        data-pdfjs-worker-url="{{ pdfjs_worker_url }}"></div>
 </main>
 
-{# Filled by viewer.js when a claim anchor is clicked (live-paper:claim). #}
+{# Filled by viewer.js when a claim anchor is clicked (live-paper:claim):
+   with an evidence report, the shared evidence panel (paper-panel.js: state,
+   values, where the evidence broke, the minimal evidence graph), as on the
+   annotated paper page and the hub reader; without one, the claim fields. #}
+{% if evidence %}
+<aside id="lp-claim-panel" class="lp-claim-panel" role="dialog" aria-modal="false"
+       aria-labelledby="lp-claim-panel-title" hidden>
+  <div class="lp-claim-panel-head">
+    <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
+    <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
+  </div>
+  <div class="lp-claim-panel-body"></div>
+</aside>
+<script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
+<script src="{{ graph_figure_js_url }}" defer></script>
+<script src="{{ graph_layout_js_url }}" defer></script>
+<script src="{{ paper_panel_js_url }}" defer></script>
+{% else %}
 <aside id="lp-viewer-claim-panel" class="lp-viewer-claim-panel" hidden
        aria-labelledby="lp-viewer-claim-panel-title">
   <div class="lp-viewer-claim-panel-head">
@@ -41,6 +63,7 @@
   </div>
   <div class="lp-viewer-claim-panel-body"></div>
 </aside>
+{% endif %}
 
 <footer class="live-paper-footer">
   <span>scitex-live-paper · PDF.js v{{ pdfjs_version }} (vendored)</span>
@@ -48,6 +71,7 @@
 
 <script type="module" src="{{ sdk_header_js_url }}"></script>
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>
+<script src="{{ viewer_nav_js_url }}" defer></script>
 <script type="module" src="{{ js_url }}"></script>
 </body>
 </html>

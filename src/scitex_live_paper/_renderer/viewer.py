@@ -22,8 +22,10 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 try:  # Jinja2 is a project dep; the explicit guard keeps the import error
     # actionable when the dev forgot ``pip install -e .``.
@@ -38,6 +40,7 @@ from scitex_live_paper._vendor import PDFJS_DIR
 from scitex_live_paper.bundle import Bundle
 
 from ._sdk_header import copy_sdk_header_assets, header_context
+from .paper import claims_data
 
 __all__ = ["PDFJS_VERSION", "ViewerArtifacts", "render_viewer"]
 
@@ -52,6 +55,14 @@ _VIEWER_CSS = _ASSETS_DIR / "viewer.css"
 _VIEWER_JS = _ASSETS_DIR / "viewer.js"
 _PDFJS_MAIN = "pdf.min.mjs"
 _PDFJS_WORKER = "pdf.worker.min.mjs"
+#: the shared evidence panel (with an evidence report): styles and scripts
+_EVIDENCE_PANEL_ASSETS = (
+    "support.css",
+    "claim-panel.css",
+    "graph-figure.js",
+    "graph-layout.js",
+    "paper-panel.js",
+)
 
 _OUTPUT_LAYOUT = {
     # destination path RELATIVE to out_dir → source path
@@ -99,6 +110,7 @@ def render_viewer(
     *,
     title: str | None = None,
     project_label: str | None = None,
+    review: Mapping[str, Any] | None = None,
 ) -> ViewerArtifacts:
     """Render the M1 PDF.js viewer page for *bundle* into *out_dir*.
 
@@ -116,6 +128,12 @@ def render_viewer(
         Optional project name shown as static text in the SDK header's
         project slot. Static export has no project provider, so there is
         no interactive picker — the slot stays empty when this is None.
+    review
+        The evidence packet, when an evidence report exists. A click on a
+        claim anchor then opens the shared evidence panel (state, stated vs
+        source value, where the evidence broke, the minimal evidence graph),
+        the same as on the annotated paper page; without it, the claim's
+        fields from ``claims.json``.
 
     Returns
     -------
@@ -131,6 +149,7 @@ def render_viewer(
     # 1. Copy the static, file-sourced artefacts.
     css_dest = _copy_into(out_dir, "assets/viewer.css", _VIEWER_CSS)
     js_dest = _copy_into(out_dir, "assets/viewer.js", _VIEWER_JS)
+    _copy_into(out_dir, "assets/viewer-nav.js", _ASSETS_DIR / "viewer-nav.js")
     # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
     # site so the component mounts over http(s). file:// keeps the static
     # fallback title line (module scripts don't run there — documented in
@@ -167,6 +186,19 @@ def render_viewer(
     env = _jinja_env()
     template = env.get_template("viewer.html.j2")
     _copy_into(out_dir, "assets/file-url-notice.js", _ASSETS_DIR / "file-url-notice.js")
+    evidence = {}
+    if review is not None:
+        for name in _EVIDENCE_PANEL_ASSETS:
+            _copy_into(out_dir, f"assets/{name}", _ASSETS_DIR / name)
+        evidence = {
+            "evidence": True,
+            "claims_data": claims_data(review),
+            "support_css_url": "assets/support.css",
+            "claim_panel_css_url": "assets/claim-panel.css",
+            "graph_figure_js_url": "assets/graph-figure.js",
+            "graph_layout_js_url": "assets/graph-layout.js",
+            "paper_panel_js_url": "assets/paper-panel.js",
+        }
     html = template.render(
         title=title or "Live Paper — Viewer",
         pdf_url="manuscript.pdf",
@@ -176,8 +208,10 @@ def render_viewer(
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",
         js_url="assets/viewer.js",
+        viewer_nav_js_url="assets/viewer-nav.js",
         file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
+        **evidence,
         **header_context(project_label=project_label),
     )
     viewer_html = out_dir / "viewer.html"

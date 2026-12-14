@@ -796,11 +796,13 @@ def test_one_file_download_is_the_reader_with_everything_embedded(evidence_host)
         response["Cache-Control"],
         'data-lp-embed="pdfUrl"' in html,
         'data-lp-embed="claimsUrl"' in html,
+        'id="lp-claims-data"' in html and 'id="lp-claim-panel"' in html,
         Resources(html).urls,
     ) == (
         200,
         'attachment; filename="alice-live-paper.html"',
         "private, no-store",
+        True,
         True,
         True,
         [],
