@@ -225,3 +225,44 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
   body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 20px; }
   .lp-viewer-nav:not([data-collapsed]) { width: 80vw; box-shadow: 4px 0 16px rgba(0, 0, 0, 0.16); }
 }
+
+/* Claims pane list (viewer.js claimList), as in the hub reader. */
+.lp-viewer-claims-list h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; margin: 12px 0 4px; color: var(--lp-muted); }
+.lp-viewer-claims-list ul { list-style: none; margin: 0; padding: 0; }
+.lp-viewer-claims-list button {
+  display: grid;
+  grid-template-columns: 1.2em max-content minmax(0, 1fr);
+  gap: 6px;
+  align-items: baseline;
+  width: 100%;
+  padding: 4px 6px;
+  border: 0;
+  border-left: 3px solid var(--lp-border);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.lp-viewer-claims-list button:hover { background: #f6f8fa; }
+.lp-viewer-claims-list button[data-support="supported"] { border-left-color: var(--lp-support-supported); }
+.lp-viewer-claims-list button[data-support="not_supported"] { border-left-color: var(--lp-support-not_supported); }
+.lp-viewer-claims-list button[data-support="not_checkable"] { border-left-color: var(--lp-support-not_checkable); }
+.lp-viewer-claims-list code { font-size: 12px; }
+.lp-viewer-claims-text { color: var(--lp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-viewer-claims-back { margin: 0 0 8px; border: 1px solid var(--lp-border); background: #f6f8fa; border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; }
+.lp-viewer-claims-tab {
+  position: fixed;
+  right: 0;
+  top: 40%;
+  z-index: 16;
+  writing-mode: vertical-rl;
+  padding: 10px 4px;
+  border: 1px solid var(--lp-border);
+  border-right: 0;
+  border-radius: 6px 0 0 6px;
+  background: #1e293b;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+.lp-viewer-claims-tab[hidden] { display: none; }

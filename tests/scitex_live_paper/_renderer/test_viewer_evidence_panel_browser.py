@@ -105,6 +105,46 @@ def test_the_one_file_viewer_opens_the_evidence_panel(browser, ref_site, tmp_pat
     }
 
 
+def test_the_claims_pane_is_open_from_the_start_and_returns_to_the_list(
+    browser, ref_site, tmp_path
+):
+    """The hub reader shows its claims pane beside the pages from the start;
+    the viewer opened it only on an anchor click, so the right side looked
+    missing. It now lists every claim on load; a claim opens its evidence and
+    "All claims" goes back; closing leaves a tab that reopens it."""
+    # Arrange
+    out, _result, packet = ref_site
+    entries = list(iter_entries(packet))
+    packed = pack_viewer(out / "viewer.html", tmp_path / "packed.html")
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    errors: list[str] = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    # Act
+    pg.goto(packed.path.as_uri())
+    pg.wait_for_selector(".lp-viewer-claims-list button")
+    listed = pg.locator(".lp-viewer-claims-list button").count()
+    pg.locator(".lp-viewer-claims-list button").first.click()
+    pg.wait_for_selector(".lp-viewer-claims-back")
+    pg.click(".lp-viewer-claims-back")
+    back = pg.locator(".lp-viewer-claims-list").count()
+    pg.click(".lp-claim-panel-close")
+    observed = {
+        "listed_every_claim": listed == len(entries),
+        "back_to_list": back,
+        "closed_with_tab": (pg.is_hidden("#lp-claim-panel"), pg.is_visible(".lp-viewer-claims-tab")),
+        "errors": errors,
+    }
+    ctx.close()
+    # Assert
+    assert observed == {
+        "listed_every_claim": True,
+        "back_to_list": 1,
+        "closed_with_tab": (True, True),
+        "errors": [],
+    }
+
+
 def test_the_one_file_viewer_has_the_pages_and_bookmarks_rail(browser, ref_site, tmp_path):
     """The hub reader's left rail (page thumbnails, PDF bookmarks) is in the
     static and one-file viewer too; the operator missed it."""
