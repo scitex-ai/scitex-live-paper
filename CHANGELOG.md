@@ -19,7 +19,7 @@ may change without a changelog entry.
 ### Fixed
 
 - The viewer's claims list showed a figure claim's stated text as raw LaTeX (`\ref{fig:01_concept}`); the list now shows plain text (command arguments kept, commands and braces dropped, `\_` as `_`).
-- The viewer's pages & bookmarks rail and claims pane covered the ends of the header row (the project label read "citex-on-tsubame"); the header now moves aside with the pages while a pane is open.
+- The viewer's pages & bookmarks rail and claims pane covered the ends of the header row (the project label read "citex-on-tsubame"); the panes now start below the header row (the header itself stays the SDK's).
 
 ### Fixed
 
