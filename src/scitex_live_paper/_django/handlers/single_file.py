@@ -15,7 +15,13 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from django.http import HttpResponse, JsonResponse
+try:
+    from django.http import HttpResponse, JsonResponse
+except ImportError as exc:
+    raise ImportError(
+        "scitex-live-paper's Django surface requires Django — "
+        "install with: pip install 'scitex-live-paper[all]'"
+    ) from exc
 
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
