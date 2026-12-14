@@ -18,6 +18,11 @@ may change without a changelog entry.
 
 ### Fixed
 
+- The viewer's claims list showed a figure claim's stated text as raw LaTeX (`\ref{fig:01_concept}`); the list now shows plain text (command arguments kept, commands and braces dropped, `\_` as `_`).
+- The viewer's pages & bookmarks rail and claims pane covered the ends of the header row (the project label read "citex-on-tsubame"); the header now moves aside with the pages while a pane is open.
+
+### Fixed
+
 - **The reader shows a real manuscript's macros as the PDF prints them** (found on a single-file export of a TSUBAME paper). `\clewval{id}` (an evidence provider's value marker) shows its value like `\vclaim`; an id written with TeX-escaped underscores (`served\_ready\_min\_s`) matches its claim; a claim used on several lines or in another file is marked at every use (one `#claim-<id>` anchor, at the first use); `\clewmark{id}{text}`, `\noclaim{text}`, `\footnote{text}` and `\plannedexperiment{title}{text}` show their text; `\vspace`/`\hspace{...}` and the caption chip `\clewfig{id}` print nothing; `\url`, `\mathrm` render. Claim marks moved to `_renderer/_claim_marks.py`.
 - **Figures in the static render.** `render` (and `--single-file`) never passed the bundle's `figz/` figures to the paper page, so no figure thumbnail appeared although the hub showed them.
 

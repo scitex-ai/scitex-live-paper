@@ -266,3 +266,12 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
   font: inherit;
 }
 .lp-viewer-claims-tab[hidden] { display: none; }
+
+/* The side panes are fixed beside the pages; the header row moves aside with
+   the pages so neither pane covers the title or the project label. */
+body.lp-viewer-nav-open [data-stx-app-header] { margin-left: 200px; }
+body.lp-viewer-panel-open [data-stx-app-header] { margin-right: var(--lp-panel-width, 380px); }
+@media (max-width: 760px) {
+  body.lp-viewer-nav-open [data-stx-app-header],
+  body.lp-viewer-panel-open [data-stx-app-header] { margin-left: 0; margin-right: 0; }
+}

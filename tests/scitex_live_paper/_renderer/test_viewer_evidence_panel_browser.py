@@ -124,6 +124,10 @@ def test_the_claims_pane_is_open_from_the_start_and_returns_to_the_list(
     pg.goto(packed.path.as_uri())
     pg.wait_for_selector(".lp-viewer-claims-list button")
     listed = pg.locator(".lp-viewer-claims-list button").count()
+    raw_latex = pg.evaluate(
+        "() => [...document.querySelectorAll('.lp-viewer-claims-text')]"
+        ".filter((e) => e.textContent.includes('\\\\')).length"
+    )
     pg.locator(".lp-viewer-claims-list button").first.click()
     pg.wait_for_selector(".lp-viewer-claims-back")
     pg.click(".lp-viewer-claims-back")
@@ -131,6 +135,7 @@ def test_the_claims_pane_is_open_from_the_start_and_returns_to_the_list(
     pg.click(".lp-claim-panel-close")
     observed = {
         "listed_every_claim": listed == len(entries),
+        "no_raw_latex_in_list": raw_latex == 0,
         "back_to_list": back,
         "closed_with_tab": (pg.is_hidden("#lp-claim-panel"), pg.is_visible(".lp-viewer-claims-tab")),
         "errors": errors,
@@ -139,6 +144,7 @@ def test_the_claims_pane_is_open_from_the_start_and_returns_to_the_list(
     # Assert
     assert observed == {
         "listed_every_claim": True,
+        "no_raw_latex_in_list": True,
         "back_to_list": 1,
         "closed_with_tab": (True, True),
         "errors": [],
@@ -164,7 +170,18 @@ def test_the_one_file_viewer_has_the_pages_and_bookmarks_rail(browser, ref_site,
     pg.wait_for_function(
         "!document.querySelector('.lp-viewer-nav-marks').textContent.startsWith('Loading')"
     )
+    # Neither side pane covers the header row (title at its left, its right end).
+    header_clear = pg.evaluate(
+        """() => {
+          const h = document.querySelector('[data-stx-app-header]');
+          const r = h.getBoundingClientRect();
+          const y = r.top + r.height / 2;
+          return [r.left + 4, r.right - 4].every(
+            (x) => h.contains(document.elementFromPoint(x, y)));
+        }"""
+    )
     observed = {
+        "header_clear": header_clear,
         "rail": pg.is_visible("#lp-viewer-nav"),
         "one_thumbnail_per_page": thumbs == pages and pages > 0,
         "bookmarks_shown": pg.is_visible(".lp-viewer-nav-marks"),
@@ -173,6 +190,7 @@ def test_the_one_file_viewer_has_the_pages_and_bookmarks_rail(browser, ref_site,
     ctx.close()
     # Assert
     assert observed == {
+        "header_clear": True,
         "rail": True,
         "one_thumbnail_per_page": True,
         "bookmarks_shown": True,
