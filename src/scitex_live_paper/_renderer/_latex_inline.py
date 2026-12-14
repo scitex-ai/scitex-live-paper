@@ -161,7 +161,7 @@ _SILENT = (
     "newline",
 )
 #: Commands whose single argument prints nothing in the reader: spacing
-#: lengths, and scitex-clew's caption chip ``\\clewfig{figure_id}``.
+#: lengths, and an evidence provider's caption chip ``\\clewfig{figure_id}``.
 _SPACING = ("vspace", "hspace", "addvspace", "enlargethispage", "clewfig")
 _ENV_TITLES = {"abstract": "Abstract"}
 _REFS = ("ref", "eqref", "autoref", "cref", "Cref", "nameref", "pageref")

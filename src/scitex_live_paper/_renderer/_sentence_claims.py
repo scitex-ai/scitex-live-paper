@@ -4,7 +4,7 @@ Several manuscript macros print (part of) their LAST argument and use the
 others as bookkeeping or a label:
 
 * scitex-writer's sentence claim ``\\sclaim{id}{supports}{sentence}`` and
-  scitex-clew's marker ``\\clewmark{id}{text}`` print the text; the id names
+  an evidence provider's marker ``\\clewmark{id}{text}`` print the text; the id names
   a registered claim;
 * ``\\noclaim{text}`` prints the text (it only exempts it from claim lint);
 * ``\\footnote{text}`` prints a note;
