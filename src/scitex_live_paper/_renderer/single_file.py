@@ -208,12 +208,13 @@ class _Inliner:
         )
 
 
-def pack_page(page: str | Path, out: str | Path) -> PackedPage:
-    """Write *page* and everything it loads into the single file *out*."""
-    page = Path(page).expanduser().resolve()
-    out = Path(out).expanduser().resolve()
-    html = page.read_text(encoding="utf-8")
-    inliner = _Inliner(page.parent)
+def _without_graph_pages(html: str) -> tuple[str, dict[str, str]]:
+    """Drop ``graph_url`` from the embedded evidence data (``#lp-claims-data``).
+
+    The per-claim graph pages are not packed, so the panel's "Full graph"
+    link would point at a missing file; the panel itself shows the graph.
+    Returns the page and ``{graph page: claim id}`` for rewriting links.
+    """
     graphs: dict[str, str] = {}
 
     def claims_data(match: re.Match[str]) -> str:
@@ -221,7 +222,16 @@ def pack_page(page: str | Path, out: str | Path) -> PackedPage:
         _graph_links(data, graphs)
         return match.group("open") + _html_safe_json(data) + match.group("close")
 
-    html = _CLAIMS_DATA.sub(claims_data, html, count=1)
+    return _CLAIMS_DATA.sub(claims_data, html, count=1), graphs
+
+
+def pack_page(page: str | Path, out: str | Path) -> PackedPage:
+    """Write *page* and everything it loads into the single file *out*."""
+    page = Path(page).expanduser().resolve()
+    out = Path(out).expanduser().resolve()
+    html = page.read_text(encoding="utf-8")
+    inliner = _Inliner(page.parent)
+    html, graphs = _without_graph_pages(html)
     html = inliner(html)
 
     unlinked: list[str] = []
@@ -291,6 +301,7 @@ def pack_viewer(page: str | Path, out: str | Path) -> PackedPage:
 
     loader = f"<script>\n{_script_text(_EMBEDS_JS)}\n</script>"
     html = html[: host.end()] + "\n" + "\n".join([*blocks, loader]) + html[host.end() :]
+    html, _graphs = _without_graph_pages(html)
     return inliner.write(out, inliner(html))
 
 

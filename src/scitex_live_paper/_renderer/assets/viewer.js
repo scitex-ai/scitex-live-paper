@@ -195,7 +195,82 @@ function panelRow(dl, term, value) {
  * claims.json records it, closes on its button or Esc. Returns a function
  * that hands the panel the loaded claims.
  */
+/**
+ * The evidence panel (#lp-claim-panel), when the page carries the evidence
+ * packet (#lp-claims-data) and the shared panel script (paper-panel.js,
+ * window.LivePaperPanel): the same panel as the annotated paper page and the
+ * hub reader -- state, stated vs source value, where the evidence broke and
+ * the minimal evidence graph. Returns the same setter as bindClaimPanel, or
+ * null when the page has no evidence.
+ */
+function bindEvidencePanel() {
+  const panel = document.getElementById("lp-claim-panel");
+  const dataEl = document.getElementById("lp-claims-data");
+  const Panel = window.LivePaperPanel;
+  if (!panel || !dataEl || !Panel) return null;
+  let entries = [];
+  try {
+    entries = JSON.parse(dataEl.textContent || "[]");
+  } catch (err) {
+    console.error("[live-paper] unreadable evidence data", err);
+    return null;
+  }
+  const byId = new Map(entries.map((e) => [e.claim_id, e]));
+  let current = null;
+  let anchored = new Set();
+  const ctx = {
+    titleEl: panel.querySelector(".lp-claim-panel-title"),
+    body: panel.querySelector(".lp-claim-panel-body"),
+    readingOrder: entries.map((e) => e.claim_id),
+    inspectionOrder: entries.filter((e) => e.needs_inspection).map((e) => e.claim_id),
+    inText: (id) => anchored.has(id),
+    isCurrent: (id) => current === id && !panel.hidden,
+    navigate: (id) => {
+      open(id);
+      const anchor = document.querySelector(
+        `.lp-claim-anchor[data-claim-id="${CSS.escape(id)}"]`,
+      );
+      anchor?.scrollIntoView({ block: "center", behavior: "smooth" });
+    },
+  };
+
+  function open(id) {
+    const entry = byId.get(id);
+    if (!entry) return;
+    current = id;
+    Panel.render(ctx, entry);
+    panel.dataset.support = entry.state || "";
+    panel.hidden = false;
+    document.body.classList.add("lp-viewer-panel-open");
+  }
+
+  function close() {
+    Panel.cancel();
+    current = null;
+    panel.hidden = true;
+    document.body.classList.remove("lp-viewer-panel-open");
+  }
+
+  window.addEventListener("live-paper:claim", (ev) => open(ev?.detail?.id));
+  panel.querySelector(".lp-claim-panel-close")?.addEventListener("click", close);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !panel.hidden) close();
+  });
+  // Reading order follows the anchors on the pages (page, then top to bottom).
+  return (claims) => {
+    const placed = claims
+      .filter((c) => c?.anchor && Array.isArray(c.anchor.bbox) && byId.has(c.claim_id))
+      .sort((a, b) => a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3]);
+    anchored = new Set(placed.map((c) => c.claim_id));
+    const order = [...new Set(placed.map((c) => c.claim_id))];
+    for (const e of entries) if (!anchored.has(e.claim_id)) order.push(e.claim_id);
+    ctx.readingOrder.splice(0, ctx.readingOrder.length, ...order);
+  };
+}
+
 function bindClaimPanel() {
+  const evidence = bindEvidencePanel();
+  if (evidence) return evidence;
   const panel = document.getElementById("lp-viewer-claim-panel");
   if (!panel) return () => {};
   const title = panel.querySelector(".lp-viewer-claim-panel-title");

@@ -132,6 +132,7 @@ def render_site(
         out_dir,
         title=title or "Live Paper — Viewer",
         project_label=project_label,
+        review=evidence.packet if evidence else None,
     )
     claims = render_claims_sidebar(
         loaded,

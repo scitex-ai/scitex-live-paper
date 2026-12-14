@@ -26,6 +26,8 @@ except ImportError as exc:
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
+from .._evidence_files import ResourceError
+from .._evidence_request import request_evidence
 from ..services import get_request_bundle_state
 
 __all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file"]
@@ -41,6 +43,15 @@ def _file_name(request) -> str:
     return f"{stem}-live-paper.html" if stem else "live-paper.html"
 
 
+def _evidence_packet(request):
+    """The request's evidence packet (claim panel with state and graph), or
+    ``None`` when the paper has no evidence report (claim fields only)."""
+    try:
+        return request_evidence(request)[1]
+    except ResourceError:
+        return None
+
+
 def handle_single_file(request) -> HttpResponse:
     """The reader with everything it loads embedded, as an attachment."""
     if request.method not in {"GET", "HEAD"}:
@@ -52,7 +63,9 @@ def handle_single_file(request) -> HttpResponse:
     if pdf is None or not Path(pdf).is_file():
         return JsonResponse({"error": "manuscript PDF not found"}, status=404)
     with TemporaryDirectory(prefix="live-paper-single-") as temporary:
-        viewer = render_viewer(bundle, Path(temporary) / "site")
+        viewer = render_viewer(
+            bundle, Path(temporary) / "site", review=_evidence_packet(request)
+        )
         packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
         body = packed.path.read_bytes()
     response = HttpResponse(body, content_type="text/html; charset=utf-8")
