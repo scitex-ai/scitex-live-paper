@@ -172,12 +172,14 @@ def render_claims_sidebar(
 
     env = _jinja_env()
     template = env.get_template("claims.html.j2")
+    _copy_into(out_dir, "assets/file-url-notice.js", _ASSETS_DIR / "file-url-notice.js")
     html = template.render(
         title=title or "Live Paper — Claims",
         claims=rows,
         viewer_url=viewer_url,
         css_url="assets/claims.css",
         js_url="assets/claims.js",
+        file_url_notice_js_url="assets/file-url-notice.js",
         total_claims=len(rows),
         review=review,
         paper_url=paper_url,

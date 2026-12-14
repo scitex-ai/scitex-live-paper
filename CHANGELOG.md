@@ -18,7 +18,7 @@ may change without a changelog entry.
 
 ### Fixed
 
-- The static export (`scitex-live-paper render`) was described as opening from `file://`, but its viewer, claims and graph pages load ES-module scripts, which browsers refuse on `file://` pages, so they stayed blank with no explanation. Opened from disk, these pages now show how to serve the folder (`python3 -m http.server`) and which URL to open; over HTTP nothing changes. The CLI help no longer claims `file://` support.
+- The static export (`scitex-live-paper render`) was described as opening from `file://`, but its viewer, claims and graph pages load ES-module scripts, which browsers refuse on `file://` pages, so they stayed blank with no explanation. Opened from disk, these pages now show how to serve the folder (`python3 -m http.server`) and which URL to open; over HTTP nothing changes. The notice is revealed by an external classic script (`assets/file-url-notice.js`, also allowed by the hub's asset route), never an inline script, so a strict Content-Security-Policy still holds. The CLI help no longer claims `file://` support.
 
 ### Added
 

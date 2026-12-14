@@ -166,6 +166,7 @@ def render_viewer(
     # 3. Render the HTML template.
     env = _jinja_env()
     template = env.get_template("viewer.html.j2")
+    _copy_into(out_dir, "assets/file-url-notice.js", _ASSETS_DIR / "file-url-notice.js")
     html = template.render(
         title=title or "Live Paper — Viewer",
         pdf_url="manuscript.pdf",
@@ -175,6 +176,7 @@ def render_viewer(
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",
         js_url="assets/viewer.js",
+        file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
         **header_context(project_label=project_label),
     )

@@ -63,7 +63,7 @@ def test_module_pages_explain_how_to_open_them_from_disk(tmp_path, page):
     """Opened from file://, a module page shows how to serve it, not a blank page.
 
     Browsers refuse ES-module scripts on file:// pages, so these pages used to
-    stay blank with no explanation. A classic inline script reveals a notice
+    stay blank with no explanation. A classic external script reveals a notice
     naming the server command and the page's URL.
     """
     # Arrange
@@ -71,9 +71,12 @@ def test_module_pages_explain_how_to_open_them_from_disk(tmp_path, page):
     _render(FIXTURE_BUNDLE, out_dir)
     # Act
     html = (out_dir / page).read_text(encoding="utf-8")
-    # Assert
+    script = (out_dir / "assets" / "file-url-notice.js").read_text(encoding="utf-8")
+    # Assert: an EXTERNAL classic script (no inline script, so a strict CSP
+    # still allows it) reveals the notice on file:// only.
     assert (
         'id="lp-file-url-notice" hidden' in html,
-        'window.location.protocol === "file:"' in html,
+        '<script src="assets/file-url-notice.js"></script>' in html,
         f"http://localhost:8000/{page}" in html,
-    ) == (True, True, True)
+        'window.location.protocol !== "file:"' in script,
+    ) == (True, True, True, True)
