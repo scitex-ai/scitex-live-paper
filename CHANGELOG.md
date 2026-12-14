@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **A citation vouched for by hand is a declared exception.** Citation claims (from the evidence provider's registry) and the PDF's `citation-verification.json` gain the status `exception`: a reference an author vouches for by hand because no lookup finds it, shown with its reason in the exception colour and counted apart from verified ones. Replaces counting such a reference as verified (`match: manual` with `status: verified`, 0.5.45).
+
 ### Added
 
 - **Citations verified by hand.** `citation-verification.json` accepts `"match": "manual"` with `"status": "verified"`: a reference no metadata source lists (a proceedings paper without a DOI) that the author checked by hand, as the bib entry's `manually_verified` note says. The reader counts it as verified and shows the note as the reason.

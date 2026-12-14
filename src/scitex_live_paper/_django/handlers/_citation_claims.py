@@ -23,8 +23,9 @@ from .._evidence_files import ResourceError, ResourceReader
 
 __all__ = ["CITATION_STATES", "read_citation_claims"]
 
-#: The states a citation is shown in (no hand-declared step exists for one).
-CITATION_STATES = ("verified", "suspect", "failed")
+#: The states a citation is shown in; ``exception``: an author vouched for a
+#: reference no lookup finds (the reason is shown), never "verified".
+CITATION_STATES = ("verified", "suspect", "failed", "exception")
 
 _HTTPS = re.compile(r"^https://[^\s\"'<>]{1,500}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
