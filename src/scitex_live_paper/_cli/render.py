@@ -22,6 +22,7 @@ from scitex_live_paper._renderer.evidence_site import (
     resolve_evidence_report,
 )
 from scitex_live_paper._renderer.index import render_index
+from scitex_live_paper._renderer.single_file import pack_page
 from scitex_live_paper._renderer.viewer import render_viewer
 
 from .evidence_options import evidence_options
@@ -46,6 +47,8 @@ class RenderResult:
     #: Present only when an evidence provider/report was given.
     paper_html: Path | None = None
     review_json: Path | None = None
+    #: Present only when ``single_file`` was asked for.
+    single_file: Path | None = None
 
 
 def render_site(
@@ -57,6 +60,7 @@ def render_site(
     evidence_report: str | Path | None = None,
     evidence_provider: str | None = None,
     evidence_root: str | Path | None = None,
+    single_file: str | Path | None = None,
 ) -> RenderResult:
     """Render a bundle directory into a self-contained static site.
 
@@ -82,6 +86,11 @@ def render_site(
         ``evidence``) and the project root it assesses. Giving only
         *evidence_root* selects the single installed provider. With none of
         the three, claims render without an evidence state.
+    single_file
+        Also write the annotated manuscript page, with its styles, scripts,
+        images and claim data inlined, as this ONE html file: it opens by
+        double-click (file://), offline, with no server. Needs the evidence
+        page, so an evidence report, provider or root must be given.
 
     Returns
     -------
@@ -130,6 +139,15 @@ def render_site(
         title=title or "Live Paper — DAG",
         project_label=project_label,
     )
+    packed = None
+    if single_file is not None:
+        if evidence is None or evidence.paper_html is None:
+            raise EvidenceError(
+                "--single-file packs the annotated manuscript page (paper.html), "
+                "which needs an evidence report or provider and the manuscript "
+                "sources (--evidence-report / --evidence-root)"
+            )
+        packed = pack_page(evidence.paper_html, single_file).path
     index = render_index(
         loaded,
         out_dir,
@@ -147,6 +165,7 @@ def render_site(
         dag_html=dag.dag_html,
         paper_html=evidence.paper_html if evidence else None,
         review_json=evidence.review_json if evidence else None,
+        single_file=packed,
     )
 
 
@@ -192,6 +211,14 @@ def render_site(
     help="Optional project name shown as static text in the SDK header "
     "project slot (static export has no project provider).",
 )
+@click.option(
+    "--single-file",
+    "single_file",
+    default=None,
+    type=click.Path(dir_okay=False, resolve_path=True),
+    help="Also write the annotated manuscript page as ONE self-contained "
+    "html file (opens by double-click, offline). Needs the evidence options.",
+)
 @evidence_options
 def render_cmd(
     bundle_path: str,
@@ -201,6 +228,7 @@ def render_cmd(
     evidence_report: str | None,
     evidence_provider: str | None,
     evidence_root: str | None,
+    single_file: str | None,
 ) -> None:
     """Render BUNDLE_PATH into a self-contained static site under --out."""
     try:
@@ -212,6 +240,7 @@ def render_cmd(
             evidence_report=evidence_report,
             evidence_provider=evidence_provider,
             evidence_root=evidence_root,
+            single_file=single_file,
         )
     except (bundle_module.BundleError, EvidenceError) as exc:
         # Surface bundle-layout / evidence-contract errors cleanly.
@@ -226,6 +255,8 @@ def render_cmd(
         click.echo(f"  paper    : {result.paper_html.relative_to(result.out_dir)}")
     if result.review_json is not None:
         click.echo(f"  review   : {result.review_json.relative_to(result.out_dir)}")
+    if result.single_file is not None:
+        click.echo(f"  single   : {result.single_file} (one file, opens offline)")
 
 
 def register(group) -> None:
