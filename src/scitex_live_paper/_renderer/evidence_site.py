@@ -29,6 +29,7 @@ from scitex_live_paper.evidence import (
     review_text,
 )
 
+from ._figures import MAX_FIGURE_BYTES, figure_entries
 from .dag import claim_graph_filename, render_claim_graph
 from .paper import render_paper
 
@@ -39,7 +40,6 @@ __all__ = [
     "resolve_evidence_report",
     "write_review",
 ]
-
 
 
 @dataclass(frozen=True)
@@ -73,6 +73,50 @@ def resolve_evidence_report(
     root = str(Path(project_root or bundle.root).expanduser().resolve())
     claim_ids = [c.claim_id for c in bundle.claims] or None
     return collect_report(adapter, root, claim_ids=claim_ids)
+
+
+def bundle_figures(bundle: Bundle) -> dict[str, dict[str, str]]:
+    """``{stem: {"id", "src"}}`` for the figures in the bundle's ``figz/``.
+
+    The hub passed these to the paper page; the static render did not, so a
+    rendered site (and its single file) showed no figure thumbnails although
+    the bundle ships them. Only regular files directly in ``figz/`` are read
+    (no symbolic link is followed), each within ``MAX_FIGURE_BYTES``.
+    """
+    figz = Path(bundle.figz_dir)
+    try:
+        names = [p.name for p in figz.iterdir() if p.is_file() and not p.is_symlink()]
+    except OSError:
+        return {}
+
+    def read(name: str) -> bytes | None:
+        path = figz / name
+        try:
+            if path.stat().st_size > MAX_FIGURE_BYTES:
+                return None
+            return path.read_bytes()
+        except OSError:
+            return None
+
+    return figure_entries(names, read)
+
+
+def _names_under(text_root: str | Path):
+    """``list_names(directory)`` for :func:`render_paper`: file names in a
+    manuscript directory under *text_root*, so a writer figure's caption file
+    that no claim is located in still appears."""
+    root = Path(text_root).expanduser().resolve()
+
+    def list_names(directory: str) -> list[str]:
+        target = (root / directory).resolve()
+        if root not in target.parents and target != root:
+            return []
+        try:
+            return sorted(p.name for p in target.iterdir() if p.is_file())
+        except OSError:
+            return []
+
+    return list_names
 
 
 def write_review(packet: Mapping[str, Any], out_dir: Path) -> tuple[Path, Path]:
@@ -116,7 +160,14 @@ def render_evidence_pages(
         or packet.get("project_root")
         or (str(bundle.root) if bundle else None)
     )
-    paper = render_paper(packet, out, text_root=text_root, project_label=project_label)
+    paper = render_paper(
+        packet,
+        out,
+        text_root=text_root,
+        project_label=project_label,
+        figures=bundle_figures(bundle) if bundle else None,
+        list_names=_names_under(text_root) if text_root else None,
+    )
     paper_url = "paper.html" if paper is not None else None
 
     pages = tuple(

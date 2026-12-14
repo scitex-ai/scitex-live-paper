@@ -134,6 +134,11 @@ _WRAPPERS = {
     "mbox": "span",
     "text": "span",
     "caption": "span",
+    "url": "code",
+    "mathrm": "span",
+    "mathit": "em",
+    "mathbf": "strong",
+    "operatorname": "span",
 }
 #: Commands with no visible output in the reader.
 _SILENT = (
@@ -155,6 +160,9 @@ _SILENT = (
     "pagebreak",
     "newline",
 )
+#: Commands whose single argument prints nothing in the reader: spacing
+#: lengths, and scitex-clew's caption chip ``\\clewfig{figure_id}``.
+_SPACING = ("vspace", "hspace", "addvspace", "enlargethispage", "clewfig")
 _ENV_TITLES = {"abstract": "Abstract"}
 _REFS = ("ref", "eqref", "autoref", "cref", "Cref", "nameref", "pageref")
 _CITES = (
@@ -190,6 +198,8 @@ _TOKEN = re.compile(
             # syntax (the caller hides the brace that closes it).
             r"(?P<caption_open>\\caption\s*(?:\[[^\]]*\])?\s*\{)",
             r"(?P<silent>\\(?:" + "|".join(_SILENT) + r")(?![A-Za-z]))",
+            # Spacing commands with a length argument print nothing.
+            r"(?P<spacing>\\(?:" + "|".join(_SPACING) + r")\*?\s*\{[^{}]*\})",
             r"(?P<item>\\item(?![A-Za-z])(?:\[[^\]]*\])?)",
             r"(?P<math>(?<!\\)\$(?P<math_body>[^$]+)\$)",
             r"(?P<symbol>\\(?P<symbol_name>[A-Za-z]+)(?![A-Za-z])(?:\{\})?)",
@@ -227,7 +237,9 @@ def _render_text(
         raw = m.group(0)
         if kind in {"emdash", "endash", "tilde", "lquote", "rquote"} and math:
             continue
-        piece = _token(m, raw, labels, math=math, anchors=anchors, before=text[: m.start()])
+        piece = _token(
+            m, raw, labels, math=math, anchors=anchors, before=text[: m.start()]
+        )
         if piece is None:
             continue
         out.append(text[pos : m.start()])
@@ -238,7 +250,9 @@ def _render_text(
 
 
 #: A float's name already written before a reference (``Figure~\\ref{...}``).
-_NAMED_BEFORE = re.compile(r"(?:^|[^A-Za-z])(Figures?|Figs?\.|Tables?|Tabs?\.)(?:\s|~|&nbsp;)*$", re.I)
+_NAMED_BEFORE = re.compile(
+    r"(?:^|[^A-Za-z])(Figures?|Figs?\.|Tables?|Tabs?\.)(?:\s|~|&nbsp;)*$", re.IGNORECASE
+)
 
 
 def _ref_name(name: str, before: str) -> str:
@@ -270,7 +284,7 @@ def _token(
         if title and g("env_kind") == "begin":
             return _shown(raw, title, "lp-tex-env-title")
         return _syntax(raw)
-    if g("bookmark") or g("silent") or g("caption_open"):
+    if g("bookmark") or g("silent") or g("spacing") or g("caption_open"):
         return _syntax(raw)
     if g("label"):
         key = g("label_key").strip()
