@@ -1,0 +1,23 @@
+/* Search inside the paper (pdf-search.js): a box pinned to the top right of
+   the scrolling paper, and highlights over the page text. */
+.lp-pdf-search-anchor { position: sticky; top: 0; height: 0; z-index: 30; }
+.lp-pdf-search {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: var(--lp-raised, #fff);
+  border: 1px solid var(--lp-border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+.lp-pdf-search[hidden] { display: none; }
+.lp-pdf-search input { width: min(260px, 50vw); font: inherit; padding: 3px 6px; }
+.lp-pdf-search-count { min-width: 5.5em; font-size: 12px; color: var(--lp-muted, #555); text-align: center; }
+.lp-pdf-search button { border: 1px solid var(--lp-border); background: none; border-radius: 4px; cursor: pointer; font: inherit; padding: 1px 6px; }
+.lp-pdf-search-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.lp-pdf-search-hit { position: absolute; background: rgba(255, 213, 0, 0.45); border-radius: 2px; }
+.lp-pdf-search-hit.lp-pdf-search-current { background: rgba(255, 140, 0, 0.6); outline: 2px solid #b35900; }
