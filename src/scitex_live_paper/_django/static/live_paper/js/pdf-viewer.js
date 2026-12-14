@@ -3,6 +3,7 @@
  */
 import { createPdfNavigation, createRichPdfViewer } from "./pdf-provider.js";
 import { createPagedPdfViewer } from "./pdf-pages.js";
+import { createPdfSearch } from "./pdf-search.js";
 import { withBundleContext } from "./_utils.js";
 import { pickAnchor } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
@@ -82,10 +83,24 @@ export class PDFViewer {
     this.comments = [];
     this.pageSurfaces = new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
+    // Search inside the paper (Ctrl+K; Ctrl+F in the paper): pdf-search.js.
+    const paper = this.container.closest(".lp-reader-document") || this.container;
+    const searchAnchor = document.createElement("div");
+    searchAnchor.className = "lp-pdf-search-anchor";
+    paper.prepend(searchAnchor);
+    const search = createPdfSearch({
+      host: searchAnchor,
+      scope: paper,
+      goTo: (target) => this.navigation.goTo(target),
+    });
+    this.search = search;
     this.navigation = createPdfNavigation({
       ...options.navigation,
       pdfjs: options.pdfjs,
-      onDocument: bibliography.documentLoaded,
+      onDocument: (doc) => {
+        bibliography.documentLoaded(doc);
+        search.documentLoaded(doc);
+      },
     });
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
@@ -108,6 +123,7 @@ export class PDFViewer {
           },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
+            search.pageRendered(page, surface);
             if (this.docType === "manuscript") {
               paintClaimCoverage(surface, this.coverageByPage.get(page));
             }

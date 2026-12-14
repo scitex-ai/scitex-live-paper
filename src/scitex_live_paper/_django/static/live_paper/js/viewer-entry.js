@@ -1849,6 +1849,187 @@ function scrollParent(element2) {
   return null;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/pdf-search.js
+function pageIndex(items) {
+  let text2 = "";
+  const parts = [];
+  for (const item of items) {
+    if (typeof item?.str !== "string" || !item.str) continue;
+    if (text2) text2 += " ";
+    const [, , , d, x, y] = item.transform || [1, 0, 0, 1, 0, 0];
+    const height = item.height || Math.abs(d) || 10;
+    parts.push({
+      start: text2.length,
+      end: text2.length + item.str.length,
+      x,
+      y,
+      width: item.width || 0,
+      height
+    });
+    text2 += item.str;
+  }
+  return { text: text2.toLowerCase(), parts };
+}
+function pageMatches(index, query) {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [];
+  const found = [];
+  for (let at = index.text.indexOf(needle); at >= 0; at = index.text.indexOf(needle, at + 1)) {
+    const end = at + needle.length;
+    const rects = [];
+    for (const p of index.parts) {
+      if (p.end <= at || p.start >= end) continue;
+      const span = p.end - p.start || 1;
+      const from = (Math.max(at, p.start) - p.start) / span;
+      const to = (Math.min(end, p.end) - p.start) / span;
+      rects.push([
+        p.x + p.width * from,
+        p.y - p.height * 0.25,
+        p.x + p.width * to,
+        p.y + p.height * 0.9
+      ]);
+    }
+    if (rects.length) found.push({ rects });
+  }
+  return found;
+}
+function el(tag, attrs = {}, text2) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text2 !== void 0) node.textContent = text2;
+  return node;
+}
+function createPdfSearch({ host, scope, goTo }) {
+  let pdf = null;
+  let indexes = null;
+  let matches = [];
+  let current = -1;
+  const surfaces = /* @__PURE__ */ new Map();
+  const box = el("div", { class: "lp-pdf-search", role: "search", hidden: "" });
+  const input = el("input", {
+    type: "search",
+    "aria-label": "Search in the PDF",
+    placeholder: "Search in the PDF",
+    autocomplete: "off"
+  });
+  const count = el("span", { class: "lp-pdf-search-count", "aria-live": "polite" });
+  const prev = el("button", { type: "button", "aria-label": "Previous match", title: "Previous (Shift+Enter)" }, "\u2191");
+  const next = el("button", { type: "button", "aria-label": "Next match", title: "Next (Enter)" }, "\u2193");
+  const close = el("button", { type: "button", "aria-label": "Close search", title: "Close (Esc)" }, "\xD7");
+  box.append(input, count, prev, next, close);
+  host.append(box);
+  async function ensureIndex() {
+    if (indexes || !pdf) return indexes;
+    const all = [];
+    for (let n = 1; n <= pdf.numPages; n += 1) {
+      const page = await pdf.getPage(n);
+      all.push(pageIndex((await page.getTextContent()).items));
+    }
+    indexes = all;
+    return indexes;
+  }
+  function paint(pageNumber) {
+    const surface = surfaces.get(pageNumber);
+    if (!surface?.element || typeof surface.pdfToViewportRect !== "function") return;
+    surface.element.querySelector(":scope > .lp-pdf-search-layer")?.remove();
+    const mine = matches.filter((m) => m.page === pageNumber);
+    if (!mine.length) return;
+    const layer = el("div", { class: "lp-pdf-search-layer", "aria-hidden": "true" });
+    for (const m of mine) {
+      for (const rect of m.rects) {
+        const [x0, y0, x1, y1] = surface.pdfToViewportRect(rect);
+        const mark = el("div", { class: "lp-pdf-search-hit" });
+        if (m === matches[current]) mark.classList.add("lp-pdf-search-current");
+        Object.assign(mark.style, {
+          left: `${Math.min(x0, x1)}px`,
+          top: `${Math.min(y0, y1)}px`,
+          width: `${Math.abs(x1 - x0)}px`,
+          height: `${Math.abs(y1 - y0)}px`
+        });
+        layer.append(mark);
+      }
+    }
+    surface.element.append(layer);
+  }
+  function paintAll() {
+    for (const page of surfaces.keys()) paint(page);
+  }
+  function show(i) {
+    if (!matches.length) {
+      current = -1;
+      count.textContent = input.value.trim() ? "No matches" : "";
+      paintAll();
+      return;
+    }
+    current = (i + matches.length) % matches.length;
+    count.textContent = `${current + 1} / ${matches.length}`;
+    paintAll();
+    const m = matches[current];
+    goTo({ page: m.page, bbox: m.rects[0] });
+  }
+  async function run() {
+    const query = input.value;
+    const all = await ensureIndex();
+    if (!all || query !== input.value) return;
+    matches = all.flatMap((index, i) => pageMatches(index, query).map((m) => ({ ...m, page: i + 1 })));
+    show(0);
+  }
+  function open() {
+    box.hidden = false;
+    input.focus();
+    input.select();
+    if (input.value) void run();
+  }
+  function hide() {
+    box.hidden = true;
+    matches = [];
+    current = -1;
+    paintAll();
+    scope?.focus?.();
+  }
+  let pending;
+  input.addEventListener("input", () => {
+    clearTimeout(pending);
+    pending = setTimeout(() => void run(), 150);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      show(current + (event.shiftKey || event.key === "ArrowUp" ? -1 : 1));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      hide();
+    }
+  });
+  prev.addEventListener("click", () => show(current - 1));
+  next.addEventListener("click", () => show(current + 1));
+  close.addEventListener("click", hide);
+  document.addEventListener("keydown", (event) => {
+    if (typeof event.key !== "string" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
+    const inPaper = scope && event.target instanceof Node && scope.contains(event.target);
+    if (key === "k" || key === "f" && inPaper) {
+      event.preventDefault();
+      open();
+    }
+  });
+  return {
+    open,
+    documentLoaded(doc) {
+      pdf = doc;
+      indexes = null;
+      matches = [];
+      current = -1;
+      if (!box.hidden && input.value) void run();
+    },
+    pageRendered(page, surface) {
+      surfaces.set(page, surface);
+      paint(page);
+    }
+  };
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
 var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
 function evidenceIndex(packet) {
@@ -2035,7 +2216,7 @@ function kindStats(claims, legend) {
   }
   return { all, kinds };
 }
-function el(tag, className, text2) {
+function el2(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0) node.textContent = text2;
@@ -2060,8 +2241,8 @@ function claimSummaryElement(claims, legend, citations) {
   const summary = summarizeClaims(claims, legend);
   const citationCount = citationStats(citations).total;
   if (!summary.total && !citationCount) return null;
-  const box = el("div", "lp-claim-summary");
-  const totals = el("p", "lp-claim-summary-totals", totalsText(summary.total, citationCount));
+  const box = el2("div", "lp-claim-summary");
+  const totals = el2("p", "lp-claim-summary-totals", totalsText(summary.total, citationCount));
   totals.dataset.claims = String(summary.total);
   totals.dataset.citations = String(citationCount);
   if (citations?.summary) totals.title = citations.summary;
@@ -2069,29 +2250,29 @@ function claimSummaryElement(claims, legend, citations) {
     box.append(totals);
     return box;
   }
-  const states = el("p", "lp-claim-summary-states");
+  const states = el2("p", "lp-claim-summary-states");
   states.setAttribute("role", "group");
   states.setAttribute("aria-label", "Claims by status");
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
   for (const group of GROUPS) {
     const count = summary.groups[group];
-    const chip = el("span", "lp-claim-summary-state");
+    const chip = el2("span", "lp-claim-summary-state");
     chip.dataset.group = group;
     chip.dataset.count = String(count);
     const meaning = statuses.find((entry) => entry?.status === group)?.meaning;
     if (typeof meaning === "string" && meaning) chip.title = meaning;
-    const swatch = el("span", "lp-claim-legend-swatch");
+    const swatch = el2("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
     const name = group.charAt(0).toUpperCase() + group.slice(1);
-    chip.append(swatch, el("span", null, `${name} (${count}/${summary.total})`));
+    chip.append(swatch, el2("span", null, `${name} (${count}/${summary.total})`));
     states.append(chip);
   }
-  const kinds = el("p", "lp-claim-summary-kinds");
+  const kinds = el2("p", "lp-claim-summary-kinds");
   kinds.setAttribute("role", "group");
   kinds.setAttribute("aria-label", "Claims by kind");
   summary.kinds.forEach(([kind, label, count], index) => {
     if (index) kinds.append(" \xB7 ");
-    const item = el("span", "lp-claim-summary-kind", `${label} ${count}`);
+    const item = el2("span", "lp-claim-summary-kind", `${label} ${count}`);
     item.dataset.kind = kind;
     item.dataset.count = String(count);
     kinds.append(item);
@@ -2270,7 +2451,7 @@ function paintClaimCoverage(surface, findings = []) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/comments.js
-function el2(tag, className, text2) {
+function el3(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0 && text2 !== null) node.textContent = text2;
@@ -2303,8 +2484,8 @@ async function postComment(apiBase, { body, target, author, kind }) {
   return payload.comment;
 }
 function showComments(panel, { apiBase, page, note: note2, claimId, onComments }) {
-  const targetControl = el2("label", null, "Attach to");
-  const select = el2("select", "stx-select");
+  const targetControl = el3("label", null, "Attach to");
+  const select = el3("select", "stx-select");
   if (note2) select.add(new Option(`PDF page ${page} \xB7 note location`, "note"));
   if (page) select.add(new Option(`PDF page ${page}`, "page"));
   if (claimId) select.add(new Option(`Claim \xB7 ${claimId}`, "claim"));
@@ -2807,7 +2988,7 @@ var NODE_GROUPS = [
   ["input", "Input files"],
   ["output", "Output files"]
 ];
-function el3(tag, className, text2) {
+function el4(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0 && text2 !== null) node.textContent = text2;
@@ -2832,7 +3013,7 @@ function same(a, b) {
   }
 }
 function navigation(entry, ctx) {
-  const group = el3("div", "lp-claim-nav");
+  const group = el4("div", "lp-claim-nav");
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Claim navigation");
   const choices = [
@@ -2845,7 +3026,7 @@ function navigation(entry, ctx) {
     ]
   ];
   for (const [label, className, target] of choices) {
-    const button = el3("button", "stx-button " + className, label);
+    const button = el4("button", "stx-button " + className, label);
     button.type = "button";
     if (target === null) button.disabled = true;
     else {
@@ -2858,26 +3039,26 @@ function navigation(entry, ctx) {
 }
 function values(entry, sourceLinks, figure) {
   const source = entry.source || {};
-  const list = el3("dl", "lp-claim-values");
+  const list = el4("dl", "lp-claim-values");
   const row = (term, ...description) => {
-    const dd = el3("dd");
+    const dd = el4("dd");
     dd.append(...description);
-    list.append(el3("dt", null, term), dd);
+    list.append(el4("dt", null, term), dd);
     return dd;
   };
-  const absent = (text2) => el3("span", "lp-value-absent", text2);
-  const code = (value) => el3("code", null, format(value));
-  const shown = (value) => el3("code", null, displayValue(value, entry.stated_text) ?? format(value));
-  const details = el3("details", "lp-claim-verification-details");
-  details.append(el3("summary", null, "Verification details"));
-  const stated = figure ? el3("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
+  const absent = (text2) => el4("span", "lp-value-absent", text2);
+  const code = (value) => el4("code", null, format(value));
+  const shown = (value) => el4("code", null, displayValue(value, entry.stated_text) ?? format(value));
+  const details = el4("details", "lp-claim-verification-details");
+  details.append(el4("summary", null, "Verification details"));
+  const stated = figure ? el4("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
   row("Stated value", stated);
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
     const dd = row(
       "Source value",
       shown(source.value),
-      differs ? el3("strong", null, " \u2260 differs from the stated value") : ""
+      differs ? el4("strong", null, " \u2260 differs from the stated value") : ""
     );
     if (differs) dd.className = "lp-value-differs";
   } else {
@@ -2895,19 +3076,19 @@ function values(entry, sourceLinks, figure) {
 }
 function broke(entry) {
   const failing = entry.failing_nodes || [];
-  const box = el3("div", "lp-claim-evidence-broke");
+  const box = el4("div", "lp-claim-evidence-broke");
   box.setAttribute("role", "group");
   box.setAttribute("aria-label", "Where the evidence broke");
-  box.append(el3("p", null, "Where the evidence broke:"));
-  const list = el3("ul", "lp-failing-nodes");
+  box.append(el4("p", null, "Where the evidence broke:"));
+  const list = el4("ul", "lp-failing-nodes");
   for (const node of failing) {
-    const item = el3("li");
+    const item = el4("li");
     item.dataset.failure = node.failure || "";
     const name = String(node.label ?? "").split("/").filter(Boolean).pop() || node.label;
-    const file = el3("code", null, name);
+    const file = el4("code", null, name);
     file.title = node.label;
     item.append(
-      el3("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
+      el4("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
       " ",
       file,
       node.detail ? " \u2014 " + plainText(node.detail) : ""
@@ -2919,21 +3100,21 @@ function broke(entry) {
 }
 function nodeList(graph) {
   const nodes = Array.isArray(graph?.nodes) ? graph.nodes : [];
-  const box = el3("div", "lp-graph-node-groups");
+  const box = el4("div", "lp-graph-node-groups");
   for (const [kind, title] of NODE_GROUPS) {
     const group = nodes.filter((node) => node.kind === kind);
     if (!group.length) continue;
-    box.append(el3("h4", null, `${title} (${group.length})`));
-    const list = el3("ul", "lp-graph-node-list");
+    box.append(el4("h4", null, `${title} (${group.length})`));
+    const list = el4("ul", "lp-graph-node-list");
     list.dataset.kind = kind;
     for (const node of group) {
-      const item = el3("li");
+      const item = el4("li");
       const script = kind === "process" && typeof node.script?.file === "string" ? node.script.file : null;
-      item.append(el3("code", null, script || node.label));
+      item.append(el4("code", null, script || node.label));
       if (script && script !== node.label) item.append(" \xB7 " + node.label);
       if (node.hash) item.append(" ", displayHash(node.hash));
       if (node.external) item.append(" (external)");
-      if (node.failure) item.append(el3("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
+      if (node.failure) item.append(el4("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
       list.append(item);
     }
     box.append(list);
@@ -2950,14 +3131,14 @@ function verdictText(entry) {
   return [entry.symbol, sentence + (reason ? ": " + reason : "")].filter(Boolean).join(" ");
 }
 function renderEvidenceSummary(pane, entry, ctx) {
-  const box = el3("section", "lp-evidence-summary");
+  const box = el4("section", "lp-evidence-summary");
   box.setAttribute("aria-label", "Evidence assessment");
-  const state = el3("p", "lp-claim-status lp-evidence-state", verdictText(entry));
+  const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry));
   state.dataset.status = entry.state;
   box.append(state);
   const file = entry.source?.file;
   if (file) {
-    const source = el3("p", "lp-claim-source", "Source: ");
+    const source = el4("p", "lp-claim-source", "Source: ");
     source.append(fileNameElement(document, file, ctx.sourceLinks));
     box.append(source);
   }
@@ -2966,30 +3147,30 @@ function renderEvidenceSummary(pane, entry, ctx) {
   pane.append(box);
   const more = ctx.more;
   if (more) {
-    more.append(el3("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)));
+    more.append(el4("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)));
     const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
     if (quoted) {
-      const quote = el3("p", "lp-claim-quote");
-      quote.append(el3("q", null, plainText(quoted)));
+      const quote = el4("p", "lp-claim-quote");
+      quote.append(el4("q", null, plainText(quoted)));
       more.append(quote);
     }
-    more.append(el3("h4", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+    more.append(el4("h4", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
-      const checks = el3("ul", "lp-claim-checks");
+      const checks = el4("ul", "lp-claim-checks");
       checks.setAttribute("aria-label", "Provider checks");
-      for (const detail of entry.details) checks.append(el3("li", null, plainText(format(detail))));
-      more.append(el3("h4", null, "Checks"), checks);
+      for (const detail of entry.details) checks.append(el4("li", null, plainText(format(detail))));
+      more.append(el4("h4", null, "Checks"), checks);
     }
   }
   return box;
 }
 function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
-  const box = el3("section", "lp-graph-nodes");
+  const box = el4("section", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  box.append(el3("h4", null, "Runs and files in the minimal graph"));
+  box.append(el4("h4", null, "Runs and files in the minimal graph"));
   if (nodes) box.append(nodes);
-  else if (entry.graph_error) box.append(el3("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
+  else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
   else return null;
   container.append(box);
   return box;
@@ -3001,7 +3182,7 @@ var KIND2 = { claim: "claim", output: "output", process: "run", input: "input" }
 var SHOWN = 8;
 var GROUP = 3;
 var openStacks = /* @__PURE__ */ new Map();
-function el4(tag, className, text2) {
+function el5(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0 && text2 !== null) node.textContent = text2;
@@ -3041,7 +3222,7 @@ function buildChain(body, { stateKey } = {}) {
   const toggles = [];
   function row(node) {
     const state = nodeState(node, body.state);
-    const button = el4("button", "lp-graph-node lp-chain-row");
+    const button = el5("button", "lp-graph-node lp-chain-row");
     button.type = "button";
     button.dataset.nodeId = node.id;
     button.dataset.nodeIndex = String(node.index);
@@ -3052,12 +3233,12 @@ function buildChain(body, { stateKey } = {}) {
     button.title = path ?? "";
     button.setAttribute("aria-label", `${NAME[node.kind] ?? node.kind} ${path ?? name}, ${WORD[state]}` + (node.failure_label ? ` (${node.failure_label})` : ""));
     button.append(
-      el4("span", "lp-chain-icon", ICON[state]),
-      el4("span", "lp-chain-kind", KIND2[node.kind] ?? node.kind),
-      el4("span", "lp-chain-name", name)
+      el5("span", "lp-chain-icon", ICON[state]),
+      el5("span", "lp-chain-kind", KIND2[node.kind] ?? node.kind),
+      el5("span", "lp-chain-name", name)
     );
     if (node.failure_label || node.detail) {
-      button.append(el4(
+      button.append(el5(
         "span",
         "lp-chain-detail",
         [node.failure_label, node.detail].filter(Boolean).join(" \u2014 ")
@@ -3068,7 +3249,7 @@ function buildChain(body, { stateKey } = {}) {
   }
   function children(id) {
     const ids = [...new Set(sources.get(id) || [])].map((source) => nodes.get(source)).sort((a, b) => (ORDER[a.kind] ?? 9) - (ORDER[b.kind] ?? 9) || String(a.label).localeCompare(String(b.label), void 0, { numeric: true }));
-    const list = el4("ul", "lp-chain-children");
+    const list = el5("ul", "lp-chain-children");
     list.setAttribute("role", "group");
     const groups = [];
     const group = window.LivePaperGraphFigure?.groupSiblings;
@@ -3104,11 +3285,11 @@ function buildChain(body, { stateKey } = {}) {
     return siblings.filter((other) => other.kind === "input" && pattern(other.label) === key).length >= GROUP ? key : null;
   }
   function item(node) {
-    const li = el4("li", "lp-chain-item");
+    const li = el5("li", "lp-chain-item");
     li.setAttribute("role", "treeitem");
     li.append(row(node));
     if (shown.has(node.id)) {
-      li.append(el4("span", "lp-chain-again", "shown above"));
+      li.append(el5("span", "lp-chain-again", "shown above"));
       return li;
     }
     shown.add(node.id);
@@ -3117,25 +3298,25 @@ function buildChain(body, { stateKey } = {}) {
     return li;
   }
   function stackItem(key, members) {
-    const li = el4("li", "lp-chain-item lp-chain-stack-item");
+    const li = el5("li", "lp-chain-item lp-chain-stack-item");
     li.setAttribute("role", "treeitem");
     const states = members.map((node) => nodeState(node, body.state));
     const state = states.includes("failed") ? "failed" : states.includes("missing") ? "missing" : "verified";
-    const toggle = el4("button", "lp-chain-row lp-chain-stack");
+    const toggle = el5("button", "lp-chain-row lp-chain-stack");
     toggle.type = "button";
     toggle.dataset.state = state;
     toggle.dataset.stack = key;
     const label = /[*?]/.test(key) ? key : pattern(members[0]?.label) ?? key;
     toggle.title = label;
-    const chevron = el4("span", "lp-chain-chevron", "\u25B8");
+    const chevron = el5("span", "lp-chain-chevron", "\u25B8");
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(
-      el4("span", "lp-chain-icon", ICON[state]),
-      el4("span", "lp-chain-kind", "inputs"),
-      el4("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
+      el5("span", "lp-chain-icon", ICON[state]),
+      el5("span", "lp-chain-kind", "inputs"),
+      el5("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
       chevron
     );
-    const list = el4("ul", "lp-chain-children");
+    const list = el5("ul", "lp-chain-children");
     list.setAttribute("role", "group");
     for (const node of members) list.append(item(node));
     const set = (open) => {
@@ -3159,17 +3340,17 @@ function buildChain(body, { stateKey } = {}) {
     return li;
   }
   function moreItem(rest) {
-    const li = el4("li", "lp-chain-item");
-    const toggle = el4("button", "lp-chain-row lp-chain-more");
+    const li = el5("li", "lp-chain-item");
+    const toggle = el5("button", "lp-chain-row lp-chain-more");
     toggle.type = "button";
-    toggle.append(el4("span", "lp-chain-name", `${rest.length} more`));
+    toggle.append(el5("span", "lp-chain-name", `${rest.length} more`));
     toggle.addEventListener("click", () => {
       li.replaceWith(...rest);
     }, { once: true });
     li.append(toggle);
     return li;
   }
-  const root2 = el4("ul", "lp-chain");
+  const root2 = el5("ul", "lp-chain");
   root2.setAttribute("role", "tree");
   root2.setAttribute("aria-label", "Evidence chain");
   const ends = chain.nodes.filter((node) => node.kind === "claim");
@@ -3882,14 +4063,14 @@ function pattern(path) {
 
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-graph.js
 var graphSequence = 0;
-function el5(tag, className, text2) {
+function el6(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0 && text2 !== null) node.textContent = text2;
   return node;
 }
 function previewButton(label, action) {
-  const button = el5("button", null, label);
+  const button = el6("button", null, label);
   button.type = "button";
   button.addEventListener("click", action);
   return button;
@@ -3972,7 +4153,7 @@ function bindBundleNavigation(wrap, navigation2) {
 }
 async function bundleGraph(body) {
   const mermaid = await loadMermaid();
-  if (!mermaid) return el5("pre", "lp-claim-dag-source", body.mermaid);
+  if (!mermaid) return el6("pre", "lp-claim-dag-source", body.mermaid);
   const render = () => {
     mermaid.initialize?.({
       startOnLoad: false,
@@ -3983,7 +4164,7 @@ async function bundleGraph(body) {
     return mermaid.render("lp-dag-" + ++graphSequence, body.mermaid);
   };
   const { svg } = body.graph_sha256 ? await cachedLayout(body.graph_sha256, render) : await render();
-  const wrap = el5("div", "lp-claim-dag-svg");
+  const wrap = el6("div", "lp-claim-dag-svg");
   wrap.innerHTML = svg;
   if (body.navigation) bindBundleNavigation(wrap, body.navigation);
   return wrap;
@@ -4005,7 +4186,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
   } catch (err) {
     if (signal?.aborted) return;
     showRequestError(dagBox, err, () => {
-      dagBox.replaceChildren(el5("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+      dagBox.replaceChildren(el6("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
       void renderDagPane(dagBox, claimId, apiBase, options);
     }, "lp-claim-dag-empty");
     return;
@@ -4013,7 +4194,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
   if (signal?.aborted) return;
   const claimScope = body.scope === "claim";
   if (!claimScope && !body.mermaid) {
-    dagBox.replaceChildren(el5("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
+    dagBox.replaceChildren(el6("p", "lp-claim-dag-empty", "DAG unavailable (empty)."));
     return;
   }
   try {
@@ -4021,11 +4202,11 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     let buttons = [];
     const chain = claimScope ? buildChain(body, { stateKey: claimId }) : null;
     if (chain) {
-      wrap = el5("div", "lp-claim-chain");
+      wrap = el6("div", "lp-claim-chain");
       wrap.append(chain.root);
       buttons = chain.buttons;
       if (body.drawing?.src) {
-        const drawing = el5("img", "lp-graph-image");
+        const drawing = el6("img", "lp-graph-image");
         drawing.hidden = true;
         drawing.alt = "";
         drawing.src = body.drawing.src;
@@ -4046,11 +4227,11 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
         stateKey: claimId
         // open stacks stay open when the pane draws this graph again
       });
-      wrap = el5("div", "lp-claim-dag-svg");
+      wrap = el6("div", "lp-claim-dag-svg");
       wrap.append(figure.root);
       buttons = figure.buttons;
     } else if (claimScope) {
-      wrap = el5(
+      wrap = el6(
         "p",
         "lp-claim-dag-empty",
         "No drawing of this graph is available; its sources are listed below."
@@ -4059,7 +4240,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       wrap = await bundleGraph(body);
     }
     if (signal?.aborted) return;
-    const heading = el5("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
+    const heading = el6("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
     if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
@@ -4073,7 +4254,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       };
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
-      const link = el5("a", "lp-claim-graph-link", "Open full evidence graph");
+      const link = el6("a", "lp-claim-graph-link", "Open full evidence graph");
       updateGraphLink();
       link.addEventListener("click", updateGraphLink);
       dagBox.append(link);
@@ -4094,7 +4275,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     }
   } catch (err) {
     if (signal?.aborted) return;
-    dagBox.replaceChildren(el5(
+    dagBox.replaceChildren(el6(
       "p",
       "lp-claim-dag-empty",
       "DAG render failed (" + String(err && err.message || err) + ")."
@@ -4111,7 +4292,7 @@ function bindReferences(dagBox, buttons, references, selectReference, claimId, l
   let pinnedReference = false;
   let hoverTimer;
   const fallback = !listed && (entries.length > 6 || entries.some(({ node }) => !node));
-  const list = fallback ? el5("ul", "lp-claim-references") : null;
+  const list = fallback ? el6("ul", "lp-claim-references") : null;
   function activate(entry, pin = false) {
     if (pinnedReference && !pin) return;
     if (pin) pinnedReference = true;
@@ -4135,7 +4316,7 @@ function bindReferences(dagBox, buttons, references, selectReference, claimId, l
     const preview = () => activate(entry);
     node?.addEventListener("click", select);
     if (list) {
-      const item = el5("li");
+      const item = el6("li");
       entry.button = previewButton(label, () => {
         select();
         if (claimId) navigateClaim(entry.button, claimId);
@@ -4157,16 +4338,16 @@ function bindReferences(dagBox, buttons, references, selectReference, claimId, l
     }
   }
   if (list) {
-    const details = el5("details");
+    const details = el6("details");
     if (!buttons.length) details.open = true;
-    details.append(el5("summary", null, "Browse sources"), list);
+    details.append(el6("summary", null, "Browse sources"), list);
     dagBox.append(details);
   }
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
 var detailRequests = /* @__PURE__ */ new WeakMap();
-function el6(tag, className, text2) {
+function el7(tag, className, text2) {
   const node = document.createElement(tag);
   if (className) node.className = className;
   if (text2 !== void 0 && text2 !== null) node.textContent = text2;
@@ -4187,7 +4368,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   const active = selection.querySelector(".lp-claim-detail");
   if (!refresh && active?.dataset.claimId === claim.claim_id) return active;
   removeClaimDetail(sidebarEl);
-  const pane = el6("div", "lp-claim-detail");
+  const pane = el7("div", "lp-claim-detail");
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Claim detail");
@@ -4195,46 +4376,46 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   const figureClaim = Boolean(claim.figure?.label);
   const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
-  const value = el6(
+  const value = el7(
     "p",
     "lp-claim-detail-value",
     stated || claimText(claim) || claim.file_path || "(no value)"
   );
   const where = whereText(claim, entry);
-  if (where) value.append(el6("span", "lp-claim-detail-where", " \u2014 " + where));
+  if (where) value.append(el7("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
   const description = figureClaim ? null : withoutTags(claim.label);
   if (description && description !== stated) {
-    const line = el6("p", "lp-claim-detail-description", description);
+    const line = el7("p", "lp-claim-detail-description", description);
     line.title = description;
     pane.appendChild(line);
   }
-  const more = el6("details", "lp-claim-more");
-  more.append(el6("summary", null, "Details"));
-  const header = el6("p", "lp-claim-detail-header");
-  header.append("Claim ", el6("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  const more = el7("details", "lp-claim-more");
+  more.append(el7("summary", null, "Details"));
+  const header = el7("p", "lp-claim-detail-header");
+  header.append("Claim ", el7("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
   if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
-    more.append(el6("p", "lp-claim-detail-label", claim.label.trim()));
+    more.append(el7("p", "lp-claim-detail-label", claim.label.trim()));
   }
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, more });
   } else {
-    const status = el6("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
+    const status = el7("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
-    pane.append(el6("p", "lp-claim-detail-status", "Author interpretation"));
+    pane.append(el7("p", "lp-claim-detail-status", "Author interpretation"));
   }
   const controller = new AbortController();
   detailRequests.set(pane, controller);
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
-  more.append(el6("h4", null, "Claim provenance"));
-  const prov = el6("ul", "lp-claim-detail-provenance");
+  more.append(el7("h4", null, "Claim provenance"));
+  const prov = el7("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
     ["source", claim.source_file, links.source_file],
@@ -4245,15 +4426,15 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   ];
   for (const [label, value2, fileLinks] of rows) {
     if (!value2) continue;
-    const item = el6("li");
-    item.appendChild(el6("span", "lp-claim-detail-prov-label", label + ": "));
+    const item = el7("li");
+    item.appendChild(el7("span", "lp-claim-detail-prov-label", label + ": "));
     item.appendChild(label === "hash" ? displayHash(value2) : fileNameElement(document, value2, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
-    const item = el6("li");
-    item.appendChild(el6("span", "lp-claim-detail-prov-label", "figure: "));
-    const show = el6("button", "lp-claim-figure-link", String(figureId));
+    const item = el7("li");
+    item.appendChild(el7("span", "lp-claim-detail-prov-label", "figure: "));
+    const show = el7("button", "lp-claim-figure-link", String(figureId));
     show.type = "button";
     show.addEventListener("click", () => show.dispatchEvent(new CustomEvent(
       "live-paper:evidence-request",
@@ -4274,15 +4455,15 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   return pane;
 }
 function claimFigure(claim, figureId, apiBase, signal) {
-  const box = el6("figure", "lp-claim-figure");
+  const box = el7("figure", "lp-claim-figure");
   box.dataset.figureId = figureId;
   box.setAttribute("aria-busy", "true");
-  box.append(el6("p", "lp-claim-figure-loading", "Loading figure\u2026"));
+  box.append(el7("p", "lp-claim-figure-loading", "Loading figure\u2026"));
   fetchPortFragment(apiBase, "figure", figureId, { signal }).then((fragment) => {
     if (signal.aborted) return;
     box.replaceChildren();
     const name = figureName(claim.figure);
-    if (name) box.append(el6("figcaption", "lp-claim-figure-name", name));
+    if (name) box.append(el7("figcaption", "lp-claim-figure-name", name));
     const image = appendFragment(box, fragment);
     image.tabIndex = 0;
     image.setAttribute("role", "button");
@@ -4299,7 +4480,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
     });
   }).catch((error) => {
     if (signal.aborted) return;
-    box.replaceChildren(el6(
+    box.replaceChildren(el7(
       "p",
       "lp-claim-figure-error",
       "Figure unavailable: " + (error.message || "the figure port did not answer")
@@ -4311,7 +4492,7 @@ function externalLink(href, text2, className) {
   try {
     const url = new URL(href);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const link = el6("a", className, text2);
+    const link = el7("a", className, text2);
     link.href = url.href;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
@@ -4323,37 +4504,37 @@ function externalLink(href, text2, className) {
 var MATCH_TEXT = { true: "match", false: "differs" };
 var FIELD_NAMES = { title: "Title", authors: "First author", year: "Year" };
 function citationSourceElement(item, meanings = {}) {
-  const box = el6("div", "lp-citation-source");
-  const badge = el6("p", "lp-citation-status");
+  const box = el7("div", "lp-citation-source");
+  const badge = el7("p", "lp-citation-status");
   badge.dataset.status = item.status;
-  badge.append(el6("strong", "", item.status));
+  badge.append(el7("strong", "", item.status));
   const meaning = meanings[item.status];
   if (meaning) badge.append(" \u2014 " + meaning);
   box.append(badge);
-  if (item.reference) box.append(el6("p", "lp-citation-reference", item.reference));
+  if (item.reference) box.append(el7("p", "lp-citation-reference", item.reference));
   if (item.doi) {
-    const doi = el6("p", "lp-citation-doi", "DOI ");
+    const doi = el7("p", "lp-citation-doi", "DOI ");
     doi.append(externalLink(item.link || "https://doi.org/" + item.doi, item.doi, "lp-citation-doi-link") ?? document.createTextNode(item.doi));
     box.append(doi);
   }
-  if (item.reason) box.append(el6("p", "lp-citation-reason", item.reason));
+  if (item.reason) box.append(el7("p", "lp-citation-reason", item.reason));
   if (item.fields?.length) {
-    const table = el6("table", "lp-citation-fields");
+    const table = el7("table", "lp-citation-fields");
     table.setAttribute("aria-label", "Entry compared with the resolved record");
-    const head = el6("tr");
-    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el6("th", "", name));
-    table.append(el6("thead"));
+    const head = el7("tr");
+    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el7("th", "", name));
+    table.append(el7("thead"));
     table.tHead.append(head);
-    const body = el6("tbody");
+    const body = el7("tbody");
     for (const field of item.fields) {
-      const row = el6("tr");
+      const row = el7("tr");
       row.dataset.match = String(field.match);
       row.append(
-        el6("th", "", FIELD_NAMES[field.field] ?? field.field),
-        el6("td", "", field.entry ?? "\u2014"),
-        el6("td", "", field.source ?? "\u2014")
+        el7("th", "", FIELD_NAMES[field.field] ?? field.field),
+        el7("td", "", field.entry ?? "\u2014"),
+        el7("td", "", field.source ?? "\u2014")
       );
-      const verdict = el6("td", "lp-citation-match", MATCH_TEXT[field.match] ?? "not compared");
+      const verdict = el7("td", "lp-citation-match", MATCH_TEXT[field.match] ?? "not compared");
       if (field.note) verdict.title = field.note;
       row.append(verdict);
       body.append(row);
@@ -4364,13 +4545,13 @@ function citationSourceElement(item, meanings = {}) {
   const facts = [];
   if (item.resolver) facts.push("Looked up in " + item.resolver);
   if (item.checked_at) facts.push("checked " + item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC"));
-  if (facts.length) box.append(el6("p", "lp-citation-facts", facts.join(", ")));
+  if (facts.length) box.append(el7("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
   if (item.bib_file) entry.push("Entry in " + item.bib_file);
   if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
-  if (entry.length) box.append(el6("p", "lp-citation-facts", entry.join(" \xB7 ")));
+  if (entry.length) box.append(el7("p", "lp-citation-facts", entry.join(" \xB7 ")));
   if (item.bib_entry_sha256) {
-    const hash = el6("p", "lp-citation-facts", "SHA-256 ");
+    const hash = el7("p", "lp-citation-facts", "SHA-256 ");
     hash.append(displayHash(item.bib_entry_sha256));
     box.append(hash);
   }
@@ -4380,20 +4561,20 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
   delete sidebar.dataset.pinnedClaim;
   removeClaimDetail(sidebar);
   sidebar.querySelector("#lp-selection-tab").click();
-  const pane = el6("div", "lp-claim-detail");
+  const pane = el7("div", "lp-claim-detail");
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", "Citation evidence");
   pane.dataset.citationKey = key;
-  pane.append(el6("h3", "lp-evidence-preview-title", key));
+  pane.append(el7("h3", "lp-evidence-preview-title", key));
   if (citation.citation_claim) {
     pane.append(citationSourceElement(citation.citation_claim, meanings));
     if (goToReference) {
-      const jump = el6("button", "stx-button", "Go to bibliography entry");
+      const jump = el7("button", "stx-button", "Go to bibliography entry");
       jump.type = "button";
       jump.addEventListener("click", goToReference);
       pane.append(jump);
     }
-    const close2 = el6("button", "stx-button", "Close");
+    const close2 = el7("button", "stx-button", "Close");
     close2.type = "button";
     close2.addEventListener("click", () => closeClaimDetail(sidebar));
     pane.append(close2);
@@ -4401,18 +4582,18 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     sidebar.scrollTop = 0;
     return pane;
   }
-  const badge = el6("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
+  const badge = el7("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
   badge.dataset.status = citation.status;
   pane.append(badge);
-  if (citation.reason) pane.append(el6("p", "", citation.reason));
-  if (citation.resolver_source) pane.append(el6("p", "", "Scholar provider \xB7 " + citation.resolver_source));
-  if (citation.provenance) pane.append(el6("p", "", citation.provenance));
-  if (citation.doi) pane.append(el6("p", "", "DOI \xB7 " + citation.doi));
+  if (citation.reason) pane.append(el7("p", "", citation.reason));
+  if (citation.resolver_source) pane.append(el7("p", "", "Scholar provider \xB7 " + citation.resolver_source));
+  if (citation.provenance) pane.append(el7("p", "", citation.provenance));
+  if (citation.doi) pane.append(el7("p", "", "DOI \xB7 " + citation.doi));
   if (citation.link) {
     try {
       const url = new URL(citation.link);
       if (url.protocol === "https:" || url.protocol === "http:") {
-        const source = el6("a", "stx-button", "Open source");
+        const source = el7("a", "stx-button", "Open source");
         source.href = url.href;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
@@ -4422,7 +4603,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     }
   }
   if (goToReference) {
-    const jump = el6("button", "stx-button", "Go to bibliography entry");
+    const jump = el7("button", "stx-button", "Go to bibliography entry");
     jump.type = "button";
     jump.addEventListener("click", goToReference);
     pane.append(jump);
@@ -4432,9 +4613,9 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     detailRequests.set(pane, controller);
     renderEvidenceDetails(pane, { claim_id: citation.claim_id }, apiBase, controller.signal, true);
   } else {
-    pane.append(el6("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
+    pane.append(el7("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
   }
-  const close = el6("button", "stx-button", "Close");
+  const close = el7("button", "stx-button", "Close");
   close.type = "button";
   close.addEventListener("click", () => closeClaimDetail(sidebar));
   pane.append(close);
@@ -4454,20 +4635,20 @@ function closeClaimDetail(sidebarEl) {
   sidebarEl.querySelector("#lp-all-claims-tab").click();
 }
 function renderEvidencePreview(panel, claim, apiBase, signal) {
-  panel.append(el6("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
+  panel.append(el7("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);
 }
 function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
-  const graph = el6("div", "lp-claim-dag");
-  graph.append(el6("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+  const graph = el7("div", "lp-claim-dag");
+  graph.append(el7("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
   panel.append(graph);
-  const preview = el6("div", "lp-source-preview");
+  const preview = el7("div", "lp-source-preview");
   preview.setAttribute("aria-live", "polite");
   preview.hidden = true;
   panel.append(preview);
   const requests = /* @__PURE__ */ new WeakMap();
   let references = [];
-  const statistics = claim.claim_type === "statistic" && el6("div", "lp-statistics-selection");
+  const statistics = claim.claim_type === "statistic" && el7("div", "lp-statistics-selection");
   if (statistics) panel.insertBefore(statistics, graph);
   renderDagPane(graph, claim.claim_id, apiBase, {
     signal,
@@ -4509,7 +4690,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
     requests.set(destination, current);
     const requestSignal = AbortSignal.any([signal, current.signal]);
     destination.hidden = false;
-    destination.replaceChildren(el6("p", null, "Loading evidence\u2026"));
+    destination.replaceChildren(el7("p", null, "Loading evidence\u2026"));
     fetch(previewUrl(reference, member), {
       signal: requestSignal,
       headers: { Accept: "application/json" }
@@ -4524,8 +4705,8 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
       if (!response.ok || !result) {
         const error = failure(response.status, result, destination);
         destination.replaceChildren(
-          el6("code", null, reference.script_file || reference.label),
-          el6("p", "lp-request-error", error.message)
+          el7("code", null, reference.script_file || reference.label),
+          el7("p", "lp-request-error", error.message)
         );
         if (error.retry) {
           destination.append(previewButton(
@@ -4552,27 +4733,27 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
         return;
       }
       destination.replaceChildren(
-        el6("code", null, result.file),
-        el6("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
+        el7("code", null, result.file),
+        el7("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
       );
       appendSourceLinks(destination, result.links);
       if (result.member) {
         const back = previewButton("Archive contents", () => load(reference));
-        destination.append(el6("p", null, result.member), back);
+        destination.append(el7("p", null, result.member), back);
       }
       renderSourceContent(destination, result, (options) => load(reference, { ...options, destination }));
     }).catch((error) => {
       if (!current.signal.aborted && !signal.aborted) {
         destination.replaceChildren(
-          el6("code", null, reference.script_file || reference.label),
-          el6("p", null, error.message || "File preview unavailable.")
+          el7("code", null, reference.script_file || reference.label),
+          el7("p", null, error.message || "File preview unavailable.")
         );
       }
     });
   }
 }
 function appendSourceLinks(preview, links, { current = false } = {}) {
-  const actions = el6("div", "lp-source-actions");
+  const actions = el7("div", "lp-source-actions");
   const choices = [
     [links?.file, current ? "Open current file" : "Open file"],
     [links?.folder, "Open containing folder"]
@@ -4580,7 +4761,7 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
   for (const [link, label] of choices) {
     const url = hostUrl(link);
     if (!url) continue;
-    const action = el6("a", "stx-button", label);
+    const action = el7("a", "stx-button", label);
     action.href = url;
     action.target = "_blank";
     action.rel = "noopener";
@@ -4590,29 +4771,29 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
 }
 function renderSourceContent(panel, result, load) {
   if (result.kind === "image") {
-    const image = el6("img");
+    const image = el7("img");
     image.src = `data:${result.media_type};base64,${result.data}`;
     image.alt = result.file;
     panel.append(image);
   } else if (result.kind === "text") {
-    const code = el6("code", result.language ? "language-" + result.language : null, result.text);
-    const block = el6("pre");
+    const code = el7("code", result.language ? "language-" + result.language : null, result.text);
+    const block = el7("pre");
     block.append(code);
     panel.append(block);
     if (result.language) window.hljs?.highlightElement(code);
   } else if (result.kind === "archive") {
-    const list = el6("ul", "lp-archive-preview");
+    const list = el7("ul", "lp-archive-preview");
     for (const item of result.members) {
-      const row = el6("li");
+      const row = el7("li");
       row.append(previewButton(item.name, () => load({ member: item.id })));
       list.append(row);
     }
-    panel.append(el6("p", null, "First archive entries"), list);
+    panel.append(el7("p", null, "First archive entries"), list);
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
-    const identity = el6("details");
-    identity.append(el6("summary", null, "Recorded hash"), displayHash(result.hash));
-    panel.append(el6("p", null, `${result.description} \xB7 ${size} bytes`), identity);
+    const identity = el7("details");
+    identity.append(el7("summary", null, "Recorded hash"), displayHash(result.hash));
+    panel.append(el7("p", null, `${result.description} \xB7 ${size} bytes`), identity);
   }
 }
 
@@ -5226,10 +5407,23 @@ var PDFViewer = class {
     this.comments = [];
     this.pageSurfaces = /* @__PURE__ */ new Map();
     const bibliography = createBibliographyHighlights(options.citationVerification, options.onCitationSelect);
+    const paper = this.container.closest(".lp-reader-document") || this.container;
+    const searchAnchor = document.createElement("div");
+    searchAnchor.className = "lp-pdf-search-anchor";
+    paper.prepend(searchAnchor);
+    const search = createPdfSearch({
+      host: searchAnchor,
+      scope: paper,
+      goTo: (target) => this.navigation.goTo(target)
+    });
+    this.search = search;
     this.navigation = createPdfNavigation({
       ...options.navigation,
       pdfjs: options.pdfjs,
-      onDocument: bibliography.documentLoaded
+      onDocument: (doc) => {
+        bibliography.documentLoaded(doc);
+        search.documentLoaded(doc);
+      }
     });
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
@@ -5254,6 +5448,7 @@ var PDFViewer = class {
           },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
+            search.pageRendered(page, surface);
             if (this.docType === "manuscript") {
               paintClaimCoverage(surface, this.coverageByPage.get(page));
             }
@@ -6784,6 +6979,13 @@ async function boot(rootEl) {
   if (bundleInfo && download) {
     download.href = withBundleContext(apiBase + "pdf?download=1");
     bindPdfDownloads(rootEl, viewer.claims, download.href);
+  }
+  const single = rootEl.querySelector("[data-single-file-download]");
+  if (bundleInfo && single) {
+    single.href = withBundleContext(
+      new URL("../single-file.html", new URL(apiBase, location.href)).href
+    );
+    single.hidden = false;
   }
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {

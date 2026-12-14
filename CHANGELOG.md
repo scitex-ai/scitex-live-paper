@@ -29,6 +29,7 @@ may change without a changelog entry.
 
 ### Added
 
+- **Search inside the PDF.** In the reader, Ctrl+K (and Ctrl+F while the paper has focus) opens a search box over the paper. It reads each page's text once (pdf.js), counts every match across pages ("3 / 17"), highlights them on the pages and scrolls to them; Enter / Shift+Enter (or the arrows) for the next / previous match, Esc to close. The browser's own Ctrl+F only searched the page around the paper (`_django/static/live_paper/js/pdf-search.js`, `css/pdf-search.css`; `viewer-entry.js` rebuilt).
 - **The viewer's claims pane is open from the start**, as in the hub reader: every claim, grouped by state (needing inspection first), beside the pages; a claim opens its evidence, "← All claims" goes back; closing leaves a "Claims" tab at the right edge. Narrow screens keep the paper first. The evidence panel and list moved to `assets/viewer-evidence-panel.js` (viewer.js stays small).
 
 - **Pages & bookmarks rail in the viewer.** The static viewer (and its one-file export) gets the hub reader's left rail: a thumbnail per page (drawn as it scrolls into view, the page in view marked) and the PDF's bookmarks (its outline, nested; a bookmark scrolls to its page and position). It collapses with its toggle or Esc and starts collapsed on narrow screens (`assets/viewer-nav.js`, a classic script, so it also runs on file://).
