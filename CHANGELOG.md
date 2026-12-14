@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Citations verified by hand.** `citation-verification.json` accepts `"match": "manual"` with `"status": "verified"`: a reference no metadata source lists (a proceedings paper without a DOI) that the author checked by hand, as the bib entry's `manually_verified` note says. The reader counts it as verified and shows the note as the reason.
+
 ### Fixed
 
 - **The reader shows a real manuscript's macros as the PDF prints them** (found on a single-file export of a TSUBAME paper). `\clewval{id}` (an evidence provider's value marker) shows its value like `\vclaim`; an id written with TeX-escaped underscores (`served\_ready\_min\_s`) matches its claim; a claim used on several lines or in another file is marked at every use (one `#claim-<id>` anchor, at the first use); `\clewmark{id}{text}`, `\noclaim{text}`, `\footnote{text}` and `\plannedexperiment{title}{text}` show their text; `\vspace`/`\hspace{...}` and the caption chip `\clewfig{id}` print nothing; `\url`, `\mathrm` render. Claim marks moved to `_renderer/_claim_marks.py`.
