@@ -241,6 +241,22 @@ def test_figure_without_matching_anchor_is_reported(tmp_path):
                 "citations": {"k": {"status": "verified"}},
             },
         ),
+        (
+            # A reference no source lists, checked by hand (the bib entry's
+            # manually_verified note): verified, match "manual".
+            "citation-verification.schema.json",
+            {
+                "schema": CITATION_SCHEMA,
+                "pdf_sha256": "b" * 64,
+                "citations": {
+                    "romano2006": {
+                        "status": "verified",
+                        "match": "manual",
+                        "reason": "Verified by hand: proceedings paper, no DOI.",
+                    }
+                },
+            },
+        ),
     ],
 )
 def test_shipped_schemas_accept_the_documented_shapes(schema, payload):

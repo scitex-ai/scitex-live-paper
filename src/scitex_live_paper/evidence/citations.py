@@ -35,6 +35,7 @@ CITATION_MATCHES = frozenset(
         "placeholder",  # an auto-generated stub entry
         "not_in_bib",  # cited, but absent from the compiled bibliography
         "unchecked",  # no check ran for this key
+        "manual",  # verified by hand: the bib entry says who checked it and how
     }
 )
 #: Whether the citation checker ran (optional top-level ``checker.state``).
