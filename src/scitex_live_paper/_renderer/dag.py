@@ -132,6 +132,7 @@ def render_dag(
 
     env = _jinja_env()
     template = env.get_template("dag.html.j2")
+    _copy_into(out_dir, "assets/file-url-notice.js", _ASSETS_DIR / "file-url-notice.js")
     html = template.render(
         title=title or "Live Paper — DAG",
         subtitle=None,
@@ -143,6 +144,7 @@ def render_dag(
         has_dag=bool(bundle.dag and bundle.dag.strip()),
         css_url="assets/dag.css",
         js_url="assets/dag.js",
+        file_url_notice_js_url="assets/file-url-notice.js",
         graph_controls_url="assets/graph-controls.js",
         host_cover_url="assets/host-cover.js",
         mermaid_url=f"assets/mermaid/{_MERMAID_MAIN}",
@@ -280,6 +282,7 @@ def render_claim_graph(
         has_dag=False,
         css_url=asset("assets/dag.css"),
         js_url=asset("assets/dag.js"),
+        file_url_notice_js_url=asset("assets/file-url-notice.js"),
         graph_controls_url=asset("assets/graph-controls.js"),
         host_cover_url=asset("assets/host-cover.js"),
         mermaid_url=None,

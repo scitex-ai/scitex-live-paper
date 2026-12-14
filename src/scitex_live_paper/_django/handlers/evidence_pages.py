@@ -256,6 +256,7 @@ def handle_evidence_asset(request):
             "graph-layout.js",
             "host-cover.js",
             "sdk-header-slot.js",
+            "file-url-notice.js",
         )
     }
     assets.update(
