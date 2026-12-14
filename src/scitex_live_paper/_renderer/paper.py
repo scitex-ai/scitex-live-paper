@@ -25,7 +25,6 @@ and every navigator entry to its mark.
 
 from __future__ import annotations
 
-import re
 import shutil
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -33,7 +32,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
-from markupsafe import Markup, escape
+from markupsafe import escape
 
 from scitex_live_paper.evidence import (
     SYMBOLS,
@@ -42,11 +41,12 @@ from scitex_live_paper.evidence import (
     self_proof_line,
 )
 
+from ._claim_marks import _mark, highlight_lines
 from ._compiled_paper import compiled_presentation
 from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
-from ._values import display_value, value_presentation
+from ._values import value_presentation
 from ._writer_figures import (
     body_rank,
     caption_dir,
@@ -69,6 +69,7 @@ _PAPER_ASSETS = (
     "claims.css",
     "support.css",
     "paper.css",
+    "claim-panel.css",
     "graph-figure.js",
     "graph-layout.js",
     "paper-panel.js",
@@ -80,69 +81,6 @@ _PAPER_ASSETS = (
 class PaperArtifacts:
     paper_html: Path
     files: tuple[str, ...]
-
-
-def _mark(entry: Mapping[str, Any], inner: str) -> str:
-    title = f"{entry['label']}: {entry['reason']}"
-    href = entry.get("graph_url") or "#"
-    return (
-        f'<mark class="lp-claim-span" id="claim-{escape(entry["claim_id"])}" '
-        f'data-claim-id="{escape(entry["claim_id"])}" data-support="{escape(entry["state"])}" '
-        f'title="{escape(title)}"><a href="{escape(href)}" aria-haspopup="dialog" '
-        f'aria-controls="lp-claim-panel">{inner}'
-        f'<sup aria-label="{escape(entry["label"])}">{escape(entry["symbol"])}</sup></a></mark>'
-    )
-
-
-def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]:
-    """Escape *text* line by line, marking each registered claim's span.
-
-    Registered ``\\vclaim{id}`` macros display their stated value. This
-    never substitutes a source value or changes the provider's verdict.
-    Untagged text is returned escaped and unmarked.
-    """
-    by_line: dict[int, list[Mapping[str, Any]]] = {}
-    for e in entries:
-        line = e["location"].get("line")
-        if isinstance(line, int):
-            by_line.setdefault(line, []).append(e)
-
-    out: list[Markup] = []
-    for n, raw in enumerate(text.splitlines(), start=1):
-        claims = by_line.get(n, [])
-        if not claims:
-            out.append(Markup(escape(raw)))
-            continue
-        pieces: list[tuple[int, int, Mapping[str, Any], str]] = []
-        whole: list[Mapping[str, Any]] = []
-        for e in claims:
-            stated = e.get("stated_text") or ""
-            at = raw.find(stated) if stated else -1
-            end, display = at + len(stated), stated
-            macro = re.search(
-                r"\\vclaim\s*\{\s*" + re.escape(e["claim_id"]) + r"\s*\}", raw
-            )
-            value = display_value(e.get("stated_value"), e.get("stated_text"))
-            if macro is not None and value is not None:
-                at, end = macro.span()
-                display = value
-            taken = any(a < end and at < b for a, b, _, _ in pieces)
-            if at >= 0 and not taken:
-                pieces.append((at, end, e, display))
-            else:
-                whole.append(e)
-        pieces.sort(key=lambda p: p[0])
-        html, pos = [], 0
-        for a, b, e, display in pieces:
-            html.append(str(escape(raw[pos:a])))
-            html.append(_mark(e, str(escape(display))))
-            pos = b
-        html.append(str(escape(raw[pos:])))
-        line_html = "".join(html)
-        for e in whole:
-            line_html = _mark(e, line_html)
-        out.append(Markup(line_html))
-    return out
 
 
 #: Packet-entry keys the in-page panel reads (everything it shows).
@@ -268,9 +206,14 @@ def render_paper(
     writer = _writer_figures(texts, labels, figures or {})
     anchors = {key: f["anchor"] for f in writer.values() if (key := f["label"])}
 
+    registered = {e["claim_id"]: e for e in iter_entries(review)}
+    anchored: set[str] = set()
+
     def section(rel: str) -> dict[str, Any]:
         text = texts[rel]
-        lines = highlight_lines(text, by_file.get(rel, []))
+        lines = highlight_lines(
+            text, by_file.get(rel, []), registered=registered, anchored=anchored
+        )
         is_latex = Path(rel).suffix.lower() in _LATEX_SUFFIXES
         return {
             "file": rel,
@@ -341,6 +284,7 @@ def render_paper(
         css_url=asset("assets/claims.css"),
         support_css_url=asset("assets/support.css"),
         paper_css_url=asset("assets/paper.css"),
+        claim_panel_css_url=asset("assets/claim-panel.css"),
         graph_figure_js_url=asset("assets/graph-figure.js"),
         graph_layout_js_url=asset("assets/graph-layout.js"),
         paper_panel_js_url=asset("assets/paper-panel.js"),

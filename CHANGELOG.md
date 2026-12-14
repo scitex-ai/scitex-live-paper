@@ -16,6 +16,34 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.44] - 2026-12-14
+
+### Fixed
+
+- **The reader shows a real manuscript's macros as the PDF prints them** (found on a single-file export of a TSUBAME paper). `\clewval{id}` (an evidence provider's value marker) shows its value like `\vclaim`; an id written with TeX-escaped underscores (`served\_ready\_min\_s`) matches its claim; a claim used on several lines or in another file is marked at every use (one `#claim-<id>` anchor, at the first use); `\clewmark{id}{text}`, `\noclaim{text}`, `\footnote{text}` and `\plannedexperiment{title}{text}` show their text; `\vspace`/`\hspace{...}` and the caption chip `\clewfig{id}` print nothing; `\url`, `\mathrm` render. Claim marks moved to `_renderer/_claim_marks.py`.
+- **Figures in the static render.** `render` (and `--single-file`) never passed the bundle's `figz/` figures to the paper page, so no figure thumbnail appeared although the hub showed them.
+
+- **Sentence claims read as sentences.** The annotated manuscript printed scitex-writer's `\sclaim{id}{supports}{sentence}` verbatim. The opening and the brace closing the sentence (found by brace matching, also over several lines and around nested claims) are now source-only syntax; a registered sentence claim is marked at its opening, and the claims inside keep their own marks.
+- **A claim whose recorded line went stale is marked where its macro is.** Text edited after the evidence was built (a line added above) shifted `\vclaim{id}` while the report kept the old line number, so the claim was stacked as a mark at the start of an unrelated line and its macro showed raw. When the recorded line lacks the macro but exactly one line of the file holds it, that line is used. Verdicts are unchanged.
+- **The static header icon.** The SDK header stylesheet names its icon relative to the SDK tree (`../../img/...`); copied flat into `assets/`, that path left the site. The files a copied stylesheet references are now copied to `assets/sdk-files/` and the references rewritten.
+
+- The static export (`scitex-live-paper render`) was described as opening from `file://`, but its viewer, claims and graph pages load ES-module scripts, which browsers refuse on `file://` pages, so they stayed blank with no explanation. Opened from disk, these pages now show how to serve the folder (`python3 -m http.server`) and which URL to open; over HTTP nothing changes. The notice is revealed by an external classic script (`assets/file-url-notice.js`, also allowed by the hub's asset route), never an inline script, so a strict Content-Security-Policy still holds. The CLI help no longer claims `file://` support.
+
+### Added
+
+- **Search inside the PDF.** In the reader, Ctrl+K (and Ctrl+F while the paper has focus) opens a search box over the paper. It reads each page's text once (pdf.js), counts every match across pages ("3 / 17"), highlights them on the pages and scrolls to them; Enter / Shift+Enter (or the arrows) for the next / previous match, Esc to close. The browser's own Ctrl+F only searched the page around the paper (`_django/static/live_paper/js/pdf-search.js`, `css/pdf-search.css`; `viewer-entry.js` rebuilt).
+- **The viewer's claims pane is open from the start**, as in the hub reader: every claim, grouped by state (needing inspection first), beside the pages; a claim opens its evidence, "← All claims" goes back; closing leaves a "Claims" tab at the right edge. Narrow screens keep the paper first. The evidence panel and list moved to `assets/viewer-evidence-panel.js` (viewer.js stays small).
+
+- **Pages & bookmarks rail in the viewer.** The static viewer (and its one-file export) gets the hub reader's left rail: a thumbnail per page (drawn as it scrolls into view, the page in view marked) and the PDF's bookmarks (its outline, nested; a bookmark scrolls to its page and position). It collapses with its toggle or Esc and starts collapsed on narrow screens (`assets/viewer-nav.js`, a classic script, so it also runs on file://).
+- **The viewer's claim panel is the web reader's evidence panel.** With an evidence report, `render` (and the hub's one-file download) gives the PDF viewer the review packet and the shared panel (`paper-panel.js` + `graph-figure.js`, styles in the new shared `claim-panel.css`): a click on a claim anchor shows the claim's state, stated vs source value, where the evidence broke and its minimal evidence graph, with previous/next in page order, as on the annotated paper page and the hub reader. Without evidence, the claim fields from `claims.json` as before. The one-file viewer drops the "Full graph" link (graph pages are not packed; the panel shows the graph).
+
+- **Download the reader as one file from the hub.** The reader's download menu offers "One-file reader (.html, opens offline)": the same PDF reader with every claim anchor and its claim panel, with PDF.js, its worker, the PDF and the claims embedded (`pack_viewer`), as ONE file that opens by double-click, offline. Endpoint `single-file.html` beside `paper.html`; the bundle is read through the same request authorization as `api/pdf`; served `private, no-store` as an attachment named `<project>-live-paper.html`.
+
+- `render --single-file FILE` (and `scitex_live_paper._renderer.single_file.pack_page`): the annotated manuscript page as ONE html file with its styles, scripts, images and claim data inlined. It opens by double-click from disk (file://), offline and without a server, so a Live Paper can be mailed or archived as a single file. Links to per-claim graph pages become in-page claim anchors (the panel already shows the graph); links to pages that are not packed lose their href.
+
+- `render --single-file-viewer FILE` (and `scitex_live_paper._renderer.single_file.pack_viewer`): the PDF viewer page as ONE html file that opens by double-click from disk (file://), offline. Opt-in, because it is large (the PDF plus about a third for base64, plus about 2 MB for PDF.js and its worker). The manuscript PDF, `claims.json`, the anchors map, PDF.js and its worker travel in base64 blocks that a small classic script turns into `blob:` URLs before the viewer starts, so `viewer.js` loads unchanged. `--single-file` keeps packing the annotated manuscript page.
+- The viewer page has a claim panel: clicking a claim anchor opens it beside the pages with the claim's status, value, context and source (file, session, hash); the close button or Esc closes it. Before, the click dispatched `live-paper:claim` with nothing on the page listening.
+
 ## [0.5.43] - 2026-12-13
 
 ### Added

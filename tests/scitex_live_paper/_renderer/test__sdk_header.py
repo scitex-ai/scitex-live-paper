@@ -88,6 +88,26 @@ def test_copied_sdk_styles_define_header(tmp_path):
     assert "stx-app-header" in css
 
 
+def test_every_file_the_header_styles_name_is_in_the_site(tmp_path):
+    """The SDK names its header icon ``../../img/...`` (relative to the SDK
+    tree); copied flat into ``assets/`` that path left the site, so the icon
+    was missing in every static export."""
+    # Arrange
+    import re
+
+    site, _ = _render_all(tmp_path)
+    css_dir = site / "assets"
+    css = (css_dir / "sdk-app-header.css").read_text()
+    # Act
+    refs = [
+        r
+        for r in re.findall(r"url\(\s*['\"]?([^'\")]+)", css)
+        if not r.startswith(("data:", "#")) and "://" not in r
+    ]
+    # Assert
+    assert refs and all((css_dir / r).resolve().is_file() for r in refs), refs
+
+
 @pytest.mark.parametrize("page", ["index", "viewer", "claims", "dag"])
 @pytest.mark.parametrize("marker", ["live-paper-header", "live-paper-title", "<h1"])
 def test_exported_page_avoids_duplicate_header(tmp_path, page, marker):

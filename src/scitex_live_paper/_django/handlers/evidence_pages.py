@@ -247,6 +247,7 @@ def handle_evidence_asset(request):
             "claims.css",
             "support.css",
             "paper.css",
+            "claim-panel.css",
             "paper-panel.js",
             "paper.js",
             "dag.css",
@@ -256,6 +257,7 @@ def handle_evidence_asset(request):
             "graph-layout.js",
             "host-cover.js",
             "sdk-header-slot.js",
+            "file-url-notice.js",
         )
     }
     assets.update(

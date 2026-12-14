@@ -3,7 +3,8 @@
  * Loads the bundled PDF via PDF.js, paints an overlay rectangle per
  * claim anchor (page + bbox from `claims.json[claim].anchor`), and
  * dispatches `live-paper:claim` CustomEvents when a region is clicked
- * (consumed by the claims sidebar — issue M1-3).
+ * (consumed by the claims sidebar — issue M1-3 — and by this page's own
+ * claim panel, #lp-viewer-claim-panel).
  *
  * No CDN: pdf.min.mjs / pdf.worker.min.mjs are vendored beside this
  * file. Paths are passed in as data-* attributes on #live-paper-pdf-host.
@@ -178,6 +179,68 @@ function paintAnchor(overlay, viewport, claim) {
   overlay.appendChild(el);
 }
 
+/** One `<dt>/<dd>` row; the value is inserted as text, never HTML. */
+function panelRow(dl, term, value) {
+  if (value === null || value === undefined || value === "") return;
+  const dt = document.createElement("dt");
+  dt.textContent = term;
+  const dd = document.createElement("dd");
+  dd.textContent = typeof value === "string" ? value : JSON.stringify(value);
+  dl.append(dt, dd);
+}
+
+/**
+ * The claim panel beside the pages (#lp-viewer-claim-panel): opens on the
+ * `live-paper:claim` event an anchor click dispatches, shows the claim as
+ * claims.json records it, closes on its button or Esc. Returns a function
+ * that hands the panel the loaded claims.
+ */
+function bindClaimPanel() {
+  // With an evidence report: the shared evidence panel (viewer-evidence-panel.js).
+  const evidence = window.LivePaperViewerEvidence?.bind() ?? null;
+  if (evidence) return evidence;
+  const panel = document.getElementById("lp-viewer-claim-panel");
+  if (!panel) return () => {};
+  const title = panel.querySelector(".lp-viewer-claim-panel-title");
+  const body = panel.querySelector(".lp-viewer-claim-panel-body");
+  let byId = new Map();
+
+  function open(id) {
+    const c = byId.get(id);
+    if (!c) return;
+    title.textContent = `Claim ${c.claim_id}`;
+    body.textContent = "";
+    const dl = document.createElement("dl");
+    const meta = c.metadata || {};
+    panelRow(dl, "Status", c.resolved_status || c.status || "registered");
+    panelRow(dl, "Value", meta.value?.display ?? c.claim_value);
+    panelRow(dl, "Context", meta.context);
+    panelRow(dl, "Source file", c.source_file);
+    panelRow(dl, "Source session", c.source_session);
+    panelRow(dl, "Source hash", c.source_hash);
+    panelRow(dl, "Verified at", c.verified_at);
+    body.append(dl);
+    panel.dataset.claimId = c.claim_id;
+    panel.dataset.status = (c.status || "registered").toLowerCase();
+    panel.hidden = false;
+    document.body.classList.add("lp-viewer-panel-open");
+  }
+
+  function close() {
+    panel.hidden = true;
+    document.body.classList.remove("lp-viewer-panel-open");
+  }
+
+  window.addEventListener("live-paper:claim", (ev) => open(ev?.detail?.id));
+  panel.querySelector(".lp-viewer-claim-panel-close")?.addEventListener("click", close);
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !panel.hidden) close();
+  });
+  return (claims) => {
+    byId = new Map(claims.map((c) => [c?.claim_id, c]));
+  };
+}
+
 function groupClaimsByPage(claims) {
   const out = new Map();
   for (const c of claims) {
@@ -204,6 +267,7 @@ async function loadClaims(url) {
 async function bootstrap() {
   const host = document.getElementById("live-paper-pdf-host");
   if (!host) return;
+  const setPanelClaims = bindClaimPanel();
 
   const pdfUrl = host.dataset.pdfUrl;
   const claimsUrl = host.dataset.claimsUrl;
@@ -250,10 +314,16 @@ async function bootstrap() {
     }
   }
 
+  setPanelClaims(claims);
   const byPage = groupClaimsByPage(claims);
   const pages = await Promise.all(
     Array.from({ length: pdfDoc.numPages }, (_, i) => pdfDoc.getPage(i + 1))
   );
+  // The pages & bookmarks rail takes its room before the page scale is set.
+  const rail = document.getElementById("lp-viewer-nav");
+  if (rail && window.LivePaperViewerNav && !window.matchMedia("(max-width: 760px)").matches) {
+    document.body.classList.add("lp-viewer-nav-open");
+  }
   // 125%, or narrower when the screen is: a phone gets the page at its width.
   const shell = host.parentElement;
   const style = getComputedStyle(shell);
@@ -270,6 +340,7 @@ async function bootstrap() {
     }
   }
   host.append(...slots.map((slot) => slot.pageEl));
+  window.LivePaperViewerNav?.build(rail, pdfDoc, slots.map((slot) => slot.pageEl));
   paintNearViewport(slots);
 }
 

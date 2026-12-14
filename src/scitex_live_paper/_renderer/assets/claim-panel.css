@@ -1,0 +1,172 @@
+/* scitex-live-paper / the claim evidence panel, shared by the annotated
+ * paper page (paper.html) and the PDF viewer (viewer.html): state, stated vs
+ * source value, where the evidence broke, and the minimal evidence graph
+ * (paper-panel.js + graph-figure.js). Needs support.css (state colours). */
+
+:root {
+  --lp-panel-width: 460px;
+  --lp-focus: #000;
+}
+
+.lp-claim-panel :focus-visible {
+  outline: 3px solid var(--lp-focus);
+  outline-offset: 2px;
+}
+
+/* --------------------------------------------------------- evidence panel */
+
+.lp-claim-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--lp-panel-width);
+  max-width: 100vw;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-left: 1px solid #d0d7de;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+}
+.lp-claim-panel[hidden] { display: none; }
+.lp-claim-panel[data-support="supported"] { border-left: 6px solid var(--lp-support-supported); }
+.lp-claim-panel[data-support="not_supported"] { border-left: 6px solid var(--lp-support-not_supported); }
+.lp-claim-panel[data-support="not_checkable"] { border-left: 6px solid var(--lp-support-not_checkable); }
+.lp-claim-panel[data-support="no_evidence_graph"] { border-left: 6px solid var(--lp-support-no_evidence_graph); }
+
+/* Touch / narrow screens: a bottom sheet over the lower part of the page. */
+@media (max-width: 760px) {
+  .lp-claim-panel {
+    top: auto;
+    width: 100vw;
+    height: 62vh;
+    border-left: 0;
+    border-top: 1px solid #d0d7de;
+    box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.16);
+  }
+  .lp-claim-panel[data-support] { border-left: 0; border-top-width: 6px; border-top-style: solid; }
+  .lp-claim-panel[data-support="supported"] { border-top-color: var(--lp-support-supported); }
+  .lp-claim-panel[data-support="not_supported"] { border-top-color: var(--lp-support-not_supported); }
+  .lp-claim-panel[data-support="not_checkable"] { border-top-color: var(--lp-support-not_checkable); }
+  .lp-claim-panel[data-support="no_evidence_graph"] { border-top-color: var(--lp-support-no_evidence_graph); }
+  body.lp-panel-open { padding-bottom: 62vh; }
+}
+
+.lp-claim-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #d0d7de;
+}
+.lp-claim-panel-title { flex: 1; margin: 0; font-size: 15px; }
+.lp-claim-panel-title:focus { outline: none; }
+.lp-claim-panel-title:focus-visible { outline: 3px solid var(--lp-focus); }
+.lp-claim-panel-close {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 22px;
+  line-height: 1;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+.lp-claim-panel-body { overflow: auto; padding: 10px 14px 16px; flex: 1; }
+.lp-claim-panel-body p { margin: 6px 0; }
+.lp-claim-panel-position { color: #57606a; font-size: 12px; }
+.lp-claim-panel-reason { font-size: 14px; }
+.lp-claim-panel-quote { font: 14px/1.6 ui-serif, Georgia, serif; }
+.lp-claim-panel h3 { font-size: 13px; margin: 14px 0 4px; }
+
+.lp-claim-values {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 6px 0;
+}
+.lp-claim-values dt { font-weight: 600; color: #24292f; }
+.lp-claim-values dd { margin: 0; overflow-wrap: anywhere; }
+.lp-claim-values dd.lp-value-differs::before { content: "≠ "; font-weight: 700; }
+.lp-claim-values .lp-value-absent { color: #57606a; font-style: italic; }
+
+.lp-claim-panel-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+.lp-claim-panel-nav button,
+.lp-claim-panel-nav a,
+.lp-graph-node-list button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #24292f;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.lp-claim-panel-nav button:hover,
+.lp-claim-panel-nav a:hover,
+.lp-graph-node-list button:hover { background: #eaeef2; }
+.lp-claim-panel-nav button:disabled { opacity: 0.5; cursor: default; }
+@media (pointer: coarse) {
+  .lp-claim-panel-nav button,
+  .lp-claim-panel-nav a,
+  .lp-graph-node-list button,
+  .lp-claim-nav-item { min-height: 44px; }
+}
+
+/* The inline minimal evidence graph. */
+.lp-claim-graph {
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 6px;
+  overflow: auto;
+  /* A tall graph scrolls inside the panel instead of pushing the node
+     list far below; a drawn graph never collapses to a strip. */
+  max-height: 70vh;
+  min-height: 120px;
+  background: #fff;
+}
+.lp-claim-graph svg { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.lp-value-relation { font-weight: 600; }
+.lp-claim-graph g.node { cursor: pointer; }
+.lp-claim-graph g.node:focus { outline: none; }
+.lp-claim-graph g.node:focus-visible rect,
+.lp-claim-graph g.node[aria-pressed="true"] rect {
+  stroke: #000 !important;
+  stroke-width: 4px !important;
+}
+.lp-graph-summary { color: #57606a; font-size: 12px; }
+
+.lp-graph-node-list { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.lp-graph-node-list button { width: 100%; justify-content: flex-start; gap: 6px; text-align: left; }
+.lp-graph-node-list button[aria-pressed="true"] { outline: 2px solid #000; background: #fff; font-weight: 600; }
+.lp-graph-node-list button[data-lp-failure] {
+  border: 2px dashed #9e3a00;
+  background: repeating-linear-gradient(135deg, #fff4ec, #fff4ec 6px, #ffe6d6 6px, #ffe6d6 12px);
+}
+.lp-node-kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #57606a; min-width: 6.5em; }
+.lp-node-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+
+.lp-node-details {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+.lp-node-details[data-lp-failure] { border: 2px dashed #9e3a00; background: #fff4ec; }
+.lp-node-details h4 { margin: 0 0 4px; font-size: 13px; }
+.lp-node-details dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; }
+.lp-node-details dt { font-weight: 600; }
+.lp-node-details dd { margin: 0; overflow-wrap: anywhere; }
+.lp-node-details code { font-size: 12px; }
