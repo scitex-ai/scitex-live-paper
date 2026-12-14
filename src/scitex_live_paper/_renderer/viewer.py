@@ -62,6 +62,7 @@ _EVIDENCE_PANEL_ASSETS = (
     "graph-figure.js",
     "graph-layout.js",
     "paper-panel.js",
+    "viewer-evidence-panel.js",
 )
 
 _OUTPUT_LAYOUT = {
@@ -198,6 +199,7 @@ def render_viewer(
             "graph_figure_js_url": "assets/graph-figure.js",
             "graph_layout_js_url": "assets/graph-layout.js",
             "paper_panel_js_url": "assets/paper-panel.js",
+            "viewer_evidence_js_url": "assets/viewer-evidence-panel.js",
         }
     html = template.render(
         title=title or "Live Paper — Viewer",
