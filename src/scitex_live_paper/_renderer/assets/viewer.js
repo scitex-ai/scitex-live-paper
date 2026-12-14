@@ -391,6 +391,11 @@ async function bootstrap() {
   const pages = await Promise.all(
     Array.from({ length: pdfDoc.numPages }, (_, i) => pdfDoc.getPage(i + 1))
   );
+  // The pages & bookmarks rail takes its room before the page scale is set.
+  const rail = document.getElementById("lp-viewer-nav");
+  if (rail && window.LivePaperViewerNav && !window.matchMedia("(max-width: 760px)").matches) {
+    document.body.classList.add("lp-viewer-nav-open");
+  }
   // 125%, or narrower when the screen is: a phone gets the page at its width.
   const shell = host.parentElement;
   const style = getComputedStyle(shell);
@@ -407,6 +412,7 @@ async function bootstrap() {
     }
   }
   host.append(...slots.map((slot) => slot.pageEl));
+  window.LivePaperViewerNav?.build(rail, pdfDoc, slots.map((slot) => slot.pageEl));
   paintNearViewport(slots);
 }
 

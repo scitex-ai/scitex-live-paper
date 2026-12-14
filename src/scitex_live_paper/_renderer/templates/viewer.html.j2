@@ -24,6 +24,9 @@
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
 </div>
 
+{# Pages & bookmarks rail, filled by viewer-nav.js once the PDF is open. #}
+<nav id="lp-viewer-nav" class="lp-viewer-nav" aria-label="Pages and bookmarks" hidden></nav>
+
 <main class="live-paper-viewer-shell">
   <p class="live-paper-subtitle">PDF.js viewer · claim anchors overlay</p>
   <div id="live-paper-pdf-host"
@@ -68,6 +71,7 @@
 
 <script type="module" src="{{ sdk_header_js_url }}"></script>
 <script type="module" src="{{ sdk_header_slot_js_url }}"></script>
+<script src="{{ viewer_nav_js_url }}" defer></script>
 <script type="module" src="{{ js_url }}"></script>
 </body>
 </html>

@@ -105,6 +105,41 @@ def test_the_one_file_viewer_opens_the_evidence_panel(browser, ref_site, tmp_pat
     }
 
 
+def test_the_one_file_viewer_has_the_pages_and_bookmarks_rail(browser, ref_site, tmp_path):
+    """The hub reader's left rail (page thumbnails, PDF bookmarks) is in the
+    static and one-file viewer too; the operator missed it."""
+    # Arrange
+    out, _result, _packet = ref_site
+    packed = pack_viewer(out / "viewer.html", tmp_path / "packed.html")
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    errors: list[str] = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    # Act
+    pg.goto(packed.path.as_uri())
+    pg.wait_for_selector(".lp-viewer-nav-pages button")
+    pages = pg.locator(".lp-page").count()
+    thumbs = pg.locator(".lp-viewer-nav-pages button").count()
+    pg.locator(".lp-viewer-nav-tabs button", has_text="Bookmarks").click()
+    pg.wait_for_function(
+        "!document.querySelector('.lp-viewer-nav-marks').textContent.startsWith('Loading')"
+    )
+    observed = {
+        "rail": pg.is_visible("#lp-viewer-nav"),
+        "one_thumbnail_per_page": thumbs == pages and pages > 0,
+        "bookmarks_shown": pg.is_visible(".lp-viewer-nav-marks"),
+        "errors": errors,
+    }
+    ctx.close()
+    # Assert
+    assert observed == {
+        "rail": True,
+        "one_thumbnail_per_page": True,
+        "bookmarks_shown": True,
+        "errors": [],
+    }
+
+
 def test_without_evidence_the_viewer_keeps_the_claim_fields_panel(ref_site, ref_bundle):
     # Arrange
     from scitex_live_paper import bundle as bundle_module

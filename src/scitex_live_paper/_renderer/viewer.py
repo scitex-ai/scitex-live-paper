@@ -149,6 +149,7 @@ def render_viewer(
     # 1. Copy the static, file-sourced artefacts.
     css_dest = _copy_into(out_dir, "assets/viewer.css", _VIEWER_CSS)
     js_dest = _copy_into(out_dir, "assets/viewer.js", _VIEWER_JS)
+    _copy_into(out_dir, "assets/viewer-nav.js", _ASSETS_DIR / "viewer-nav.js")
     # Canonical SDK AppHeader (header-parity): its CSS/JS travel with the
     # site so the component mounts over http(s). file:// keeps the static
     # fallback title line (module scripts don't run there — documented in
@@ -207,6 +208,7 @@ def render_viewer(
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",
         js_url="assets/viewer.js",
+        viewer_nav_js_url="assets/viewer-nav.js",
         file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
         **evidence,
