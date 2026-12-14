@@ -58,6 +58,24 @@ body.live-paper {
 [data-stx-app-header-mounted] .lp-static-header-fallback { display: none; }
 [data-stx-app-header] [data-lp-static-project] { display: none; }
 .stx-app-header__slot--project-selector [data-lp-static-project] { display: inline; }
+/* The paper's own version beside the project label (not the app version):
+   hidden until sdk-header-slot.js moves it into the project slot (the
+   fallback line carries it before that); quiet secondary text. */
+[data-stx-app-header] [data-lp-paper-version] { display: none; }
+.stx-app-header__slot--project-selector [data-lp-paper-version] { display: inline; }
+.lp-paper-version {
+  margin-inline-start: .6em;
+  color: var(--lp-muted);
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lp-panel-paper-version {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--lp-muted);
+  font-size: .78rem;
+}
 
 .live-paper-viewer-shell {
   display: flex;

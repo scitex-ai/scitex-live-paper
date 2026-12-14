@@ -41,6 +41,7 @@ from scitex_live_paper.evidence import (
     self_proof_line,
 )
 
+from .._paper_version import resolve_paper_version
 from ._claim_marks import _mark, highlight_lines
 from ._compiled_paper import compiled_presentation
 from ._latex_inline import collect_labels
@@ -149,6 +150,7 @@ def render_paper(
     claims_url: str = "claims.html",
     title: str | None = None,
     project_label: str | None = None,
+    paper_version: Any = None,
     read_text: Callable[[str], str | None] | None = None,
     asset_url: Callable[[str], str] | None = None,
     inline: bool = False,
@@ -289,7 +291,9 @@ def render_paper(
         graph_layout_js_url=asset("assets/graph-layout.js"),
         paper_panel_js_url=asset("assets/paper-panel.js"),
         paper_js_url=asset("assets/paper.js"),
-        **header_context(project_label=project_label, asset_url=asset_url),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version),
+            project_label=project_label, asset_url=asset_url),
     )
     dest = out_dir / "paper.html"
     dest.write_text(html, encoding="utf-8")

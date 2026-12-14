@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 try:
     import click
@@ -64,6 +65,7 @@ def render_site(
     evidence_root: str | Path | None = None,
     single_file: str | Path | None = None,
     single_file_viewer: str | Path | None = None,
+    paper_version: Any = None,
 ) -> RenderResult:
     """Render a bundle directory into a self-contained static site.
 
@@ -99,6 +101,10 @@ def render_site(
         manuscript PDF, the claims, PDF.js and its worker embedded, so it
         opens by double-click (file://), offline. Opt-in: the file is about
         the PDF's size plus 2 MB. Needs no evidence options.
+    paper_version
+        The paper's version record (``paper-version/2``) when the caller
+        knows it (a host reading the paper's repository). Without it every
+        page shows the bundle's ``state.yaml`` version, or "version unknown".
 
     Returns
     -------
@@ -122,6 +128,7 @@ def render_site(
             bundle=loaded,
             project_label=project_label,
             text_root=evidence_root,
+            paper_version=paper_version,
         )
         if report is not None
         else None
@@ -132,6 +139,7 @@ def render_site(
         out_dir,
         title=title or "Live Paper — Viewer",
         project_label=project_label,
+        paper_version=paper_version,
         review=evidence.packet if evidence else None,
     )
     claims = render_claims_sidebar(
@@ -139,6 +147,7 @@ def render_site(
         out_dir,
         title=title or "Live Paper — Claims",
         project_label=project_label,
+        paper_version=paper_version,
         review=evidence.packet if evidence else None,
         paper_url=evidence.paper_url if evidence else None,
     )
@@ -147,6 +156,7 @@ def render_site(
         out_dir,
         title=title or "Live Paper — DAG",
         project_label=project_label,
+        paper_version=paper_version,
     )
     packed = None
     if single_file is not None:
@@ -167,6 +177,7 @@ def render_site(
         out_dir,
         title=title,
         project_label=project_label,
+        paper_version=paper_version,
         review=evidence.packet if evidence else None,
         paper_url=evidence.paper_url if evidence else None,
     )

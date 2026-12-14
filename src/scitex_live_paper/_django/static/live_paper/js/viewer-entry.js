@@ -465,6 +465,32 @@ async function graphCanvas(svg) {
   return canvas;
 }
 
+// src/scitex_live_paper/_renderer/assets/sdk-header-slot.js
+var SLOTTED = ["[data-lp-static-project]", "[data-lp-paper-version]"];
+function moveIntoSlot(root2) {
+  const doc = root2.ownerDocument || document;
+  const items = SLOTTED.map((selector) => root2.querySelector(selector)).filter(
+    Boolean
+  );
+  if (!items.length) return true;
+  const slot = root2.querySelector(".stx-app-header__slot--project-selector") || doc.querySelector(".stx-app-header__slot--project-selector");
+  if (!slot) return false;
+  for (const item of items) {
+    if (item.parentElement !== slot) slot.appendChild(item);
+  }
+  return true;
+}
+for (const root2 of document.querySelectorAll("[data-stx-app-header]")) {
+  if (moveIntoSlot(root2)) continue;
+  const observer = new MutationObserver(() => {
+    if (moveIntoSlot(root2)) observer.disconnect();
+  });
+  observer.observe(root2.ownerDocument.documentElement, {
+    childList: true,
+    subtree: true
+  });
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/_utils.js
 function normalizeBase(base) {
   if (!base.endsWith("/")) base += "/";

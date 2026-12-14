@@ -50,35 +50,17 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ._bundle_state import _load_paper_state  # re-exported
 from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_sidecar
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
-    from ._types import PaperStage, PaperState
+    from ._types import PaperState
 
 __all__ = ["Bundle", "BundleError", "BundleMissingError", "Claim", "SelfProof", "load"]
 
 
-# Keys ``state.yaml`` may carry. Anything else is preserved verbatim
-# inside ``PaperState`` via field mapping; truly unknown keys are
-# ignored (forward-compatible). Mirrors the cautious approach we use
-# for ``Claim.extras``.
-_STATE_TYPED_FIELDS = frozenset(
-    {
-        "stage",
-        "journal",
-        "doi",
-        "accepted_at",
-        "pinned_commit",
-        "version",
-        "built_at",
-    }
-)
-
-#: Stages the loader accepts in ``state.yaml``. Mirrors
-#: :data:`scitex_live_paper.PaperStage` — keep in sync.
-_VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
 _DAG_NODE_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,127}")
 _DAG_NODE_KINDS = frozenset({"source", "input", "processing", "output", "claim"})
 
@@ -415,91 +397,6 @@ def _load_provenance(path: Path) -> dict[str, Any]:
     if not isinstance(parsed, dict):
         raise BundleError("provenance.yaml: top level must be a mapping")
     return parsed
-
-
-def _load_paper_state(path: Path) -> PaperState:
-    """Parse ``state.yaml`` into :class:`PaperState`; absent → preprint default.
-
-    The ``state.yaml`` schema is intentionally tiny — a flat mapping of
-    the :class:`PaperState` fields:
-
-    .. code-block:: yaml
-
-       stage: accepted             # required if file present; one of the
-                                   # five PaperStage literals.
-       journal: Nature             # optional
-       doi: 10.1038/s41586-...     # optional
-       accepted_at: 2026-06-01...  # optional ISO-8601 string
-       pinned_commit: abc123...    # optional, for M2 re-verify
-       version: paper-v0.1         # optional, the paper's own version label
-       built_at: 2026-12-03        # optional ISO-8601 date the bundle was built
-
-    Unknown keys are ignored (forward-compatible). Malformed values
-    raise :class:`BundleError` with a clear message — never silently
-    fall back to the default, that would mask operator typos.
-    """
-    from ._types import PaperState
-
-    if not path.exists():
-        return PaperState()
-
-    text = path.read_text(encoding="utf-8")
-    if not text.strip():
-        return PaperState()
-
-    parsed = yaml.safe_load(text)
-    if parsed is None:
-        return PaperState()
-    if not isinstance(parsed, dict):
-        raise BundleError("state.yaml: top level must be a mapping")
-
-    stage = parsed.get("stage", "preprint")
-    if not isinstance(stage, str):
-        raise BundleError(
-            f"state.yaml: 'stage' must be a string, got {type(stage).__name__}"
-        )
-    if stage not in _VALID_STAGES:
-        raise BundleError(
-            f"state.yaml: unknown stage {stage!r} "
-            f"(expected one of {sorted(_VALID_STAGES)!r})"
-        )
-
-    # All other fields are optional strings; raise loud if a host writes
-    # a non-string-coercible value by accident. ``accepted_at`` is a
-    # known footgun: an unquoted ``2026-06-01T10:00:00Z`` parses as a
-    # ``datetime`` under YAML's implicit timestamp tag, so we coerce
-    # those (and dates) to ISO strings on the way through. Anything
-    # else non-string is rejected loudly.
-    import datetime as _datetime  # noqa: WPS433 — local: only this branch needs it
-
-    kwargs: dict[str, Any] = {"stage": stage}
-    for key in (
-        "journal",
-        "doi",
-        "accepted_at",
-        "pinned_commit",
-        "version",
-        "built_at",
-    ):
-        if key not in parsed:
-            continue
-        value = parsed[key]
-        if value is None:
-            continue  # explicit null is equivalent to absent
-        if isinstance(value, str):
-            kwargs[key] = value
-            continue
-        if isinstance(value, (_datetime.datetime, _datetime.date)):
-            # YAML auto-parsed an ISO timestamp / date for us; convert
-            # back to its canonical string so the operator-visible form
-            # in PaperState stays a plain str.
-            kwargs[key] = value.isoformat()
-            continue
-        raise BundleError(
-            f"state.yaml: {key!r} must be a string, got {type(value).__name__}"
-        )
-
-    return PaperState(**kwargs)  # type: ignore[arg-type]
 
 
 def load(path: str | Path) -> Bundle:

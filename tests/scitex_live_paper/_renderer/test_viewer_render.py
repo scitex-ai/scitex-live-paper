@@ -328,7 +328,7 @@ def test_viewer_html_honours_custom_title(tmp_path: Path):
     artifacts = render_viewer(loaded, out, title="My Manuscript")
     html = artifacts.viewer_html.read_text(encoding="utf-8")
     # Assert
-    assert "<title>My Manuscript</title>" in html
+    assert "<title>My Manuscript · version unknown</title>" in html
 
 
 # ---------------------------------------------------------------------------
@@ -408,7 +408,7 @@ def test_render_viewer_overwrites_existing_output_idempotently(tmp_path: Path):
     artifacts = render_viewer(loaded, out, title="Run 2")
     # Assert: title from second render wins
     html = artifacts.viewer_html.read_text(encoding="utf-8")
-    assert "<title>Run 2</title>" in html
+    assert "<title>Run 2 · version unknown</title>" in html
 
 
 def test_render_viewer_rejects_tex_only_bundle(tmp_path: Path):

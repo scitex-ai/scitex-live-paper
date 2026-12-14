@@ -39,6 +39,7 @@ from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
 from scitex_live_paper.evidence import claim_drawing, failure_label
 
+from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import value_presentation
 
@@ -98,6 +99,7 @@ def render_dag(
     viewer_url: str = "viewer.html",
     claims_url: str = "claims.html",
     project_label: str | None = None,
+    paper_version: Any = None,
 ) -> DagArtifacts:
     """Render the M1 DAG navigator page for *bundle* into *out_dir*.
 
@@ -154,7 +156,9 @@ def render_dag(
         provenance_map=provenance_map,
         drawing=None,
         graph_nodes=[],
-        **header_context(project_label=project_label),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            project_label=project_label),
     )
     dag_html = out_dir / "dag.html"
     dag_html.write_text(html, encoding="utf-8")
@@ -234,6 +238,7 @@ def render_claim_graph(
     claims_url: str = "claims.html",
     paper_url: str | None = None,
     project_label: str | None = None,
+    paper_version: Any = None,
     asset_url: Callable[[str], str] | None = None,
     renderer: Any | None = None,
     stated_display: str | None = None,
@@ -294,7 +299,9 @@ def render_claim_graph(
         viewer_url=viewer_url,
         claims_url=claims_url,
         provenance_map={},
-        **header_context(project_label=project_label, asset_url=asset_url),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version),
+            project_label=project_label, asset_url=asset_url),
     )
     dest = out_dir / claim_graph_filename(claim_id)
     dest.write_text(html, encoding="utf-8")

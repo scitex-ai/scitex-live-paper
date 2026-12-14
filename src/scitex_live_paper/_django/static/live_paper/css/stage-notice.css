@@ -54,3 +54,31 @@
 .lp-stage-versions time {
   color: var(--lp-muted);
 }
+
+/* The paper's own version beside its name in the header (paper-version/2):
+ * hidden until sdk-header-slot.js moves it into the project slot, then quiet
+ * secondary text. The header row itself is the SDK's; nothing here styles it. */
+[data-stx-app-header] [data-lp-paper-version] { display: none; }
+.stx-app-header__slot--project-selector [data-lp-paper-version] { display: inline; }
+
+.lp-paper-version {
+  margin-inline-start: .6em;
+  color: var(--lp-muted);
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The same version at the top of the evidence pane, so a screenshot of the
+ * pane names it. */
+.lp-panel-paper-version {
+  margin: 0 0 8px;
+  color: var(--lp-muted);
+  font-size: .78rem;
+}
+
+/* A newer version exists than the one shown. */
+.lp-older-version a {
+  color: inherit;
+  text-decoration: underline;
+}

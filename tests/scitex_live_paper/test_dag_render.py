@@ -316,7 +316,7 @@ def test_html_honours_custom_title(tmp_path: Path):
     artifacts = render_dag(loaded, out, title="My DAG")
     html = artifacts.dag_html.read_text(encoding="utf-8")
     # Assert
-    assert "<title>My DAG</title>" in html
+    assert "<title>My DAG · version unknown</title>" in html
 
 
 def test_html_embeds_provenance_map_as_inline_json__assert_id_lp_provenance_map_in_h(tmp_path: Path):
@@ -575,7 +575,7 @@ def test_render_dag_overwrites_existing_output_idempotently(tmp_path: Path):
     artifacts = render_dag(loaded, out, title="Run 2")
     # Assert
     html = artifacts.dag_html.read_text(encoding="utf-8")
-    assert "<title>Run 2</title>" in html
+    assert "<title>Run 2 · version unknown</title>" in html
 
 
 def test_render_dag_links_default_to_sibling_pages__assert_data_viewer_url_viewer_ht(tmp_path: Path):

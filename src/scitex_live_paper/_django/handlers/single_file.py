@@ -63,8 +63,14 @@ def handle_single_file(request) -> HttpResponse:
     if pdf is None or not Path(pdf).is_file():
         return JsonResponse({"error": "manuscript PDF not found"}, status=404)
     with TemporaryDirectory(prefix="live-paper-single-") as temporary:
+        # The host's record of the paper's version (from its repository), else
+        # the bundle's state.yaml: the downloaded file names the version read.
+        context = getattr(request, "live_paper_context", None)
         viewer = render_viewer(
-            bundle, Path(temporary) / "site", review=_evidence_packet(request)
+            bundle,
+            Path(temporary) / "site",
+            review=_evidence_packet(request),
+            paper_version=getattr(context, "paper_version", None),
         )
         packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
         body = packed.path.read_bytes()

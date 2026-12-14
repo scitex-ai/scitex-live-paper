@@ -38,6 +38,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 from scitex_live_paper.bundle import Bundle, Claim
 from scitex_live_paper.evidence import SYMBOLS, iter_entries
 
+from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 
 __all__ = [
@@ -102,6 +103,7 @@ def render_claims_sidebar(
     title: str | None = None,
     viewer_url: str = "viewer.html",
     project_label: str | None = None,
+    paper_version: Any = None,
     review: Mapping[str, Any] | None = None,
     paper_url: str | None = None,
 ) -> ClaimsArtifacts:
@@ -188,7 +190,9 @@ def render_claims_sidebar(
             {e["claim_id"]: e for e in iter_entries(review)} if review else None
         ),
         support_css_url="assets/support.css" if review is not None else None,
-        **header_context(project_label=project_label),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            project_label=project_label),
     )
     claims_html = out_dir / "claims.html"
     claims_html.write_text(html, encoding="utf-8")
