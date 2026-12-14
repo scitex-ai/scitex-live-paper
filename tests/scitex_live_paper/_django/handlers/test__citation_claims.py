@@ -73,7 +73,33 @@ def test_counts_are_computed_from_the_listed_citations(tmp_path):
         "verified": 1,
         "suspect": 1,
         "failed": 1,
+        "exception": 0,
     }
+
+
+def test_a_hand_vouched_citation_is_kept_and_counted_as_an_exception(tmp_path):
+    """A reference an author vouches for by hand (no DOI, no lookup finds it)
+    is a declared exception, shown with its reason, never counted as verified."""
+    # Arrange
+    vouched = dict(
+        GOOD,
+        cite_key="romano2006",
+        status="exception",
+        outcome="manual",
+        checked=False,
+        doi=None,
+        link=None,
+        reason="Declared exception, verified by hand: proceedings, no DOI",
+    )
+    bundle = _bundle(tmp_path, {"claims": [], "citations": [GOOD, vouched]})
+    # Act
+    citations = read_citation_claims(bundle)
+    # Assert
+    assert (
+        [i["status"] for i in citations["items"]],
+        citations["counts"]["verified"],
+        citations["counts"]["exception"],
+    ) == (["verified", "exception"], 1, 1)
 
 
 def test_a_non_https_link_is_dropped(tmp_path):
@@ -91,7 +117,7 @@ def test_an_entry_with_an_unknown_state_or_kind_is_dropped(tmp_path):
         tmp_path,
         {
             "citations": [
-                dict(GOOD, status="exception"),
+                dict(GOOD, status="resolved-ish"),
                 dict(GOOD, claim_type="value"),
                 "not an object",
             ]
@@ -127,7 +153,8 @@ def test_the_registry_summary_and_meanings_pass_through(tmp_path):
                 "citations": {
                     "statuses": [
                         {"status": "verified", "meaning": "its DOI resolves."},
-                        {"status": "exception", "meaning": "never shown"},
+                        {"status": "exception", "meaning": "vouched for by hand."},
+                        {"status": "resolved-ish", "meaning": "never shown"},
                     ]
                 }
             },
@@ -138,5 +165,5 @@ def test_the_registry_summary_and_meanings_pass_through(tmp_path):
     # Assert
     assert (citations["summary"], citations["meanings"]) == (
         "1 citation, 1 checked against their source",
-        {"verified": "its DOI resolves."},
+        {"verified": "its DOI resolves.", "exception": "vouched for by hand."},
     )

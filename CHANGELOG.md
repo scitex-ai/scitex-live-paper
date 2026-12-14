@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.46] - 2026-12-15
+
+### Changed
+
+- **A citation vouched for by hand is a declared exception.** Citation claims (from the evidence provider's registry) and the PDF's `citation-verification.json` gain the status `exception`: a reference an author vouches for by hand because no lookup finds it, shown with its reason in the exception colour and counted apart from verified ones. Replaces counting such a reference as verified (`match: manual` with `status: verified`, 0.5.45).
+
+
 ## [0.5.45] - 2026-12-14
 
 ### Added

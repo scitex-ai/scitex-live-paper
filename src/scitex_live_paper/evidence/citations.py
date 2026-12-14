@@ -23,7 +23,9 @@ from pathlib import Path
 
 CITATION_REPORT = "citation-verification.json"
 CITATION_SCHEMA = "scitex-live-paper/citation-verification/v1"
-CITATION_STATES = frozenset({"verified", "stub", "unverified", "unknown"})
+#: ``exception``: a reference an author vouches for by hand (no lookup finds
+#: it), shown with its reason -- the author's word, never "verified".
+CITATION_STATES = frozenset({"verified", "stub", "unverified", "unknown", "exception"})
 #: How a verdict was reached (optional ``match`` detail).
 CITATION_MATCHES = frozenset(
     {
@@ -35,7 +37,7 @@ CITATION_MATCHES = frozenset(
         "placeholder",  # an auto-generated stub entry
         "not_in_bib",  # cited, but absent from the compiled bibliography
         "unchecked",  # no check ran for this key
-        "manual",  # verified by hand: the bib entry says who checked it and how
+        "manual",  # vouched for by hand (status "exception"): the bib entry says how
     }
 )
 #: Whether the citation checker ran (optional top-level ``checker.state``).

@@ -1519,6 +1519,12 @@
   --lp-citation-mark: var(--lp-status-mismatch);
 }
 
+/* A reference an author vouched for by hand: a declared exception. */
+.live-paper-pdf [data-citation-key][data-status="exception"],
+.lp-citation-status[data-status="exception"] {
+  --lp-citation-mark: var(--lp-status-exception);
+}
+
 .live-paper-pdf .lp-bibliography-highlight,
 .live-paper-pdf [data-stx-pdf-layer="links"] > a[data-citation-key] {
   background: color-mix(in srgb, var(--lp-citation-mark) 30%, transparent);
