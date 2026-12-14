@@ -18,6 +18,10 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **Sentence claims read as sentences.** The annotated manuscript printed scitex-writer's `\sclaim{id}{supports}{sentence}` verbatim. The opening and the brace closing the sentence (found by brace matching, also over several lines and around nested claims) are now source-only syntax; a registered sentence claim is marked at its opening, and the claims inside keep their own marks.
+- **A claim whose recorded line went stale is marked where its macro is.** Text edited after the evidence was built (a line added above) shifted `\vclaim{id}` while the report kept the old line number, so the claim was stacked as a mark at the start of an unrelated line and its macro showed raw. When the recorded line lacks the macro but exactly one line of the file holds it, that line is used. Verdicts are unchanged.
+- **The static header icon.** The SDK header stylesheet names its icon relative to the SDK tree (`../../img/...`); copied flat into `assets/`, that path left the site. The files a copied stylesheet references are now copied to `assets/sdk-files/` and the references rewritten.
+
 - The static export (`scitex-live-paper render`) was described as opening from `file://`, but its viewer, claims and graph pages load ES-module scripts, which browsers refuse on `file://` pages, so they stayed blank with no explanation. Opened from disk, these pages now show how to serve the folder (`python3 -m http.server`) and which URL to open; over HTTP nothing changes. The notice is revealed by an external classic script (`assets/file-url-notice.js`, also allowed by the hub's asset route), never an inline script, so a strict Content-Security-Policy still holds. The CLI help no longer claims `file://` support.
 
 ### Added

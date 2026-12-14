@@ -95,6 +95,29 @@ def _mark(entry: Mapping[str, Any], inner: str) -> str:
     )
 
 
+def _value_macro(claim_id: str) -> re.Pattern[str]:
+    return re.compile(r"\\vclaim\s*\{\s*" + re.escape(claim_id) + r"\s*\}")
+
+
+def _macro_line(lines: list[str], entry: Mapping[str, Any]) -> int | None:
+    """The line to mark *entry* on: its recorded line, unless that line lost it.
+
+    A report records the line of a claim when the evidence was built; text
+    edited since (a line added above) shifts the claim's ``\\vclaim{id}``
+    while the report keeps the old number, so the claim used to fall back to
+    a whole-line mark at the start of an unrelated line with its macro shown
+    raw. When the recorded line has no ``\\vclaim{id}`` of this claim but
+    exactly ONE line of the file has, that line is used. The provider's
+    verdict is never changed; only where the mark sits.
+    """
+    line = entry["location"].get("line")
+    macro = _value_macro(entry["claim_id"])
+    if isinstance(line, int) and 1 <= line <= len(lines) and macro.search(lines[line - 1]):
+        return line
+    hits = [n for n, raw in enumerate(lines, start=1) if macro.search(raw)]
+    return hits[0] if len(hits) == 1 else line
+
+
 def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]:
     """Escape *text* line by line, marking each registered claim's span.
 
@@ -107,9 +130,10 @@ def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]
     (:mod:`._sentence_claims`), and a registered sentence claim is marked at
     the opening, so the claims inside the sentence keep their own marks.
     """
+    lines = text.splitlines()
     by_line: dict[int, list[Mapping[str, Any]]] = {}
     for e in entries:
-        line = e["location"].get("line")
+        line = _macro_line(lines, e)
         if isinstance(line, int):
             by_line.setdefault(line, []).append(e)
     wrappers = sentence_wrappers(text)
@@ -122,7 +146,7 @@ def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]
     }
 
     out: list[Markup] = []
-    for n, raw in enumerate(text.splitlines(), start=1):
+    for n, raw in enumerate(lines, start=1):
         claims = [e for e in by_line.get(n, []) if e["claim_id"] not in sentence_ids]
         wraps = wrappers.get(n, [])
         if not claims and not wraps:
@@ -138,9 +162,7 @@ def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]
             stated = e.get("stated_text") or ""
             at = raw.find(stated) if stated else -1
             end, display = at + len(stated), stated
-            macro = re.search(
-                r"\\vclaim\s*\{\s*" + re.escape(e["claim_id"]) + r"\s*\}", raw
-            )
+            macro = _value_macro(e["claim_id"]).search(raw)
             value = display_value(e.get("stated_value"), e.get("stated_text"))
             if macro is not None and value is not None:
                 at, end = macro.span()
