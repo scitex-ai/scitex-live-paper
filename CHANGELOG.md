@@ -26,6 +26,8 @@ may change without a changelog entry.
 
 ### Added
 
+- **Download the reader as one file from the hub.** The reader's download menu offers "One-file reader (.html, opens offline)": the same PDF reader with every claim anchor and its claim panel, with PDF.js, its worker, the PDF and the claims embedded (`pack_viewer`), as ONE file that opens by double-click, offline. Endpoint `single-file.html` beside `paper.html`; the bundle is read through the same request authorization as `api/pdf`; served `private, no-store` as an attachment named `<project>-live-paper.html`.
+
 - `render --single-file FILE` (and `scitex_live_paper._renderer.single_file.pack_page`): the annotated manuscript page as ONE html file with its styles, scripts, images and claim data inlined. It opens by double-click from disk (file://), offline and without a server, so a Live Paper can be mailed or archived as a single file. Links to per-claim graph pages become in-page claim anchors (the panel already shows the graph); links to pages that are not packed lose their href.
 
 - `render --single-file-viewer FILE` (and `scitex_live_paper._renderer.single_file.pack_viewer`): the PDF viewer page as ONE html file that opens by double-click from disk (file://), offline. Opt-in, because it is large (the PDF plus about a third for base64, plus about 2 MB for PDF.js and its worker). The manuscript PDF, `claims.json`, the anchors map, PDF.js and its worker travel in base64 blocks that a small classic script turns into `blob:` URLs before the viewer starts, so `viewer.js` loads unchanged. `--single-file` keeps packing the annotated manuscript page.

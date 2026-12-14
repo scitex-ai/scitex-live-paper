@@ -359,6 +359,15 @@ async function boot(rootEl) {
     download.href = withBundleContext(apiBase + "pdf?download=1");
     bindPdfDownloads(rootEl, viewer.claims, download.href);
   }
+  // This reader as ONE offline html file (endpoint beside apiBase, like
+  // review.json); the server answers with the file as a download.
+  const single = rootEl.querySelector("[data-single-file-download]");
+  if (bundleInfo && single) {
+    single.href = withBundleContext(
+      new URL("../single-file.html", new URL(apiBase, location.href)).href,
+    );
+    single.hidden = false;
+  }
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {
     import(menuUrl).then(({ ContextMenu }) => {

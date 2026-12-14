@@ -780,3 +780,42 @@ def test_gzip_preview_reports_original_file_metadata(evidence_host):
             "description": "Gzip-compressed file.",
         },
     )
+
+
+def test_one_file_download_is_the_reader_with_everything_embedded(evidence_host):
+    """``single-file.html``: the PDF reader with PDF.js, its worker, the PDF
+    and the claims embedded, offered as a download (opens offline)."""
+    # Arrange
+    # Act
+    response = get(evidence_host, "single-file.html")
+    html = response.content.decode()
+    # Assert
+    assert (
+        response.status_code,
+        response["Content-Disposition"],
+        response["Cache-Control"],
+        'data-lp-embed="pdfUrl"' in html,
+        'data-lp-embed="claimsUrl"' in html,
+        Resources(html).urls,
+    ) == (
+        200,
+        'attachment; filename="alice-live-paper.html"',
+        "private, no-store",
+        True,
+        True,
+        [],
+    )
+
+
+def test_one_file_download_needs_the_same_authorization_as_the_pdf(evidence_host):
+    # Arrange
+    anonymous = Client()
+    # Act
+    pdf = anonymous.get("/mounted/paper/api/pdf", {"project": "alice"})
+    single = anonymous.get("/mounted/paper/single-file.html", {"project": "alice"})
+    # Assert
+    assert (single.status_code, "data-lp-embed" in single.content.decode()) == (
+        pdf.status_code,
+        False,
+    )
+

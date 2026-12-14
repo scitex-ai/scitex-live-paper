@@ -54,6 +54,7 @@ from .evidence_pages import (
 )
 from .evidence_preview import handle_evidence_preview
 from .pdf import handle_pdf
+from .single_file import handle_single_file
 from .reverify import handle_reverify, handle_reverify_all
 from .supports import handle_claim_supports
 
@@ -62,6 +63,7 @@ HandlerFn = Callable[..., object]
 # fmt: off
 HANDLERS: dict[str, HandlerFn] = {
     "paper.html":         handle_paper,
+    "single-file.html":   handle_single_file,
     "graph.html":         handle_graph,
     "preview.json":       handle_evidence_preview,
     "claim.json":         handle_claim_json,
