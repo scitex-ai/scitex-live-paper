@@ -43,9 +43,10 @@ from scitex_live_paper.evidence import (
 )
 
 from ._compiled_paper import compiled_presentation
-from ._latex_inline import collect_labels
+from ._latex_inline import _syntax, collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
+from ._sentence_claims import sentence_wrappers
 from ._values import display_value, value_presentation
 from ._writer_figures import (
     body_rank,
@@ -100,20 +101,38 @@ def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]
     Registered ``\\vclaim{id}`` macros display their stated value. This
     never substitutes a source value or changes the provider's verdict.
     Untagged text is returned escaped and unmarked.
+
+    A ``\\sclaim{id}{supports}{sentence}`` shows only its sentence: the
+    opening and the closing brace become source-only syntax
+    (:mod:`._sentence_claims`), and a registered sentence claim is marked at
+    the opening, so the claims inside the sentence keep their own marks.
     """
     by_line: dict[int, list[Mapping[str, Any]]] = {}
     for e in entries:
         line = e["location"].get("line")
         if isinstance(line, int):
             by_line.setdefault(line, []).append(e)
+    wrappers = sentence_wrappers(text)
+    by_id = {e["claim_id"]: e for e in entries}
+    sentence_ids = {
+        w.claim_id
+        for pieces in wrappers.values()
+        for w in pieces
+        if w.claim_id in by_id
+    }
 
     out: list[Markup] = []
     for n, raw in enumerate(text.splitlines(), start=1):
-        claims = by_line.get(n, [])
-        if not claims:
+        claims = [e for e in by_line.get(n, []) if e["claim_id"] not in sentence_ids]
+        wraps = wrappers.get(n, [])
+        if not claims and not wraps:
             out.append(Markup(escape(raw)))
             continue
-        pieces: list[tuple[int, int, Mapping[str, Any], str]] = []
+        #: (start, end, entry or None, html shown for raw[start:end])
+        pieces: list[tuple[int, int, Mapping[str, Any] | None, str]] = [
+            (w.start, w.end, by_id.get(w.claim_id or ""), _syntax(str(escape(raw[w.start : w.end]))))
+            for w in wraps
+        ]
         whole: list[Mapping[str, Any]] = []
         for e in claims:
             stated = e.get("stated_text") or ""
@@ -128,14 +147,14 @@ def highlight_lines(text: str, entries: list[Mapping[str, Any]]) -> list[Markup]
                 display = value
             taken = any(a < end and at < b for a, b, _, _ in pieces)
             if at >= 0 and not taken:
-                pieces.append((at, end, e, display))
+                pieces.append((at, end, e, str(escape(display))))
             else:
                 whole.append(e)
         pieces.sort(key=lambda p: p[0])
         html, pos = [], 0
-        for a, b, e, display in pieces:
+        for a, b, e, shown in pieces:
             html.append(str(escape(raw[pos:a])))
-            html.append(_mark(e, str(escape(display))))
+            html.append(_mark(e, shown) if e is not None else shown)
             pos = b
         html.append(str(escape(raw[pos:])))
         line_html = "".join(html)
