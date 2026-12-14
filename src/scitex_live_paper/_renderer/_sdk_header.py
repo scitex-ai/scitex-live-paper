@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import importlib.util
+import re
 import shutil
 from pathlib import Path
 from typing import Callable
@@ -66,6 +67,37 @@ def _copy_into(out_dir: Path, rel_dest: str, source: Path) -> Path:
     return dest
 
 
+_CSS_URL = re.compile(r"url\(\s*(?P<q>['\"]?)(?P<ref>[^'\")]+)(?P=q)\s*\)")
+
+
+def _copy_css_with_assets(out_dir: Path, rel_dest: str, source: Path) -> Path:
+    """Copy a stylesheet and the local files its ``url()`` points at.
+
+    The SDK's ``css/app/app-header.css`` names its icon ``../../img/...``,
+    relative to the SDK tree. Copied flat to ``assets/`` that path left the
+    site, so the header's icon was missing in every static export. Each
+    referenced file is copied to ``assets/sdk-files/`` and the reference is
+    rewritten to it; remote and ``data:`` URLs are kept as they are.
+    """
+    dest = out_dir / rel_dest
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    def local(match: re.Match[str]) -> str:
+        ref = match.group("ref").strip()
+        if ref.startswith(("data:", "#", "/")) or "://" in ref:
+            return match.group(0)
+        asset = (source.parent / ref.split("?", 1)[0].split("#", 1)[0]).resolve()
+        if not asset.is_file():
+            return match.group(0)
+        copied = _copy_into(out_dir, f"assets/sdk-files/{asset.name}", asset)
+        return f'url("{copied.relative_to(dest.parent).as_posix()}")'
+
+    dest.write_text(
+        _CSS_URL.sub(local, source.read_text(encoding="utf-8")), encoding="utf-8"
+    )
+    return dest
+
+
 def _package_version() -> str:
     """Installed leaf version for the header badge (stats pattern)."""
     try:
@@ -84,7 +116,7 @@ def copy_sdk_header_assets(out_dir: str | Path) -> dict[str, Path]:
     (out / "assets").mkdir(parents=True, exist_ok=True)
     sdk_root = _sdk_static_root()
     written = {
-        SDK_HEADER_CSS_DEST: _copy_into(
+        SDK_HEADER_CSS_DEST: _copy_css_with_assets(
             out, SDK_HEADER_CSS_DEST, sdk_root / _SDK_HEADER_CSS_SRC
         ),
         SDK_HEADER_JS_DEST: _copy_into(

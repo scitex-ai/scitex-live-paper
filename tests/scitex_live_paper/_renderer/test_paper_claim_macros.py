@@ -105,3 +105,22 @@ def test_missing_stated_value_does_not_invent_one_from_source():
     html = str(highlight_lines(r"Value: \vclaim{score.v1}", [claim])[0])
     # Assert
     assert (r"\vclaim{score.v1}" in html, "0.95" not in html) == (True, True)
+
+
+def test_claim_whose_recorded_line_went_stale_is_marked_where_its_macro_is():
+    """Text edited after the evidence was built shifts a claim's macro to
+    another line while the report keeps the old number; the mark follows the
+    macro (the only line holding it) and the macro is not shown raw."""
+    # Arrange
+    text = "% a line added after the evidence was built\n" + r"Accuracy is \vclaim{score.v1}."
+    claim = entry()  # recorded on line 1
+    # Act
+    first, second = (str(h) for h in highlight_lines(text, [claim]))
+    # Assert
+    assert (
+        "<mark" in first,
+        second.startswith("Accuracy is <mark "),
+        ">0.91<sup " in second,
+        r"\vclaim" in second,
+    ) == (False, True, True, False)
+
