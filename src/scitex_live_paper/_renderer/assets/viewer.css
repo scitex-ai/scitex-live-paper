@@ -266,3 +266,11 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
   font: inherit;
 }
 .lp-viewer-claims-tab[hidden] { display: none; }
+
+
+/* The side panes start below the header row (viewer-nav.js keeps
+   --lp-viewer-top at the header's bottom edge), so neither covers the title
+   or the project label; the header itself is the SDK's. */
+.lp-viewer-nav,
+body.live-paper .lp-claim-panel,
+.lp-viewer-claim-panel { top: var(--lp-viewer-top, 0px); }
