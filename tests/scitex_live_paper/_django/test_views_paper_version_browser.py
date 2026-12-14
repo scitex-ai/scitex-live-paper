@@ -17,9 +17,9 @@ from wsgiref.simple_server import make_server
 from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
-from .test_pdf_reader_pages_browser import _shot
+from .handlers.test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .handlers.test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .handlers.test_pdf_reader_pages_browser import _shot
 
 RECORD = {
     "schema": "paper-version/2",
