@@ -179,5 +179,17 @@
     }).catch(function () { markPanel.textContent = 'Bookmarks unavailable.'; });
   }
 
+  // Keep the side panes below the header row: --lp-viewer-top follows the
+  // header's bottom edge as the page scrolls (0 once it has scrolled away).
+  function syncTop() {
+    var header = document.querySelector('[data-stx-app-header]');
+    var bottom = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+    document.body.style.setProperty('--lp-viewer-top', Math.round(bottom) + 'px');
+  }
+  window.addEventListener('scroll', syncTop, { passive: true });
+  window.addEventListener('resize', syncTop);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', syncTop);
+  else syncTop();
+
   window.LivePaperViewerNav = { build: build };
 })();

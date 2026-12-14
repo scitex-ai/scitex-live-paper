@@ -29,7 +29,7 @@
         "properties": {
           "status": {"enum": ["verified", "stub", "unverified", "unknown"]},
           "match": {
-            "enum": ["doi", "identifier", "metadata", "unresolved", "not_found", "placeholder", "not_in_bib", "unchecked"],
+            "enum": ["doi", "identifier", "metadata", "unresolved", "not_found", "placeholder", "not_in_bib", "unchecked", "manual"],
             "description": "How the verdict was reached."
           },
           "doi": {"type": "string"},

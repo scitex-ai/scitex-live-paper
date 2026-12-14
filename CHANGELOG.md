@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.45] - 2026-12-14
+
+### Added
+
+- **Citations verified by hand.** `citation-verification.json` accepts `"match": "manual"` with `"status": "verified"`: a reference no metadata source lists (a proceedings paper without a DOI) that the author checked by hand, as the bib entry's `manually_verified` note says. The reader counts it as verified and shows the note as the reason.
+
+### Fixed
+
+- The viewer's claims list showed a figure claim's stated text as raw LaTeX (`\ref{fig:01_concept}`); the list now shows plain text (command arguments kept, commands and braces dropped, `\_` as `_`).
+- The viewer's pages & bookmarks rail and claims pane covered the ends of the header row (the project label read "citex-on-tsubame"); the panes now start below the header row (the header itself stays the SDK's).
+
 ## [0.5.44] - 2026-12-14
 
 ### Fixed

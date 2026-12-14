@@ -121,7 +121,17 @@ function bind() {
   };
 }
 
-const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+/** A stated text for the list, without LaTeX syntax: `\ref{fig:a}` -> `fig:a`,
+   *  `\textbf{x}` -> `x`, other commands and braces dropped (text only). */
+  function plainText(text) {
+    let out = String(text).replace(/\\([_%&#$])/g, "$1");
+    for (let i = 0; i < 3; i += 1) {
+      out = out.replace(/\\[a-zA-Z]+\*?(?:\[[^\]]*\])?\{([^{}]*)\}/g, "$1");
+    }
+    return out.replace(/\\[a-zA-Z]+\*?/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  }
+
+  const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
 
 /** The claim list: one group per state, each claim as a button (text only). */
 function claimList(entries, onOpen) {
@@ -149,7 +159,7 @@ function claimList(entries, onOpen) {
       id.textContent = e.claim_id;
       const text = document.createElement("span");
       text.className = "lp-viewer-claims-text";
-      text.textContent = e.stated_text || "";
+      text.textContent = plainText(e.stated_text || "");
       item.append(symbol, id, text);
       item.addEventListener("click", () => onOpen(e.claim_id));
       const row = document.createElement("li");
