@@ -22,7 +22,7 @@ from scitex_live_paper._renderer.evidence_site import (
     resolve_evidence_report,
 )
 from scitex_live_paper._renderer.index import render_index
-from scitex_live_paper._renderer.single_file import pack_page
+from scitex_live_paper._renderer.single_file import pack_page, pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
 from .evidence_options import evidence_options
@@ -49,6 +49,8 @@ class RenderResult:
     review_json: Path | None = None
     #: Present only when ``single_file`` was asked for.
     single_file: Path | None = None
+    #: Present only when ``single_file_viewer`` was asked for.
+    single_file_viewer: Path | None = None
 
 
 def render_site(
@@ -61,6 +63,7 @@ def render_site(
     evidence_provider: str | None = None,
     evidence_root: str | Path | None = None,
     single_file: str | Path | None = None,
+    single_file_viewer: str | Path | None = None,
 ) -> RenderResult:
     """Render a bundle directory into a self-contained static site.
 
@@ -91,6 +94,11 @@ def render_site(
         images and claim data inlined, as this ONE html file: it opens by
         double-click (file://), offline, with no server. Needs the evidence
         page, so an evidence report, provider or root must be given.
+    single_file_viewer
+        Also write the PDF viewer page as this ONE html file, with the
+        manuscript PDF, the claims, PDF.js and its worker embedded, so it
+        opens by double-click (file://), offline. Opt-in: the file is about
+        the PDF's size plus 2 MB. Needs no evidence options.
 
     Returns
     -------
@@ -148,6 +156,11 @@ def render_site(
                 "sources (--evidence-report / --evidence-root)"
             )
         packed = pack_page(evidence.paper_html, single_file).path
+    packed_viewer = (
+        pack_viewer(viewer.viewer_html, single_file_viewer).path
+        if single_file_viewer is not None
+        else None
+    )
     index = render_index(
         loaded,
         out_dir,
@@ -166,6 +179,7 @@ def render_site(
         paper_html=evidence.paper_html if evidence else None,
         review_json=evidence.review_json if evidence else None,
         single_file=packed,
+        single_file_viewer=packed_viewer,
     )
 
 
@@ -219,6 +233,15 @@ def render_site(
     help="Also write the annotated manuscript page as ONE self-contained "
     "html file (opens by double-click, offline). Needs the evidence options.",
 )
+@click.option(
+    "--single-file-viewer",
+    "single_file_viewer",
+    default=None,
+    type=click.Path(dir_okay=False, resolve_path=True),
+    help="Also write the PDF viewer page as ONE self-contained html file "
+    "with the PDF and PDF.js embedded (opens by double-click, offline). "
+    "Opt-in: about the PDF's size plus 2 MB.",
+)
 @evidence_options
 def render_cmd(
     bundle_path: str,
@@ -229,6 +252,7 @@ def render_cmd(
     evidence_provider: str | None,
     evidence_root: str | None,
     single_file: str | None,
+    single_file_viewer: str | None,
 ) -> None:
     """Render BUNDLE_PATH into a self-contained static site under --out."""
     try:
@@ -241,6 +265,7 @@ def render_cmd(
             evidence_provider=evidence_provider,
             evidence_root=evidence_root,
             single_file=single_file,
+            single_file_viewer=single_file_viewer,
         )
     except (bundle_module.BundleError, EvidenceError) as exc:
         # Surface bundle-layout / evidence-contract errors cleanly.
@@ -257,6 +282,12 @@ def render_cmd(
         click.echo(f"  review   : {result.review_json.relative_to(result.out_dir)}")
     if result.single_file is not None:
         click.echo(f"  single   : {result.single_file} (one file, opens offline)")
+    if result.single_file_viewer is not None:
+        size_mb = result.single_file_viewer.stat().st_size / 1e6
+        click.echo(
+            f"  viewer1  : {result.single_file_viewer} "
+            f"(one file, opens offline, {size_mb:.1f} MB)"
+        )
 
 
 def register(group) -> None:

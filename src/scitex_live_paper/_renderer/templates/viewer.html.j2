@@ -32,6 +32,16 @@
        data-pdfjs-worker-url="{{ pdfjs_worker_url }}"></div>
 </main>
 
+{# Filled by viewer.js when a claim anchor is clicked (live-paper:claim). #}
+<aside id="lp-viewer-claim-panel" class="lp-viewer-claim-panel" hidden
+       aria-labelledby="lp-viewer-claim-panel-title">
+  <div class="lp-viewer-claim-panel-head">
+    <h2 id="lp-viewer-claim-panel-title" class="lp-viewer-claim-panel-title">Claim</h2>
+    <button type="button" class="lp-viewer-claim-panel-close" aria-label="Close the claim panel">×</button>
+  </div>
+  <div class="lp-viewer-claim-panel-body"></div>
+</aside>
+
 <footer class="live-paper-footer">
   <span>scitex-live-paper · PDF.js v{{ pdfjs_version }} (vendored)</span>
 </footer>
