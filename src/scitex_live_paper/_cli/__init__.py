@@ -3,8 +3,9 @@
 Exposes ``scitex-live-paper render <bundle> --out <site>`` — the M1
 end-to-end loop that takes an accepted manuscript bundle and emits a
 self-contained static site directory (viewer + claims + DAG + landing
-page + vendored assets). The generated site opens straight from
-``file://`` — no server required.
+page + vendored assets). Serve the generated folder with any static web
+server (``python3 -m http.server``): browsers do not run its module scripts
+from ``file://``, and the pages say so when opened that way.
 
 The CLI is the thin glue layer: it loads the bundle and calls each
 sibling renderer in turn. All claim / DAG semantics come from the bundle and, optionally, an
@@ -53,8 +54,9 @@ _COMMAND_CATEGORIES = (
         description=(
             "The M1 end-to-end loop: load an accepted manuscript bundle "
             "and emit a self-contained static site (viewer + claims + "
-            "DAG + landing page + vendored assets) that opens straight "
-            "from file:// — no server required. All claim / DAG semantics "
+            "DAG + landing page + vendored assets). Serve the folder with any "
+            "static web server (e.g. python3 -m http.server in it); opened "
+            "from file:// the pages say how. All claim / DAG semantics "
             "come from the bundle and, optionally, an evidence provider "
             "(see docs/evidence-provider-contract.md); this CLI never "
             "invents or validates fields.",

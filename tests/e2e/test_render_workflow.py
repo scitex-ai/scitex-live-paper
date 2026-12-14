@@ -56,3 +56,24 @@ def test_render_is_idempotent(tmp_path):
     # Assert
     assert (completed.returncode, {p: (out_dir / p).stat().st_size
                                    for p in EXPECTED_PAGES}) == (0, first_sizes)
+
+
+@pytest.mark.parametrize("page", ("viewer.html", "claims.html", "dag.html"))
+def test_module_pages_explain_how_to_open_them_from_disk(tmp_path, page):
+    """Opened from file://, a module page shows how to serve it, not a blank page.
+
+    Browsers refuse ES-module scripts on file:// pages, so these pages used to
+    stay blank with no explanation. A classic inline script reveals a notice
+    naming the server command and the page's URL.
+    """
+    # Arrange
+    out_dir = tmp_path / "site"
+    _render(FIXTURE_BUNDLE, out_dir)
+    # Act
+    html = (out_dir / page).read_text(encoding="utf-8")
+    # Assert
+    assert (
+        'id="lp-file-url-notice" hidden' in html,
+        'window.location.protocol === "file:"' in html,
+        f"http://localhost:8000/{page}" in html,
+    ) == (True, True, True)

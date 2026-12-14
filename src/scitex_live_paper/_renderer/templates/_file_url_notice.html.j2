@@ -1,0 +1,18 @@
+{#- Shown only when the static site is opened straight from disk (file://).
+    The viewer, claims and graph pages load ES-module scripts, and browsers
+    refuse module scripts on file:// pages, so those pages would stay blank
+    with no explanation. A classic inline script (allowed on file://) shows
+    how to open the folder over a local HTTP server instead. -#}
+<div id="lp-file-url-notice" hidden
+     style="margin:1.5rem auto;max-width:44rem;padding:1rem 1.25rem;border:2px solid #1E293B;border-radius:6px;font:15px/1.5 system-ui,sans-serif;color:#1E293B;background:#F8FAFC">
+  <strong>This page needs a local web server.</strong>
+  Browsers do not run this page's scripts when it is opened directly as a file.
+  In a terminal, in this folder, run:
+  <pre style="margin:.5rem 0;padding:.4rem .6rem;background:#E2E8F0;border-radius:4px">python3 -m http.server 8000</pre>
+  then open <code>http://localhost:8000/{{ file_url_notice_page | default('viewer.html') }}</code>.
+</div>
+<script>
+  if (window.location.protocol === "file:") {
+    document.getElementById("lp-file-url-notice").hidden = false;
+  }
+</script>

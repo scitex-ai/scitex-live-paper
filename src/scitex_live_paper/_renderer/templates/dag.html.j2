@@ -10,6 +10,7 @@
 {% if support_css_url %}<link rel="stylesheet" href="{{ support_css_url }}">{% endif %}
 </head>
 <body class="live-paper">
+{% set file_url_notice_page = "dag.html" %}{% include "_file_url_notice.html.j2" %}
 {# Canonical SDK AppHeader (header-parity rule): one header row built by
    the component; page subtitles live in <main>. #}
 <div data-stx-app-header

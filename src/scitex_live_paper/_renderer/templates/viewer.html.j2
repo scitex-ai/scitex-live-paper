@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="{{ css_url }}">
 </head>
 <body class="live-paper">
+{% set file_url_notice_page = "viewer.html" %}{% include "_file_url_notice.html.j2" %}
 {# Canonical SDK AppHeader (header-parity rule): the component builds the
    one header row (title span, version badge, project slot). The leaf owns
    only identity via data attributes; page subtitles live in <main>. #}
