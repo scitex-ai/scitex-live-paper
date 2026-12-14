@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>{{ title|default('Live Paper — Claims') }}</title>
+<title>{{ title|default('Live Paper — Claims') }} · {{ paper_version_label }}</title>
 <meta name="generator" content="scitex-live-paper">
+<meta name="scitex-paper-version" content="{{ paper_version_label }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
 <link rel="stylesheet" href="{{ css_url }}">
 {% if support_css_url %}<link rel="stylesheet" href="{{ support_css_url }}">{% endif %}
@@ -18,8 +19,9 @@
   {# file:// fallback: module scripts (SDK component) only run over
      http(s); this line keeps a title row where they don't. Hidden the
      moment the component mounts (see CSS). #}
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
+  {% include "_paper_version.html.j2" %}
 </div>
 
 <main class="lp-claims-shell" data-viewer-url="{{ viewer_url }}">

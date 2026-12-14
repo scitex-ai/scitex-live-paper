@@ -28,6 +28,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper.bundle import Bundle
 
+from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 
 __all__ = ["IndexArtifacts", "render_index"]
@@ -70,6 +71,7 @@ def render_index(
     claims_url: str = "claims.html",
     dag_url: str = "dag.html",
     project_label: str | None = None,
+    paper_version: Any = None,
     review: Mapping[str, Any] | None = None,
     paper_url: str | None = None,
 ) -> IndexArtifacts:
@@ -130,7 +132,9 @@ def render_index(
         paper_state_pinned_commit=paper_state.pinned_commit,
         show_verification_badge=paper_state.show_verification_badge,
         re_verify_enabled=paper_state.re_verify_enabled,
-        **header_context(project_label=project_label),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            project_label=project_label),
     )
     index_html = out_dir / "index.html"
     index_html.write_text(html, encoding="utf-8")

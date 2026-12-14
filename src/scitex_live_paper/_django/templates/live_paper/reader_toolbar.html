@@ -73,4 +73,8 @@
   <p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
   {% endif %}
   {% endif %}
+  {% if paper_version_latest and not empty_reason %}
+  {# The host says a newer version exists than the one shown (paper-version/2 "latest"). #}
+  <p class="lp-stage-notice lp-older-version" id="live-paper-older-version" role="note">Older version; latest is {% if paper_version_latest.url %}<a href="{{ paper_version_latest.url }}">{{ paper_version_latest.label }}</a>{% else %}{{ paper_version_latest.label }}{% endif %}</p>
+  {% endif %}
 </section>

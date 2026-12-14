@@ -39,6 +39,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 from scitex_live_paper._vendor import PDFJS_DIR
 from scitex_live_paper.bundle import Bundle
 
+from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 from .paper import claims_data
 
@@ -111,6 +112,7 @@ def render_viewer(
     *,
     title: str | None = None,
     project_label: str | None = None,
+    paper_version: Any = None,
     review: Mapping[str, Any] | None = None,
 ) -> ViewerArtifacts:
     """Render the M1 PDF.js viewer page for *bundle* into *out_dir*.
@@ -214,7 +216,9 @@ def render_viewer(
         file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
         **evidence,
-        **header_context(project_label=project_label),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            project_label=project_label),
     )
     viewer_html = out_dir / "viewer.html"
     viewer_html.write_text(html, encoding="utf-8")

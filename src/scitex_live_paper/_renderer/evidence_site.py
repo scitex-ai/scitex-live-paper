@@ -29,6 +29,7 @@ from scitex_live_paper.evidence import (
     review_text,
 )
 
+from .._paper_version import resolve_paper_version
 from ._figures import MAX_FIGURE_BYTES, figure_entries
 from .dag import claim_graph_filename, render_claim_graph
 from .paper import render_paper
@@ -138,6 +139,7 @@ def render_evidence_pages(
     bundle: Bundle | None = None,
     project_label: str | None = None,
     text_root: str | Path | None = None,
+    paper_version: Any = None,
 ) -> EvidencePages:
     """Build the review packet from *report* and render every evidence page.
 
@@ -160,9 +162,13 @@ def render_evidence_pages(
         or packet.get("project_root")
         or (str(bundle.root) if bundle else None)
     )
+    version = resolve_paper_version(
+        paper_version, bundle.paper_state if bundle else None
+    )
     paper = render_paper(
         packet,
         out,
+        paper_version=version,
         text_root=text_root,
         project_label=project_label,
         figures=bundle_figures(bundle) if bundle else None,
@@ -171,7 +177,13 @@ def render_evidence_pages(
     paper_url = "paper.html" if paper is not None else None
 
     pages = tuple(
-        render_claim_graph(e, out, paper_url=paper_url, project_label=project_label)
+        render_claim_graph(
+            e,
+            out,
+            paper_url=paper_url,
+            project_label=project_label,
+            paper_version=version,
+        )
         for e in iter_entries(packet)
     )
     review_json, review_txt = write_review(packet, out)

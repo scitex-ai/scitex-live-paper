@@ -46,6 +46,7 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
 
 from scitex_live_paper.ports._registry import PortNotFound
 
+from .._paper_version import resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
@@ -177,7 +178,9 @@ def viewer_page(request) -> HttpResponse:
                 theme if standalone_bundle is not None and theme != "auto" else "system"
             ),
             "reader_theme": (
-                theme if theme != "auto" and (embed or standalone_bundle is None) else ""
+                theme
+                if theme != "auto" and (embed or standalone_bundle is None)
+                else ""
             ),
             "panes": {"ai": "unused", "files": "unused", "viewer": "unused"},
             # Canonical AppHeader identity (stats pattern): product
@@ -200,6 +203,7 @@ def viewer_page(request) -> HttpResponse:
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
             "stage_notice": _stage_notice(context),
             "stage_tags": _stage_tags(context),
+            **_paper_version(context),
         },
         request=request,
     )
@@ -229,16 +233,39 @@ def _stage_notice(context) -> str:
     version = getattr(context, "paper_version", None)
     if version is not None:
         return version.label()
-    source = getattr(context, "source", None)
-    if source is None or source.resolver is not None:
-        return ""
-    try:
-        bundle = source.load()
-    except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
-        return ""
-    if not bundle.stage_stated:
+    bundle = _loaded_bundle(context)
+    if bundle is None or not bundle.stage_stated:
         return ""
     return bundle.paper_state.reader_notice() or ""
+
+
+def _loaded_bundle(context):
+    """The context's bundle when it is cheap to read (in-memory or directory).
+
+    A resolver-backed source is not loaded twice for the page's version
+    lines; a bundle error is the API's to report, so the page stays up.
+    """
+    source = getattr(context, "source", None)
+    if source is None or source.resolver is not None:
+        return None
+    try:
+        return source.load()
+    except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
+        return None
+
+
+def _paper_version(context) -> dict:
+    """The paper's own version for the header, the evidence pane and ``<meta>``.
+
+    The host's record first, else the bundle's ``state.yaml``; "version
+    unknown" when neither states it (see :mod:`.._paper_version`).
+    """
+    record = getattr(context, "paper_version", None)
+    state = None
+    if record is None:
+        bundle = _loaded_bundle(context)
+        state = bundle.paper_state if bundle is not None else None
+    return version_context(resolve_paper_version(record, state))
 
 
 @csrf_exempt

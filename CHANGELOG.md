@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Every surface names the paper's own version.** A reviewer who read an older draft can say which one they read: the hub reader, the static viewer, the annotated paper page, the claims/index/graph pages and both one-file exports (`render --single-file`, `--single-file-viewer`, the hub's one-file download) show the paper's version beside the project name in the SDK header's project slot (quiet secondary text; the header row itself is the SDK's), at the top of the evidence/claims panel, in `<title>` (static pages) and in `<meta name="scitex-paper-version">`, so a screenshot or a printed page names it. The line reads `<tag or short commit> · <YYYY-MM-DD>`: `v1.2.0 · 2026-12-01` on a tag, `draft a1b2c3d · 2026-12-14` on an untagged commit, `draft a1b2c3d (uncommitted edits) · ...` for a dirty tree. Where it comes from, most specific first: the host's record (`BundleContext.paper_version`, from the project's repository), a `paper_version:` record in the bundle's `state.yaml`, the bundle's existing `state.yaml` `version` (with `built_at` as its date). With none of these the surfaces say `version unknown`; nothing is invented. The contract becomes `paper-version/2`: optional `commit`, `date`, `dirty` and `latest` (`{"label", "url"}`); `paper-version/1` records are still read. When the host says a newer version exists than the one shown, the hub reader says "Older version; latest is X", linked when the host gives the URL. `render_site(..., paper_version=...)` takes a host record. `state.yaml` parsing moved to `_bundle_state.py`.
+
 ### Changed
 
 - **A citation vouched for by hand is a declared exception.** Citation claims (from the evidence provider's registry) and the PDF's `citation-verification.json` gain the status `exception`: a reference an author vouches for by hand because no lookup finds it, shown with its reason in the exception colour and counted apart from verified ones. Replaces counting such a reference as verified (`match: manual` with `status: verified`, 0.5.45).
