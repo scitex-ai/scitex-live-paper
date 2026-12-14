@@ -27,7 +27,7 @@
         "type": "object",
         "required": ["status"],
         "properties": {
-          "status": {"enum": ["verified", "stub", "unverified", "unknown"]},
+          "status": {"enum": ["verified", "stub", "unverified", "unknown", "exception"]},
           "match": {
             "enum": ["doi", "identifier", "metadata", "unresolved", "not_found", "placeholder", "not_in_bib", "unchecked", "manual"],
             "description": "How the verdict was reached."
