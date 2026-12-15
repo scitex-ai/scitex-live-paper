@@ -12,6 +12,7 @@ import shutil
 import struct
 import threading
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from wsgiref.simple_server import WSGIRequestHandler, make_server
 
@@ -360,14 +361,17 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             stage_notice.get_by_text("Not peer-reviewed", exact=False).is_visible(),
             "the stage notice is readable in the toolbar",
         )
-        # No toolbar buttons: theme, downloads, share are in the PDF's menu;
-        # only the evidence toggle shows, on a phone.
+        # Few toolbar buttons: theme and share are in the PDF's menu; the
+        # download button shows on a desktop, the evidence toggle on a phone.
         shown = toolbar.locator(".lp-reader-actions .stx-button:visible").evaluate_all(
-            "nodes => nodes.map((node) => node.className)"
+            "nodes => nodes.map((node) => node.closest('.lp-pdf-download') ? 'download' : node.className)"
         )
         check(
-            all("lp-reader-evidence-toggle" in name for name in shown),
-            f"no toolbar buttons but the evidence toggle: {shown}",
+            all(
+                name == "download" or "lp-reader-evidence-toggle" in name
+                for name in shown
+            ),
+            f"no toolbar buttons but the download button and the evidence toggle: {shown}",
         )
         check(
             toolbar.locator(".lp-claim-legend").count() == 0,
@@ -728,9 +732,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         # Every page has a slot from the start; only pages near the viewport are
         # rendered (js/pdf-pages.js), so counting rendered pages is timing-dependent.
         page_count = document.locator(".lp-pdf-page-slot").count()
-        for title in ("With highlights", "With highlights and selected graph"):
+        for title in ("PDF with highlights", "PDF with highlights and selected graph"):
             with page.expect_download() as generated:
-                _pdf_menu(page, "Download " + title.lower())
+                _pdf_menu(page, "Download " + title)
             file = generated.value.path().read_bytes()
             count = page.evaluate(
                 """async encoded => {
@@ -1143,7 +1147,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             True,
             True,
             True,
-            "manuscript.pdf",
+            f"alice_{datetime.now(UTC):%Y-%m-%d}_wip.pdf",  # <project>_<date>_<commit>
             True,
             "true",
             True,

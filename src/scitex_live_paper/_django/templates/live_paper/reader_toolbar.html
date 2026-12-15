@@ -27,21 +27,23 @@
     {% endif %}
     <div class="lp-pdf-download" data-export-src="{% app_static 'live_paper/js/pdf-export-entry.js' %}" hidden>
       <a class="stx-button lp-toolbar-icon-button" id="live-paper-download-pdf"
-         title="Download PDF" aria-label="Download PDF">
+         title="Download the paper (PDF)" aria-label="Download PDF">
         <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/>
         </svg>
       </a>
       <details class="lp-pdf-variants">
-        <summary class="stx-button" aria-label="PDF download options" title="PDF download options">
+        <summary class="stx-button" aria-label="More downloads" title="More downloads">
           <span aria-hidden="true">▾</span>
         </summary>
         <div class="lp-pdf-variants-menu">
-          <button type="button" data-pdf-export="highlights">With highlights</button>
-          <button type="button" data-pdf-export="graph" disabled>With highlights and selected graph</button>
-          <a data-single-file-download hidden download
-             title="This reader with the PDF and every claim, as one HTML file that opens offline">One-file reader (.html, opens offline)</a>
+          <a data-single-file-download hidden
+             title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline">HTML with claims (offline, one file)</a>
+          <a data-bundle-download hidden
+             title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures">Evidence bundle (.zip)</a>
+          <button type="button" data-pdf-export="highlights">PDF with highlights</button>
+          <button type="button" data-pdf-export="graph" disabled>PDF with highlights and selected graph</button>
           <span role="status"></span>
         </div>
       </details>
