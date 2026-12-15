@@ -1,16 +1,16 @@
-"""``api/download-sizes`` — how big each download of the paper is, for the menu.
+"""``api/download-sizes`` — how big the paper's file downloads are, for the menu.
 
 The reader's download button and menu show each download's size. The PDFs
-are files: their sizes are read from disk (exact). The one-file reader and the
-evidence bundle are generated: with ``?generated=1`` (the menu asks when it is
-first opened) they are built -- or taken from the snapshot cache, where the
-build is kept for the download itself -- and their exact sizes returned. The
-highlighted-PDF exports are made in the browser from the PDF: their size is
-about the PDF's (``exact: false``, shown with "≈"). Access is the reader's own.
+are files: their sizes are read from disk (exact). The highlighted-PDF exports
+are made in the browser from the PDF: their size is about the PDF's
+(``exact: false``, shown with "≈"). The generated downloads -- the one-file
+reader and the evidence bundle -- are sized by their own endpoints
+(``single-file.html?measure=1``, ``bundle.zip?measure=1``): built once (or
+taken from the snapshot cache) with the very request the download sends, so
+the size is that file's, byte for byte. Access is the reader's own.
 
 Response: ``{"pdf": {"bytes": n, "exact": true}, "supplementary": {...} | null,
-"pdf_exports": {"bytes": n, "exact": false}, "html": {...}, "zip": {...}}``;
-``html`` / ``zip`` are ``null`` unless ``generated`` was asked for.
+"pdf_exports": {"bytes": n, "exact": false}}``.
 """
 
 from __future__ import annotations
@@ -26,14 +26,10 @@ except ImportError as exc:
     ) from exc
 
 from ..services import get_request_bundle_state
-from .bundle_zip import bundle_zip_bytes
-from .single_file import single_file_bytes
 
 __all__ = ["DOWNLOAD_SIZES_ENDPOINT", "handle_download_sizes"]
 
 DOWNLOAD_SIZES_ENDPOINT = "api/download-sizes"
-
-_TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 
 def _file(path) -> dict | None:
@@ -43,30 +39,20 @@ def _file(path) -> dict | None:
 
 
 def handle_download_sizes(request) -> HttpResponse:
-    """Sizes of the paper's downloads (bytes), exact or marked approximate."""
+    """Sizes of the paper's PDF downloads (bytes), exact or marked approximate."""
     if request.method not in {"GET", "HEAD"}:
         response = HttpResponse("Method not allowed", status=405)
         response["Allow"] = "GET, HEAD"
         return response
     bundle = get_request_bundle_state(request).bundle
     pdf = _file(bundle.document_path("manuscript"))
-    sizes = {
-        "pdf": pdf,
-        "supplementary": _file(bundle.document_path("supplementary")),
-        # Made in the browser from the PDF: about its size, never exact.
-        "pdf_exports": {"bytes": pdf["bytes"], "exact": False} if pdf else None,
-        "html": None,
-        "zip": None,
-    }
-    if request.GET.get("generated", "").strip().lower() in _TRUTHY:
-        if pdf is not None:
-            sizes["html"] = {
-                "bytes": len(single_file_bytes(request, bundle)),
-                "exact": True,
-            }
-        body = bundle_zip_bytes(request, bundle)
-        if body is not None:
-            sizes["zip"] = {"bytes": len(body), "exact": True}
-    response = JsonResponse(sizes)
+    response = JsonResponse(
+        {
+            "pdf": pdf,
+            "supplementary": _file(bundle.document_path("supplementary")),
+            # Made in the browser from the PDF: about its size, never exact.
+            "pdf_exports": {"bytes": pdf["bytes"], "exact": False} if pdf else None,
+        }
+    )
     response["Cache-Control"] = "private, no-store"
     return response

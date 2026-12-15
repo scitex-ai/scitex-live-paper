@@ -6056,45 +6056,38 @@ function show(box, key, size) {
 function bindDownloadSizes(rootEl, url) {
   const box = rootEl.querySelector(".lp-pdf-download");
   if (!box || !url) return;
-  const ask = (generated) => {
-    const target = new URL(url, location.href);
-    if (generated) target.searchParams.set("generated", "1");
+  const ask = (href, measure) => {
+    const target = new URL(href, location.href);
+    if (measure) target.searchParams.set("measure", "1");
     return fetch(target, { credentials: "same-origin" }).then((response) => {
       if (!response.ok) throw new Error(String(response.status));
       return response.json();
     });
   };
-  const files = (sizes) => {
+  ask(url, false).then((sizes) => {
     show(box, "pdf", sizes.pdf);
     show(box, "pdf_exports", sizes.pdf_exports);
-  };
-  ask(false).then(files).catch(() => {
+  }).catch(() => {
   });
+  const generated = {
+    html: box.querySelector("[data-single-file-download]"),
+    zip: box.querySelector("[data-bundle-download]")
+  };
   const menu = box.querySelector("details");
   let asked = false;
   menu?.addEventListener("toggle", () => {
     if (!menu.open || asked) return;
     asked = true;
-    for (const key of ["html", "zip"]) {
-      for (const label of box.querySelectorAll(`[data-size-for="${key}"]`)) {
+    for (const [key, link] of Object.entries(generated)) {
+      if (!link?.href || link.hidden) continue;
+      const labels = box.querySelectorAll(`[data-size-for="${key}"]`);
+      for (const label of labels) {
         label.textContent = "calculating\u2026";
         label.title = "Working out the size";
         label.hidden = false;
       }
+      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels.forEach((label) => label.removeAttribute("title")));
     }
-    ask(true).then((sizes) => {
-      files(sizes);
-      show(box, "html", sizes.html);
-      show(box, "zip", sizes.zip);
-    }).catch(() => {
-      show(box, "html", null);
-      show(box, "zip", null);
-      asked = false;
-    }).finally(() => {
-      for (const label of box.querySelectorAll('[data-size-for="html"], [data-size-for="zip"]')) {
-        label.removeAttribute("title");
-      }
-    });
   });
 }
 
