@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.56] - 2026-12-16
+
+### Fixed
+
+- **The downloaded one-file HTML is exactly the file built, with no host chrome in it.** It was a plain HTML response, so a host's HTML-rewriting middleware (the hub appends its site dock before `</body>`) added ~8 KB of hub markup to the offline file -- and the size shown in the menu was the file's before that. `single-file.html` is now streamed (like `bundle.zip`), which such middleware leaves alone; the size shown equals the bytes downloaded.
+
 ## [0.5.55] - 2026-12-16
 
 ### Fixed

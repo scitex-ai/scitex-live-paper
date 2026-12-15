@@ -53,7 +53,7 @@ def _download(tmp_path: Path, record) -> str:
     with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver"]):
         response = Client().get("/mounted/paper/single-file.html", {"project": "alice"})
     assert response.status_code == 200
-    return response.content.decode()
+    return response.getvalue().decode()
 
 
 def test_the_one_file_download_names_the_host_version(tmp_path):

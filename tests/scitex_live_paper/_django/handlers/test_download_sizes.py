@@ -54,7 +54,7 @@ def test_generated_downloads_are_sized_exactly_as_they_are_served(
     html_size = get(evidence_host, "single-file.html", measure="1", **query).json()
     zip_size = get(evidence_host, "bundle.zip", measure="1", **query).json()
     # Act
-    html = len(get(evidence_host, "single-file.html", **query).content)
+    html = len(get(evidence_host, "single-file.html", **query).getvalue())
     zip_bytes = len(
         b"".join(get(evidence_host, "bundle.zip", **query).streaming_content)
     )
@@ -72,3 +72,17 @@ def test_a_reader_without_access_gets_no_sizes(evidence_host):
     response = get(evidence_host, "api/download-sizes")
     # Assert
     assert response.status_code in {403, 404}
+
+
+def test_the_one_file_html_is_streamed_so_host_html_rewriters_leave_it_alone(
+    evidence_host, fresh_temp_dir
+):
+    # Arrange: a host appends its own chrome before ``</body>`` of every
+    # non-streaming HTML page; the offline file must not get it.
+    # Act
+    response = get(evidence_host, "single-file.html")
+    # Assert
+    assert (response.streaming, response["Content-Type"]) == (
+        True,
+        "text/html; charset=utf-8",
+    )

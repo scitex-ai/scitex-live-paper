@@ -11,11 +11,12 @@ bundle through :func:`services.get_request_bundle_state`, exactly like
 
 from __future__ import annotations
 
+import io
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 try:
-    from django.http import HttpResponse, JsonResponse
+    from django.http import FileResponse, HttpResponse, JsonResponse
 except ImportError as exc:
     raise ImportError(
         "scitex-live-paper's Django surface requires Django — "
@@ -87,9 +88,14 @@ def handle_single_file(request) -> HttpResponse:
         response = JsonResponse({"bytes": len(body), "exact": True})
         response["Cache-Control"] = "private, no-store"
         return response
-    response = HttpResponse(body, content_type="text/html; charset=utf-8")
-    response["Content-Disposition"] = (
-        f'attachment; filename="{snapshot_name(request, "html", bundle=bundle)}"'
+    # Streamed, not a plain HttpResponse: a host's HTML-rewriting middleware
+    # (a site dock or header appended before ``</body>``) skips streaming
+    # responses, so the offline file is exactly the one built and sized.
+    response = FileResponse(
+        io.BytesIO(body),
+        content_type="text/html; charset=utf-8",
+        as_attachment=True,
+        filename=snapshot_name(request, "html", bundle=bundle),
     )
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
