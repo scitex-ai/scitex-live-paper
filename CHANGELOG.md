@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A wheel or touchpad scroll anywhere over the reader scrolls the paper.** Since the reader fills the window (0.5.49) the page itself does not scroll, so a scroll with the pointer over the reader's own chrome (the app header, the toolbar row, the margins and gaps around the paper) did nothing. Such a scroll now goes to the paper (`wheel-to-paper.js`); a scroll over the paper, the page rail or the evidence pane, or over anything that scrolls itself, is theirs, and a pinch (Ctrl / Cmd + wheel) still zooms. The listeners are passive, so scrolling never waits on the page. Browser tests: wheel notches and touchpad-style small deltas move the paper at 390x844, 1280x800 and 1920x1080, for a one-PDF and a two-PDF paper, and from the header, the toolbar and the edge below the paper.
+
 ### Changed
 
 - **The Main / Supplementary switch takes no height from the paper.** In the hub reader it sat in its own row above the paper (35 px). On a wide reader it now sits in the toolbar's row after the PDF / HTML tabs; on a narrow one it floats over the paper's top-left corner, as the full-screen button floats over the top-right, and stays there while a phone hides the toolbar to scroll. A paper with a supplement gets the same height as one without.
