@@ -1,11 +1,14 @@
 /* The Main / Supplementary switch above the paper (document-switch.js), shown
  * only for a bundle with a supplement, and the claim pane's "Printed in" line. */
 
+/* Above the paper's scroll box (a fixed row of the paper's column), so it
+   stays in view however far the paper scrolls. */
 .lp-document-switch {
+  flex: 0 0 auto;
   display: flex;
   justify-content: center;
   gap: 4px;
-  margin: 0 0 8px;
+  margin: 0 0 6px;
 }
 
 .lp-document-switch button {
