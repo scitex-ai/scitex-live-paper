@@ -99,7 +99,7 @@ function readerActions(root) {
     // then its marked-up PDF exports.
     for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + lowerFirst(control.textContent.trim()),
+        label: "Download " + lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()),
         disabled: control.disabled === true,
         onSelect: () => control.click(),
       });

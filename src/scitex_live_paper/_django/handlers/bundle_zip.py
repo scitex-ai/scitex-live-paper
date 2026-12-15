@@ -6,14 +6,16 @@ citation sidecars, ``claims.json``, the evidence report and the figures --
 the same members as the REST download (``live-paper.papers.download``,
 ``format=bundle``). Authorization is the bundle's own: the handler reads the
 bundle through :func:`services.get_request_bundle_state`, exactly like
-``api/pdf``. Named ``<project>_<date>_<commit>.zip``.
+``api/pdf``. Named ``<project>_<date>_<commit>.zip``; built once per bundle
+content and name, then served from the snapshot cache (so its size is known
+exactly for the download menu, ``api/download-sizes``).
 """
 
 from __future__ import annotations
 
+import io
 import zipfile
 from pathlib import Path
-from tempfile import SpooledTemporaryFile
 
 try:
     from django.http import FileResponse, HttpResponse, JsonResponse
@@ -26,14 +28,32 @@ except ImportError as exc:
 from scitex_live_paper._rest._handlers import _archive_members
 
 from ..services import get_request_bundle_state
+from ._snapshot_cache import bundle_signature, cached_bytes
 from ._snapshot_name import snapshot_name
 
-__all__ = ["BUNDLE_ZIP_ENDPOINT", "handle_bundle_zip"]
+__all__ = ["BUNDLE_ZIP_ENDPOINT", "bundle_zip_bytes", "handle_bundle_zip"]
 
 BUNDLE_ZIP_ENDPOINT = "bundle.zip"
 
-#: Kept in memory up to this size, on disk beyond it.
-_SPOOL = 32 * 1024 * 1024
+
+def bundle_zip_bytes(request, bundle) -> bytes | None:
+    """The zip for *request*'s paper (``None`` when the bundle has no files)."""
+    root = Path(bundle.root)
+    members = _archive_members(root)
+    if not members:
+        return None
+    folder = snapshot_name(request, "zip", bundle=bundle)[: -len(".zip")]
+
+    def build() -> bytes:
+        body = io.BytesIO()
+        with zipfile.ZipFile(body, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for member in members:
+                archive.write(root / member, f"{folder}/{member}")
+        return body.getvalue()
+
+    return cached_bytes(
+        ["bundle-zip", folder, members, bundle_signature(root)], ".zip", build
+    )
 
 
 def handle_bundle_zip(request) -> HttpResponse:
@@ -43,19 +63,14 @@ def handle_bundle_zip(request) -> HttpResponse:
         response["Allow"] = "GET, HEAD"
         return response
     bundle = get_request_bundle_state(request).bundle
-    root = Path(bundle.root)
-    members = _archive_members(root)
-    if not members:
+    body = bundle_zip_bytes(request, bundle)
+    if body is None:
         return JsonResponse({"error": "the paper has no bundle files"}, status=404)
-    name = snapshot_name(request, "zip", bundle=bundle)
-    folder = name[: -len(".zip")]
-    body = SpooledTemporaryFile(max_size=_SPOOL)
-    with zipfile.ZipFile(body, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for member in members:
-            archive.write(root / member, f"{folder}/{member}")
-    body.seek(0)
     response = FileResponse(
-        body, content_type="application/zip", as_attachment=True, filename=name
+        io.BytesIO(body),
+        content_type="application/zip",
+        as_attachment=True,
+        filename=snapshot_name(request, "zip", bundle=bundle),
     )
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
