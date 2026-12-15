@@ -18,6 +18,10 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **The downloaded one-file HTML is exactly the file built, with no host chrome in it.** It was a plain HTML response, so a host's HTML-rewriting middleware (the hub appends its site dock before `</body>`) added ~8 KB of hub markup to the offline file -- and the size shown in the menu was the file's before that. `single-file.html` is now streamed (like `bundle.zip`), which such middleware leaves alone; the size shown equals the bytes downloaded.
+
+### Fixed
+
 - **The one-file HTML's size is the downloaded file's, byte for byte.** `api/download-sizes?generated=1` built the one-file reader from its own request, whose path and query differ from the download's; the reader's links follow the request, so on the hub the size shown could be a few KB off the file then downloaded (23,248,147 vs 23,256,581 bytes). The generated downloads are now sized by their own endpoints with the very request the download sends (`single-file.html?measure=1`, `bundle.zip?measure=1`; the flag is taken off the query before anything reads it); `api/download-sizes` gives the PDF sizes only.
 
 ### Added

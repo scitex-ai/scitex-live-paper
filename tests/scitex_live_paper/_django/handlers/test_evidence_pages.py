@@ -789,7 +789,7 @@ def test_one_file_download_is_the_reader_with_everything_embedded(evidence_host)
     # Arrange
     # Act
     response = get(evidence_host, "single-file.html")
-    html = response.content.decode()
+    html = response.getvalue().decode()
     # Assert
     assert (
         response.status_code,
@@ -818,7 +818,7 @@ def test_one_file_download_needs_the_same_authorization_as_the_pdf(evidence_host
     pdf = anonymous.get("/mounted/paper/api/pdf", {"project": "alice"})
     single = anonymous.get("/mounted/paper/single-file.html", {"project": "alice"})
     # Assert
-    assert (single.status_code, "data-lp-embed" in single.content.decode()) == (
+    assert (single.status_code, "data-lp-embed" in single.getvalue().decode()) == (
         pdf.status_code,
         False,
     )
