@@ -6020,7 +6020,21 @@ function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     buttons.set(type, button);
     bar.append(button);
   }
-  (pdfContainer.closest(".lp-reader-document") ?? pdfContainer).before(bar);
+  const status = rootEl.querySelector(".live-paper-status");
+  const scroller = pdfContainer.closest(".lp-reader-document") ?? pdfContainer;
+  const place = () => {
+    const inToolbar = Boolean(status) && !isNarrowReader(rootEl);
+    bar.dataset.place = inToolbar ? "toolbar" : "paper";
+    if (!inToolbar) {
+      if (bar.nextElementSibling !== scroller) scroller.before(bar);
+      return;
+    }
+    const tabs = status.querySelector(".lp-format-tabs");
+    if (tabs && bar.previousElementSibling !== tabs) tabs.after(bar);
+    else if (!tabs && bar.parentElement !== status) status.prepend(bar);
+  };
+  place();
+  new ResizeObserver(place).observe(rootEl);
   function select(type) {
     for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === type));
     rootEl.dataset.document = type;

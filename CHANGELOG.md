@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Main / Supplementary switch takes no height from the paper.** In the hub reader it sat in its own row above the paper (35 px). On a wide reader it now sits in the toolbar's row after the PDF / HTML tabs; on a narrow one it floats over the paper's top-left corner, as the full-screen button floats over the top-right, and stays there while a phone hides the toolbar to scroll. A paper with a supplement gets the same height as one without.
+
 ### Fixed
 
 - **The one-file reader fits a phone.** The static viewer (and the one-file export, and the hub's one-file download), its index and its claims page had no viewport declaration, so a phone laid them out as a 980 px desktop page shrunk to fit: the paper was a stamp under the open claims pane and page rail. They now declare `width=device-width`, so the narrow-screen layout applies (claims pane and rail closed at first, the page across the screen).

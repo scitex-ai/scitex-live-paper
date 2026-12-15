@@ -67,14 +67,39 @@ def test_the_paper_fills_the_window_below_the_header(
     ) == (True, True, False, []), str(fit)
 
 
-#: The switch is in the window above the paper's scroll box, and is what a tap
-#: at its centre hits.
+@pytest.mark.parametrize(("width", "height", "device"), SIZES)
+def test_a_two_pdf_paper_still_fills_the_window_below_the_header(
+    evidence_host, mounted_browser, width, height, device
+):
+    # Arrange: a paper with a supplement, so the Main / Supplementary switch shows.
+    _two_pdf_paper(evidence_host)
+    with _reader(mounted_browser, width, height, **device) as page:
+        _wait_for_document(page, "manuscript")
+        # Act
+        page.evaluate(ADD_DOCK)
+        page.wait_for_timeout(1_000)
+        _shot(page, f"two-pdf-fills-window-{width}x{height}")
+        fit = page.evaluate(FIT)
+        errors = page.lp_errors
+    # Assert: the switch costs the paper no height: still >= 85% of the room.
+    assert (
+        fit["pane"] >= 0.85 * fit["room"],
+        fit["bottom"] >= fit["end"] - 8,
+        fit["pageScrolls"],
+        errors,
+    ) == (True, True, False, []), str(fit)
+
+
+#: The switch is in the window, outside the paper's scroll box (in the toolbar
+#: row on a wide reader, over the paper's corner on a narrow one), and is what
+#: a tap at its centre hits.
 SWITCH_SHOWN = """() => {
-  const pane = document.querySelector('.lp-reader-document').getBoundingClientRect();
+  const pane = document.querySelector('.lp-reader-document');
   const button = document.querySelector('.lp-document-switch button[data-document="supplementary"]');
   const r = button.getBoundingClientRect();
   const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-  return { inView: r.top >= 0 && r.bottom <= pane.top + 1, hit: hit === button };
+  return { inView: r.top >= 0 && r.bottom <= innerHeight && !pane.contains(button),
+           hit: hit === button };
 }"""
 
 
