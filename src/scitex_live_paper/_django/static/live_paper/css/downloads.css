@@ -34,3 +34,33 @@
   border-start-start-radius: 0;
   border-start-end-radius: 0;
 }
+
+/* Each download's size (download-sizes.js): on the button beside its icon,
+   and at the end of each menu entry, quieter than the label. */
+.lp-download-size {
+  color: var(--lp-muted);
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lp-download-size[hidden] {
+  display: none;
+}
+
+#live-paper-download-pdf .lp-download-size {
+  margin-inline-start: 2px;
+}
+
+.lp-pdf-variants-menu :is(a, button):has(.lp-download-size:not([hidden])) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+/* The icon button widens to carry its size. */
+#live-paper-download-pdf:has(.lp-download-size:not([hidden])) {
+  inline-size: auto;
+  padding-inline: 8px;
+}

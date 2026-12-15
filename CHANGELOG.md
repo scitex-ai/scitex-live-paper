@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.54] - 2026-12-15
+
+### Added
+
+- **Each download shows its size.** The download button shows the paper PDF's size (the file's, exact), the highlighted-PDF exports show "≈" the PDF's size (they are made in the browser from it), and when the menu is first opened the one-file HTML with claims and the evidence bundle are built -- or taken from the snapshot cache, where the download then finds them -- and their exact sizes replace "calculating…" (the menu stays usable meanwhile). Sizes read like "2.1 MB". New endpoint `api/download-sizes` (`generated=1` sizes the generated files; access is the reader's own); the evidence bundle is now cached like the one-file reader (`bundle_zip_bytes`, `single_file_bytes`). No size is shown rather than a wrong one.
+
 ## [0.5.53] - 2026-12-15
 
 ### Added
