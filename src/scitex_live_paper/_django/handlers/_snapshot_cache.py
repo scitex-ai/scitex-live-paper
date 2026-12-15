@@ -17,10 +17,28 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-__all__ = ["bundle_signature", "cached_bytes"]
+__all__ = ["MEASURE", "bundle_signature", "cached_bytes", "wants_measure"]
 
 #: How many cached files to keep.
 KEEP = 16
+
+#: The query flag that asks a download endpoint for its size instead of the file.
+MEASURE = "measure"
+
+
+def wants_measure(request) -> bool:
+    """Whether *request* asks for the download's size (``?measure=1``).
+
+    The flag is taken off the request's query before anything reads it: what
+    is built from the query (the one-file reader's links) is then the very
+    file the download serves, so the size is that file's, byte for byte.
+    """
+    if request.GET.get(MEASURE, "").strip().lower() not in {"1", "true", "yes", "on"}:
+        return False
+    query = request.GET.copy()
+    query.pop(MEASURE, None)
+    request.GET = query
+    return True
 
 
 def _cache_dir() -> Path:

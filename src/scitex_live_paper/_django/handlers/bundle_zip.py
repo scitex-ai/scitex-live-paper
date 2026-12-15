@@ -28,7 +28,7 @@ except ImportError as exc:
 from scitex_live_paper._rest._handlers import _archive_members
 
 from ..services import get_request_bundle_state
-from ._snapshot_cache import bundle_signature, cached_bytes
+from ._snapshot_cache import bundle_signature, cached_bytes, wants_measure
 from ._snapshot_name import snapshot_name
 
 __all__ = ["BUNDLE_ZIP_ENDPOINT", "bundle_zip_bytes", "handle_bundle_zip"]
@@ -62,10 +62,16 @@ def handle_bundle_zip(request) -> HttpResponse:
         response = HttpResponse("Method not allowed", status=405)
         response["Allow"] = "GET, HEAD"
         return response
+    measure = wants_measure(request)
     bundle = get_request_bundle_state(request).bundle
     body = bundle_zip_bytes(request, bundle)
     if body is None:
         return JsonResponse({"error": "the paper has no bundle files"}, status=404)
+    if measure:
+        # The download menu's size: this very zip, built once and cached.
+        response = JsonResponse({"bytes": len(body), "exact": True})
+        response["Cache-Control"] = "private, no-store"
+        return response
     response = FileResponse(
         io.BytesIO(body),
         content_type="application/zip",

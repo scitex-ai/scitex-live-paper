@@ -29,7 +29,7 @@ from scitex_live_paper._renderer.viewer import render_viewer
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
 from ..services import get_request_bundle_state
-from ._snapshot_cache import bundle_signature, cached_bytes
+from ._snapshot_cache import bundle_signature, cached_bytes, wants_measure
 from ._snapshot_name import snapshot_name
 from .claims import figure_text
 
@@ -76,11 +76,17 @@ def handle_single_file(request) -> HttpResponse:
         response = HttpResponse("Method not allowed", status=405)
         response["Allow"] = "GET, HEAD"
         return response
+    measure = wants_measure(request)
     bundle = get_request_bundle_state(request).bundle
     pdf = bundle.manuscript_path
     if pdf is None or not Path(pdf).is_file():
         return JsonResponse({"error": "manuscript PDF not found"}, status=404)
     body = single_file_bytes(request, bundle)
+    if measure:
+        # The download menu's size: this very file, built once and cached.
+        response = JsonResponse({"bytes": len(body), "exact": True})
+        response["Cache-Control"] = "private, no-store"
+        return response
     response = HttpResponse(body, content_type="text/html; charset=utf-8")
     response["Content-Disposition"] = (
         f'attachment; filename="{snapshot_name(request, "html", bundle=bundle)}"'
