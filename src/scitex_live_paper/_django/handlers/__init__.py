@@ -55,6 +55,7 @@ from .evidence_pages import (
 from .evidence_preview import handle_evidence_preview
 from .pdf import handle_pdf
 from .bundle_zip import handle_bundle_zip
+from .download_sizes import handle_download_sizes
 from .single_file import handle_single_file
 from .reverify import handle_reverify, handle_reverify_all
 from .supports import handle_claim_supports
@@ -79,6 +80,7 @@ HANDLERS: dict[str, HandlerFn] = {
     "api/claim-supports": handle_claim_supports,
     "api/dashboard":      handle_dashboard,
     "api/pdf":            handle_pdf,
+    "api/download-sizes": handle_download_sizes,
     "api/dag":            handle_dag,
     "api/claim/verify":   handle_reverify,
     "api/claims/verify":  handle_reverify_all,
