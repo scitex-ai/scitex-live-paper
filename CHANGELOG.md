@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.51] - 2026-12-15
+
+### Changed
+
+- **The Main / Supplementary switch takes no height from the paper.** In the hub reader it sat in its own row above the paper (35 px). On a wide reader it now sits in the toolbar's row after the PDF / HTML tabs; on a narrow one it floats over the paper's top-left corner, as the full-screen button floats over the top-right, and stays there while a phone hides the toolbar to scroll. A paper with a supplement gets the same height as one without.
+
 ## [0.5.50] - 2026-12-15
 
 ### Fixed
