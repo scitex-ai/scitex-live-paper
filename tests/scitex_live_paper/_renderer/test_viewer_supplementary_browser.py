@@ -162,3 +162,33 @@ def test_the_lone_file_fills_the_window_and_keeps_the_switch_in_view(
         fill["bottom"] >= height,
         shown,
     ) == (True, True, {"inView": True, "hit": True}), fill
+
+
+def test_the_lone_file_on_a_phone_gives_the_paper_the_screen(browser, lone_file):
+    # Arrange
+    ctx = browser.new_context(
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+    )
+    pg = ctx.new_page()
+    # Act
+    pg.goto(lone_file.as_uri())
+    pg.wait_for_selector(".lp-page canvas")
+    pg.wait_for_timeout(400)
+    seen = pg.evaluate(
+        """() => { const page = document.querySelector('#live-paper-pdf-host .lp-page').getBoundingClientRect();
+          const covered = (sel) => { const e = document.querySelector(sel);
+            return !!e && !e.hidden && getComputedStyle(e).display !== 'none'
+              && !e.hasAttribute('data-collapsed') && e.getBoundingClientRect().width > 0; };
+          return { layoutWidth: innerWidth, pageWidth: page.width,
+                   claimsOpen: covered('#lp-viewer-claim-panel') || document.body.classList.contains('lp-viewer-panel-open'),
+                   railOpen: covered('.lp-viewer-nav') }; }"""
+    )
+    ctx.close()
+    # Assert: laid out at the phone's own width (not a zoomed-out desktop page),
+    # the page takes most of it, and neither side pane covers the paper at first.
+    assert (
+        seen["layoutWidth"],
+        seen["pageWidth"] >= 0.8 * 390,
+        seen["claimsOpen"],
+        seen["railOpen"],
+    ) == (390, True, False, False), seen
