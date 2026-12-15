@@ -104,7 +104,7 @@ def test_the_one_file_reader_carries_the_supplement(evidence_host):
     # Arrange
     _with_supplement(evidence_host)
     # Act
-    html = get(evidence_host, "single-file.html").content.decode()
+    html = get(evidence_host, "single-file.html").getvalue().decode()
     # Assert: the Main / Supplementary documents are embedded with the reader.
     assert ("supplementary" in html, 'data-lp-embed="pdfUrl"' in html) == (True, True)
 
@@ -130,10 +130,10 @@ def test_the_one_file_reader_is_rendered_once_per_version_and_evidence(
 ):
     # Arrange
     cache = fresh_temp_dir / "scitex-live-paper-snapshots"
-    first = get(evidence_host, "single-file.html").content
+    first = get(evidence_host, "single-file.html").getvalue()
     cached = list(cache.glob("*.html"))
     # Act: the same paper again, then a new paper version.
-    again = get(evidence_host, "single-file.html").content
+    again = get(evidence_host, "single-file.html").getvalue()
     _with_version(evidence_host)
     get(evidence_host, "single-file.html")
     after = list(cache.glob("*.html"))
