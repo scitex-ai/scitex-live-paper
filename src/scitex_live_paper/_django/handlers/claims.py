@@ -106,6 +106,9 @@ def handle_claims(request) -> Mapping[str, Any]:
 
     return {
         "claim_count": len(bundle.claims),
+        # The bundle's PDFs; a claim's place in the supplement is its
+        # ``extras.supplementary_anchor`` (bundle.SUPPLEMENTARY_ANCHOR).
+        "documents": list(bundle.documents),
         "citation_verification": read_citation_verification(bundle),
         # Citation claims (claims.json ``citations``, claim registry 1.7+):
         # their own kind, never among ``claims`` or ``claim_count``.

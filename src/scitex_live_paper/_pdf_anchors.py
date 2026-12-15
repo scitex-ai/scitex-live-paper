@@ -8,7 +8,9 @@ bottom-left corner. scitex-writer writes it as ``<manuscript>.pdf-anchors.json``
 ``pdf-anchors.json``.
 
 Filename precedence: ``<manuscript>.pdf-anchors.json`` is tried first, then
-``pdf-anchors.json``. The first candidate that passes every check below is
+``pdf-anchors.json``. A bundle's other PDFs (the supplement,
+``supplementary.pdf``) have only their own ``<pdf>-anchors.json``: the legacy
+name belongs to the manuscript. The first candidate that passes every check below is
 used; a candidate that is absent, unsafe, malformed or stale is skipped, so a
 stale file never hides a current one.
 
@@ -77,12 +79,16 @@ MAX_SIDECAR_BYTES = 1_048_576
 _MAX_COORDINATE = 1_000_000
 
 
-def sidecar_candidates(manuscript_path: Path) -> list[Path]:
-    """Sidecar paths for *manuscript_path*, in precedence order."""
-    return [
-        manuscript_path.with_name(manuscript_path.name + "-anchors.json"),
-        manuscript_path.with_name(PDF_ANCHORS_FILENAME),
-    ]
+def sidecar_candidates(manuscript_path: Path, *, legacy: bool = True) -> list[Path]:
+    """Sidecar paths for *manuscript_path*, in precedence order.
+
+    *legacy* adds the bundle-level ``pdf-anchors.json`` after the PDF's own
+    name; only the manuscript has it (a supplement passes ``False``).
+    """
+    own = manuscript_path.with_name(manuscript_path.name + "-anchors.json")
+    if not legacy:
+        return [own]
+    return [own, manuscript_path.with_name(PDF_ANCHORS_FILENAME)]
 
 
 def _valid_anchor(anchor: Any) -> bool:
@@ -186,11 +192,12 @@ def _noclaim_regions(payload: dict) -> list[dict[str, Any]]:
 
 
 def read_pdf_sidecar(
-    root: Path, manuscript_path: Path
+    root: Path, manuscript_path: Path, *, legacy: bool = True
 ) -> tuple[Path | None, dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Return ``(sidecar_path, anchors, noclaim)`` for the bundle.
+    """Return ``(sidecar_path, anchors, noclaim)`` for the bundle's PDF *manuscript_path*.
 
-    ``anchors`` is ``{claim_id: {"page", "bbox", "bar_x"?, "occurrences"?}}``;
+    *legacy* also tries ``pdf-anchors.json`` (the manuscript only; see
+    :func:`sidecar_candidates`). ``anchors`` is ``{claim_id: {"page", "bbox", "bar_x"?, "occurrences"?}}``;
     ``noclaim`` the valid ``{"page", "bbox"}`` regions marked as not claims.
     ``(None, {}, [])`` when no candidate sidecar is usable (see module
     docstring).
@@ -204,7 +211,7 @@ def read_pdf_sidecar(
     except OSError:
         return None, {}, []
     pdf_digest: str | None = None
-    for sidecar in sidecar_candidates(manuscript_path):
+    for sidecar in sidecar_candidates(manuscript_path, legacy=legacy):
         if sidecar.parent.resolve() != root.resolve():
             continue
         payload = _read_sidecar(sidecar)
@@ -238,10 +245,12 @@ def read_pdf_anchors(
     return sidecar, anchors
 
 
-def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
+def pdf_anchor_issues(
+    root: Path, manuscript_path: Path, *, legacy: bool = True
+) -> list[str]:
     """Contract violations of the bundle's PDF anchors sidecars, as messages.
 
-    Absence is not an issue (the sidecar is optional). A present candidate
+    *legacy* also checks ``pdf-anchors.json`` (the manuscript only). Absence is not an issue (the sidecar is optional). A present candidate
     that a reader would skip (malformed, or measured on another PDF), and
     anchors or figure entries a reader would drop, are.
     """
@@ -249,7 +258,7 @@ def pdf_anchor_issues(root: Path, manuscript_path: Path) -> list[str]:
         return []
     issues: list[str] = []
     digest = None
-    for sidecar in sidecar_candidates(manuscript_path):
+    for sidecar in sidecar_candidates(manuscript_path, legacy=legacy):
         if not sidecar.exists() and not sidecar.is_symlink():
             continue
         name = sidecar.name

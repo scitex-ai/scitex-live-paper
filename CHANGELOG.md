@@ -16,6 +16,16 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.48] - 2026-12-15
+
+### Added
+
+- **A supplementary PDF beside the manuscript.** A bundle may carry `supplementary.pdf` with its own `supplementary.pdf-anchors.json` and `supplementary.pdf-citation-verification.json` (scitex-writer's names and anchors schema). The loader places each claim printed in the supplement (`Claim.extras["supplementary_anchor"]`; `extras["anchor"]` stays the manuscript's, so readers that know only `anchor` are unchanged) and exposes `Bundle.supplementary_path`, `supplementary_anchors`, `supplementary_noclaim`, `documents` and `document_path()`. `api/pdf?doc_type=supplementary` serves it (404 when absent); `bundle-info` and `api/claims` list `documents`. The hub reader shows a Main / Supplementary switch above the paper: each document carries the marks of the claims printed in it, choosing a claim (list, link, coverage finding) opens the document and page it is printed in, and the claim pane says where ("Printed in: Supplementary, page 2"); page notes record the document they were written on (`target.document`). Citation verdicts from both PDFs are merged per BibTeX key, so a reference cited in both counts once. The coverage scan reads both PDFs, each against the claims' places in that PDF, and every finding names its `document`. The static viewer and the one-file export (`--single-file-viewer`, the hub's download) carry both PDFs with the same switch. `validate` checks the supplement's sidecars and reports supplement sidecars without a supplement. The manuscript's citation report is also read under the writer's name `manuscript.pdf-citation-verification.json` (then the legacy `citation-verification.json`). The REST claim rows add `document`; bundle archives include the PDFs' sidecars and the supplement. Bundles without a supplement load and render as before.
+
+### Fixed
+
+- **A jump to a mark on page 1 lands on page 1.** The paged reader passed its page-layout hook on to each one-page renderer, which numbers its page 1, so page N's surface was filed as page 1 and a jump to a page-1 mark could scroll to the last page rendered. The slot alone reports a page's layout now.
+
 ## [0.5.47] - 2026-12-15
 
 ### Fixed

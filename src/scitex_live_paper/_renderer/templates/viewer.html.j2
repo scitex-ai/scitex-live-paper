@@ -35,6 +35,10 @@
        data-pdf-url="{{ pdf_url }}"
        data-claims-url="{{ claims_url }}"
        data-anchors-url="{{ anchors_url }}"
+       {%- if supplementary_pdf_url %}
+       data-supplementary-pdf-url="{{ supplementary_pdf_url }}"
+       data-supplementary-anchors-url="{{ supplementary_anchors_url }}"
+       {%- endif %}
        data-pdfjs-url="{{ pdfjs_url }}"
        data-pdfjs-worker-url="{{ pdfjs_worker_url }}"></div>
 </main>

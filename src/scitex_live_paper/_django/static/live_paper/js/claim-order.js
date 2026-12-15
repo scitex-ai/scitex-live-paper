@@ -26,22 +26,33 @@ export function inspectionOrder(packet) {
   return (packet?.needs_inspection ?? []).map((entry) => entry.claim_id);
 }
 
-function anchorOf(claim) {
-  const anchor = claim?.anchor ?? claim?.extras?.anchor;
-  if (!Number.isInteger(anchor?.page) || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 ||
-      !anchor.bbox.every(Number.isFinite)) return null;
-  return anchor;
+function validAnchor(anchor) {
+  return Number.isInteger(anchor?.page) && Array.isArray(anchor.bbox) && anchor.bbox.length === 4 &&
+    anchor.bbox.every(Number.isFinite);
+}
+
+/** `{anchor, part}`: where the claim is first printed, the main text (part 0)
+ * before the supplement (part 1; its `supplementary_anchor`), else null. */
+function placeOf(claim) {
+  const main = claim?.anchor ?? claim?.extras?.anchor;
+  if (validAnchor(main)) return { anchor: main, part: 0 };
+  const supplement = claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor;
+  return validAnchor(supplement) ? { anchor: supplement, part: 1 } : null;
 }
 
 /**
- * Claim ids in reading order. PDF boxes are `[x0, y0, x1, y1]` in
- * bottom-left PDF units, so a higher top edge (y1) reads first.
+ * Claim ids in reading order: the main text, then the supplement. PDF boxes
+ * are `[x0, y0, x1, y1]` in bottom-left PDF units, so a higher top edge (y1)
+ * reads first.
  */
 export function readingOrder(claims) {
-  const placed = claims.map((claim, position) => ({ claim, position, anchor: anchorOf(claim) }));
+  const placed = claims.map((claim, position) => {
+    const place = placeOf(claim);
+    return { claim, position, anchor: place?.anchor, part: place?.part };
+  });
   placed.sort((a, b) => {
     if (!a.anchor || !b.anchor) return (a.anchor ? 0 : 1) - (b.anchor ? 0 : 1) || a.position - b.position;
-    return a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] ||
+    return a.part - b.part || a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3] ||
       a.anchor.bbox[0] - b.anchor.bbox[0] || a.position - b.position;
   });
   return placed.map((item) => item.claim.claim_id);

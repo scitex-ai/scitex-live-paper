@@ -323,6 +323,11 @@ class PagedPdfViewer {
           onPenInput: (input) => this.hooks.onPenInput?.({ ...input, page }),
           onRegionSelect: (region) => this.hooks.onRegionSelect?.({ ...region, page }),
           onMarksChange: undefined,
+          // The slot already reported this page's layout (sizeSlots). The
+          // one-page renderer numbers its page 1, so passing the hook on
+          // would file page N's surface as page 1 (a jump to a mark on page 1
+          // then scrolled to the last page rendered).
+          onPageLayout: undefined,
         },
       });
       // A link to another page scrolls the whole list, not the one-page view.

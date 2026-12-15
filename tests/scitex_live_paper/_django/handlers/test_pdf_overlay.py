@@ -191,12 +191,19 @@ def test_event_log_sidecar_schema_pinned():
 # ---------------------------------------------------------------------------
 
 
-def test_pdf_viewer_imports_claim_overlays():
-    # Arrange
+def test_pdf_viewer_reads_claim_marks_through_claim_overlays():
+    # Arrange: pdf-viewer.js builds its marks with pdf-marks.js.
+    viewer = _module_file("pdf-viewer.js").read_text(encoding="utf-8")
     # Act
-    text = _module_file("pdf-viewer.js").read_text(encoding="utf-8")
+    marks = _module_file("pdf-marks.js").read_text(encoding="utf-8")
     # Assert
-    assert 'from "./claim-overlays.js"' in text
+    assert (
+        'from "./pdf-marks.js"' in viewer,
+        'from "./claim-overlays.js"' in marks,
+    ) == (
+        True,
+        True,
+    )
 
 
 def test_pdf_viewer_exposes_set_claims():
