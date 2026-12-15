@@ -173,10 +173,25 @@ function paintAnchor(overlay, viewport, claim) {
   el.style.top = `${rect.top}px`;
   el.style.width = `${rect.w}px`;
   el.style.height = `${rect.h}px`;
-  el.title = claim.claim_value || claim.claim_id;
+  el.title = readableValue(claim.claim_value) || claim.claim_id;
   el.setAttribute("aria-label", `Claim ${claim.claim_id}`);
   el.addEventListener("click", () => emitClaimEvent(claim.claim_id));
   overlay.appendChild(el);
+}
+
+/**
+ * A claim value as the reader shows it: a figure claim states
+ * `\ref{fig:<name>}`, shown as "Figure (<name>)" (the evidence panel, with the
+ * manuscript text, names it "Figure N"); never raw TeX.
+ */
+function readableValue(value) {
+  if (typeof value !== "string") return value;
+  const ref = /^\s*\\(?:ref|autoref|cref|Cref)\s*\{\s*([^{}]+?)\s*\}\s*$/.exec(value);
+  if (!ref) return value;
+  const figure = /^(?:fig|figure)[:._-]/i.test(ref[1]);
+  const words = ref[1].replace(/^(?:fig|figure)[:._-]/i, "").replace(/[_\-:.\s]+/g, " ").trim();
+  if (!figure) return words || ref[1];
+  return words ? `Figure (${words})` : "Figure";
 }
 
 /** One `<dt>/<dd>` row; the value is inserted as text, never HTML. */
@@ -213,7 +228,7 @@ function bindClaimPanel() {
     const dl = document.createElement("dl");
     const meta = c.metadata || {};
     panelRow(dl, "Status", c.resolved_status || c.status || "registered");
-    panelRow(dl, "Value", meta.value?.display ?? c.claim_value);
+    panelRow(dl, "Value", meta.value?.display ?? readableValue(c.claim_value));
     panelRow(dl, "Context", meta.context);
     panelRow(dl, "Source file", c.source_file);
     panelRow(dl, "Source session", c.source_session);

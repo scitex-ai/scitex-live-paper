@@ -5,6 +5,8 @@ from __future__ import annotations
 from scitex_live_paper._renderer._figure_claims import (
     caption_before,
     figure_label,
+    figure_name,
+    figure_texts,
     plain_caption,
 )
 
@@ -75,3 +77,58 @@ def test_long_caption_ends_with_an_ellipsis():
     caption = plain_caption(tex)
     # Assert
     assert (len(caption), caption[-1]) == (600, "…")
+
+
+def _figure_entry(
+    claim_id, label, file="doc/contents/figures/caption_and_media/01_a.tex"
+):
+    return {
+        "claim_id": claim_id,
+        "claim_type": "figure",
+        "stated_text": rf"\ref{{{label}}}",
+        "stated_value": rf"\ref{{{label}}}",
+        "location": {"file": file, "line": 11},
+    }
+
+
+def test_figure_claim_is_named_as_the_text_numbers_it():
+    """A figure claim's panel title read `\\ref{fig:...}`; it reads as the
+    name the manuscript's references give the figure, with its caption."""
+    # Arrange
+    entry = _figure_entry("fig:overview", "fig:overview")
+    labels = {"fig:overview": "Figure 2"}
+    texts = {entry["location"]["file"]: WRITER_CAPTION}
+    # Act
+    figures = figure_texts([entry], labels, texts)
+    # Assert
+    assert figures == {
+        "fig:overview": {
+            "label": "fig:overview",
+            "name": "Figure 2",
+            "number": 2,
+            "caption": caption_before(WRITER_CAPTION, 11),
+        }
+    }
+
+
+def test_figure_claim_without_its_text_reads_as_a_readable_label():
+    # Arrange: no manuscript text (a bundle-only render), and a non-figure claim
+    entries = [
+        _figure_entry("c1", "fig:two_runs-compared"),
+        {"claim_id": "v", "claim_type": "value", "stated_value": "0.9"},
+    ]
+    # Act
+    figures = figure_texts(entries)
+    # Assert
+    assert figures == {
+        "c1": {"label": "fig:two_runs-compared", "name": "Figure (two runs compared)"}
+    }
+
+
+def test_figure_names_never_show_tex():
+    # Arrange
+    cases = [("fig:a_b", 3), ("fig:a_b", None), ("figure-x", None), ("fig:", None)]
+    # Act
+    names = [figure_name(label, number) for label, number in cases]
+    # Assert
+    assert names == ["Figure 3", "Figure (a b)", "Figure (x)", "Figure"]

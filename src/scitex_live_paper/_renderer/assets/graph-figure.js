@@ -56,6 +56,8 @@
     // Its own stacking context: an open stack list stays under the page's
     // sticky bars (z-index > 0) instead of covering them.
     root.style.isolation = 'isolate';
+    // A size container: stack badges are sized in the drawing's units (cqw).
+    root.style.containerType = 'inline-size';
     // The whole graph in its pane: never wider than the pane or the drawing,
     // never taller than --lp-graph-max-height. graph-controls.js, where it
     // runs, sets --lp-graph-width on an ancestor (that fit times the zoom).
@@ -205,18 +207,42 @@
     return hash.slice(hash.indexOf(':') + 1).slice(0, 8);
   }
 
+  /** Drawing units (the drawing's own px) as a length that scales with it. */
+  function units(n, drawing) {
+    // The figure is a size container (build): 1cqw is 1% of its width.
+    return 'calc(' + n + ' * ' + (100 / drawing.width).toFixed(5) + 'cqw)';
+  }
+
+  /**
+   * The "+n" / "−" badge's look on a closed stack: centred on the box's top
+   * edge at its left, sized in the drawing's units (at most BADGE_FONT units,
+   * never larger than 11px), so it shrinks with the drawing and its labels.
+   * It reaches 0.65 x BADGE_FONT = 15.6 units into the box; the box's first
+   * label starts lower (graph-layout.js: BADGE_ROOM + padding, 24 units, above
+   * the title), so at any zoom the badge never covers a label. An open
+   * stack's badge sits in the toggle's row after its title.
+   */
+  var BADGE_FONT = 24;
+  function badgeStyle(drawing, expanded) {
+    return expanded
+      ? { position: 'static', transform: 'none', marginInlineStart: '6px', fontSize: '11px' }
+      : { position: 'absolute', transform: 'translateY(-50%)', marginInlineStart: '0',
+          fontSize: 'min(11px, ' + units(BADGE_FONT, drawing) + ')' };
+  }
+
   function badge(text) {
     var mark = document.createElement('span');
     mark.className = 'lp-graph-stack-badge';
     mark.setAttribute('aria-hidden', 'true');
     mark.textContent = text;
     Object.assign(mark.style, {
-      // Inside the box, at its left: never cut off where the box meets the
-      // edge of a narrow screen.
-      position: 'absolute', left: '6px', top: '6px', minWidth: '1.6em',
-      padding: '1px 5px', borderRadius: '999px', background: '#1769aa', color: '#ffffff',
-      font: '600 11px/1.4 system-ui, sans-serif', textAlign: 'center',
-      boxShadow: '0 1px 3px rgb(0 0 0 / 0.3)', pointerEvents: 'none',
+      // At the box's left: never cut off where the box meets the edge of a
+      // narrow screen.
+      left: '0.6em', top: '0', display: 'inline-block', minWidth: '1.6em',
+      padding: '0 0.4em', borderRadius: '999px', background: '#1769aa', color: '#ffffff',
+      fontFamily: 'system-ui, sans-serif', fontWeight: '600', lineHeight: '1.3',
+      textAlign: 'center', boxShadow: '0 1px 3px rgb(0 0 0 / 0.3)', pointerEvents: 'none',
+      whiteSpace: 'nowrap',
     });
     return mark;
   }
@@ -313,6 +339,7 @@
       list.hidden = !expanded;
       list.style.display = expanded ? 'flex' : 'none';
       mark.textContent = expanded ? '−' : '+' + count;
+      Object.assign(mark.style, badgeStyle(drawing, expanded));
       title.style.display = expanded ? 'inline' : 'none';
       toggle.style.padding = expanded ? '4px 6px' : '0';
       toggle.style.height = expanded ? 'auto' : '100%';

@@ -102,7 +102,7 @@ def handle_claims(request) -> Mapping[str, Any]:
     state = get_request_bundle_state(request)
     bundle = state.bundle
     links = _claim_links(request, bundle)
-    figures = _figure_text(request, bundle)
+    figures = figure_text(request, bundle)
 
     return {
         "claim_count": len(bundle.claims),
@@ -165,7 +165,7 @@ def _claim_links(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
 _MAX_CAPTION_FILE_BYTES = 262_144  # 256 KiB
 
 
-def _figure_text(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
+def figure_text(request, bundle) -> Callable[[Any], Mapping[str, Any]]:
     """Per-claim ``{"figure": {"label", "caption"?}}`` for figure claims, else ``{}``.
 
     A figure claim states ``\\ref{fig:<name>}`` and is located at the
