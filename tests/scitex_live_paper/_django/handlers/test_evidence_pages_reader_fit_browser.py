@@ -477,7 +477,7 @@ def test_the_full_graph_on_a_phone_opens_on_the_claim_and_clears_the_dock(
         badge = page.evaluate(
             """() => { const t = document.querySelector('.lp-graph-stack-toggle').getBoundingClientRect();
               const b = document.querySelector('.lp-graph-stack-badge').getBoundingClientRect();
-              return b.left >= t.left && b.right <= t.right && b.top >= t.top; }"""
+              return b.left >= t.left && b.right <= t.right && Math.abs((b.top + b.bottom) / 2 - t.top) <= 1; }"""
         )
         page.evaluate(
             """() => { const dock = document.createElement('nav');
@@ -497,7 +497,8 @@ def test_the_full_graph_on_a_phone_opens_on_the_claim_and_clears_the_dock(
         )
         overflow = page.evaluate("document.documentElement.scrollWidth > innerWidth")
         errors = page.lp_errors
-    # Assert: the claim is in view, the badge sits inside its box, the graph
+    # Assert: the claim is in view, the badge sits on its box's top edge (within
+    # its width: never cut off at the screen's side, never over a label), the graph
     # ends above the dock, and the page does not scroll sideways.
     assert (claim, badge, cleared, overflow, errors) == (True, True, True, False, [])
 

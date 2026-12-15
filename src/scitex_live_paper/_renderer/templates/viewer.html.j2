@@ -54,6 +54,8 @@
   <div class="lp-claim-panel-body"></div>
 </aside>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
+{# Citation claims (claims.json `citations`), listed apart from the claims. #}
+<script id="lp-citations-data" type="application/json">{{ citations_data|tojson }}</script>
 <script src="{{ graph_figure_js_url }}" defer></script>
 <script src="{{ graph_layout_js_url }}" defer></script>
 <script src="{{ paper_panel_js_url }}" defer></script>

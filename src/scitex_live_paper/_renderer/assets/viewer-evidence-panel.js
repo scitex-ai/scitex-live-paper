@@ -28,6 +28,8 @@ function bind() {
     console.error("[live-paper] unreadable evidence data", err);
     return null;
   }
+  const citations = readCitations();
+  let kind = "claims";
   const byId = new Map(entries.map((e) => [e.claim_id, e]));
   let current = null;
   let anchored = new Set();
@@ -69,7 +71,13 @@ function bind() {
     current = null;
     ctx.titleEl.textContent = `Claims (${entries.length})`;
     panel.dataset.support = "";
-    ctx.body.replaceChildren(claimList(entries, (id) => ctx.navigate(id)));
+    const list = kind === "citations" && citations.items.length
+      ? citationList(citations)
+      : claimList(entries, (id) => ctx.navigate(id));
+    ctx.body.replaceChildren(...listHead(entries.length, citations, kind, (next) => {
+      kind = next;
+      showList();
+    }), list);
     show();
   }
 
@@ -159,7 +167,8 @@ function claimList(entries, onOpen) {
       id.textContent = e.claim_id;
       const text = document.createElement("span");
       text.className = "lp-viewer-claims-text";
-      text.textContent = plainText(e.stated_text || "");
+      // A figure claim reads as its name ("Figure 1"), never its `\ref`.
+      text.textContent = e.figure?.name || plainText(e.stated_text || "");
       item.append(symbol, id, text);
       item.addEventListener("click", () => onOpen(e.claim_id));
       const row = document.createElement("li");
@@ -168,6 +177,114 @@ function claimList(entries, onOpen) {
     }
     root.append(head, list);
   }
+  return root;
+}
+
+/** The citation claims the page carries (#lp-citations-data), or none. */
+function readCitations() {
+  const none = { items: [], summary: null, meanings: {} };
+  const dataEl = document.getElementById("lp-citations-data");
+  if (!dataEl) return none;
+  try {
+    const data = JSON.parse(dataEl.textContent || "null");
+    return data && Array.isArray(data.items) ? { ...none, ...data } : none;
+  } catch (err) {
+    console.error("[live-paper] unreadable citation data", err);
+    return none;
+  }
+}
+
+function plural(count, word) {
+  return `${count} ${count === 1 ? word : word + "s"}`;
+}
+
+/**
+ * The list's head, as in the hub reader: "N claims · K citations" and, when
+ * the paper has citations, a Claims / Citations switch (citations are their
+ * own kind, never counted among the claims).
+ */
+function listHead(claimCount, citations, kind, onKind) {
+  const count = citations.items.length;
+  const totals = document.createElement("p");
+  totals.className = "lp-viewer-claims-totals";
+  totals.textContent = [plural(claimCount, "claim"), count ? plural(count, "citation") : null]
+    .filter(Boolean).join(" · ");
+  if (!count) return [totals];
+  const tabs = document.createElement("div");
+  tabs.className = "lp-viewer-claims-kinds";
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", "Show claims or citations");
+  for (const [value, label] of [["claims", `Claims (${claimCount})`], ["citations", `Citations (${count})`]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.kind = value;
+    button.textContent = label;
+    button.setAttribute("aria-pressed", String(kind === value));
+    button.addEventListener("click", () => {
+      if (kind === value) return;
+      onKind(value);
+      document.querySelector(`.lp-viewer-claims-kinds [data-kind="${value}"]`)?.focus();
+    });
+    tabs.append(button);
+  }
+  return [totals, tabs];
+}
+
+/**
+ * The citations list: one row per citation claim with its key, state,
+ * reference, the reason for its state and its DOI link (https only, from
+ * the sanitised data). Text only.
+ */
+function citationList(citations) {
+  const root = document.createElement("div");
+  root.className = "lp-viewer-claims-list lp-viewer-citations-list";
+  if (citations.summary) {
+    const summary = document.createElement("p");
+    summary.className = "lp-viewer-citations-summary";
+    summary.textContent = citations.summary;
+    root.append(summary);
+  }
+  const list = document.createElement("ul");
+  for (const item of citations.items) {
+    const row = document.createElement("li");
+    row.className = "lp-viewer-citation";
+    row.dataset.citationKey = item.cite_key;
+    row.dataset.status = item.status || "";
+    const head = document.createElement("p");
+    head.className = "lp-viewer-citation-head";
+    const key = document.createElement("code");
+    key.textContent = item.cite_key;
+    const status = document.createElement("span");
+    status.className = "lp-viewer-citation-status";
+    status.dataset.status = item.status || "";
+    status.textContent = item.status || "";
+    const meaning = citations.meanings?.[item.status];
+    if (meaning) status.title = meaning;
+    head.append(key, " ", status);
+    row.append(head);
+    if (item.reference) {
+      const reference = document.createElement("p");
+      reference.className = "lp-viewer-citation-reference";
+      reference.textContent = item.reference;
+      row.append(reference);
+    }
+    if (item.reason) {
+      const reason = document.createElement("p");
+      reason.className = "lp-viewer-citation-reason";
+      reason.textContent = item.reason;
+      row.append(reason);
+    }
+    if (item.link && /^https:\/\//.test(item.link)) {
+      const link = document.createElement("a");
+      link.href = item.link;
+      link.rel = "noopener noreferrer";
+      link.target = "_blank";
+      link.textContent = item.doi ? `doi:${item.doi}` : item.link;
+      row.append(link);
+    }
+    list.append(row);
+  }
+  root.append(list);
   return root;
 }
 

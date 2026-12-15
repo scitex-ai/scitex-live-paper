@@ -141,6 +141,7 @@ def render_site(
         project_label=project_label,
         paper_version=paper_version,
         review=evidence.packet if evidence else None,
+        figures=evidence.figures if evidence else None,
     )
     claims = render_claims_sidebar(
         loaded,

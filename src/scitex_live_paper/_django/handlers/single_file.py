@@ -23,12 +23,14 @@ except ImportError as exc:
         "install with: pip install 'scitex-live-paper[all]'"
     ) from exc
 
+from scitex_live_paper._renderer._figure_claims import figure_name
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
 from ..services import get_request_bundle_state
+from .claims import figure_text
 
 __all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file"]
 
@@ -52,6 +54,21 @@ def _evidence_packet(request):
         return None
 
 
+def _figures(request, bundle) -> dict:
+    """Figure claims named as the reader names them ("Figure 1"), as
+    ``api/claims`` names them, so the file's panel never shows ``\\ref``."""
+    figure_of = figure_text(request, bundle)
+    out = {}
+    for claim in bundle.claims:
+        figure = figure_of(claim).get("figure")
+        if figure:
+            out[claim.claim_id] = {
+                **figure,
+                "name": figure_name(figure["label"], figure.get("number")),
+            }
+    return out
+
+
 def handle_single_file(request) -> HttpResponse:
     """The reader with everything it loads embedded, as an attachment."""
     if request.method not in {"GET", "HEAD"}:
@@ -70,6 +87,7 @@ def handle_single_file(request) -> HttpResponse:
             bundle,
             Path(temporary) / "site",
             review=_evidence_packet(request),
+            figures=_figures(request, bundle),
             paper_version=getattr(context, "paper_version", None),
         )
         packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
