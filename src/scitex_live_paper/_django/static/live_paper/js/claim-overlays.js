@@ -31,10 +31,10 @@ export function classFor(status) {
   return STATUS_CLASS[(status || "").toLowerCase()] || "";
 }
 
-export function groupClaimsByPage(claims) {
+export function groupClaimsByPage(claims, document = "manuscript") {
   const out = new Map();
   for (const c of claims || []) {
-    const p = pickAnchor(c)?.page;
+    const p = anchorIn(c, document)?.page;
     if (!Number.isInteger(p)) continue;
     if (!out.has(p)) out.set(p, []);
     out.get(p).push(c);
@@ -64,6 +64,41 @@ export function pdfBboxToCssRect(viewport, bbox) {
  */
 export function pickAnchor(claim) {
   return claim?.anchor ?? claim?.extras?.anchor ?? null;
+}
+
+/** The bundle PDFs a claim can be printed in, in reading order. */
+export const DOCUMENTS = ["manuscript", "supplementary"];
+
+/**
+ * A claim's place in *document*: the manuscript's is its `anchor`
+ * (pickAnchor), the supplement's its `supplementary_anchor` (from the
+ * supplement's anchors file; scitex_live_paper.bundle.SUPPLEMENTARY_ANCHOR).
+ * A claim printed in both has a place in each.
+ */
+export function anchorIn(claim, document = "manuscript") {
+  if (document === "supplementary") {
+    return claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor ?? null;
+  }
+  return document === "manuscript" ? pickAnchor(claim) : null;
+}
+
+/** The documents *claim* is printed in, in reading order. */
+export function claimDocuments(claim) {
+  return DOCUMENTS.filter((document) => Number.isInteger(anchorIn(claim, document)?.page));
+}
+
+/** Where to show *claim*: *preferred* when it is printed there, else its first document. */
+export function claimDocument(claim, preferred) {
+  const documents = claimDocuments(claim);
+  return documents.includes(preferred) ? preferred : documents[0] ?? null;
+}
+
+/** "Main text, page 3", "Supplementary, page 2", both joined by "; ", or null. */
+export function placementText(claim) {
+  const names = { manuscript: "Main text", supplementary: "Supplementary" };
+  const places = claimDocuments(claim).map((document) =>
+    names[document] + ", page " + anchorIn(claim, document).page);
+  return places.length ? places.join("; ") : null;
 }
 
 export function paintClaimAnchor(overlayEl, viewport, claim) {

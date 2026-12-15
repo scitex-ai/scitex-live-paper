@@ -246,9 +246,13 @@ def _link_name(paper, link):
     return name
 
 
-def _anchor_boxes(claim):
-    """Every printed box of a claim: its anchor and each recorded occurrence."""
-    anchor = claim.extras.get("anchor")
+#: ``Claim.extras`` key of a claim's place in each bundle PDF.
+_ANCHOR_KEYS = {"manuscript": "anchor", "supplementary": "supplementary_anchor"}
+
+
+def _anchor_boxes(claim, document="manuscript"):
+    """Every printed box of a claim in *document*: its anchor and each occurrence."""
+    anchor = claim.extras.get(_ANCHOR_KEYS[document])
     if not _valid_anchor(anchor):
         return []
     boxes = [(anchor["page"], tuple(anchor["bbox"]))]
@@ -377,8 +381,14 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
     }
 
 
-def scan_coverage(pdf: bytes, claims, citations=(), legend=None, noclaim=()):
+def scan_coverage(
+    pdf: bytes, claims, citations=(), legend=None, noclaim=(), document="manuscript"
+):
     """Return candidate findings from the already authorized manuscript bytes.
+
+    ``document`` names which bundle PDF *pdf* is (``manuscript`` or
+    ``supplementary``): a claim covers what it marks in that PDF only
+    (``extras["anchor"]`` or ``extras["supplementary_anchor"]``).
 
     ``citations`` are the bundle's registered citations: when there are any, a
     citation link whose key is not among them is reported. ``legend`` is the
@@ -389,14 +399,16 @@ def scan_coverage(pdf: bytes, claims, citations=(), legend=None, noclaim=()):
     """
     if not pdf or len(pdf) > MAX_PDF_BYTES:
         return {"state": "unavailable", "findings": []}
-    anchors, cite_keys = _scan_inputs(claims, citations)
+    anchors, cite_keys = _scan_inputs(claims, citations, document)
     try:
         return _scan(pdf, anchors, cite_keys, legend, noclaim)
     except (ImportError, OSError, RuntimeError, ValueError):
         return {"state": "unavailable", "findings": []}
 
 
-def coverage_key(pdf: bytes, claims, citations=(), legend=None, noclaim=()) -> str:
+def coverage_key(
+    pdf: bytes, claims, citations=(), legend=None, noclaim=(), document="manuscript"
+) -> str:
     """A digest of everything :func:`scan_coverage` reads, for caching its result.
 
     It covers the PDF bytes, every claim's printed boxes and type (from
@@ -412,8 +424,9 @@ def coverage_key(pdf: bytes, claims, citations=(), legend=None, noclaim=()) -> s
         except PackageNotFoundError:
             return None
 
-    anchors, cite_keys = _scan_inputs(claims, citations)
+    anchors, cite_keys = _scan_inputs(claims, citations, document)
     inputs = {
+        "document": document,
         "scan": [installed("scitex-live-paper"), installed("pymupdf")],
         "anchors": sorted(anchors, key=repr),
         "citations": sorted(cite_keys),
@@ -425,11 +438,11 @@ def coverage_key(pdf: bytes, claims, citations=(), legend=None, noclaim=()) -> s
     return digest.hexdigest()
 
 
-def _scan_inputs(claims, citations):
+def _scan_inputs(claims, citations, document="manuscript"):
     anchors = [
         (page, claim.claim_type, box)
         for claim in claims
-        for page, box in _anchor_boxes(claim)
+        for page, box in _anchor_boxes(claim, document)
     ]
     cite_keys = {
         f"cite.{entry['cite_key']}" for entry in citations if entry.get("cite_key")

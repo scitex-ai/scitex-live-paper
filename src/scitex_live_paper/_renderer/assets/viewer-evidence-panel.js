@@ -42,12 +42,19 @@ function bind() {
     isCurrent: (id) => current === id && !panel.hidden,
     navigate: (id) => {
       open(id);
+      // viewer.js opens the document the claim is printed in (main text or
+      // supplement) and brings its mark into view.
+      if (window.LivePaperViewer) {
+        void window.LivePaperViewer.goToClaim(id);
+        return;
+      }
       const anchor = document.querySelector(
         `.lp-claim-anchor[data-claim-id="${CSS.escape(id)}"]`,
       );
       anchor?.scrollIntoView({ block: "center", behavior: "smooth" });
     },
   };
+  let placements = new Map();
 
   // A tab at the right edge brings the pane back once it is closed.
   const reopen = document.createElement("button");
@@ -86,6 +93,14 @@ function bind() {
     if (!entry) return;
     current = id;
     Panel.render(ctx, entry);
+    // Which document the claim is printed in (with a supplement).
+    const placement = placements.get(id);
+    if (placement) {
+      const where = document.createElement("p");
+      where.className = "lp-claim-panel-document";
+      where.textContent = "Printed in: " + placement;
+      ctx.body.prepend(where);
+    }
     const back = document.createElement("button");
     back.type = "button";
     back.className = "lp-viewer-claims-back";
@@ -109,12 +124,16 @@ function bind() {
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape" && !panel.hidden) close();
   });
-  // Reading order follows the anchors on the pages (page, then top to bottom).
+  // Reading order follows the anchors on the pages (page, then top to
+  // bottom): the main text first, then the supplement.
   return (claims) => {
-    const placed = claims
-      .filter((c) => c?.anchor && Array.isArray(c.anchor.bbox) && byId.has(c.claim_id))
-      .sort((a, b) => a.anchor.page - b.anchor.page || b.anchor.bbox[3] - a.anchor.bbox[3]);
+    const placedIn = (key) => claims
+      .filter((c) => c?.[key] && Array.isArray(c[key].bbox) && byId.has(c.claim_id))
+      .sort((a, b) => a[key].page - b[key].page || b[key].bbox[3] - a[key].bbox[3]);
+    const placed = [...placedIn("anchor"), ...placedIn("supplementary_anchor")];
     anchored = new Set(placed.map((c) => c.claim_id));
+    const supplement = claims.some((c) => c?.supplementary_anchor);
+    placements = new Map(supplement ? claims.map((c) => [c?.claim_id, placementText(c)]) : []);
     const order = [...new Set(placed.map((c) => c.claim_id))];
     for (const e of entries) if (!anchored.has(e.claim_id)) order.push(e.claim_id);
     ctx.readingOrder.splice(0, ctx.readingOrder.length, ...order);
@@ -127,6 +146,16 @@ function bind() {
       showList();
     }
   };
+}
+
+/** Where a claim is printed: "Main text, page 3", "Supplementary, page 2", both, or null. */
+function placementText(claim) {
+  const places = [];
+  if (Number.isInteger(claim?.anchor?.page)) places.push("Main text, page " + claim.anchor.page);
+  if (Number.isInteger(claim?.supplementary_anchor?.page)) {
+    places.push("Supplementary, page " + claim.supplementary_anchor.page);
+  }
+  return places.length ? places.join("; ") : null;
 }
 
 /** A stated text for the list, without LaTeX syntax: `\ref{fig:a}` -> `fig:a`,

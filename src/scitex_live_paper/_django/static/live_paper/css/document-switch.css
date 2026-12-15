@@ -1,0 +1,40 @@
+/* The Main / Supplementary switch above the paper (document-switch.js), shown
+ * only for a bundle with a supplement, and the claim pane's "Printed in" line. */
+
+.lp-document-switch {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+
+.lp-document-switch button {
+  border: 1px solid var(--lp-border);
+  border-radius: 4px;
+  padding: 3px 12px;
+  background: var(--color-btn-bg);
+  color: var(--color-btn-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp-document-switch button:hover {
+  background: var(--color-btn-hover-bg);
+}
+
+.lp-document-switch button[aria-pressed="true"] {
+  border-color: var(--lp-accent);
+  background: var(--lp-accent);
+  color: #fff;
+}
+
+.lp-document-switch button:focus-visible {
+  outline: 2px solid var(--lp-accent);
+  outline-offset: 1px;
+}
+
+.lp-claim-detail-document {
+  margin: 0 0 6px;
+  color: var(--lp-muted);
+  font-size: 0.9em;
+}

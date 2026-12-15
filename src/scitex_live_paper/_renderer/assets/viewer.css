@@ -320,3 +320,16 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
 .lp-viewer-nav,
 body.live-paper .lp-claim-panel,
 .lp-viewer-claim-panel { top: var(--lp-viewer-top, 0px); }
+
+/* Main / Supplementary switch above the pages (a bundle with a supplement). */
+.lp-document-switch { display: flex; justify-content: center; gap: 4px; margin: 0 0 12px; }
+.lp-document-switch button {
+  border: 1px solid var(--lp-border);
+  background: #f6f8fa;
+  border-radius: 4px;
+  cursor: pointer;
+  font: inherit;
+  padding: 3px 12px;
+}
+.lp-document-switch button[aria-pressed="true"] { background: #1e293b; color: #fff; border-color: #1e293b; }
+.lp-claim-panel-document { margin: 0 0 8px; color: var(--lp-muted); font-size: 0.9em; }

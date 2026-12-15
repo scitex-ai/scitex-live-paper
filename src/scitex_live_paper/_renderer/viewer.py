@@ -199,6 +199,19 @@ def render_viewer(
             json.dumps(anchors, indent=1), encoding="utf-8"
         )
         anchors_url = "claim-anchors.json"
+    # The optional supplement travels the same way: its PDF and its own
+    # {claim_id: anchor} map; viewer.js then shows a Main / Supplementary
+    # switch. The one-file export embeds both (every data-*-url of the host).
+    supplementary_pdf_url = supplementary_anchors_url = ""
+    if bundle.supplementary_path is not None:
+        _copy_into(out_dir, "supplementary.pdf", bundle.supplementary_path)
+        supplementary_pdf_url = "supplementary.pdf"
+        if bundle.supplementary_anchors:
+            (out_dir / "supplementary-anchors.json").write_text(
+                json.dumps(dict(bundle.supplementary_anchors), indent=1),
+                encoding="utf-8",
+            )
+            supplementary_anchors_url = "supplementary-anchors.json"
 
     # 3. Render the HTML template.
     env = _jinja_env()
@@ -224,6 +237,8 @@ def render_viewer(
         pdf_url="manuscript.pdf",
         claims_url="claims.json",
         anchors_url=anchors_url,
+        supplementary_pdf_url=supplementary_pdf_url,
+        supplementary_anchors_url=supplementary_anchors_url,
         pdfjs_url=f"./pdfjs/{_PDFJS_MAIN}",
         pdfjs_worker_url=f"assets/pdfjs/{_PDFJS_WORKER}",
         css_url="assets/viewer.css",

@@ -89,6 +89,11 @@
 
   function build(rail, pdfDoc, pageEls) {
     if (!rail || !pdfDoc) return;
+    // Built again for another document (main text / supplement): drop the
+    // old observers and keep the rail open or minimized as the reader left it.
+    var wasOpen = rail.hasAttribute('data-built') ? !rail.hasAttribute('data-collapsed') : null;
+    (rail._lpObservers || []).forEach(function (o) { o.disconnect(); });
+    rail.setAttribute('data-built', '');
     var title = el('span', { class: 'lp-viewer-nav-title' }, 'Pages & bookmarks');
     var toggle = el('button', { type: 'button', class: 'lp-viewer-nav-toggle', 'aria-controls': 'lp-viewer-nav-content' });
     var tabs = el('div', { class: 'lp-viewer-nav-tabs', role: 'group', 'aria-label': 'Show' });
@@ -132,7 +137,7 @@
         toggle.focus();
       }
     });
-    setOpen(!window.matchMedia('(max-width: 760px)').matches);
+    setOpen(wasOpen === null ? !window.matchMedia('(max-width: 760px)').matches : wasOpen);
 
     var buttons = [];
     var thumbs = new IntersectionObserver(function (entries) {
@@ -170,6 +175,7 @@
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
     pageEls.forEach(function (p) { visible.observe(p); });
+    rail._lpObservers = [thumbs, visible];
 
     pdfDoc.getOutline().then(function (items) {
       return outlineList(pdfDoc, items || [], go);

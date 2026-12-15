@@ -17,7 +17,18 @@ claims it lists, replacing any inline `anchor`. Symlinked, oversized (> 1 MiB)
 or stale sidecars and invalid boxes are ignored. The sidecar's optional
 `noclaim` list (`[{"page", "bbox"}]`, written for scitex-writer's `\noclaim{}`,
 its word-count line and author block) is `Bundle.pdf_noclaim`; the coverage
-check never flags anything inside those regions. `provenance.yaml` `sessions[<source_session>].script` is shown
+check never flags anything inside those regions.
+
+An optional supplement travels with the manuscript under scitex-writer's names:
+`supplementary.pdf`, `supplementary.pdf-anchors.json` (same schema; no legacy
+name) and `supplementary.pdf-citation-verification.json`. A claim printed in the
+supplement gets `extras["supplementary_anchor"]` (`extras["anchor"]` stays the
+manuscript's), `Bundle.documents` lists `manuscript` and `supplementary`,
+`api/pdf?doc_type=supplementary` serves it, the reader and the one-file export
+show a Main / Supplementary switch, the coverage scan reads both PDFs (each
+finding names its `document`), and citation verdicts are merged per key so a
+reference cited in both PDFs counts once. `validate` checks the supplement's
+sidecars and reports them when the PDF is missing. `provenance.yaml` `sessions[<source_session>].script` is shown
 as each claim's producing script (`source_file` is the data file it was read from).
 
 An optional `self-proof.json` is a reproduction receipt written by the paper

@@ -1,6 +1,7 @@
 import { withBundleContext } from "./_utils.js";
 
 const KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
+const DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
 
 /**
  * The coverage check, shown in the claims pane (not above the paper): one
@@ -36,9 +37,13 @@ export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = `p. ${finding.page} · ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
-      button.addEventListener("click", () => (locate ?? ((f) => viewer.navigation?.goTo(f)))(
-        { page: finding.page, bbox: finding.bbox }));
+      // With a supplement each finding names its document ("Supplementary p. 3").
+      const where = DOCUMENT[finding.document] ? `${DOCUMENT[finding.document]} p. ` : "p. ";
+      button.textContent = `${where}${finding.page} · ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
+      if (finding.document) button.dataset.document = finding.document;
+      const target = { page: finding.page, bbox: finding.bbox,
+        ...(finding.document ? { document: finding.document } : {}) };
+      button.addEventListener("click", () => (locate ?? ((f) => viewer.goTo?.(f) ?? viewer.navigation?.goTo(f)))(target));
       item.append(button);
       list.append(item);
     }
