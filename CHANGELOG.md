@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.50] - 2026-12-15
+
+### Fixed
+
+- **The one-file reader fits a phone.** The static viewer (and the one-file export, and the hub's one-file download), its index and its claims page had no viewport declaration, so a phone laid them out as a 980 px desktop page shrunk to fit: the paper was a stamp under the open claims pane and page rail. They now declare `width=device-width`, so the narrow-screen layout applies (claims pane and rail closed at first, the page across the screen).
+
 ## [0.5.49] - 2026-12-15
 
 ### Fixed
