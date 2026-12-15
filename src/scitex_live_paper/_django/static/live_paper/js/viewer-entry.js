@@ -920,7 +920,7 @@ async function renderPdfDiscussion(container, { title = "Comments", load, post, 
   const list = element2("ul", "", "rpdf-discussion-list");
   section.append(heading, status, list);
   container.append(section);
-  function show(comment) {
+  function show2(comment) {
     const item = element2("li");
     const info = [labelTarget?.(comment.target), comment.author || "Anonymous"].filter(Boolean);
     const byline = element2("p", info.join(" \xB7 "), "rpdf-discussion-byline");
@@ -933,7 +933,7 @@ async function renderPdfDiscussion(container, { title = "Comments", load, post, 
     list.append(item);
   }
   try {
-    for (const comment of await load()) show(comment);
+    for (const comment of await load()) show2(comment);
     status.textContent = list.childElementCount ? "" : "No comments yet.";
   } catch {
     status.textContent = "Comments are unavailable. Reopen the discussion to try again.";
@@ -960,7 +960,7 @@ async function renderPdfDiscussion(container, { title = "Comments", load, post, 
     input.readOnly = true;
     feedback.textContent = "Posting comment\u2026";
     try {
-      show(await post(text2));
+      show2(await post(text2));
       status.textContent = "";
       input.value = "";
       feedback.textContent = "Comment posted.";
@@ -996,7 +996,7 @@ function createOverlayPreview(container, port) {
     if (!active || active.anchor !== anchor || active.pinned) return;
     timer = setTimeout(() => close(), 180);
   }
-  function show(anchor, overlay, pin = false) {
+  function show2(anchor, overlay, pin = false) {
     if (restoringFocus) return;
     clearTimeout(timer);
     if (active?.anchor === anchor) {
@@ -1078,7 +1078,7 @@ function createOverlayPreview(container, port) {
     if (document.activeElement === anchor) replacement.focus({ preventScroll: true });
     active.place();
   }
-  return { show, leave, close, reanchor };
+  return { show: show2, leave, close, reanchor };
 }
 function validBox(box) {
   return Array.isArray(box) && box.length === 4 && box.every(Number.isFinite);
@@ -1985,7 +1985,7 @@ function createPdfSearch({ host, scope, goTo }) {
   function paintAll() {
     for (const page of surfaces.keys()) paint(page);
   }
-  function show(i) {
+  function show2(i) {
     if (!matches.length) {
       current = -1;
       count.textContent = input.value.trim() ? "No matches" : "";
@@ -2003,7 +2003,7 @@ function createPdfSearch({ host, scope, goTo }) {
     const all = await ensureIndex();
     if (!all || query !== input.value) return;
     matches = all.flatMap((index, i) => pageMatches(index, query).map((m) => ({ ...m, page: i + 1 })));
-    show(0);
+    show2(0);
   }
   function open() {
     box.hidden = false;
@@ -2026,15 +2026,15 @@ function createPdfSearch({ host, scope, goTo }) {
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" || event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      show(current + (event.shiftKey || event.key === "ArrowUp" ? -1 : 1));
+      show2(current + (event.shiftKey || event.key === "ArrowUp" ? -1 : 1));
     } else if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
       hide();
     }
   });
-  prev.addEventListener("click", () => show(current - 1));
-  next.addEventListener("click", () => show(current + 1));
+  prev.addEventListener("click", () => show2(current - 1));
+  next.addEventListener("click", () => show2(current + 1));
   close.addEventListener("click", hide);
   document.addEventListener("keydown", (event) => {
     if (typeof event.key !== "string" || !(event.ctrlKey || event.metaKey) || event.altKey) return;
@@ -4714,13 +4714,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (figureId) {
     const item = el8("li");
     item.appendChild(el8("span", "lp-claim-detail-prov-label", "figure: "));
-    const show = el8("button", "lp-claim-figure-link", String(figureId));
-    show.type = "button";
-    show.addEventListener("click", () => show.dispatchEvent(new CustomEvent(
+    const show2 = el8("button", "lp-claim-figure-link", String(figureId));
+    show2.type = "button";
+    show2.addEventListener("click", () => show2.dispatchEvent(new CustomEvent(
       "live-paper:evidence-request",
       { bubbles: true, detail: { port: "figure", target: String(figureId) } }
     )));
-    item.appendChild(show);
+    item.appendChild(show2);
     prov.appendChild(item);
   }
   if (prov.childElementCount) more.append(prov);
@@ -6036,6 +6036,68 @@ function pdfColor(style, status) {
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/download-sizes.js
+var UNITS = ["B", "KB", "MB", "GB"];
+function formatBytes2(bytes) {
+  let value = Number(bytes);
+  let unit = 0;
+  while (value >= 1e3 && unit < UNITS.length - 1) {
+    value /= 1e3;
+    unit += 1;
+  }
+  return unit === 0 ? `${value} B` : `${value.toFixed(1)} ${UNITS[unit]}`;
+}
+function show(box, key, size) {
+  for (const label of box.querySelectorAll(`[data-size-for="${key}"]`)) {
+    label.textContent = size ? (size.exact ? "" : "\u2248 ") + formatBytes2(size.bytes) : "";
+    label.hidden = !size;
+  }
+}
+function bindDownloadSizes(rootEl, url) {
+  const box = rootEl.querySelector(".lp-pdf-download");
+  if (!box || !url) return;
+  const ask = (generated) => {
+    const target = new URL(url, location.href);
+    if (generated) target.searchParams.set("generated", "1");
+    return fetch(target, { credentials: "same-origin" }).then((response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      return response.json();
+    });
+  };
+  const files = (sizes) => {
+    show(box, "pdf", sizes.pdf);
+    show(box, "pdf_exports", sizes.pdf_exports);
+  };
+  ask(false).then(files).catch(() => {
+  });
+  const menu = box.querySelector("details");
+  let asked = false;
+  menu?.addEventListener("toggle", () => {
+    if (!menu.open || asked) return;
+    asked = true;
+    for (const key of ["html", "zip"]) {
+      for (const label of box.querySelectorAll(`[data-size-for="${key}"]`)) {
+        label.textContent = "calculating\u2026";
+        label.title = "Working out the size";
+        label.hidden = false;
+      }
+    }
+    ask(true).then((sizes) => {
+      files(sizes);
+      show(box, "html", sizes.html);
+      show(box, "zip", sizes.zip);
+    }).catch(() => {
+      show(box, "html", null);
+      show(box, "zip", null);
+      asked = false;
+    }).finally(() => {
+      for (const label of box.querySelectorAll('[data-size-for="html"], [data-size-for="zip"]')) {
+        label.removeAttribute("title");
+      }
+    });
+  });
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/document-switch.js
 var LABELS = { manuscript: "Main", supplementary: "Supplementary" };
 function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
@@ -6103,7 +6165,7 @@ function bindScrollImmersive(rootEl, isNarrow) {
   let last = paper.scrollTop;
   let travel = 0;
   let hidden = false;
-  const show = (hide) => {
+  const show2 = (hide) => {
     if (hide === hidden) return;
     hidden = hide;
     setImmersive("scroll", hide);
@@ -6114,21 +6176,21 @@ function bindScrollImmersive(rootEl, isNarrow) {
     last = top;
     if (!phone() || top < TOP) {
       travel = 0;
-      show(false);
+      show2(false);
       return;
     }
     if (delta < 0 && top >= paper.scrollHeight - paper.clientHeight - 1) return;
     if (Math.sign(delta) !== Math.sign(travel)) travel = 0;
     travel += delta;
-    if (travel > TRAVEL) show(true);
-    else if (travel < -TRAVEL) show(false);
+    if (travel > TRAVEL) show2(true);
+    else if (travel < -TRAVEL) show2(false);
   }, { passive: true, signal });
   window.addEventListener("pointerdown", (event) => {
     if (event.target.closest?.("button, a[href], input, select, summary, [role='tab']")) return;
-    if (hidden && event.clientY <= EDGE) show(false);
+    if (hidden && event.clientY <= EDGE) show2(false);
   }, { capture: true, signal });
   return () => {
-    show(false);
+    show2(false);
     listeners.abort();
   };
 }
@@ -6149,7 +6211,7 @@ function bindPdfEnlarge(rootEl, viewer) {
   const { signal } = listeners;
   const isOpen = () => rootEl.hasAttribute(ENLARGED);
   let sidebarWasFocused = false;
-  function show(open2) {
+  function show2(open2) {
     if (open2 === isOpen()) return;
     rootEl.toggleAttribute(ENLARGED, open2);
     setImmersive("full", open2);
@@ -6169,16 +6231,16 @@ function bindPdfEnlarge(rootEl, viewer) {
     if (!history.state?.[HISTORY_KEY]) {
       history.pushState({ ...history.state ?? {}, [HISTORY_KEY]: true }, "");
     }
-    show(true);
+    show2(true);
   }
   function close() {
     if (!isOpen()) return;
     if (history.state?.[HISTORY_KEY]) history.back();
-    else show(false);
+    else show2(false);
   }
   const toggle = () => isOpen() ? close() : open();
   window.addEventListener("popstate", () => {
-    if (isOpen() && !history.state?.[HISTORY_KEY]) show(false);
+    if (isOpen() && !history.state?.[HISTORY_KEY]) show2(false);
   }, { signal });
   let claimShown = false;
   window.addEventListener("keydown", (event) => {
@@ -6242,7 +6304,7 @@ function bindPdfEnlarge(rootEl, viewer) {
     isOpen,
     toggle,
     destroy() {
-      if (isOpen()) show(false);
+      if (isOpen()) show2(false);
       listeners.abort();
     }
   };
@@ -6351,7 +6413,7 @@ function readerActions(root2) {
     entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
     for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + lowerFirst(control.textContent.trim()),
+        label: "Download " + lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()),
         disabled: control.disabled === true,
         onSelect: () => control.click()
       });
@@ -6385,16 +6447,16 @@ function relayStatuses(root2) {
   const toolbar = root2?.querySelector(".lp-reader-actions");
   if (!toolbar) return null;
   const said = /* @__PURE__ */ new WeakMap();
-  const show = () => {
+  const show2 = () => {
     for (const status of toolbar.querySelectorAll('[role="status"]')) {
       const text2 = status.textContent.trim();
       if (text2 && said.get(status) !== text2) note(root2, text2);
       said.set(status, text2);
     }
   };
-  const observer = new MutationObserver(show);
+  const observer = new MutationObserver(show2);
   observer.observe(toolbar, { childList: true, characterData: true, subtree: true });
-  show();
+  show2();
   return observer;
 }
 function note(root2, text2) {
@@ -6725,7 +6787,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
     const id = event.target.closest?.(".lp-rich-overlay")?.dataset.overlayId;
     if (id && supports[id]) {
       clearTimeout(leaving);
-      show(id);
+      show2(id);
     }
   });
   pdf.addEventListener("pointerout", (event) => {
@@ -6738,7 +6800,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
     if (event.detail?.preview) return;
     pinned = id && supports[id] ? id : null;
     if (pinned) {
-      show(pinned);
+      show2(pinned);
       setTimeout(redraw, 350);
     } else if (shown) clear();
   });
@@ -6747,7 +6809,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
   function schedule() {
     clearTimeout(leaving);
     leaving = setTimeout(() => {
-      if (pinned) show(pinned);
+      if (pinned) show2(pinned);
       else clear();
     }, LINGER_MS);
   }
@@ -6756,7 +6818,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => shown && draw(shown));
   }
-  function show(id) {
+  function show2(id) {
     shown = id;
     draw(id);
   }
@@ -7007,7 +7069,7 @@ function bindClaimsPane(rootEl) {
   tab.title = "Claims pane (C)";
   pane.prepend(tab);
   const isFolded = () => pane.hasAttribute(FOLDED);
-  function show(folded, remember) {
+  function show2(folded, remember) {
     pane.toggleAttribute(FOLDED, folded);
     tab.setAttribute("aria-expanded", String(!folded));
     tab.setAttribute("aria-label", folded ? "Show claims pane" : "Hide claims pane");
@@ -7016,11 +7078,11 @@ function bindClaimsPane(rootEl) {
     tab.replaceChildren(...folded ? [label] : []);
     if (remember) store2(folded ? "folded" : "open");
   }
-  const toggle = () => show(!isFolded(), true);
-  show(read2() === "folded", false);
+  const toggle = () => show2(!isFolded(), true);
+  show2(read2() === "folded", false);
   tab.addEventListener("click", toggle);
   rootEl.addEventListener("live-paper:claim", (event) => {
-    if (!event.detail?.preview && isFolded()) show(false, false);
+    if (!event.detail?.preview && isFolded()) show2(false, false);
   });
   window.addEventListener("keydown", (event) => {
     if (event.key?.toLowerCase() !== "c" || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.isComposing) return;
@@ -7029,7 +7091,7 @@ function bindClaimsPane(rootEl) {
     event.preventDefault();
     toggle();
   });
-  bindClaimsPaneResize(rootEl, () => show(true, true));
+  bindClaimsPaneResize(rootEl, () => show2(true, true));
   const api = { isFolded, toggle, available: () => !pane.hidden && !isNarrowReader(rootEl) };
   rootEl._lpClaimsPane = api;
   return api;
@@ -7340,6 +7402,7 @@ async function boot(rootEl) {
       if (menu) menu.open = false;
     });
   }
+  if (bundleInfo && download) bindDownloadSizes(rootEl, withBundleContext(apiBase + "download-sizes"));
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {
     import(menuUrl).then(({ ContextMenu }) => {

@@ -25,7 +25,7 @@ def test_the_download_button_and_its_menu_download_pdf_html_and_zip(
         page.locator(".lp-pdf-variants > summary").click()
         _shot(page, "download-menu-1280x800")
         labels = page.locator(
-            ".lp-pdf-variants-menu > :is(a, button):visible"
+            ".lp-pdf-variants-menu > :is(a, button):visible .lp-download-label"
         ).all_inner_texts()
         with page.expect_download() as html:
             page.get_by_text("HTML with claims (offline, one file)").click()

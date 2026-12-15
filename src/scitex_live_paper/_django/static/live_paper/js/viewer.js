@@ -33,6 +33,7 @@ import {
 } from "./_utils.js";
 import { bindShare, openSharedClaim } from "./share.js";
 import { bindPdfDownloads } from "./pdf-downloads.js";
+import { bindDownloadSizes } from "./download-sizes.js";
 import { PDFViewer, toOverlay } from "./pdf-viewer.js";
 import { claimDocument } from "./claim-overlays.js";
 import { bindDocumentSwitch } from "./document-switch.js";
@@ -396,6 +397,8 @@ async function boot(rootEl) {
       if (menu) menu.open = false;
     });
   }
+  // Each download's size on the button and in the menu (download-sizes.js).
+  if (bundleInfo && download) bindDownloadSizes(rootEl, withBundleContext(apiBase + "download-sizes"));
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {
     import(menuUrl).then(({ ContextMenu }) => {

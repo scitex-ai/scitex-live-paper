@@ -32,6 +32,7 @@
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/>
         </svg>
+        <span class="lp-download-size" data-size-for="pdf" hidden></span>
       </a>
       <details class="lp-pdf-variants">
         <summary class="stx-button" aria-label="More downloads" title="More downloads">
@@ -39,11 +40,11 @@
         </summary>
         <div class="lp-pdf-variants-menu">
           <a data-single-file-download hidden
-             title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline">HTML with claims (offline, one file)</a>
+             title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline"><span class="lp-download-label">HTML with claims (offline, one file)</span><span class="lp-download-size" data-size-for="html" hidden></span></a>
           <a data-bundle-download hidden
-             title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures">Evidence bundle (.zip)</a>
-          <button type="button" data-pdf-export="highlights">PDF with highlights</button>
-          <button type="button" data-pdf-export="graph" disabled>PDF with highlights and selected graph</button>
+             title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures"><span class="lp-download-label">Evidence bundle (.zip)</span><span class="lp-download-size" data-size-for="zip" hidden></span></a>
+          <button type="button" data-pdf-export="highlights"><span class="lp-download-label">PDF with highlights</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
+          <button type="button" data-pdf-export="graph" disabled><span class="lp-download-label">PDF with highlights and selected graph</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
           <span role="status"></span>
         </div>
       </details>

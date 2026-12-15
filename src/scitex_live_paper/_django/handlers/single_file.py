@@ -33,7 +33,7 @@ from ._snapshot_cache import bundle_signature, cached_bytes
 from ._snapshot_name import snapshot_name
 from .claims import figure_text
 
-__all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file"]
+__all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file", "single_file_bytes"]
 
 #: endpoint name beside ``paper.html`` / ``review.json``
 SINGLE_FILE_ENDPOINT = "single-file.html"
@@ -80,6 +80,19 @@ def handle_single_file(request) -> HttpResponse:
     pdf = bundle.manuscript_path
     if pdf is None or not Path(pdf).is_file():
         return JsonResponse({"error": "manuscript PDF not found"}, status=404)
+    body = single_file_bytes(request, bundle)
+    response = HttpResponse(body, content_type="text/html; charset=utf-8")
+    response["Content-Disposition"] = (
+        f'attachment; filename="{snapshot_name(request, "html", bundle=bundle)}"'
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+def single_file_bytes(request, bundle) -> bytes:
+    """The one-file reader for *request*'s paper: rendered once per paper
+    version and evidence, then served from the snapshot cache."""
     # The host's record of the paper's version (from its repository), else
     # the bundle's state.yaml: the downloaded file names the version read.
     context = getattr(request, "live_paper_context", None)
@@ -101,7 +114,7 @@ def handle_single_file(request) -> HttpResponse:
 
     # The same paper version with the same evidence is the same file: render
     # it once (per bundle commit and content), then serve it from the cache.
-    body = cached_bytes(
+    return cached_bytes(
         [
             "single-file",
             _package_version(),
@@ -113,13 +126,6 @@ def handle_single_file(request) -> HttpResponse:
         ".html",
         build,
     )
-    response = HttpResponse(body, content_type="text/html; charset=utf-8")
-    response["Content-Disposition"] = (
-        f'attachment; filename="{snapshot_name(request, "html", bundle=bundle)}"'
-    )
-    response["Cache-Control"] = "private, no-store"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
 
 
 # EOF
