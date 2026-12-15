@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.53] - 2026-12-15
+
+### Added
+
+- **A download button in the reader's toolbar.** The button downloads the paper PDF; its menu offers "HTML with claims (offline, one file)" (the one-file reader, with the supplementary PDF when the paper has one) and "Evidence bundle (.zip)" for verifiers (the PDFs and their sidecars, `claims.json`, the evidence report and the figures under one folder; new endpoint `bundle.zip`, the same members as the REST `format=bundle` download), then the marked-up PDF exports. Every download is named `<project>_<date>_<commit>.<ext>` from the paper's version as the reader shows it (`wip` and the day of the download without a recorded commit). The one-file reader is rendered once per paper version and evidence and then served from a small disk cache (`_snapshot_cache.py`). Access is the reader's own: whoever can view the paper can download it.
+- **The claims pane's width can be dragged, and is remembered.** On a wide reader (page rail | paper | claims) the pane's inner edge is a handle: drag it (or focus it and use the arrow keys) to make the pane wider or narrower, the paper taking the rest; a double click (or Home) returns to the default. The width is kept in this browser (`livePaper.claimsWidth`); the paper always keeps at least 40% of the width. The edge's button folds the pane to its strip at the right edge, which the strip's tab (or C) brings back; the edge stays put while the pane's list scrolls. On a phone the pane stays the evidence drawer.
+
 ## [0.5.52] - 2026-12-15
 
 ### Fixed

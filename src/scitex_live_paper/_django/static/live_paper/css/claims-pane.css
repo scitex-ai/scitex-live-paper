@@ -2,11 +2,85 @@
  * and the paper takes the freed width. Wide readers only; a narrow reader's
  * pane is the evidence drawer. */
 
-.lp-claims-fold {
+.lp-claims-fold,
+.lp-claims-resize {
   display: none;
 }
 
 @container (min-width: 751px) {
+  /* A width set by dragging the pane's inner edge (claims-pane-resize.js). */
+  .lp-reader-workspace:has(> .live-paper-claims[data-width]:not([data-pane-folded]):not([hidden])) {
+    grid-template-columns: minmax(0, 1fr) var(--lp-claims-width);
+  }
+
+  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden])):has(> .live-paper-claims[data-width]:not([data-pane-folded]):not([hidden])) {
+    grid-template-columns: var(--lp-nav-width) minmax(0, 1fr) var(--lp-claims-width);
+  }
+
+  /* The pane's inner edge: a strip on the workspace beside the pane (placed by
+     claims-pane-resize.js), so it stays put while the pane's list scrolls,
+     with the fold button at its top. Folded, the strip tab (below) is all. */
+  .lp-reader-workspace {
+    position: relative;
+  }
+
+  .live-paper-claims:not([data-pane-folded], [hidden]) + .lp-claims-resize {
+    display: block;
+    position: absolute;
+    z-index: 3;
+    inline-size: 12px;
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: 4px;
+  }
+
+  .lp-claims-resize:hover,
+  .lp-claims-resize:focus-visible,
+  #live-paper-root[data-claims-resizing] .lp-claims-resize {
+    background: color-mix(in srgb, var(--lp-accent) 30%, transparent);
+    outline: none;
+  }
+
+  .lp-claims-edge-fold {
+    position: absolute;
+    inset-block-start: 6px;
+    inset-inline-start: -5px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: 22px;
+    block-size: 22px;
+    padding: 0;
+    border: 1px solid var(--lp-border);
+    border-radius: 50%;
+    color: var(--lp-fg);
+    background: var(--lp-raised);
+    cursor: pointer;
+    font: inherit;
+    line-height: 1;
+  }
+
+  .lp-claims-edge-fold::before {
+    content: "\203A"; /* › : fold to the right */
+    font-size: 16px;
+  }
+
+  .lp-claims-edge-fold:hover,
+  .lp-claims-edge-fold:focus-visible {
+    border-color: var(--lp-accent);
+  }
+
+  /* Open, the edge's button folds the pane; the pane's own tab is its strip
+     when folded. */
+  .live-paper-claims:not([data-pane-folded]) > .lp-claims-fold {
+    display: none !important;
+  }
+
+  #live-paper-root[data-claims-resizing] {
+    cursor: col-resize;
+    user-select: none;
+  }
+
   .lp-reader-workspace > .live-paper-claims:not([hidden]) {
     position: relative;
   }
@@ -92,7 +166,8 @@
 }
 
 /* The full-screen view shows the paper alone; a folded pane stays out of it. */
-#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims[data-pane-folded] {
+#live-paper-root[data-pdf-enlarged] .lp-reader-workspace > .live-paper-claims[data-pane-folded],
+#live-paper-root[data-pdf-enlarged] .lp-claims-resize {
   display: none !important;
 }
 

@@ -1,0 +1,36 @@
+/* The download button's menu (reader_toolbar.html): the one-file HTML with
+ * claims and the evidence bundle are links (real downloads, named by the
+ * server), styled as the menu's entries. */
+
+.lp-pdf-variants-menu a {
+  display: block;
+  color: var(--lp-fg);
+  border-radius: 4px;
+  padding: 6px 8px;
+  text-align: start;
+  text-decoration: none;
+}
+
+.lp-pdf-variants-menu a[hidden] {
+  display: none;
+}
+
+.lp-pdf-variants-menu a:is(:hover, :focus-visible) {
+  background: var(--lp-raised);
+}
+
+/* On a phone the toolbar keeps to one row for the paper's height: the
+   downloads are in the paper's long-press / right-click menu there. */
+@container (max-width: 750px) {
+  .lp-reader-actions > .lp-pdf-download {
+    display: none !important;
+  }
+}
+
+/* The links (whole files) first, then the marked-up PDF exports. */
+.lp-pdf-variants-menu a + button {
+  margin-block-start: 4px;
+  border-block-start: 1px solid var(--lp-border);
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}

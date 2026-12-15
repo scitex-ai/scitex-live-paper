@@ -28,6 +28,7 @@ except ImportError as exc:
     ) from exc
 
 from ..services import get_request_bundle_state
+from ._snapshot_name import snapshot_name
 
 __all__ = ["handle_pdf"]
 
@@ -100,7 +101,18 @@ def handle_pdf(request) -> HttpResponse:
         response = FileResponse(
             open(pdf_path, "rb"),
             content_type="application/pdf",
-            filename=pdf_path.name,
+            # A download is named after the paper and its version
+            # (``<project>_<date>_<commit>.pdf``); inline, the file's own name.
+            filename=(
+                snapshot_name(
+                    request,
+                    "pdf",
+                    "" if doc_type == "manuscript" else doc_type,
+                    bundle=bundle,
+                )
+                if as_attachment
+                else pdf_path.name
+            ),
             as_attachment=as_attachment,
         )
     response["ETag"] = etag

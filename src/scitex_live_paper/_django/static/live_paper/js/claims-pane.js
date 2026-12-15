@@ -6,6 +6,7 @@
 // evidence drawer and this does nothing. Vanilla ES module.
 
 import { isNarrowReader } from "./reader-layout.js";
+import { bindClaimsPaneResize } from "./claims-pane-resize.js";
 
 const FOLDED = "data-pane-folded";
 const STORAGE_KEY = "livePaper.claimsPane";
@@ -50,6 +51,9 @@ export function bindClaimsPane(rootEl) {
     event.preventDefault();
     toggle();
   });
+
+  // Its width: drag the inner edge; remembered (claims-pane-resize.js).
+  bindClaimsPaneResize(rootEl, () => show(true, true));
 
   const api = { isFolded, toggle, available: () => !pane.hidden && !isNarrowReader(rootEl) };
   rootEl._lpClaimsPane = api;
