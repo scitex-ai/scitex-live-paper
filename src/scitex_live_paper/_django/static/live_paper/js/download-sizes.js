@@ -4,9 +4,10 @@
 // the server: exact) and shows it on the button and beside the
 // highlighted-PDF exports (made in the browser from the PDF: about its size,
 // shown with "≈"). The one-file HTML and the evidence bundle are generated:
-// when the menu is first opened the reader asks again with `generated=1`, the
-// server builds them once (or takes them from its snapshot cache, where the
-// download itself will find them) and their exact sizes replace "calculating…"; the menu stays usable meanwhile.
+// when the menu is first opened the reader asks each download's own link with
+// `measure=1`; the server builds that very file once (or takes it from its
+// snapshot cache, where the download itself will find it) and its exact size
+// replaces "calculating…". The menu stays usable meanwhile.
 // Vanilla ES module.
 
 const UNITS = ["B", "KB", "MB", "GB"];
@@ -33,47 +34,44 @@ function show(box, key, size) {
 export function bindDownloadSizes(rootEl, url) {
   const box = rootEl.querySelector(".lp-pdf-download");
   if (!box || !url) return;
-  const ask = (generated) => {
-    const target = new URL(url, location.href);
-    if (generated) target.searchParams.set("generated", "1");
+  const ask = (href, measure) => {
+    const target = new URL(href, location.href);
+    if (measure) target.searchParams.set("measure", "1");
     return fetch(target, { credentials: "same-origin" }).then((response) => {
       if (!response.ok) throw new Error(String(response.status));
       return response.json();
     });
   };
-  const files = (sizes) => {
-    show(box, "pdf", sizes.pdf);
-    show(box, "pdf_exports", sizes.pdf_exports);
+  ask(url, false)
+    .then((sizes) => {
+      show(box, "pdf", sizes.pdf);
+      show(box, "pdf_exports", sizes.pdf_exports);
+    })
+    .catch(() => {});
+  // A generated download is sized by its own endpoint with the very request
+  // the download sends (`?measure=1`): the size is that file's, byte for byte.
+  const generated = {
+    html: box.querySelector("[data-single-file-download]"),
+    zip: box.querySelector("[data-bundle-download]"),
   };
-  ask(false).then(files).catch(() => {});
   const menu = box.querySelector("details");
   let asked = false;
   menu?.addEventListener("toggle", () => {
     if (!menu.open || asked) return;
     asked = true;
-    for (const key of ["html", "zip"]) {
-      for (const label of box.querySelectorAll(`[data-size-for="${key}"]`)) {
+    for (const [key, link] of Object.entries(generated)) {
+      if (!link?.href || link.hidden) continue;
+      const labels = box.querySelectorAll(`[data-size-for="${key}"]`);
+      for (const label of labels) {
         label.textContent = "calculating…";
         label.title = "Working out the size";
         label.hidden = false;
       }
+      ask(link.href, true)
+        .then((size) => show(box, key, size))
+        // No size is better than a wrong one; the download still works.
+        .catch(() => show(box, key, null))
+        .finally(() => labels.forEach((label) => label.removeAttribute("title")));
     }
-    ask(true)
-      .then((sizes) => {
-        files(sizes);
-        show(box, "html", sizes.html);
-        show(box, "zip", sizes.zip);
-      })
-      .catch(() => {
-        // No size is better than a wrong one; the downloads still work.
-        show(box, "html", null);
-        show(box, "zip", null);
-        asked = false;
-      })
-      .finally(() => {
-        for (const label of box.querySelectorAll('[data-size-for="html"], [data-size-for="zip"]')) {
-          label.removeAttribute("title");
-        }
-      });
   });
 }

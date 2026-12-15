@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The one-file HTML's size is the downloaded file's, byte for byte.** `api/download-sizes?generated=1` built the one-file reader from its own request, whose path and query differ from the download's; the reader's links follow the request, so on the hub the size shown could be a few KB off the file then downloaded (23,248,147 vs 23,256,581 bytes). The generated downloads are now sized by their own endpoints with the very request the download sends (`single-file.html?measure=1`, `bundle.zip?measure=1`; the flag is taken off the query before anything reads it); `api/download-sizes` gives the PDF sizes only.
+
 ### Added
 
 - **Each download shows its size.** The download button shows the paper PDF's size (the file's, exact), the highlighted-PDF exports show "≈" the PDF's size (they are made in the browser from it), and when the menu is first opened the one-file HTML with claims and the evidence bundle are built -- or taken from the snapshot cache, where the download then finds them -- and their exact sizes replace "calculating…" (the menu stays usable meanwhile). Sizes read like "2.1 MB". New endpoint `api/download-sizes` (`generated=1` sizes the generated files; access is the reader's own); the evidence bundle is now cached like the one-file reader (`bundle_zip_bytes`, `single_file_bytes`). No size is shown rather than a wrong one.

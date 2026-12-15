@@ -2,9 +2,8 @@
 
 The PDF's size is the file's (exact); the highlighted-PDF exports are about
 the PDF's size (not exact); the one-file HTML and the evidence bundle are
-built on request (``generated=1``) and their sizes are exactly the bytes the
-download then serves; without ``generated`` they are not given; a reader
-without access gets no sizes.
+sized by their own endpoints (``?measure=1``), exactly the bytes the download
+then serves for the same request; a reader without access gets no sizes.
 """
 
 from __future__ import annotations
@@ -43,21 +42,24 @@ def test_the_pdf_size_is_the_files_and_the_exports_are_about_it(evidence_host):
         "pdf": {"bytes": pdf, "exact": True},
         "supplementary": None,
         "pdf_exports": {"bytes": pdf, "exact": False},
-        "html": None,
-        "zip": None,
     }
 
 
 def test_generated_downloads_are_sized_exactly_as_they_are_served(
     evidence_host, fresh_temp_dir
 ):
-    # Arrange
-    sizes = get(evidence_host, "api/download-sizes", generated="1").json()
+    # Arrange: a host selector in the query, as a hub sends; the one-file
+    # reader's links carry it, so the size must be of this very request's file.
+    query = {"working_dir": "papers/a"}
+    html_size = get(evidence_host, "single-file.html", measure="1", **query).json()
+    zip_size = get(evidence_host, "bundle.zip", measure="1", **query).json()
     # Act
-    html = len(get(evidence_host, "single-file.html").content)
-    zip_bytes = len(b"".join(get(evidence_host, "bundle.zip").streaming_content))
+    html = len(get(evidence_host, "single-file.html", **query).content)
+    zip_bytes = len(
+        b"".join(get(evidence_host, "bundle.zip", **query).streaming_content)
+    )
     # Assert
-    assert (sizes["html"], sizes["zip"]) == (
+    assert (html_size, zip_size) == (
         {"bytes": html, "exact": True},
         {"bytes": zip_bytes, "exact": True},
     )
