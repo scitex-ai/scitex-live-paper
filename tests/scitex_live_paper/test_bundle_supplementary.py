@@ -44,6 +44,7 @@ def _placements(bundle):
 def test_each_claim_is_placed_in_the_documents_it_is_printed_in(two_pdf):
     # Arrange: the fixture's two PDFs and their anchors files.
     root = two_pdf
+    # Act
     bundle = load(root)
     # Assert: (manuscript page, supplement page) per claim.
     assert (bundle.documents, _placements(bundle)) == (
@@ -165,7 +166,10 @@ def test_citation_report_names_follow_the_writer_and_keep_the_legacy_name():
     # Arrange
     names = ("manuscript.pdf", "supplementary.pdf")
     # Act
-    found = (citation_report_names(names[0]), citation_report_names(names[1], legacy=False))
+    found = (
+        citation_report_names(names[0]),
+        citation_report_names(names[1], legacy=False),
+    )
     # Assert
     assert found == (
         ["manuscript.pdf-citation-verification.json", "citation-verification.json"],

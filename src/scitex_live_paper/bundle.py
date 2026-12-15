@@ -55,7 +55,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ._bundle_state import _load_paper_state  # re-exported
-from ._bundle_documents import (
+from ._documents import (
     DOCUMENT_TYPES,
     SUPPLEMENTARY_ANCHOR,
     SUPPLEMENTARY_FILENAME,
