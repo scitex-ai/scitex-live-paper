@@ -84,17 +84,24 @@ const THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
  * toolbar's controls stay in the page, out of sight, and each entry drives
  * one of them. A short note says what happened where the toolbar used to.
  */
+/** "Evidence bundle" -> "evidence bundle"; an acronym ("PDF ...", "HTML ...") stays. */
+function lowerFirst(text) {
+  return /^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
+}
+
 function readerActions(root) {
   if (!root) return [];
   const entries = [];
   const download = root.querySelector(".lp-pdf-download:not([hidden])");
   if (download) {
     entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
-    for (const button of download.querySelectorAll("button[data-pdf-export]")) {
+    // The download menu's whole files (HTML with claims, evidence bundle),
+    // then its marked-up PDF exports.
+    for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + button.textContent.trim().toLowerCase(),
-        disabled: button.disabled,
-        onSelect: () => button.click(),
+        label: "Download " + lowerFirst(control.textContent.trim()),
+        disabled: control.disabled === true,
+        onSelect: () => control.click(),
       });
     }
   }

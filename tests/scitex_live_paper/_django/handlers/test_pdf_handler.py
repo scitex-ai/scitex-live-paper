@@ -13,6 +13,7 @@ No ``monkeypatch``, no ``mock.patch``.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -114,7 +115,7 @@ def test_api_pdf_download_truthy_sets_attachment__assert_attachment_in_dispositi
 
 
 @pytest.mark.parametrize("value", ["1", "true", "yes", "on", "True", "ON"])
-def test_api_pdf_download_truthy_sets_attachment__assert_manuscript_pdf_in_disposi(
+def test_api_pdf_download_names_the_file_after_the_paper_and_its_version(
     client, env_snapshot, value
 ):
     # Arrange
@@ -122,8 +123,9 @@ def test_api_pdf_download_truthy_sets_attachment__assert_manuscript_pdf_in_dispo
     response = client.get(f"/api/pdf?download={value}")
     # Act
     disposition = response.get("Content-Disposition", "")
-    # Assert
-    assert "manuscript.pdf" in disposition
+    # Assert: <project>_<date>_<commit>.pdf ("paper" with no project; "wip"
+    # with no recorded commit).
+    assert re.search(r'filename="paper_\d{4}-\d{2}-\d{2}_[0-9a-z]+\.pdf"', disposition)
 
 
 @pytest.mark.parametrize("value", ["0", "false", "no", "", "random"])

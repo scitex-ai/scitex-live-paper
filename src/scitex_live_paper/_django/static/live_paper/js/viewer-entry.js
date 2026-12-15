@@ -6340,17 +6340,20 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
 }
 var THEMES = ["auto", "light", "dark"];
 var THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
+function lowerFirst(text2) {
+  return /^[A-Z][a-z]/.test(text2) ? text2[0].toLowerCase() + text2.slice(1) : text2;
+}
 function readerActions(root2) {
   if (!root2) return [];
   const entries = [];
   const download = root2.querySelector(".lp-pdf-download:not([hidden])");
   if (download) {
     entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
-    for (const button of download.querySelectorAll("button[data-pdf-export]")) {
+    for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + button.textContent.trim().toLowerCase(),
-        disabled: button.disabled,
-        onSelect: () => button.click()
+        label: "Download " + lowerFirst(control.textContent.trim()),
+        disabled: control.disabled === true,
+        onSelect: () => control.click()
       });
     }
   }
@@ -6883,9 +6886,117 @@ function nearest(element2, start, view) {
   };
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claims-pane-resize.js
+var STORAGE_KEY = "livePaper.claimsWidth";
+var MIN = 240;
+var PAPER_SHARE = 0.4;
+var STEP = 24;
+function bindClaimsPaneResize(rootEl, fold) {
+  const pane = rootEl.querySelector("#live-paper-claims");
+  const workspace = rootEl.querySelector(".lp-reader-workspace");
+  if (!pane || !workspace) return null;
+  const edge = document.createElement("div");
+  edge.className = "lp-claims-resize";
+  edge.setAttribute("role", "separator");
+  edge.setAttribute("aria-orientation", "vertical");
+  edge.setAttribute("aria-controls", pane.id);
+  edge.setAttribute("aria-label", "Claims pane width");
+  edge.tabIndex = 0;
+  edge.title = "Drag to resize the claims pane (double-click: default width)";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lp-claims-edge-fold";
+  button.setAttribute("aria-controls", pane.id);
+  button.setAttribute("aria-label", "Hide claims pane");
+  button.title = "Hide claims pane (C)";
+  button.addEventListener("click", () => fold());
+  edge.append(button);
+  pane.after(edge);
+  const place = () => {
+    edge.style.insetInlineStart = pane.offsetLeft - 7 + "px";
+    edge.style.insetBlockStart = pane.offsetTop + "px";
+    edge.style.blockSize = pane.offsetHeight + "px";
+  };
+  const max = () => Math.max(MIN, workspace.clientWidth * (1 - PAPER_SHARE));
+  function apply(width, remember) {
+    if (width == null) {
+      workspace.style.removeProperty("--lp-claims-width");
+      pane.removeAttribute("data-width");
+      edge.removeAttribute("aria-valuenow");
+      if (remember) store(null);
+      return;
+    }
+    const px = Math.round(Math.min(max(), Math.max(MIN, width)));
+    workspace.style.setProperty("--lp-claims-width", px + "px");
+    pane.setAttribute("data-width", String(px));
+    edge.setAttribute("aria-valuenow", String(px));
+    edge.setAttribute("aria-valuemin", String(MIN));
+    edge.setAttribute("aria-valuemax", String(Math.round(max())));
+    if (remember) store(px);
+  }
+  const saved = Number(read());
+  if (saved > 0) apply(saved, false);
+  const usable = () => !pane.hidden && !pane.hasAttribute("data-pane-folded") && !isNarrowReader(rootEl);
+  let drag = null;
+  edge.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest("button") || !usable()) return;
+    event.preventDefault();
+    drag = { id: event.pointerId, right: pane.getBoundingClientRect().right };
+    edge.setPointerCapture(event.pointerId);
+    rootEl.setAttribute("data-claims-resizing", "");
+  });
+  edge.addEventListener("pointermove", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    apply(drag.right - event.clientX, false);
+  });
+  const end = () => {
+    if (!drag) return;
+    drag = null;
+    rootEl.removeAttribute("data-claims-resizing");
+    const width = Number(pane.getAttribute("data-width"));
+    if (width > 0) store(width);
+  };
+  edge.addEventListener("lostpointercapture", end);
+  edge.addEventListener("pointerup", end);
+  edge.addEventListener("dblclick", (event) => {
+    if (!event.target.closest("button")) apply(null, true);
+  });
+  edge.addEventListener("keydown", (event) => {
+    if (event.target !== edge || !usable() || !["ArrowLeft", "ArrowRight", "Home"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === "Home") return apply(null, true);
+    const now = pane.getBoundingClientRect().width;
+    apply(now + (event.key === "ArrowLeft" ? STEP : -STEP), true);
+  });
+  const observer = new ResizeObserver(() => {
+    const width = Number(pane.getAttribute("data-width"));
+    if (width > 0 && width > max()) apply(width, false);
+    place();
+  });
+  observer.observe(workspace);
+  observer.observe(pane);
+  new MutationObserver(() => requestAnimationFrame(place)).observe(pane, { attributes: true, attributeFilter: ["data-pane-folded", "hidden"] });
+  place();
+  return { apply, place };
+}
+function read() {
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+function store(value) {
+  try {
+    if (value == null) localStorage.removeItem(STORAGE_KEY);
+    else localStorage.setItem(STORAGE_KEY, String(value));
+  } catch {
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claims-pane.js
 var FOLDED = "data-pane-folded";
-var STORAGE_KEY = "livePaper.claimsPane";
+var STORAGE_KEY2 = "livePaper.claimsPane";
 function bindClaimsPane(rootEl) {
   const pane = rootEl.querySelector("#live-paper-claims");
   if (!pane) return null;
@@ -6903,10 +7014,10 @@ function bindClaimsPane(rootEl) {
     const label = document.createElement("span");
     label.textContent = "Claims";
     tab.replaceChildren(...folded ? [label] : []);
-    if (remember) store(folded ? "folded" : "open");
+    if (remember) store2(folded ? "folded" : "open");
   }
   const toggle = () => show(!isFolded(), true);
-  show(read() === "folded", false);
+  show(read2() === "folded", false);
   tab.addEventListener("click", toggle);
   rootEl.addEventListener("live-paper:claim", (event) => {
     if (!event.detail?.preview && isFolded()) show(false, false);
@@ -6918,20 +7029,21 @@ function bindClaimsPane(rootEl) {
     event.preventDefault();
     toggle();
   });
+  bindClaimsPaneResize(rootEl, () => show(true, true));
   const api = { isFolded, toggle, available: () => !pane.hidden && !isNarrowReader(rootEl) };
   rootEl._lpClaimsPane = api;
   return api;
 }
-function read() {
+function read2() {
   try {
-    return localStorage.getItem(STORAGE_KEY);
+    return localStorage.getItem(STORAGE_KEY2);
   } catch {
     return null;
   }
 }
-function store(value) {
+function store2(value) {
   try {
-    localStorage.setItem(STORAGE_KEY, value);
+    localStorage.setItem(STORAGE_KEY2, value);
   } catch {
   }
 }
@@ -7216,6 +7328,17 @@ async function boot(rootEl) {
       new URL("../single-file.html", new URL(apiBase, location.href)).href
     );
     single.hidden = false;
+  }
+  const zip = rootEl.querySelector("[data-bundle-download]");
+  if (bundleInfo && zip) {
+    zip.href = withBundleContext(new URL("../bundle.zip", new URL(apiBase, location.href)).href);
+    zip.hidden = false;
+  }
+  for (const link of [single, zip]) {
+    link?.addEventListener("click", () => {
+      const menu = link.closest("details");
+      if (menu) menu.open = false;
+    });
   }
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {

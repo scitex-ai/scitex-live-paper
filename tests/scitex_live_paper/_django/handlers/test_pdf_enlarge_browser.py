@@ -302,7 +302,7 @@ def _menu_labels(page):
     return [" ".join(label.split()) for label in labels]
 
 
-def test_every_reader_action_is_in_the_menu_with_its_shortcut_and_no_toolbar_buttons(
+def test_every_reader_action_is_in_the_menu_and_the_toolbar_shows_only_the_download_button(
     evidence_host, mounted_browser
 ):
     # Arrange
@@ -310,10 +310,12 @@ def test_every_reader_action_is_in_the_menu_with_its_shortcut_and_no_toolbar_but
         page.wait_for_timeout(500)
         # Act
         labels = _menu_labels(page)
-        buttons = page.locator(".lp-reader-actions .stx-button:visible").count()
+        buttons = page.locator(".lp-reader-actions .stx-button:visible").evaluate_all(
+            "els => els.map((e) => e.closest('.lp-pdf-download') ? 'download' : e.className)"
+        )
         errors = page.lp_errors
     # Assert: each action is listed, with its key where it has one; the
-    # toolbar shows no buttons on a desktop.
+    # toolbar shows only the download button (and its menu) on a desktop.
     wanted = [
         "Full screen F",
         "Open in new window Shift + F",
@@ -329,7 +331,7 @@ def test_every_reader_action_is_in_the_menu_with_its_shortcut_and_no_toolbar_but
         [label for label in labels if not label.strip()],
         buttons,
         errors,
-    ) == ([], [], 0, [])
+    ) == ([], [], ["download", "download"], [])
 
 
 def test_the_paper_opens_in_a_new_window_full_screen_with_its_marks(
