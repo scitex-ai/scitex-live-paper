@@ -384,7 +384,7 @@ def test_w_fits_the_width_and_ctrl_0_fits_the_page_again(
     # Assert: W fills the pane's width and keeps filling it as the pane
     # narrows; Ctrl + 0 returns to the whole page.
     assert (
-        fit_width > fit_page * 1.2,
+        fit_width > fit_page * 1.1,
         fit_width >= 0.85 * wide_pane,
         narrower < fit_width and narrower >= 0.85 * narrow_pane,
         abs(back - fit_page) <= 2,

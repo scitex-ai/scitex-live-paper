@@ -56,12 +56,20 @@ export function bindScrollImmersive(rootEl, isNarrow) {
       show(false);
       return;
     }
+    // At the end of the paper, hiding the chrome makes the paper taller, and
+    // the browser pulls its scroll position back by as much: that is not the
+    // reader scrolling up, and taking it as one would show the chrome again
+    // (and hide it again, without end). A real scroll up leaves the end.
+    if (delta < 0 && top >= paper.scrollHeight - paper.clientHeight - 1) return;
     if (Math.sign(delta) !== Math.sign(travel)) travel = 0;
     travel += delta;
     if (travel > TRAVEL) show(true);
     else if (travel < -TRAVEL) show(false);
   }, { passive: true, signal });
   window.addEventListener("pointerdown", (event) => {
+    // A control at the top edge (the Main / Supplementary switch) takes the
+    // tap itself: bringing the chrome back would move it from under the finger.
+    if (event.target.closest?.("button, a[href], input, select, summary, [role='tab']")) return;
     if (hidden && event.clientY <= EDGE) show(false);
   }, { capture: true, signal });
   return () => {

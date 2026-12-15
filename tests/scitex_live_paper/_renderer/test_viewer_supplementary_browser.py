@@ -115,3 +115,50 @@ def test_the_lone_file_opens_a_supplement_claim_in_the_supplement(browser, lone_
     ctx.close()
     # Assert
     assert (found, shown, pressed) == (True, "supplementary", "Supplementary")
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "device"),
+    [
+        pytest.param(1_280, 800, {}, id="laptop-1280x800"),
+        pytest.param(1_920, 1_080, {}, id="desktop-1920x1080"),
+        pytest.param(
+            390, 844, {"is_mobile": True, "has_touch": True}, id="phone-390x844"
+        ),
+    ],
+)
+def test_the_lone_file_fills_the_window_and_keeps_the_switch_in_view(
+    browser, lone_file, width, height, device
+):
+    # Arrange
+    ctx = browser.new_context(viewport={"width": width, "height": height}, **device)
+    pg = ctx.new_page()
+    pg.goto(lone_file.as_uri())
+    pg.wait_for_selector(".lp-page canvas")
+    pg.wait_for_timeout(300)
+    fill = pg.evaluate(
+        """() => { const pages = [...document.querySelectorAll('#live-paper-pdf-host .lp-page')]
+            .map((p) => p.getBoundingClientRect());
+          return { top: pages[0].top, bottom: Math.max(...pages.map((p) => p.bottom)) }; }"""
+    )
+    # Act: scroll the window to the end of the paper.
+    pg.evaluate("() => window.scrollTo(0, document.scrollingElement.scrollHeight)")
+    pg.wait_for_timeout(400)
+    shown = pg.evaluate(
+        """() => { const b = document.querySelector('.lp-document-switch button[data-document="supplementary"]');
+          const r = b.getBoundingClientRect();
+          const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+          return { inView: r.top >= 0 && r.bottom <= innerHeight, hit: hit === b }; }"""
+    )
+    pg.locator(".lp-document-switch button[data-document='supplementary']").click()
+    pg.wait_for_function(
+        "() => document.getElementById('live-paper-pdf-host').dataset.document === 'supplementary'"
+    )
+    ctx.close()
+    # Assert: the paper starts near the top and runs past the bottom of the
+    # window; scrolled to the end, the switch is still in view and on top.
+    assert (
+        fill["top"] < 0.25 * height,
+        fill["bottom"] >= height,
+        shown,
+    ) == (True, True, {"inView": True, "hit": True}), fill
