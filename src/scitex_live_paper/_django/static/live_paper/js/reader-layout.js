@@ -4,6 +4,7 @@
 
 import { bindTabs } from "./claims-sidebar.js";
 import { hostCover } from "../../../../_renderer/assets/host-cover.js";
+import { bindWheelToPaper } from "./wheel-to-paper.js";
 
 /** The reader's single-column layout (viewer.css: @container max-width 750px). */
 export function isNarrowReader(rootEl) {
@@ -134,6 +135,9 @@ export function bindReaderLayout(rootEl) {
   }).observe(rootEl.ownerDocument.body, { childList: true });
   setTimeout(fitReader, 1_500);
   setTimeout(fitReader, 4_000);
+
+  // A wheel or touchpad scroll anywhere over the reader scrolls the paper.
+  bindWheelToPaper(rootEl);
 
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
