@@ -30,7 +30,7 @@ else:
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from _reference_provider import ref_bundle, ref_project, ref_report  # noqa: F401
-from test_reader_figure_names_and_citations import figure_site  # noqa: F401
+from test_viewer_figure_names_and_citations import figure_site  # noqa: F401
 
 
 @pytest.fixture(scope="module")
