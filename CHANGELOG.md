@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.52] - 2026-12-15
+
+### Fixed
+
+- **A wheel or touchpad scroll anywhere over the reader scrolls the paper.** Since the reader fills the window (0.5.49) the page itself does not scroll, so a scroll with the pointer over the reader's own chrome (the app header, the toolbar row, the margins and gaps around the paper) did nothing. Such a scroll now goes to the paper (`wheel-to-paper.js`); a scroll over the paper, the page rail or the evidence pane, or over anything that scrolls itself, is theirs, and a pinch (Ctrl / Cmd + wheel) still zooms. The listeners are passive, so scrolling never waits on the page. Browser tests: wheel notches and touchpad-style small deltas move the paper at 390x844, 1280x800 and 1920x1080, for a one-PDF and a two-PDF paper, and from the header, the toolbar and the edge below the paper.
+
 ## [0.5.51] - 2026-12-15
 
 ### Changed

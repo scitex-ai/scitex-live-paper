@@ -5415,6 +5415,41 @@ function fixedAncestor(element2) {
   return null;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/wheel-to-paper.js
+function wheelPixels(event, scroller) {
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientHeight : 1;
+  return { top: event.deltaY * unit, left: event.deltaX * unit };
+}
+function scrollsItself(element2, dx, dy) {
+  const style = getComputedStyle(element2);
+  const y = /(auto|scroll)/.test(style.overflowY) && element2.scrollHeight - element2.clientHeight > 1 && (dy < 0 ? element2.scrollTop > 0 : dy > 0 && element2.scrollTop < element2.scrollHeight - element2.clientHeight - 1);
+  const x = /(auto|scroll)/.test(style.overflowX) && element2.scrollWidth - element2.clientWidth > 1 && (dx < 0 ? element2.scrollLeft > 0 : dx > 0 && element2.scrollLeft < element2.scrollWidth - element2.clientWidth - 1);
+  return y || x;
+}
+function bindWheelToPaper(rootEl) {
+  const scroller = rootEl.querySelector(".lp-reader-document");
+  if (!scroller) return () => {
+  };
+  const listeners = new AbortController();
+  const own = [scroller, rootEl.querySelector("#live-paper-navigation"), rootEl.querySelector("#live-paper-claims")].filter(Boolean);
+  const onWheel = (event) => {
+    if (event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target || own.some((pane) => pane.contains(target))) return;
+    if (!scroller.offsetParent) return;
+    const delta = wheelPixels(event, scroller);
+    for (let node = target; node && node !== document.body; node = node.parentElement) {
+      if (scrollsItself(node, delta.left, delta.top)) return;
+    }
+    scroller.scrollBy({ top: delta.top, left: delta.left, behavior: "instant" });
+  };
+  const options = { passive: true, signal: listeners.signal };
+  rootEl.addEventListener("wheel", onWheel, options);
+  const header = rootEl.previousElementSibling;
+  if (header?.matches("[data-stx-app-header]")) header.addEventListener("wheel", onWheel, options);
+  return () => listeners.abort();
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/reader-layout.js
 function isNarrowReader(rootEl) {
   const style = getComputedStyle(rootEl);
@@ -5530,6 +5565,7 @@ function bindReaderLayout(rootEl) {
   }).observe(rootEl.ownerDocument.body, { childList: true });
   setTimeout(fitReader, 1500);
   setTimeout(fitReader, 4e3);
+  bindWheelToPaper(rootEl);
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
   toggle.addEventListener("click", () => {
