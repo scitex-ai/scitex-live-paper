@@ -383,6 +383,19 @@ async function boot(rootEl) {
     );
     single.hidden = false;
   }
+  // The evidence bundle as one zip, for verifiers (endpoint beside it too).
+  const zip = rootEl.querySelector("[data-bundle-download]");
+  if (bundleInfo && zip) {
+    zip.href = withBundleContext(new URL("../bundle.zip", new URL(apiBase, location.href)).href);
+    zip.hidden = false;
+  }
+  // A download chosen from the menu closes it, as the PDF exports do.
+  for (const link of [single, zip]) {
+    link?.addEventListener("click", () => {
+      const menu = link.closest("details");
+      if (menu) menu.open = false;
+    });
+  }
   const menuUrl = rootEl.dataset.pdfContextMenu;
   if (menuUrl) {
     import(menuUrl).then(({ ContextMenu }) => {

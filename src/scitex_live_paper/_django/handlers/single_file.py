@@ -11,7 +11,6 @@ bundle through :func:`services.get_request_bundle_state`, exactly like
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -30,6 +29,8 @@ from scitex_live_paper._renderer.viewer import render_viewer
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
 from ..services import get_request_bundle_state
+from ._snapshot_cache import bundle_signature, cached_bytes
+from ._snapshot_name import snapshot_name
 from .claims import figure_text
 
 __all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file"]
@@ -38,11 +39,11 @@ __all__ = ["SINGLE_FILE_ENDPOINT", "handle_single_file"]
 SINGLE_FILE_ENDPOINT = "single-file.html"
 
 
-def _file_name(request) -> str:
-    """``<project>-live-paper.html`` (ASCII letters, digits, ``-`` and ``_`` only)."""
-    project = (request.GET.get("project") or "").rstrip("/").rsplit("/", 1)[-1]
-    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", project).strip("-")
-    return f"{stem}-live-paper.html" if stem else "live-paper.html"
+def _package_version() -> str:
+    """This package's version: a new release renders the file anew."""
+    from scitex_live_paper import __version__
+
+    return __version__
 
 
 def _evidence_packet(request):
@@ -79,21 +80,43 @@ def handle_single_file(request) -> HttpResponse:
     pdf = bundle.manuscript_path
     if pdf is None or not Path(pdf).is_file():
         return JsonResponse({"error": "manuscript PDF not found"}, status=404)
-    with TemporaryDirectory(prefix="live-paper-single-") as temporary:
-        # The host's record of the paper's version (from its repository), else
-        # the bundle's state.yaml: the downloaded file names the version read.
-        context = getattr(request, "live_paper_context", None)
-        viewer = render_viewer(
-            bundle,
-            Path(temporary) / "site",
-            review=_evidence_packet(request),
-            figures=_figures(request, bundle),
-            paper_version=getattr(context, "paper_version", None),
-        )
-        packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
-        body = packed.path.read_bytes()
+    # The host's record of the paper's version (from its repository), else
+    # the bundle's state.yaml: the downloaded file names the version read.
+    context = getattr(request, "live_paper_context", None)
+    paper_version = getattr(context, "paper_version", None)
+    review = _evidence_packet(request)
+    figures = _figures(request, bundle)
+
+    def build() -> bytes:
+        with TemporaryDirectory(prefix="live-paper-single-") as temporary:
+            viewer = render_viewer(
+                bundle,
+                Path(temporary) / "site",
+                review=review,
+                figures=figures,
+                paper_version=paper_version,
+            )
+            packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
+            return packed.path.read_bytes()
+
+    # The same paper version with the same evidence is the same file: render
+    # it once (per bundle commit and content), then serve it from the cache.
+    body = cached_bytes(
+        [
+            "single-file",
+            _package_version(),
+            paper_version,
+            bundle_signature(Path(bundle.root)),
+            review,
+            figures,
+        ],
+        ".html",
+        build,
+    )
     response = HttpResponse(body, content_type="text/html; charset=utf-8")
-    response["Content-Disposition"] = f'attachment; filename="{_file_name(request)}"'
+    response["Content-Disposition"] = (
+        f'attachment; filename="{snapshot_name(request, "html", bundle=bundle)}"'
+    )
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
     return response

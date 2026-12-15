@@ -10,6 +10,7 @@ import os
 import shutil
 import struct
 import sys
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from pathlib import Path
 from types import SimpleNamespace
@@ -800,7 +801,8 @@ def test_one_file_download_is_the_reader_with_everything_embedded(evidence_host)
         Resources(html).urls,
     ) == (
         200,
-        'attachment; filename="alice-live-paper.html"',
+        # No recorded paper version: today's date and "wip" (work in progress).
+        f'attachment; filename="alice_{datetime.now(UTC):%Y-%m-%d}_wip.html"',
         "private, no-store",
         True,
         True,
@@ -820,4 +822,3 @@ def test_one_file_download_needs_the_same_authorization_as_the_pdf(evidence_host
         pdf.status_code,
         False,
     )
-
