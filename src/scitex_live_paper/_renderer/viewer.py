@@ -39,6 +39,8 @@ except ImportError as exc:  # pragma: no cover - defensive
 from scitex_live_paper._vendor import PDFJS_DIR
 from scitex_live_paper.bundle import Bundle
 
+from .._paper_version import resolve_paper_version
+from ._citations import citation_claims
 from ._sdk_header import copy_sdk_header_assets, header_context
 from .paper import claims_data
 
@@ -105,13 +107,24 @@ def _copy_into(out_dir: Path, rel_dest: str, source: Path) -> Path:
     return dest
 
 
+def _citations(claims_json: Path) -> dict[str, Any]:
+    """The citation claims of *claims_json*, as the hub reader lists them."""
+    try:
+        raw = json.loads(claims_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = None
+    return citation_claims(raw)
+
+
 def render_viewer(
     bundle: Bundle,
     out_dir: str | Path,
     *,
     title: str | None = None,
     project_label: str | None = None,
+    paper_version: Any = None,
     review: Mapping[str, Any] | None = None,
+    figures: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> ViewerArtifacts:
     """Render the M1 PDF.js viewer page for *bundle* into *out_dir*.
 
@@ -135,6 +148,10 @@ def render_viewer(
         source value, where the evidence broke, the minimal evidence graph),
         the same as on the annotated paper page; without it, the claim's
         fields from ``claims.json``.
+    figures
+        Figure claims as the manuscript text names them
+        (``EvidencePages.figures``): a figure claim's panel title reads
+        "Figure 1", not its ``\\ref``. Without it, its readable label.
 
     Returns
     -------
@@ -193,7 +210,8 @@ def render_viewer(
             _copy_into(out_dir, f"assets/{name}", _ASSETS_DIR / name)
         evidence = {
             "evidence": True,
-            "claims_data": claims_data(review),
+            "claims_data": claims_data(review, figures),
+            "citations_data": _citations(claims_dest),
             "support_css_url": "assets/support.css",
             "claim_panel_css_url": "assets/claim-panel.css",
             "graph_figure_js_url": "assets/graph-figure.js",
@@ -214,7 +232,10 @@ def render_viewer(
         file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
         **evidence,
-        **header_context(project_label=project_label),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            project_label=project_label,
+        ),
     )
     viewer_html = out_dir / "viewer.html"
     viewer_html.write_text(html, encoding="utf-8")

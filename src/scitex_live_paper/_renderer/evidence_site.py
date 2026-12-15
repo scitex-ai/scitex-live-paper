@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +29,8 @@ from scitex_live_paper.evidence import (
     review_text,
 )
 
+from .._paper_version import resolve_paper_version
+from ._figure_claims import figure_texts
 from ._figures import MAX_FIGURE_BYTES, figure_entries
 from .dag import claim_graph_filename, render_claim_graph
 from .paper import render_paper
@@ -50,6 +52,9 @@ class EvidencePages:
     review_json: Path
     review_txt: Path
     graph_pages: tuple[Path, ...]
+    #: Figure claims as the manuscript text names them ("Figure 1"), for the
+    #: viewer's panel (``PaperArtifacts.figures``); empty without the text.
+    figures: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 def resolve_evidence_report(
@@ -138,6 +143,7 @@ def render_evidence_pages(
     bundle: Bundle | None = None,
     project_label: str | None = None,
     text_root: str | Path | None = None,
+    paper_version: Any = None,
 ) -> EvidencePages:
     """Build the review packet from *report* and render every evidence page.
 
@@ -160,9 +166,13 @@ def render_evidence_pages(
         or packet.get("project_root")
         or (str(bundle.root) if bundle else None)
     )
+    version = resolve_paper_version(
+        paper_version, bundle.paper_state if bundle else None
+    )
     paper = render_paper(
         packet,
         out,
+        paper_version=version,
         text_root=text_root,
         project_label=project_label,
         figures=bundle_figures(bundle) if bundle else None,
@@ -170,9 +180,19 @@ def render_evidence_pages(
     )
     paper_url = "paper.html" if paper is not None else None
 
+    entries = list(iter_entries(packet))
+    figures = {**figure_texts(entries), **(paper.figures if paper else {})}
     pages = tuple(
-        render_claim_graph(e, out, paper_url=paper_url, project_label=project_label)
-        for e in iter_entries(packet)
+        render_claim_graph(
+            e,
+            out,
+            paper_url=paper_url,
+            project_label=project_label,
+            paper_version=version,
+            # A figure claim's page is headed by its name, not its \ref.
+            stated_display=(figures.get(e["claim_id"]) or {}).get("name"),
+        )
+        for e in entries
     )
     review_json, review_txt = write_review(packet, out)
     return EvidencePages(
@@ -182,4 +202,5 @@ def render_evidence_pages(
         review_json=review_json,
         review_txt=review_txt,
         graph_pages=pages,
+        figures=figures,
     )

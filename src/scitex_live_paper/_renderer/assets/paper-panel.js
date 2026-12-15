@@ -355,7 +355,9 @@
         (ii >= 0 ? (ii + 1) + ' of ' + nInsp + ' needing inspection' : 'supported (' + nInsp + ' need inspection)') +
         (ctx.inText(c.claim_id) ? '' : ' · not found in the rendered text'),
     }));
-    if (c.stated_text) more.append(el('p', { class: 'lp-claim-panel-quote' }, [el('q', { text: plain(c.stated_text) })]));
+    // A figure claim states `\ref{fig:...}`: quote its caption instead.
+    var quoted = c.figure ? c.figure.caption : c.stated_text;
+    if (quoted) more.append(el('p', { class: 'lp-claim-panel-quote' }, [el('q', { text: plain(quoted) })]));
     more.append(el('p', { class: 'lp-claim-panel-reason' }, [el('strong', { text: 'Reason: ' }), plain(c.reason)]));
     more.append(el('h4', { text: 'Stated vs source' }), renderValues(c));
     if (c.details && c.details.length) {

@@ -35,8 +35,11 @@
   /** Sibling entries (boxes or rows) before single files merge into wider groups. */
   var SHOWN_GROUPS = 8;
   var MAX_CHARS = 42;
-  /** Room above a stacked box's title for its "+n" badge (graph-figure.js). */
+  /** Room above a stacked box's title for its "+n" badge (graph-figure.js:
+   *  the badge, centred on the box's top edge, reaches 15.6 units in). */
   var BADGE_ROOM = 14;
+  /** Room above the drawing's top box for the badge's upper half. */
+  var BADGE_OVER = 8;
 
   function nodeText(node) {
     var script = node.script && typeof node.script === 'object' ? node.script : null;
@@ -250,9 +253,13 @@
       return column.reduce(function (sum, u) { return sum + geometry.get(u).h; }, 0) +
         ROW_GAP * (column.length - 1);
     });
-    var height = Math.max.apply(null, heights) + 2 * PAD;
+    var stacked = columns.some(function (column) {
+      return column.some(function (u) { return u.members.length > 1; });
+    });
+    var over = stacked ? BADGE_OVER : 0;
+    var height = Math.max.apply(null, heights) + 2 * PAD + over;
     columns.forEach(function (column, c) {
-      var y = PAD + (height - 2 * PAD - heights[c]) / 2;
+      var y = PAD + over + (height - 2 * PAD - over - heights[c]) / 2;
       column.forEach(function (unit) {
         var g = geometry.get(unit);
         g.x = columnX[c];

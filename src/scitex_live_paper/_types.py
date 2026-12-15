@@ -25,8 +25,6 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-
-from ._paper_version import PaperVersion, TagRef
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -34,6 +32,8 @@ from typing import (
     Optional,
     Union,
 )
+
+from ._paper_version import PaperVersion, TagRef
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
     from .bundle import Bundle
@@ -175,6 +175,9 @@ class PaperState:
     pinned_commit: str | None = None
     version: str | None = None  # the paper's own version label, e.g. "paper-v0.1"
     built_at: str | None = None  # ISO-8601 date the bundle was built
+    #: The paper's version record (``paper-version/2``) when ``state.yaml``
+    #: carries one under ``paper_version:``; see :mod:`._paper_version`.
+    paper_version: PaperVersion | None = None
 
     def reader_notice(self) -> str | None:
         """One line telling a reader what this version of the paper is.

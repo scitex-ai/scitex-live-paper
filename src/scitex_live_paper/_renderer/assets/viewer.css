@@ -58,6 +58,24 @@ body.live-paper {
 [data-stx-app-header-mounted] .lp-static-header-fallback { display: none; }
 [data-stx-app-header] [data-lp-static-project] { display: none; }
 .stx-app-header__slot--project-selector [data-lp-static-project] { display: inline; }
+/* The paper's own version beside the project label (not the app version):
+   hidden until sdk-header-slot.js moves it into the project slot (the
+   fallback line carries it before that); quiet secondary text. */
+[data-stx-app-header] [data-lp-paper-version] { display: none; }
+.stx-app-header__slot--project-selector [data-lp-paper-version] { display: inline; }
+.lp-paper-version {
+  margin-inline-start: .6em;
+  color: var(--lp-muted);
+  font-size: .85em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lp-panel-paper-version {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--lp-muted);
+  font-size: .78rem;
+}
 
 .live-paper-viewer-shell {
   display: flex;
@@ -250,6 +268,34 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
 .lp-viewer-claims-list code { font-size: 12px; }
 .lp-viewer-claims-text { color: var(--lp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lp-viewer-claims-back { margin: 0 0 8px; border: 1px solid var(--lp-border); background: #f6f8fa; border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; }
+/* "N claims · K citations" and the Claims / Citations switch. */
+.lp-viewer-claims-totals { margin: 0 0 6px; color: var(--lp-muted); font-size: 13px; }
+.lp-viewer-claims-kinds { display: flex; gap: 4px; margin: 0 0 8px; }
+.lp-viewer-claims-kinds button {
+  border: 1px solid var(--lp-border);
+  border-radius: 999px;
+  background: #fff;
+  padding: 2px 10px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+}
+.lp-viewer-claims-kinds button[aria-pressed="true"] { background: #1e293b; border-color: #1e293b; color: #fff; }
+/* Citation rows: key, state, reference, reason, DOI link. */
+.lp-viewer-citations-summary { margin: 0 0 6px; font-size: 13px; }
+.lp-viewer-citation {
+  padding: 4px 6px;
+  border-left: 3px solid var(--lp-overlay-border-default);
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.lp-viewer-citation[data-status="verified"] { border-left-color: var(--lp-overlay-border-verified); }
+.lp-viewer-citation[data-status="suspect"],
+.lp-viewer-citation[data-status="exception"] { border-left-color: var(--lp-overlay-border-suspect); }
+.lp-viewer-citation[data-status="failed"] { border-left-color: var(--lp-overlay-border-mismatch); }
+.lp-viewer-citation p { margin: 0 0 2px; }
+.lp-viewer-citation-status { color: var(--lp-muted); font-size: 12px; }
+.lp-viewer-citation-reason { color: var(--lp-muted); font-size: 12px; }
 .lp-viewer-claims-tab {
   position: fixed;
   right: 0;

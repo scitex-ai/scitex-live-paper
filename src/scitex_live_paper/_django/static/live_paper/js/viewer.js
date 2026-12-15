@@ -1,4 +1,7 @@
 import { useSharedScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
+// The paper's version goes after the project picker in the SDK header's
+// project slot: the same companion the static pages load (one source).
+import "../../../../_renderer/assets/sdk-header-slot.js";
 // Live-paper SPA viewer — thin orchestrator. Loads PDF.js, runs the
 // boot RPCs (ping + bundle-info + claims), mounts the PDFViewer +
 // claims sidebar. The actual rendering / sidebar / re-verify logic

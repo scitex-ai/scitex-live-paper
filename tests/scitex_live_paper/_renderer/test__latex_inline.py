@@ -111,3 +111,67 @@ def test_claim_marks_are_not_rewritten():
         "{'correct'" in html,
         "claims — all" in reader_text(html),
     ) == (True, True, False, True)
+
+
+#: A boxed environment with a title, a size switch and a description list,
+#: as manuscripts set command listings (synthetic text).
+BOXED = [
+    r"\begin{tcolorbox}[breakable, colback=white, title={\textbf{Box 2. Checking a number}}, arc=0pt]",
+    r"\small",
+    r"\begin{description}",
+    r"\item[\texttt{tool check -{}-strict}] prints \texttt{OK}.",
+    r"\item[Edit one cell] \texttt{sed -i \textquotesingle s/\textasciicircum a/b/\textquotesingle} t.csv",
+    r"\item[Elsewhere] \texttt{tool verify} \texttt{.cache/\allowbreak tool/\allowbreak bundle.json}",
+    r"\end{description}",
+    r"\end{tcolorbox}",
+]
+
+
+def test_boxed_text_reads_without_tex_macros():
+    """Box text showed `\\small`, `\\textquotesingle`, `\\textasciicircum`,
+    `-{}-` and `\\allowbreak` raw, and hid the box title and every
+    description label."""
+    # Arrange
+    lines = [str(escape(line)) for line in BOXED]
+    # Act
+    shown = [reader_text(render_inline(line)) for line in lines]
+    # Assert
+    assert shown == [
+        "Box 2. Checking a number",
+        "",
+        "",
+        "tool check --strict prints OK.",
+        "Edit one cell sed -i &#39;s/^a/b/&#39; t.csv",
+        "Elsewhere tool verify .cache/tool/bundle.json",
+        "",
+        "",
+    ]
+
+
+def test_boxed_text_keeps_its_source_for_the_toggle():
+    # Arrange
+    lines = [str(escape(line)) for line in BOXED]
+    # Act
+    sources = "".join("".join(_SYNTAX.findall(render_inline(line))) for line in lines)
+    # Assert: the source view still holds every macro the reader hides
+    assert all(
+        raw in sources
+        for raw in (
+            r"\small",
+            "{}",
+            r"\textquotesingle",
+            r"\textasciicircum",
+            r"\allowbreak",
+            r"\item[",
+            "title={",
+        )
+    )
+
+
+def test_spaces_after_symbols_follow_tex():
+    # Arrange: math and \ldots keep their spaces; a text symbol drops them
+    text = str(escape(r"$a \to b$, x \ldots y, \textquotesingle a\textquotesingle"))
+    # Act
+    shown = reader_text(render_inline(text))
+    # Assert
+    assert shown == "a → b, x … y, &#39;a&#39;"

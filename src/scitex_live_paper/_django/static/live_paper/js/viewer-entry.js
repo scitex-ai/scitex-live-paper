@@ -465,6 +465,32 @@ async function graphCanvas(svg) {
   return canvas;
 }
 
+// src/scitex_live_paper/_renderer/assets/sdk-header-slot.js
+var SLOTTED = ["[data-lp-static-project]", "[data-lp-paper-version]"];
+function moveIntoSlot(root2) {
+  const doc = root2.ownerDocument || document;
+  const items = SLOTTED.map((selector) => root2.querySelector(selector)).filter(
+    Boolean
+  );
+  if (!items.length) return true;
+  const slot = root2.querySelector(".stx-app-header__slot--project-selector") || doc.querySelector(".stx-app-header__slot--project-selector");
+  if (!slot) return false;
+  for (const item of items) {
+    if (item.parentElement !== slot) slot.appendChild(item);
+  }
+  return true;
+}
+for (const root2 of document.querySelectorAll("[data-stx-app-header]")) {
+  if (moveIntoSlot(root2)) continue;
+  const observer = new MutationObserver(() => {
+    if (moveIntoSlot(root2)) observer.disconnect();
+  });
+  observer.observe(root2.ownerDocument.documentElement, {
+    childList: true,
+    subtree: true
+  });
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/_utils.js
 function normalizeBase(base) {
   if (!base.endsWith("/")) base += "/";
@@ -3389,6 +3415,7 @@ function pattern(path) {
     root2.className = "lp-graph-figure";
     root2.style.position = "relative";
     root2.style.isolation = "isolate";
+    root2.style.containerType = "inline-size";
     var w = drawing.width;
     var h = drawing.height;
     root2.style.width = "var(--lp-graph-width, min(100%, " + w + "px, max(calc(var(--lp-graph-max-height, 60vh) * " + (w / h).toFixed(4) + "), " + Math.round(0.75 * w) + "px)))";
@@ -3538,26 +3565,41 @@ function pattern(path) {
     if (typeof hash !== "string" || !hash) return "";
     return hash.slice(hash.indexOf(":") + 1).slice(0, 8);
   }
+  function units(n, drawing) {
+    return "calc(" + n + " * " + (100 / drawing.width).toFixed(5) + "cqw)";
+  }
+  var BADGE_FONT = 24;
+  function badgeStyle(drawing, expanded) {
+    return expanded ? { position: "static", transform: "none", marginInlineStart: "6px", fontSize: "11px" } : {
+      position: "absolute",
+      transform: "translateY(-50%)",
+      marginInlineStart: "0",
+      fontSize: "min(11px, " + units(BADGE_FONT, drawing) + ")"
+    };
+  }
   function badge(text2) {
     var mark = document.createElement("span");
     mark.className = "lp-graph-stack-badge";
     mark.setAttribute("aria-hidden", "true");
     mark.textContent = text2;
     Object.assign(mark.style, {
-      // Inside the box, at its left: never cut off where the box meets the
-      // edge of a narrow screen.
-      position: "absolute",
-      left: "6px",
-      top: "6px",
+      // At the box's left: never cut off where the box meets the edge of a
+      // narrow screen.
+      left: "0.6em",
+      top: "0",
+      display: "inline-block",
       minWidth: "1.6em",
-      padding: "1px 5px",
+      padding: "0 0.4em",
       borderRadius: "999px",
       background: "#1769aa",
       color: "#ffffff",
-      font: "600 11px/1.4 system-ui, sans-serif",
+      fontFamily: "system-ui, sans-serif",
+      fontWeight: "600",
+      lineHeight: "1.3",
       textAlign: "center",
       boxShadow: "0 1px 3px rgb(0 0 0 / 0.3)",
-      pointerEvents: "none"
+      pointerEvents: "none",
+      whiteSpace: "nowrap"
     });
     return mark;
   }
@@ -3672,6 +3714,7 @@ function pattern(path) {
       list.hidden = !expanded;
       list.style.display = expanded ? "flex" : "none";
       mark.textContent = expanded ? "\u2212" : "+" + count;
+      Object.assign(mark.style, badgeStyle(drawing, expanded));
       title.style.display = expanded ? "inline" : "none";
       toggle.style.padding = expanded ? "4px 6px" : "0";
       toggle.style.height = expanded ? "auto" : "100%";
@@ -3752,6 +3795,7 @@ function pattern(path) {
   var SHOWN_GROUPS = 8;
   var MAX_CHARS = 42;
   var BADGE_ROOM = 14;
+  var BADGE_OVER = 8;
   function nodeText(node) {
     var script = node.script && typeof node.script === "object" ? node.script : null;
     return String(script && script.file || node.label || node.id);
@@ -3960,9 +4004,15 @@ function pattern(path) {
         return sum + geometry.get(u).h;
       }, 0) + ROW_GAP * (column.length - 1);
     });
-    var height = Math.max.apply(null, heights) + 2 * PAD;
+    var stacked = columns.some(function(column) {
+      return column.some(function(u) {
+        return u.members.length > 1;
+      });
+    });
+    var over = stacked ? BADGE_OVER : 0;
+    var height = Math.max.apply(null, heights) + 2 * PAD + over;
     columns.forEach(function(column, c) {
-      var y = PAD + (height - 2 * PAD - heights[c]) / 2;
+      var y = PAD + over + (height - 2 * PAD - over - heights[c]) / 2;
       column.forEach(function(unit) {
         var g = geometry.get(unit);
         g.x = columnX[c];

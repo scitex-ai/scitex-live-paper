@@ -9,8 +9,18 @@ claim record (``claims.json``) is not changed.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable, Mapping
+from typing import Any
 
-__all__ = ["caption_before", "figure_label", "plain_caption"]
+from markupsafe import escape
+
+__all__ = [
+    "caption_before",
+    "figure_label",
+    "figure_name",
+    "figure_texts",
+    "plain_caption",
+]
 
 _REF = re.compile(r"^\s*\\(?:ref|autoref|cref|Cref)\s*\{\s*([^{}]+?)\s*\}\s*$")
 _CAPTION = re.compile(r"\\caption\s*(?:\[[^\]]*\])?\s*\{")
@@ -90,3 +100,61 @@ def caption_before(tex: str, line_number: int | None) -> str | None:
     if body is None:
         return None
     return plain_caption(body) or None
+
+
+#: The name the manuscript gives a numbered figure ("Figure 3").
+_FIGURE_NAME = re.compile(r"^Figure (\d+)$")
+_LABEL_PREFIX = re.compile(r"^(?:fig|figure)[:._-]", re.IGNORECASE)
+
+
+def figure_name(label: str, number: int | None = None) -> str:
+    """How the reader names a figure: "Figure N", else its label made readable.
+
+    Without a number (the manuscript text was not readable), the label's
+    name with its ``fig:`` prefix dropped and separators as spaces:
+    ``fig:two_runs`` -> "Figure (two runs)". Never raw TeX.
+    """
+    if isinstance(number, int) and not isinstance(number, bool):
+        return f"Figure {number}"
+    words = re.sub(r"[_\-:.\s]+", " ", _LABEL_PREFIX.sub("", label)).strip()
+    return f"Figure ({words})" if words else "Figure"
+
+
+def figure_texts(
+    entries: Iterable[Mapping[str, Any]],
+    labels: Mapping[str, str | None] | None = None,
+    texts: Mapping[str, str] | None = None,
+) -> dict[str, dict[str, Any]]:
+    """``{claim id: {"label", "name", "number"?, "caption"?}}`` for figure claims.
+
+    A figure claim states ``\\ref{fig:<name>}``. *labels* is the manuscript's
+    ``{escaped label: display name}`` (``collect_labels`` plus the writer's
+    figure numbers), so the claim is named as the text's references to it
+    read ("Figure 1"); *texts* (``{path: tex}``) gives its caption, read
+    before its located line. Without them the name is the readable label
+    (:func:`figure_name`). Display only.
+    """
+    labels = labels or {}
+    texts = texts or {}
+    out: dict[str, dict[str, Any]] = {}
+    for entry in entries:
+        if entry.get("claim_type") != "figure":
+            continue
+        label = figure_label(entry.get("stated_value")) or figure_label(
+            entry.get("stated_text")
+        )
+        if label is None:
+            continue
+        named = _FIGURE_NAME.match(labels.get(str(escape(label))) or "")
+        number = int(named.group(1)) if named else None
+        figure: dict[str, Any] = {"label": label, "name": figure_name(label, number)}
+        if number is not None:
+            figure["number"] = number
+        location = entry.get("location") or {}
+        text = texts.get(location.get("file") or "")
+        if text is not None:
+            caption = caption_before(text, location.get("line"))
+            if caption:
+                figure["caption"] = caption
+        out[entry["claim_id"]] = figure
+    return out

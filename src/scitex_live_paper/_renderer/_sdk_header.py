@@ -24,8 +24,11 @@ import importlib.metadata
 import importlib.util
 import re
 import shutil
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
+from typing import Any
+
+from .._paper_version import PaperVersion, version_context
 
 __all__ = [
     "SDK_HEADER_CSS_DEST",
@@ -37,9 +40,7 @@ __all__ = [
 
 _RENDERER_DIR = Path(__file__).resolve().parent
 _ASSETS_DIR = _RENDERER_DIR / "assets"
-_SDK_HEADER_CSS_SRC = (
-    "ui/static/scitex_sdk/ui/css/app/app-header.css"
-)
+_SDK_HEADER_CSS_SRC = "ui/static/scitex_sdk/ui/css/app/app-header.css"
 _SDK_HEADER_JS_SRC = "ui/static/scitex_sdk/ui/js/app/app-header.js"
 _SLOT_JS_SRC = _ASSETS_DIR / "sdk-header-slot.js"
 
@@ -122,20 +123,26 @@ def copy_sdk_header_assets(out_dir: str | Path) -> dict[str, Path]:
         SDK_HEADER_JS_DEST: _copy_into(
             out, SDK_HEADER_JS_DEST, sdk_root / _SDK_HEADER_JS_SRC
         ),
-        SDK_HEADER_SLOT_JS_DEST: _copy_into(
-            out, SDK_HEADER_SLOT_JS_DEST, _SLOT_JS_SRC
-        ),
+        SDK_HEADER_SLOT_JS_DEST: _copy_into(out, SDK_HEADER_SLOT_JS_DEST, _SLOT_JS_SRC),
     }
     return written
 
 
 def header_context(
-    *, project_label: str | None = None,
+    *,
+    project_label: str | None = None,
     asset_url: Callable[[str], str] | None = None,
-) -> dict[str, str | None]:
-    """Template context shared by the four static pages' SDK header."""
+    paper_version: PaperVersion | None = None,
+) -> dict[str, Any]:
+    """Template context shared by the static pages' SDK header.
+
+    ``paper_version`` is the paper's own version (not the app's): every page
+    shows its label beside the project label, in ``<title>`` and in a
+    ``<meta>``, or "version unknown" when nothing records it.
+    """
     asset = asset_url if asset_url is not None else str
     return {
+        **version_context(paper_version),
         "sdk_header_css_url": asset(SDK_HEADER_CSS_DEST),
         "sdk_header_js_url": asset(SDK_HEADER_JS_DEST),
         "sdk_header_slot_js_url": asset(SDK_HEADER_SLOT_JS_DEST),

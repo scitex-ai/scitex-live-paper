@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>{{ title|default('Live Paper — Viewer') }}</title>
+<title>{{ title|default('Live Paper — Viewer') }} · {{ paper_version_label }}</title>
 <meta name="generator" content="scitex-live-paper">
+<meta name="scitex-paper-version" content="{{ paper_version_label }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
 <link rel="stylesheet" href="{{ css_url }}">
 {% if evidence %}<link rel="stylesheet" href="{{ support_css_url }}">
@@ -20,8 +21,9 @@
   {# file:// fallback: module scripts (SDK component) only run over
      http(s); this line keeps a title row where they don't. Hidden the
      moment the component mounts (see CSS). #}
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
+  {% include "_paper_version.html.j2" %}
 </div>
 
 {# Pages & bookmarks rail, filled by viewer-nav.js once the PDF is open. #}
@@ -48,9 +50,12 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
+  <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
   <div class="lp-claim-panel-body"></div>
 </aside>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
+{# Citation claims (claims.json `citations`), listed apart from the claims. #}
+<script id="lp-citations-data" type="application/json">{{ citations_data|tojson }}</script>
 <script src="{{ graph_figure_js_url }}" defer></script>
 <script src="{{ graph_layout_js_url }}" defer></script>
 <script src="{{ paper_panel_js_url }}" defer></script>
@@ -62,6 +67,7 @@
     <h2 id="lp-viewer-claim-panel-title" class="lp-viewer-claim-panel-title">Claim</h2>
     <button type="button" class="lp-viewer-claim-panel-close" aria-label="Close the claim panel">×</button>
   </div>
+  <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
   <div class="lp-viewer-claim-panel-body"></div>
 </aside>
 {% endif %}

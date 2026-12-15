@@ -23,158 +23,17 @@ from collections.abc import Iterable, Mapping
 
 from markupsafe import escape
 
+from ._latex_vocabulary import CITES as _CITES
+from ._latex_vocabulary import ENV_TITLES as _ENV_TITLES
+from ._latex_vocabulary import ESCAPES as _ESCAPES
+from ._latex_vocabulary import REFS as _REFS
+from ._latex_vocabulary import SILENT as _SILENT
+from ._latex_vocabulary import SPACING as _SPACING
+from ._latex_vocabulary import SYMBOLS as _SYMBOLS
+from ._latex_vocabulary import WRAPPERS as _WRAPPERS
+
 __all__ = ["collect_labels", "render_inline"]
 
-#: Symbol commands (in math or text) and what the reader sees.
-_SYMBOLS = {
-    "rightarrow": "→",
-    "to": "→",
-    "leftarrow": "←",
-    "gets": "←",
-    "Rightarrow": "⇒",
-    "Leftarrow": "⇐",
-    "leftrightarrow": "↔",
-    "Leftrightarrow": "⇔",
-    "mapsto": "↦",
-    "uparrow": "↑",
-    "downarrow": "↓",
-    "times": "×",
-    "pm": "±",
-    "mp": "∓",
-    "cdot": "·",
-    "div": "÷",
-    "leq": "≤",
-    "le": "≤",
-    "geq": "≥",
-    "ge": "≥",
-    "neq": "≠",
-    "ne": "≠",
-    "approx": "≈",
-    "sim": "∼",
-    "simeq": "≃",
-    "equiv": "≡",
-    "propto": "∝",
-    "infty": "∞",
-    "in": "∈",
-    "notin": "∉",
-    "subset": "⊂",
-    "subseteq": "⊆",
-    "cup": "∪",
-    "cap": "∩",
-    "emptyset": "∅",
-    "forall": "∀",
-    "exists": "∃",
-    "partial": "∂",
-    "nabla": "∇",
-    "sum": "∑",
-    "prod": "∏",
-    "degree": "°",
-    "alpha": "α",
-    "beta": "β",
-    "gamma": "γ",
-    "delta": "δ",
-    "epsilon": "ε",
-    "varepsilon": "ε",
-    "theta": "θ",
-    "lambda": "λ",
-    "mu": "μ",
-    "pi": "π",
-    "rho": "ρ",
-    "sigma": "σ",
-    "tau": "τ",
-    "phi": "φ",
-    "chi": "χ",
-    "psi": "ψ",
-    "omega": "ω",
-    "Delta": "Δ",
-    "Sigma": "Σ",
-    "Omega": "Ω",
-    "ldots": "…",
-    "dots": "…",
-    "cdots": "⋯",
-    "textdegree": "°",
-    "textasciitilde": "~",
-    "textbackslash": "\\",
-    "S": "§",
-    "P": "¶",
-    "copyright": "©",
-    "texttimes": "×",
-    "textpm": "±",
-    "textmu": "µ",
-}
-#: Escaped punctuation commands: raw (as it appears in escaped text) -> shown.
-_ESCAPES = {
-    r"\%": "%",
-    r"\&amp;": "&amp;",
-    r"\_": "_",
-    r"\#": "#",
-    r"\$": "$",
-    r"\{": "{",
-    r"\}": "}",
-    r"\,": "\u2009",
-    r"\;": "\u2005",
-    r"\:": "\u2005",
-    r"\ ": " ",
-    r"\!": "",
-    r"\/": "",
-    r"\\": "",
-}
-#: Wrapper commands rendered as an element around their (rendered) argument.
-_WRAPPERS = {
-    "emph": "em",
-    "textit": "em",
-    "textsl": "em",
-    "textbf": "strong",
-    "texttt": "code",
-    "textsc": "span",
-    "textrm": "span",
-    "textsf": "span",
-    "textnormal": "span",
-    "underline": "u",
-    "mbox": "span",
-    "text": "span",
-    "caption": "span",
-    "url": "code",
-    "mathrm": "span",
-    "mathit": "em",
-    "mathbf": "strong",
-    "operatorname": "span",
-}
-#: Commands with no visible output in the reader.
-_SILENT = (
-    "noindent",
-    "maketitle",
-    "centering",
-    "raggedright",
-    "clearpage",
-    "newpage",
-    "medskip",
-    "smallskip",
-    "bigskip",
-    "par",
-    "indent",
-    "hfill",
-    "vfill",
-    "protect",
-    "linebreak",
-    "pagebreak",
-    "newline",
-)
-#: Commands whose single argument prints nothing in the reader: spacing
-#: lengths, and an evidence provider's caption chip ``\\clewfig{figure_id}``.
-_SPACING = ("vspace", "hspace", "addvspace", "enlargethispage", "clewfig")
-_ENV_TITLES = {"abstract": "Abstract"}
-_REFS = ("ref", "eqref", "autoref", "cref", "Cref", "nameref", "pageref")
-_CITES = (
-    "cite",
-    "citep",
-    "citet",
-    "citealp",
-    "citeauthor",
-    "citeyear",
-    "parencite",
-    "textcite",
-)
 
 _ARG = r"\{((?:[^{}]|\{[^{}]*\})*)\}"
 _TOKEN = re.compile(
@@ -184,7 +43,8 @@ _TOKEN = re.compile(
             + "|".join(re.escape(k) for k in sorted(_ESCAPES, key=len, reverse=True))
             + r")",
             r"(?P<comment>(?<!\\)%.*$)",
-            r"(?P<env>\\(?P<env_kind>begin|end)\s*\{(?P<env_name>[^{}]*)\}(?:\[[^\]]*\])?)",
+            r"(?P<env>\\(?P<env_kind>begin|end)\s*\{(?P<env_name>[^{}]*)\}"
+            r"(?:\[(?P<env_options>(?:[^\[\]{}]|" + _ARG + r")*)\])?)",
             r"(?P<bookmark>\\pdfbookmark(?:\[[^\]]*\])?\{[^{}]*\}\{[^{}]*\})",
             r"(?P<label>\\label\s*\{(?P<label_key>[^{}]*)\})",
             r"(?P<ref>\\(?P<ref_cmd>"
@@ -197,12 +57,19 @@ _TOKEN = re.compile(
             # A caption whose argument goes on over later lines: its opening is
             # syntax (the caller hides the brace that closes it).
             r"(?P<caption_open>\\caption\s*(?:\[[^\]]*\])?\s*\{)",
-            r"(?P<silent>\\(?:" + "|".join(_SILENT) + r")(?![A-Za-z]))",
+            # TeX drops the spaces after a control word; so does the reader.
+            r"(?P<silent>\\(?:" + "|".join(_SILENT) + r")(?![A-Za-z])[ \t]*)",
             # Spacing commands with a length argument print nothing.
             r"(?P<spacing>\\(?:" + "|".join(_SPACING) + r")\*?\s*\{[^{}]*\})",
-            r"(?P<item>\\item(?![A-Za-z])(?:\[[^\]]*\])?)",
+            r"(?P<item>\\item(?![A-Za-z])"
+            r"(?:\[(?P<item_label>(?:[^\[\]{}]|"
+            + _ARG
+            + r")*)\])?(?P<item_gap>[ \t]*))",
             r"(?P<math>(?<!\\)\$(?P<math_body>[^$]+)\$)",
-            r"(?P<symbol>\\(?P<symbol_name>[A-Za-z]+)(?![A-Za-z])(?:\{\})?)",
+            r"(?P<symbol>\\(?P<symbol_name>[A-Za-z]+)(?![A-Za-z])"
+            r"(?:\{\}|(?P<symbol_gap>[ \t]+))?)",
+            # An empty group only separates characters (``-{}-`` prints "--").
+            r"(?P<empty_group>\{\})",
             r"(?P<emdash>---)",
             r"(?P<endash>--)",
             r"(?P<tilde>~)",
@@ -281,10 +148,15 @@ def _token(
         return _syntax(raw)
     if g("env"):
         title = _ENV_TITLES.get(g("env_name").strip())
+        if g("env_kind") == "begin" and not title:
+            # A box's own title (``\\begin{tcolorbox}[title={...}]``).
+            title = _option_title(g("env_options"), labels, anchors)
         if title and g("env_kind") == "begin":
             return _shown(raw, title, "lp-tex-env-title")
         return _syntax(raw)
     if g("bookmark") or g("silent") or g("spacing") or g("caption_open"):
+        return _syntax(raw)
+    if g("empty_group"):
         return _syntax(raw)
     if g("label"):
         key = g("label_key").strip()
@@ -315,7 +187,17 @@ def _token(
             + _syntax("}")
         )
     if g("item"):
-        return _shown(raw, "•\u00a0", "lp-tex-item")
+        label = g("item_label")
+        if label is None or not label.strip():
+            gap = g("item_gap") or ""
+            return _shown(raw[: len(raw) - len(gap)], "•\u00a0", "lp-tex-item") + gap
+        # A description item's label, bold as LaTeX sets it.
+        inner = _render_text(label, labels, math=math, anchors=anchors)
+        return _shown(
+            raw,
+            f'<strong class="lp-tex-item-label">{inner}</strong> ',
+            "lp-tex-item",
+        )
     if g("math"):
         body = _render_text(g("math_body"), labels, math=True, anchors=anchors)
         return _syntax("$") + f'<span class="lp-tex-math">{body}</span>' + _syntax("$")
@@ -323,6 +205,11 @@ def _token(
         name = g("symbol_name")
         if name not in _SYMBOLS:
             return None  # unknown command: stays literal
+        gap = g("symbol_gap") or ""
+        if gap and (math or not name.startswith("text")):
+            # Spaces after a symbol stay as written (``a \\to b``, ``\\ldots and``);
+            # a text symbol (``\\textquotesingle s``) drops them, as TeX does.
+            return _shown(raw[: len(raw) - len(gap)], _SYMBOLS[name]) + gap
         return _shown(raw, _SYMBOLS[name])
     rendered = {
         "emdash": "—",
@@ -332,6 +219,21 @@ def _token(
         "rquote": "”",
     }
     return _shown(raw, rendered[m.lastgroup])
+
+
+_OPTION_TITLE = re.compile(r"(?:^|,)\s*title\s*=\s*" + _ARG)
+
+
+def _option_title(
+    options: str | None,
+    labels: Mapping[str, str | None],
+    anchors: Mapping[str, str] | None,
+) -> str | None:
+    """The rendered ``title={...}`` among an environment's options, else None."""
+    found = _OPTION_TITLE.search(options or "")
+    if found is None or not found.group(1).strip():
+        return None
+    return _render_text(found.group(1), labels, anchors=anchors)
 
 
 def render_inline(

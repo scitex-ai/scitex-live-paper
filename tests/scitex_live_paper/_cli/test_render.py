@@ -340,7 +340,7 @@ def test_index_html_honours_custom_title_via_cli(tmp_path: Path):
     # Act
     html = (out / "index.html").read_text(encoding="utf-8")
     # Assert
-    assert "<title>Custom Paper</title>" in html
+    assert "<title>Custom Paper · version unknown</title>" in html
 
 
 # ---------------------------------------------------------------------------
@@ -394,7 +394,7 @@ def test_render_site_is_idempotent(tmp_path: Path):
     result = render_site(BUNDLE_MIN, out, title="Second")
     # Assert
     html = result.index_html.read_text(encoding="utf-8")
-    assert "<title>Second</title>" in html
+    assert "<title>Second · version unknown</title>" in html
 
 
 # ---------------------------------------------------------------------------

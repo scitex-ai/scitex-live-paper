@@ -12,6 +12,7 @@ try:
 except ImportError as exc:
     raise ImportError("Evidence pages require scitex-live-paper[server]") from exc
 
+from scitex_live_paper._paper_version import resolve_paper_version
 from scitex_live_paper._renderer._values import display_value
 from scitex_live_paper._renderer.dag import render_claim_graph
 from scitex_live_paper._renderer.paper import manuscript_text_entries, render_paper
@@ -51,6 +52,19 @@ def _shown_value(request, claim_id):
     if claim is None:
         return None
     return display_value(claim.claim_value, claim.extras.get("label"))
+
+
+def _paper_version(request):
+    """The paper's own version for a served page: the host's record, else ``state.yaml``."""
+    context = getattr(request, "live_paper_context", None)
+    record = getattr(context, "paper_version", None)
+    if record is not None:
+        return resolve_paper_version(record)
+    try:
+        bundle = services.get_request_bundle_state(request).bundle
+    except (BundleMissingError, RuntimeError):
+        return None
+    return resolve_paper_version(None, bundle.paper_state)
 
 
 def _response(body, *, status=200, content_type="text/html; charset=utf-8"):
@@ -129,6 +143,7 @@ def _page(request, kind):
                     paper_url=paper_url,
                     asset_url=asset,
                     stated_display=_shown_value(request, entry["claim_id"]),
+                    paper_version=_paper_version(request),
                 )
             else:
                 limit = getattr(
@@ -183,6 +198,7 @@ def _page(request, kind):
                         compiled_html=compiled_html,
                         figures=request_figures(request),
                         list_names=list_names,
+                        paper_version=_paper_version(request),
                     )
                 if result is None:
                     raise ResourceError(

@@ -1,4 +1,4 @@
-"""The paper's version line from its repository's tags (contract ``paper-version/1``).
+"""The paper's version line from a ``paper-version/1`` record (no commit, no date).
 
 Like ``git describe --tags``: on a tag, the tag; after it, the tag plus the
 number of changes; no tag, work in progress. Any tag name is shown as written,
@@ -79,7 +79,7 @@ def test_a_pre_release_tag_is_shown_exactly_as_written():
 
 def test_a_record_of_another_schema_is_refused():
     # Arrange
-    record = {"schema": "paper-version/2", "tag": "v1"}
+    record = {"schema": "paper-version/99", "tag": "v1"}
     # Act
     refused = _refused(record)
     # Assert
@@ -105,4 +105,12 @@ def test_the_record_round_trips_with_its_label():
     # Act
     out = PaperVersion.from_mapping(record).to_dict()
     # Assert
-    assert out == {**record, "label": "v1.2.0 + 2 changes (work in progress)"}
+    assert out == {
+        **record,
+        "schema": "paper-version/2",
+        "label": "v1.2.0 + 2 changes (work in progress)",
+        "commit": None,
+        "date": "",
+        "dirty": False,
+        "latest": None,
+    }

@@ -3,8 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title }}</title>
+<title>{{ title }} · {{ paper_version_label }}</title>
 <meta name="generator" content="scitex-live-paper">
+<meta name="scitex-paper-version" content="{{ paper_version_label }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
 <link rel="stylesheet" href="{{ css_url }}">
 <link rel="stylesheet" href="{{ support_css_url }}">
@@ -17,8 +18,9 @@
 <div data-stx-app-header
      data-app-title="SciTeX Live Paper"
      data-app-version="{{ app_version }}">
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
+  {% include "_paper_version.html.j2" %}
 </div>
 {% endif %}
 
@@ -44,7 +46,7 @@
       {% for group_title, group in nav_groups %}{% if group %}
       <h3 class="lp-claim-nav-group">{{ group_title }} ({{ group|length }})</h3>
       <ol class="lp-claim-nav-list">
-        {% for e in group %}<li><a class="lp-claim-nav-item" href="#claim-{{ e.claim_id }}" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}" title="{{ e.label }}: {{ e.reason }}"><span class="lp-claim-nav-symbol" aria-hidden="true">{{ e.symbol }}</span><span class="lp-visually-hidden">{{ e.label }}: </span><span class="lp-claim-nav-id">{{ e.claim_id }}</span>{% if e.stated_text %} <span class="lp-claim-nav-text">{{ e.stated_text }}</span>{% endif %}</a></li>
+        {% for e in group %}<li><a class="lp-claim-nav-item" href="#claim-{{ e.claim_id }}" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}" title="{{ e.label }}: {{ e.reason }}"><span class="lp-claim-nav-symbol" aria-hidden="true">{{ e.symbol }}</span><span class="lp-visually-hidden">{{ e.label }}: </span><span class="lp-claim-nav-id">{{ e.claim_id }}</span>{% set figure = figure_claims.get(e.claim_id) %}{% if figure %} <span class="lp-claim-nav-text">{{ figure.name }}</span>{% elif e.stated_text %} <span class="lp-claim-nav-text">{{ e.stated_text }}</span>{% endif %}</a></li>
         {% endfor %}
       </ol>
       {% endif %}{% endfor %}
@@ -99,6 +101,7 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
+  <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
   <div class="lp-claim-panel-body"></div>
 </aside>
 

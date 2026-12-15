@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -41,8 +41,10 @@ from scitex_live_paper.evidence import (
     self_proof_line,
 )
 
+from .._paper_version import resolve_paper_version
 from ._claim_marks import _mark, highlight_lines
 from ._compiled_paper import compiled_presentation
+from ._figure_claims import figure_texts
 from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
@@ -81,6 +83,9 @@ _PAPER_ASSETS = (
 class PaperArtifacts:
     paper_html: Path
     files: tuple[str, ...]
+    #: ``{claim id: {"label", "name", "number"?, "caption"?}}`` for figure
+    #: claims, named as the rendered text names them (``figure_texts``).
+    figures: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
 
 #: Packet-entry keys the in-page panel reads (everything it shows).
@@ -105,7 +110,10 @@ _CLIENT_KEYS = (
 )
 
 
-def claims_data(review: Mapping[str, Any]) -> list[dict[str, Any]]:
+def claims_data(
+    review: Mapping[str, Any],
+    figures: Mapping[str, Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """The packet's entries as the paper page embeds them, needs-inspection first.
 
     Each entry is the packet entry (same keys, same values; the graph without
@@ -114,12 +122,19 @@ def claims_data(review: Mapping[str, Any]) -> list[dict[str, Any]]:
     the graph page shows (``None`` when there is no graph or no drawing);
     ``stated_display``: the stated value as the manuscript states it; and
     ``value_check``: how the source value relates to it (``None`` when the
-    provider reported no source value).
+    provider reported no source value). A figure claim (it states
+    ``\\ref{fig:...}``) also gets ``figure`` (from *figures*, the rendered
+    text's names; else its readable label) and reads as that name.
     """
+    entries = list(iter_entries(review))
+    named = {**figure_texts(entries), **(figures or {})}
     out = []
-    for e in iter_entries(review):
+    for e in entries:
         item = {k: e.get(k) for k in _CLIENT_KEYS}
         item.update(value_presentation(e))
+        if figure := named.get(e["claim_id"]):
+            item["figure"] = dict(figure)
+            item["stated_display"] = figure["name"]
         if isinstance(item.get("graph"), Mapping):
             item["graph"] = {k: v for k, v in item["graph"].items() if k != "rendering"}
         # The provider's drawing; else the browser draws the graph from its
@@ -149,6 +164,7 @@ def render_paper(
     claims_url: str = "claims.html",
     title: str | None = None,
     project_label: str | None = None,
+    paper_version: Any = None,
     read_text: Callable[[str], str | None] | None = None,
     asset_url: Callable[[str], str] | None = None,
     inline: bool = False,
@@ -205,6 +221,7 @@ def render_paper(
     )
     writer = _writer_figures(texts, labels, figures or {})
     anchors = {key: f["anchor"] for f in writer.values() if (key := f["label"])}
+    figure_claims = figure_texts(iter_entries(review), labels, texts)
 
     registered = {e["claim_id"]: e for e in iter_entries(review)}
     anchored: set[str] = set()
@@ -280,7 +297,8 @@ def render_paper(
             ("Needs inspection", [e for e in entries if e["needs_inspection"]]),
             ("Supported", [e for e in entries if not e["needs_inspection"]]),
         ],
-        claims_data=[] if inline else claims_data(review),
+        claims_data=[] if inline else claims_data(review, figure_claims),
+        figure_claims=figure_claims,
         css_url=asset("assets/claims.css"),
         support_css_url=asset("assets/support.css"),
         paper_css_url=asset("assets/paper.css"),
@@ -289,13 +307,16 @@ def render_paper(
         graph_layout_js_url=asset("assets/graph-layout.js"),
         paper_panel_js_url=asset("assets/paper-panel.js"),
         paper_js_url=asset("assets/paper.js"),
-        **header_context(project_label=project_label, asset_url=asset_url),
+        **header_context(
+            paper_version=resolve_paper_version(paper_version),
+            project_label=project_label, asset_url=asset_url),
     )
     dest = out_dir / "paper.html"
     dest.write_text(html, encoding="utf-8")
     return PaperArtifacts(
         paper_html=dest,
         files=tuple(s["file"] for s in [*sections, *figure_sections.values()]),
+        figures=figure_claims,
     )
 
 
