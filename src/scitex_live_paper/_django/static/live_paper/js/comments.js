@@ -138,11 +138,14 @@ function toggleMarkerPopup(marker, commentsForPage) {
 }
 
 /** Adapt bundle comments to the shared Rich PDF discussion. */
-export function showComments(panel, { apiBase, page, note, claimId, onComments }) {
+export function showComments(panel, { apiBase, page, note, claimId, onComments, document: shown }) {
   const targetControl = el("label", null, "Attach to");
   const select = el("select", "stx-select");
-  if (note) select.add(new Option(`PDF page ${page} · note location`, "note"));
-  if (page) select.add(new Option(`PDF page ${page}`, "page"));
+  // A page note written on the supplement names it (target.document).
+  const onSupplement = shown === "supplementary";
+  const pdfName = onSupplement ? "Supplementary page" : "PDF page";
+  if (note) select.add(new Option(`${pdfName} ${page} · note location`, "note"));
+  if (page) select.add(new Option(`${pdfName} ${page}`, "page"));
   if (claimId) select.add(new Option(`Claim · ${claimId}`, "claim"));
   targetControl.append(select);
   let comments = [];
@@ -164,7 +167,7 @@ export function showComments(panel, { apiBase, page, note, claimId, onComments }
     },
     post: select.options.length ? async (body) => {
       const target = select.value === "claim" ? { claim_id: claimId } :
-        select.value === "note" ? note : { page };
+        select.value === "note" ? note : { page, ...(onSupplement ? { document: shown } : {}) };
       const entry = await postComment(apiBase, { body, target });
       comments.push(entry);
       onComments(comments);
@@ -173,7 +176,8 @@ export function showComments(panel, { apiBase, page, note, claimId, onComments }
     targetControl,
     labelTarget: (target) => {
       if (target.overlayId) return `Claim · ${target.overlayId}`;
-      if (target.page) return `PDF page ${target.page}` + (target.bbox ? " · note location" : "");
+      const name = target.document === "supplementary" ? "Supplementary page" : "PDF page";
+      if (target.page) return `${name} ${target.page}` + (target.bbox ? " · note location" : "");
       return "Quoted passage";
     },
   });

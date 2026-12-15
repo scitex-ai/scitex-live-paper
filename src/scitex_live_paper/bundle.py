@@ -13,6 +13,10 @@ Reads an accepted manuscript bundle directory laid out as:
                          # scitex-writer (legacy name: pdf-anchors.json);
                          # applied when its pdf_sha256 matches
                          # manuscript.pdf (see _pdf_anchors)
+      supplementary.pdf  # OPTIONAL supplementary material, with its own
+      supplementary.pdf-anchors.json  # claim positions and
+      supplementary.pdf-citation-verification.json  # citation verdicts
+                         # (scitex-writer's names; no legacy names)
       state.yaml         # OPTIONAL render-time lifecycle metadata
                          # (preprint / accepted / published, journal,
                          # DOI, pinned re-verify commit). Absent →
@@ -51,19 +55,33 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from ._bundle_state import _load_paper_state  # re-exported
-from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_sidecar
+from ._bundle_documents import (
+    DOCUMENT_TYPES,
+    SUPPLEMENTARY_ANCHOR,
+    SUPPLEMENTARY_FILENAME,
+    _anchored_claim_ids,
+    _apply_pdf_anchors,
+    _apply_supplementary_anchors,
+    _load_dag_navigation,
+    _resolve_supplementary,
+)
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
     from ._types import PaperState
 
-__all__ = ["Bundle", "BundleError", "BundleMissingError", "Claim", "SelfProof", "load"]
-
-
-_DAG_NODE_ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,127}")
-_DAG_NODE_KINDS = frozenset({"source", "input", "processing", "output", "claim"})
-
+__all__ = [
+    "DOCUMENT_TYPES",
+    "SUPPLEMENTARY_ANCHOR",
+    "SUPPLEMENTARY_FILENAME",
+    "Bundle",
+    "BundleError",
+    "BundleMissingError",
+    "Claim",
+    "SelfProof",
+    "load",
+]
 
 def _default_paper_state() -> PaperState:
     """Return :class:`PaperState` default (``stage="preprint"``).
@@ -229,6 +247,16 @@ class Bundle:
         Regions of the PDF the author marked as not claims
         (``[{"page", "bbox"}]`` from that sidecar's ``noclaim``); a coverage
         check never flags anything inside them.
+    supplementary_path
+        Path to the optional ``supplementary.pdf``, else ``None``.
+    supplementary_anchors_path
+        The supplement's anchors sidecar
+        (``supplementary.pdf-anchors.json``) when usable, else ``None``.
+    supplementary_anchors
+        Its validated ``{claim_id: {"page", "bbox"}}`` map, applied to each
+        claim as ``extras["supplementary_anchor"]``.
+    supplementary_noclaim
+        The supplement's not-a-claim regions.
     dag_navigation
         Optional Mermaid node kinds and links to anchored PDF claims.
     self_proof
@@ -253,6 +281,33 @@ class Bundle:
     pdf_noclaim: list[dict[str, Any]] = field(default_factory=list)
     self_proof: SelfProof | None = None
     dag_navigation: dict[str, dict[str, str]] = field(default_factory=dict)
+    supplementary_path: Path | None = None
+    supplementary_anchors_path: Path | None = None
+    supplementary_anchors: dict[str, dict[str, Any]] = field(default_factory=dict)
+    supplementary_noclaim: list[dict[str, Any]] = field(default_factory=list)
+
+    @property
+    def documents(self) -> list[str]:
+        """The PDFs this bundle carries, as ``doc_type`` names, in reading order."""
+        pdf = self.manuscript_path.suffix.lower() == ".pdf"
+        return [
+            *(["manuscript"] if pdf else []),
+            *(["supplementary"] if self.supplementary_path is not None else []),
+        ]
+
+    def document_path(self, doc_type: str) -> Path | None:
+        """The PDF for *doc_type* (``manuscript`` / ``supplementary``), or ``None``."""
+        if doc_type == "manuscript":
+            return self.manuscript_path
+        if doc_type == "supplementary":
+            return self.supplementary_path
+        return None
+
+    def document_noclaim(self, doc_type: str) -> list[dict[str, Any]]:
+        """The not-a-claim regions of *doc_type*'s PDF."""
+        if doc_type == "supplementary":
+            return self.supplementary_noclaim
+        return self.pdf_noclaim if doc_type == "manuscript" else []
 
     def producing_script(self, claim: Claim) -> str | None:
         """The script that produced *claim*'s source file, if recorded.
@@ -327,61 +382,11 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
     return [Claim.from_dict(entry) for entry in entries], schema_version
 
 
-def _apply_pdf_anchors(
-    root: Path, manuscript_path: Path, claims: list[Claim]
-) -> tuple[Path | None, dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """Anchor claims from the bundle's PDF anchors sidecar.
-
-    The sidecar is read by :func:`scitex_live_paper._pdf_anchors.read_pdf_anchors`
-    (filename precedence, size cap, link refusal, PDF hash and box checks
-    are documented there). Its anchors were measured on the exact PDF bytes,
-    so an anchor from it replaces any inline ``claim.anchor`` for that claim;
-    claims it does not cover keep their inline anchor. Returns the sidecar
-    path (``None`` when none was usable), the applied anchors and the
-    sidecar's not-a-claim regions.
-    """
-    sidecar, anchors, noclaim = read_pdf_sidecar(root, manuscript_path)
-    for claim in claims:
-        if claim.claim_id in anchors:
-            claim.extras["anchor"] = dict(anchors[claim.claim_id])
-    return sidecar, anchors, noclaim
-
-
 def _load_dag(path: Path) -> str:
     """Read ``dag.mmd`` as text; missing file → empty string (renderer skips DAG view)."""
     if not path.exists():
         return ""
     return path.read_text(encoding="utf-8")
-
-
-def _anchored_claim_ids(claims: list[Claim], manuscript: Path) -> set[str]:
-    if manuscript.suffix.lower() != ".pdf":
-        return set()
-    return {
-        claim.claim_id for claim in claims if _valid_anchor(claim.extras.get("anchor"))
-    }
-
-
-def _load_dag_navigation(
-    path: Path, anchored_ids: set[str]
-) -> dict[str, dict[str, str]]:
-    """Read node kinds and retain links only to claims with usable PDF anchors."""
-    data = _read_sidecar(path)
-    if not isinstance(data, dict):
-        return {}
-    navigation = {}
-    for node_id, record in data.items():
-        if not _DAG_NODE_ID.fullmatch(node_id) or not isinstance(record, dict):
-            continue
-        kind = record.get("kind")
-        if not isinstance(kind, str) or kind not in _DAG_NODE_KINDS:
-            continue
-        node = {"kind": kind}
-        claim_id = record.get("claim_id")
-        if isinstance(claim_id, str) and claim_id in anchored_ids:
-            node["claim_id"] = claim_id
-        navigation[node_id] = node
-    return navigation
 
 
 def _load_provenance(path: Path) -> dict[str, Any]:
@@ -427,6 +432,10 @@ def load(path: str | Path) -> Bundle:
     pdf_anchors_path, pdf_anchors, pdf_noclaim = _apply_pdf_anchors(
         root, manuscript_path, claims
     )
+    supplementary_path = _resolve_supplementary(root)
+    supplement_sidecar, supplement_anchors, supplement_noclaim = (
+        _apply_supplementary_anchors(root, supplementary_path, claims)
+    )
     dag = _load_dag(root / "dag.mmd")
     provenance = _load_provenance(root / "provenance.yaml")
     paper_state = _load_paper_state(root / "state.yaml")
@@ -448,5 +457,11 @@ def load(path: str | Path) -> Bundle:
         self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
         dag_navigation=_load_dag_navigation(
             root / DAG_NAVIGATION_FILENAME, _anchored_claim_ids(claims, manuscript_path)
-        ) if dag else {},
+        )
+        if dag
+        else {},
+        supplementary_path=supplementary_path,
+        supplementary_anchors_path=supplement_sidecar,
+        supplementary_anchors=supplement_anchors,
+        supplementary_noclaim=supplement_noclaim,
     )

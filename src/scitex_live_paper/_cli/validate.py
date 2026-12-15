@@ -16,8 +16,9 @@ from scitex_live_paper import bundle as bundle_module
 from scitex_live_paper._pdf_anchors import pdf_anchor_issues
 from scitex_live_paper._renderer._figures import FIGURE_MEDIA_TYPES
 from scitex_live_paper.evidence.citations import (
-    CITATION_REPORT,
+    CITATION_REPORT_SUFFIX,
     citation_report_issues,
+    citation_report_names,
     stream_sha256,
 )
 
@@ -166,7 +167,39 @@ def _validate_bundle(bundle: bundle_module.Bundle) -> list[str]:
 
     issues.extend(pdf_anchor_issues(bundle.root, bundle.manuscript_path))
     issues.extend(_citation_issues(bundle))
+    issues.extend(_supplementary_issues(bundle))
     return issues
+
+
+def _supplementary_issues(bundle: bundle_module.Bundle) -> list[str]:
+    """The optional supplement: its anchors and citation report, or orphans.
+
+    A bundle without ``supplementary.pdf`` and without its sidecars has no
+    issue here. With the PDF, its sidecars are checked as the manuscript's are
+    (without legacy names). Without it, a supplement sidecar has nothing to
+    describe and is reported, as is a ``supplementary.pdf`` that is a link
+    or not a regular file (the loader ignores it).
+    """
+    name = bundle_module.SUPPLEMENTARY_FILENAME
+    sidecars = [name + "-anchors.json", name + CITATION_REPORT_SUFFIX]
+    supplementary = bundle.supplementary_path
+    if supplementary is None:
+        issues = []
+        path = bundle.root / name
+        if path.exists() or path.is_symlink():
+            issues.append(f"{name}: not a regular file inside the bundle (ignored)")
+        issues.extend(
+            f"{sidecar}: present but the bundle has no usable {name} (ignored)"
+            for sidecar in sidecars
+            if (bundle.root / sidecar).exists()
+        )
+        return issues
+    issues = pdf_anchor_issues(bundle.root, supplementary, legacy=False)
+    if bundle.supplementary_anchors_path is None and not issues:
+        issues.append(
+            f"{name}: no {sidecars[0]} — its claims have no marks in the supplement"
+        )
+    return [*issues, *_report_issues(bundle.root / sidecars[1], supplementary)]
 
 
 def _figure_blob_issues(bundle: bundle_module.Bundle) -> list[str]:
@@ -199,21 +232,32 @@ def _figure_blob_issues(bundle: bundle_module.Bundle) -> list[str]:
 
 
 def _citation_issues(bundle: bundle_module.Bundle) -> list[str]:
-    """``citation-verification.json`` contract violations (absent → none)."""
-    report_path = bundle.root / CITATION_REPORT
+    """The manuscript's citation report contract violations (absent → none).
+
+    Both the writer's ``manuscript.pdf-citation-verification.json`` and the
+    legacy ``citation-verification.json`` are checked when present.
+    """
+    issues = []
+    for name in citation_report_names(bundle.manuscript_path.name):
+        issues.extend(_report_issues(bundle.root / name, bundle.manuscript_path))
+    return issues
+
+
+def _report_issues(report_path, pdf) -> list[str]:
+    """Contract violations of the citation report at *report_path* for *pdf*."""
     if not report_path.is_file():
         return []
+    name = report_path.name
     try:
         report = json.loads(report_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return [f"{CITATION_REPORT}: not readable JSON ({exc})"]
+        return [f"{name}: not readable JSON ({exc})"]
     digest = None
-    if bundle.manuscript_path.suffix.lower() == ".pdf":
-        with bundle.manuscript_path.open("rb") as stream:
+    if pdf.suffix.lower() == ".pdf":
+        with pdf.open("rb") as stream:
             digest = stream_sha256(stream)
     return [
-        f"{CITATION_REPORT}: {issue}"
-        for issue in citation_report_issues(report, digest)
+        f"{name}: {issue}" for issue in citation_report_issues(report, digest, pdf.name)
     ]
 
 

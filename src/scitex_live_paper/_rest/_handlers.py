@@ -28,8 +28,15 @@ from .._comments import (
     validate_comment,
 )
 from .._self_proof import SELF_PROOF_FILENAME
-from ..bundle import Bundle, BundleError, BundleMissingError, load
-from ..evidence.citations import CITATION_REPORT
+from ..bundle import (
+    SUPPLEMENTARY_ANCHOR,
+    SUPPLEMENTARY_FILENAME,
+    Bundle,
+    BundleError,
+    BundleMissingError,
+    load,
+)
+from ..evidence.citations import CITATION_REPORT, CITATION_REPORT_SUFFIX
 from ..project_bundle import BUNDLE_MEMBERS, project_bundle_dir
 
 #: The evidence report an evidence provider writes into the bundle.
@@ -51,6 +58,14 @@ ARCHIVE_EXTRAS = (
     COMPILED_PAPER,
     CITATION_REPORT,
     COMMENTS_FILENAME,
+    # The PDFs' sidecars (claim positions, citation verdicts) and the
+    # optional supplement with its own.
+    "manuscript.pdf-anchors.json",
+    "pdf-anchors.json",
+    "manuscript.pdf" + CITATION_REPORT_SUFFIX,
+    SUPPLEMENTARY_FILENAME,
+    SUPPLEMENTARY_FILENAME + "-anchors.json",
+    SUPPLEMENTARY_FILENAME + CITATION_REPORT_SUFFIX,
 )
 
 
@@ -100,10 +115,22 @@ def _required(call) -> Bundle:
     return bundle
 
 
+def _placement(claim) -> tuple[str | None, int | None]:
+    """``(document, page)`` where *claim* is first printed: the manuscript,
+    else the supplement, else ``(None, None)``."""
+    for document, key in (
+        ("manuscript", "anchor"),
+        ("supplementary", SUPPLEMENTARY_ANCHOR),
+    ):
+        anchor = claim.extras.get(key)
+        page = anchor.get("page") if isinstance(anchor, dict) else None
+        if isinstance(page, int):
+            return document, page
+    return None, None
+
+
 def _page(claim) -> int | None:
-    anchor = claim.extras.get("anchor")
-    page = anchor.get("page") if isinstance(anchor, dict) else None
-    return page if isinstance(page, int) else None
+    return _placement(claim)[1]
 
 
 def _claim_row(claim) -> dict:
@@ -117,6 +144,7 @@ def _claim_row(claim) -> dict:
         "line_number": claim.line_number,
         "source_file": claim.source_file,
         "page": _page(claim),
+        "document": _placement(claim)[0],
         "verified_at": claim.verified_at,
     }
 
@@ -231,6 +259,11 @@ def get_claim(call):
         "registered_at": claim.registered_at,
         "producing_script": bundle.producing_script(claim),
         "anchor": dict(anchor) if isinstance(anchor, dict) else None,
+        "supplementary_anchor": (
+            dict(claim.extras[SUPPLEMENTARY_ANCHOR])
+            if isinstance(claim.extras.get(SUPPLEMENTARY_ANCHOR), dict)
+            else None
+        ),
         "metadata": dict(metadata) if isinstance(metadata, dict) else None,
         "evidence": _evidence(bundle, claim.claim_id),
     }
