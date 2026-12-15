@@ -8,7 +8,8 @@ directory as ``{schema: "scitex-live-paper.comments/v1", comments: [...]}``.
 
 A comment targets exactly one anchor: ``{"claim_id": ...}``,
 ``{"page": n}`` (optionally with ``"bbox": [x0, y0, x1, y1]``) or
-``{"quote": ...}``. The server stamps ``id`` (``c_<hex8>``) and
+``{"quote": ...}``; a page or region target may name the PDF it is on
+(``"document": "supplementary"``; absent means the manuscript). The server stamps ``id`` (``c_<hex8>``) and
 ``created_at`` (UTC ISO-8601).
 """
 
@@ -29,6 +30,9 @@ COMMENTS_SCHEMA = "scitex-live-paper.comments/v1"
 COMMENTS_FILENAME = "live-paper-comments.json"
 #: Longest comment body accepted (characters).
 MAX_BODY_CHARS = 10_000
+#: The bundle PDF a page or region comment is on (optional ``target.document``;
+#: absent means the manuscript).
+COMMENT_DOCUMENTS = ("manuscript", "supplementary")
 #: Largest sidecar read (bytes); a larger one is not a comment file.
 MAX_SIDECAR_BYTES = 16_777_216
 
@@ -73,6 +77,11 @@ def validate_comment(candidate: Any) -> tuple[Mapping[str, Any] | None, str | No
             None,
             "'comment.target' needs exactly one anchor: "
             "{claim_id} | {page, optional bbox} | {quote}",
+        )
+    if "document" in target and target["document"] not in COMMENT_DOCUMENTS:
+        return (
+            None,
+            f"'comment.target.document' must be one of {list(COMMENT_DOCUMENTS)}",
         )
     for key in ("author", "kind"):
         if key in candidate and not isinstance(candidate[key], str):

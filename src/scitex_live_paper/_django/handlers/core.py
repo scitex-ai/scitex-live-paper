@@ -33,6 +33,8 @@ def bundle_info(request) -> Mapping[str, Any]:
     - ``schema`` — the ``"schema"`` key carried by ``claims.json``
       (owned upstream by the claim registry; mirrored here, never validated)
     - ``manuscript`` — filename of ``manuscript.pdf`` or ``.tex``
+    - ``documents`` — the PDFs the reader shows, ``[{"doc_type",
+      "name"}]``: ``manuscript`` and, when bundled, ``supplementary``
     - ``dag_present`` — whether ``dag.mmd`` was non-empty
     - ``bundle_path`` — resolved absolute path of the loaded bundle
     - ``paper_state`` — render-time lifecycle metadata: ``stage``,
@@ -62,6 +64,11 @@ def bundle_info(request) -> Mapping[str, Any]:
         "claim_count": state.claim_count,
         "schema": bundle.schema_version,
         "manuscript": manuscript_name,
+        # The PDFs the reader can switch between (api/pdf?doc_type=...).
+        "documents": [
+            {"doc_type": doc_type, "name": bundle.document_path(doc_type).name}
+            for doc_type in bundle.documents
+        ],
         "dag_present": bool(bundle.dag.strip()),
         "bundle_path": str(state.bundle_path),
         "paper_version": paper_version.to_dict() if paper_version is not None else None,

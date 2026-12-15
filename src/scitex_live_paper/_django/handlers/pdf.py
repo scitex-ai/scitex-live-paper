@@ -3,10 +3,8 @@
 Ported from ``scitex_writer/_django/handlers/compile.py:handle_pdf``
 (see ``docs/research/writer-pdf-viewer-findings.md``). Writer's
 version resolves a ``doc_type`` to a hard-coded relative path under
-the project dir; our bundles ship a single flat ``manuscript.pdf``
-today, so the lookup degenerates to one entry, but we keep the
-parameter so writer can adopt this handler without API churn (their
-PRs for supplementary / revision land later).
+the project dir; a bundle ships a flat ``manuscript.pdf`` and,
+optionally, ``supplementary.pdf`` (``Bundle.document_path``).
 
 Boundary unchanged: handler reads the bundle via
 :func:`services.get_request_bundle_state`, so the same code path works
@@ -46,9 +44,9 @@ def handle_pdf(request) -> HttpResponse:
     Query string:
 
     - ``doc_type`` — one of ``manuscript`` (default) /
-      ``supplementary`` / ``revision``. Only ``manuscript`` is
-      mapped today; the other two land when the bundle layout
-      extends.
+      ``supplementary`` / ``revision``. ``supplementary`` is served
+      when the bundle carries ``supplementary.pdf`` (404 otherwise);
+      ``revision`` is not part of a bundle (404).
     - ``download`` — when truthy (``1`` / ``true`` / ``yes`` /
       ``on``), set ``Content-Disposition: attachment`` so browsers
       offer a download dialog instead of inline preview.
@@ -58,10 +56,7 @@ def handle_pdf(request) -> HttpResponse:
     """
     doc_type = request.GET.get("doc_type", "manuscript")
 
-    # Today only `manuscript` is wired. Writer's compile.py resolves
-    # supplementary + revision to extra paths under the project dir;
-    # those land when the bundle layout grows to match. Return a
-    # clean 400 for unknown doc_type so callers know it's not a
+    # A clean 400 for an unknown doc_type, so callers know it's not a
     # transient bundle issue.
     if doc_type not in {"manuscript", "supplementary", "revision"}:
         return JsonResponse(
@@ -72,21 +67,22 @@ def handle_pdf(request) -> HttpResponse:
     state = get_request_bundle_state(request)
     bundle = state.bundle
 
-    if doc_type != "manuscript":
+    if doc_type == "revision":
         return JsonResponse(
             {
                 "error": (
-                    f"doc_type={doc_type!r} is not yet supported by the "
-                    "live-paper bundle layout (only `manuscript` ships today)"
+                    "doc_type='revision' is not part of a live-paper bundle "
+                    "(it carries `manuscript` and, optionally, `supplementary`)"
                 )
             },
             status=404,
         )
 
-    pdf_path = bundle.manuscript_path
+    pdf_path = bundle.document_path(doc_type)
     if pdf_path is None or not pdf_path.exists():
+        name = "manuscript.pdf" if doc_type == "manuscript" else "supplementary.pdf"
         return JsonResponse(
-            {"error": "manuscript.pdf not found in bundle"},
+            {"error": f"{name} not found in bundle"},
             status=404,
         )
 

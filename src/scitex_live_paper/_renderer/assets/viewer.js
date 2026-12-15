@@ -101,11 +101,11 @@ function releasePage(slot) {
  * area, nearest first and one at a time, once a fling through the paper has
  * come to rest; release the ones that scroll away.
  */
-function paintNearViewport(slots) {
+function paintNearViewport(slots, signal) {
   const near = new Set();
   let busy = false;
   let lastScroll = -Infinity;
-  window.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true });
+  window.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true, signal });
   async function scrollRest(quiet = 120) {
     for (let wait = quiet - (performance.now() - lastScroll); wait > 0;
       wait = quiet - (performance.now() - lastScroll)) {
@@ -159,8 +159,8 @@ function pdfBboxToCssRect(viewport, bbox) {
   return { left, top, w, h };
 }
 
-function paintAnchor(overlay, viewport, claim) {
-  const a = claim?.anchor;
+function paintAnchor(overlay, viewport, claim, doc = "manuscript") {
+  const a = anchorIn(claim, doc);
   if (!a || !Array.isArray(a.bbox) || a.bbox.length !== 4) return;
   const rect = pdfBboxToCssRect(viewport, a.bbox);
 
@@ -230,6 +230,7 @@ function bindClaimPanel() {
     panelRow(dl, "Status", c.resolved_status || c.status || "registered");
     panelRow(dl, "Value", meta.value?.display ?? readableValue(c.claim_value));
     panelRow(dl, "Context", meta.context);
+    panelRow(dl, "Printed in", placementText(c));
     panelRow(dl, "Source file", c.source_file);
     panelRow(dl, "Source session", c.source_session);
     panelRow(dl, "Source hash", c.source_hash);
@@ -256,10 +257,36 @@ function bindClaimPanel() {
   };
 }
 
-function groupClaimsByPage(claims) {
+/**
+ * A claim's place in *document*: the manuscript's is `claim.anchor`, the
+ * supplement's `claim.supplementary_anchor` (from the supplement's anchors
+ * file), so a claim printed in both has a mark in each.
+ */
+function anchorIn(claim, doc = "manuscript") {
+  return doc === "supplementary" ? claim?.supplementary_anchor : claim?.anchor;
+}
+
+/** Where a claim is printed: "Main text, page 3", "Supplementary, page 2", both, or null. */
+function placementText(claim) {
+  const places = [];
+  if (Number.isInteger(claim?.anchor?.page)) places.push(`Main text, page ${claim.anchor.page}`);
+  if (Number.isInteger(claim?.supplementary_anchor?.page)) {
+    places.push(`Supplementary, page ${claim.supplementary_anchor.page}`);
+  }
+  return places.length ? places.join("; ") : null;
+}
+
+/** The first document a claim is printed in: the manuscript, else the supplement. */
+function claimDocument(claim) {
+  if (Number.isInteger(claim?.anchor?.page)) return "manuscript";
+  if (Number.isInteger(claim?.supplementary_anchor?.page)) return "supplementary";
+  return null;
+}
+
+function groupClaimsByPage(claims, doc = "manuscript") {
   const out = new Map();
   for (const c of claims) {
-    const p = c?.anchor?.page;
+    const p = anchorIn(c, doc)?.page;
     if (!Number.isInteger(p)) continue;
     if (!out.has(p)) out.set(p, []);
     out.get(p).push(c);
@@ -300,6 +327,20 @@ async function bootstrap() {
     pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
   }
 
+  // The bundle's PDFs: the manuscript and, when bundled, the supplement, each
+  // with its own anchors map (claim_id -> place in that PDF).
+  const documents = [
+    { type: "manuscript", label: "Main", pdfUrl, anchorsUrl: host.dataset.anchorsUrl },
+  ];
+  if (host.dataset.supplementaryPdfUrl) {
+    documents.push({
+      type: "supplementary",
+      label: "Supplementary",
+      pdfUrl: host.dataset.supplementaryPdfUrl,
+      anchorsUrl: host.dataset.supplementaryAnchorsUrl,
+    });
+  }
+
   let pdfDoc, claims;
   try {
     [pdfDoc, claims] = await Promise.all([
@@ -311,52 +352,137 @@ async function bootstrap() {
     return;
   }
 
-  // Anchors read from the bundle's PDF anchors sidecar (see
-  // scitex_live_paper._pdf_anchors). They were measured on these exact PDF
-  // bytes, so they replace an inline claim.anchor for the same claim.
-  const anchorsUrl = host.dataset.anchorsUrl;
-  if (anchorsUrl) {
-    try {
-      const resp = await fetch(anchorsUrl);
-      if (resp.ok) {
-        const anchors = await resp.json();
-        claims = claims.map((c) =>
-          anchors[c?.claim_id] ? { ...c, anchor: anchors[c.claim_id] } : c
-        );
-      }
-    } catch {
-      /* no overlays from the sidecar; the PDF still renders */
-    }
+  // Anchors read from each PDF's anchors sidecar (see
+  // scitex_live_paper._pdf_anchors). They were measured on those exact PDF
+  // bytes: the manuscript's replace an inline claim.anchor for the same
+  // claim, the supplement's are the claim's `supplementary_anchor`.
+  for (const doc of documents) {
+    const anchors = await loadAnchors(doc.anchorsUrl);
+    const key = doc.type === "supplementary" ? "supplementary_anchor" : "anchor";
+    claims = claims.map((c) =>
+      anchors[c?.claim_id] ? { ...c, [key]: anchors[c.claim_id] } : c
+    );
   }
 
   setPanelClaims(claims);
-  const byPage = groupClaimsByPage(claims);
-  const pages = await Promise.all(
-    Array.from({ length: pdfDoc.numPages }, (_, i) => pdfDoc.getPage(i + 1))
-  );
-  // The pages & bookmarks rail takes its room before the page scale is set.
   const rail = document.getElementById("lp-viewer-nav");
-  if (rail && window.LivePaperViewerNav && !window.matchMedia("(max-width: 760px)").matches) {
-    document.body.classList.add("lp-viewer-nav-open");
-  }
-  // 125%, or narrower when the screen is: a phone gets the page at its width.
-  const shell = host.parentElement;
-  const style = getComputedStyle(shell);
-  const room = shell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-  const fit = room / pages[0].getViewport({ scale: 1 }).width;
-  const scale = fit > 0 ? Math.min(1.25, fit) : 1.25;
+  const pdfs = new Map([["manuscript", Promise.resolve(pdfDoc)]]);
+  let shown = null;
+  let painting = null;
+  let switching = Promise.resolve();
 
-  // Every page box (and its claim anchors) exists at once, so the scroll
-  // height and anchors are right; rasters follow the reader (see above).
-  const slots = pages.map((page, i) => pageSlot(page, i + 1, scale));
-  for (const [i, slot] of slots.entries()) {
-    for (const claim of byPage.get(i + 1) || []) {
-      paintAnchor(slot.overlay, slot.viewport, claim);
+  /** Lay out *type*'s pages and claim marks in the host. */
+  async function showDocument(type) {
+    if (shown === type) return;
+    const doc = documents.find((d) => d.type === type);
+    if (!doc) return;
+    if (!pdfs.has(type)) pdfs.set(type, pdfjsLib.getDocument(doc.pdfUrl).promise);
+    const pdf = await pdfs.get(type);
+    const pages = await Promise.all(
+      Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1))
+    );
+    const first = shown === null;
+    painting?.abort();
+    painting = new AbortController();
+    // The pages & bookmarks rail takes its room before the page scale is set.
+    if (first && rail && window.LivePaperViewerNav &&
+        !window.matchMedia("(max-width: 760px)").matches) {
+      document.body.classList.add("lp-viewer-nav-open");
     }
+    // 125%, or narrower when the screen is: a phone gets the page at its width.
+    const shell = host.parentElement;
+    const style = getComputedStyle(shell);
+    const room = shell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const fit = room / pages[0].getViewport({ scale: 1 }).width;
+    const scale = fit > 0 ? Math.min(1.25, fit) : 1.25;
+
+    // Every page box (and its claim anchors) exists at once, so the scroll
+    // height and anchors are right; rasters follow the reader (see above).
+    const byPage = groupClaimsByPage(claims, type);
+    const slots = pages.map((page, i) => pageSlot(page, i + 1, scale));
+    for (const [i, slot] of slots.entries()) {
+      for (const claim of byPage.get(i + 1) || []) {
+        paintAnchor(slot.overlay, slot.viewport, claim, type);
+      }
+    }
+    host.replaceChildren(...slots.map((slot) => slot.pageEl));
+    host.dataset.document = type;
+    shown = type;
+    switcher?.select(type);
+    window.LivePaperViewerNav?.build(rail, pdf, slots.map((slot) => slot.pageEl));
+    const observer = paintNearViewport(slots, painting.signal);
+    painting.signal.addEventListener("abort", () => {
+      observer.disconnect();
+      for (const slot of slots) releasePage(slot);
+    });
+    if (!first) window.scrollTo({ top: 0 });
   }
-  host.append(...slots.map((slot) => slot.pageEl));
-  window.LivePaperViewerNav?.build(rail, pdfDoc, slots.map((slot) => slot.pageEl));
-  paintNearViewport(slots);
+
+  /** Show *type* (queued, so quick switches never interleave). */
+  function show(type) {
+    switching = switching.then(() => showDocument(type)).catch((err) => {
+      console.error("[live-paper] could not open the " + type + " PDF", err);
+    });
+    return switching;
+  }
+
+  const switcher = documents.length > 1 ? documentSwitcher(host, documents, show) : null;
+  await show("manuscript");
+
+  /** Open the document claim *id* is printed in, at its mark. */
+  async function goToClaim(id) {
+    const claim = claims.find((c) => c?.claim_id === id);
+    const type = claimDocument(claim);
+    if (!type) return false;
+    if (shown !== type) await show(type);
+    const mark = host.querySelector(`.lp-claim-anchor[data-claim-id="${CSS.escape(id)}"]`);
+    mark?.scrollIntoView({ block: "center", behavior: "smooth" });
+    return Boolean(mark);
+  }
+  window.LivePaperViewer = {
+    show,
+    goToClaim,
+    documents: documents.map((d) => d.type),
+    get shown() { return shown; },
+  };
+}
+
+async function loadAnchors(url) {
+  if (!url) return {};
+  try {
+    const resp = await fetch(url);
+    return resp.ok ? await resp.json() : {};
+  } catch {
+    return {}; /* no overlays from the sidecar; the PDF still renders */
+  }
+}
+
+/**
+ * The Main / Supplementary switch above the pages (only when the bundle
+ * carries a supplement). Returns `{select(type)}` to mark the shown document.
+ */
+function documentSwitcher(host, documents, show) {
+  const bar = document.createElement("div");
+  bar.className = "lp-document-switch";
+  bar.setAttribute("role", "group");
+  bar.setAttribute("aria-label", "Document");
+  const buttons = new Map();
+  for (const doc of documents) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.document = doc.type;
+    button.textContent = doc.label;
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => show(doc.type));
+    buttons.set(doc.type, button);
+    bar.append(button);
+  }
+  host.before(bar);
+  return {
+    select(type) {
+      for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === type));
+    },
+  };
 }
 
 if (document.readyState === "loading") {
@@ -365,4 +491,13 @@ if (document.readyState === "loading") {
   bootstrap();
 }
 
-export { backingScale, bootstrap, classFor, groupClaimsByPage, pdfBboxToCssRect };
+export {
+  anchorIn,
+  backingScale,
+  bootstrap,
+  claimDocument,
+  classFor,
+  groupClaimsByPage,
+  pdfBboxToCssRect,
+  placementText,
+};

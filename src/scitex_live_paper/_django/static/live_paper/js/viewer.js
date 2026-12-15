@@ -34,6 +34,8 @@ import {
 import { bindShare, openSharedClaim } from "./share.js";
 import { bindPdfDownloads } from "./pdf-downloads.js";
 import { PDFViewer, toOverlay } from "./pdf-viewer.js";
+import { claimDocument } from "./claim-overlays.js";
+import { bindDocumentSwitch } from "./document-switch.js";
 import { bindPdfContextMenu } from "./pdf-context-menu.js";
 import { closeClaimDetail, invalidateEvidenceGraphs, renderCitationDetail, renderClaimDetail } from "./claim-details.js";
 import { bindTabs, renderClaimsSidebar } from "./claims-sidebar.js";
@@ -229,16 +231,24 @@ async function boot(rootEl) {
     rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id, navigate: true } }));
   }
 
+  // The bundle's PDFs: the manuscript and, when bundled, its supplement.
+  const documents = bundleInfo?.documents ?? claimsPayload?.documents ?? [];
+  const hasSupplement = documents.some((doc) => (doc?.doc_type ?? doc) === "supplementary");
+
+  /** A claim's mark: in the shown document when it is printed there, else in
+   * the document it is printed in (the viewer switches to it). */
   function showClaimInPdf(claim) {
-    const overlay = toOverlay(claim);
+    const overlay = toOverlay(claim, claimDocument(claim, viewer.docType));
     if (!overlay) return;
     showPdf();
-    viewer.goToClaim(overlay);
+    void viewer.goToClaim(overlay);
   }
 
   function showClaim(sidebar, claim, refresh) {
     renderClaimDetail(sidebar, claim, apiBase, {
       refresh,
+      // With a supplement the pane says which document the claim is in.
+      documents: hasSupplement,
       evidence: {
         entry: evidence.index.get(claim.claim_id),
         readingOrder: evidence.reading,
@@ -333,6 +343,7 @@ async function boot(rootEl) {
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
     viewer.setClaims(claimsPayload.claims);
   }
+  bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);
   // Comment badges + region markers (provider item 4):
   // best-effort — the viewer works fine with zero comments.
   try {
@@ -347,6 +358,7 @@ async function boot(rootEl) {
       apiBase,
       page,
       note,
+      document: viewer.docType,
       claimId: sidebar.querySelector("#lp-selection-panel .lp-claim-detail")?.dataset.claimId,
       onComments: (comments) => viewer.setComments(comments),
     });
@@ -392,7 +404,9 @@ async function boot(rootEl) {
       });
     }).catch((error) => console.warn("[live-paper] PDF actions unavailable", error));
   }
-  if (await viewer.load()) {
+  // Through the document queue, so a claim jump asked for while the first
+  // document loads waits for it (pdf-viewer.js showDocument).
+  if (await viewer.showDocument("manuscript")) {
     viewer.fullScreen = bindPdfEnlarge(rootEl, viewer);
     bindOpenInNewWindow(rootEl, viewer);
     bindFullScreenButton(rootEl, viewer);
@@ -402,7 +416,7 @@ async function boot(rootEl) {
       // On a phone the pane covers the paper: close it so the mark shows.
       locate(target) {
         if (isNarrowReader(rootEl)) hideEvidenceDrawer(rootEl);
-        viewer.navigation.goTo(target);
+        void viewer.goTo(target);
       },
     });
   }

@@ -5,9 +5,8 @@ import { createPdfNavigation, createRichPdfViewer } from "./pdf-provider.js";
 import { createPagedPdfViewer } from "./pdf-pages.js";
 import { createPdfSearch } from "./pdf-search.js";
 import { withBundleContext } from "./_utils.js";
-import { pickAnchor } from "./claim-overlays.js";
-import { claimText } from "./claim-order.js";
-import { claimGroup, markMeaning } from "./claim-summary.js";
+import { bindEvidencePane } from "./pdf-evidence-pane.js";
+import { commentIn, toComment, toOverlay, toOverlays } from "./pdf-marks.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
 import { paintClaimCoverage } from "./claim-coverage.js";
 import { postComment } from "./comments.js";
@@ -15,61 +14,7 @@ import { renderEvidencePreview } from "./claim-details.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
 import { isNarrowReader } from "./reader-layout.js";
 
-export function toOverlay(claim) {
-  const anchor = pickAnchor(claim);
-  if (!Number.isInteger(anchor?.page) || anchor.page < 1 ||
-      !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
-  const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
-  // The group the registry resolved wins (a verified claim whose chain has a
-  // hand-declared step is an exception), as in the claim summary's counts.
-  const group = claimGroup(claim);
-  return { id: claim.claim_id, page: anchor.page, bbox: figure ? barBox(anchor) : anchor.bbox,
-    appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
-    status: group === markMeaning(claim.status) ? claim.status : group,
-    readonly: claim.readonly === true || claim.extras?.locked === true,
-    target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
-}
-/**
- * One overlay for every place the claim is printed: its anchor, then each of
- * the anchors file's `occurrences` (a value printed in the text and again in a
- * table). All carry the claim's id, so they open, select and colour as one.
- */
-export function toOverlays(claim) {
-  const first = toOverlay(claim);
-  if (!first) return [];
-  const anchor = pickAnchor(claim);
-  const figure = first.appearance === "region";
-  const seen = new Set([first.page + ":" + first.bbox.join(",")]);
-  const overlays = [first];
-  for (const place of Array.isArray(anchor.occurrences) ? anchor.occurrences : []) {
-    if (!Number.isInteger(place?.page) || place.page < 1 || !Array.isArray(place.bbox) ||
-        place.bbox.length !== 4 || !place.bbox.every(Number.isFinite)) continue;
-    const bbox = figure ? barBox({ ...anchor, bbox: place.bbox }) : place.bbox;
-    const key = place.page + ":" + bbox.join(",");
-    if (seen.has(key)) continue;
-    seen.add(key);
-    overlays.push({ ...first, page: place.page, bbox });
-  }
-  return overlays;
-}
-/** A figure claim is marked by a bar on its left, drawn on the left edge of
- * its overlay (claim-marks.css, pdf-export.js). The overlay therefore starts
- * at the bar: at the anchors' `bar_x`, where the writer's PDF draws its own
- * bar just left of the text column, else a little left of the figure. The
- * rest of the box is the figure's, so the figure stays the hit area. */
-export const BAR_GAP_PT = 4;
-export function barBox(anchor) {
-  const [x0, y0, x1, y1] = anchor.bbox;
-  const bar = Number.isFinite(anchor.bar_x) ? Math.min(anchor.bar_x, x0) : x0 - BAR_GAP_PT;
-  return [bar, y0, x1, y1];
-}
-export { markMeaning };
-export function toComment(comment) {
-  const { claim_id, ...region } = comment.target || {};
-  return { id: comment.id, body: comment.body, author: comment.author,
-    target: claim_id ? { overlayId: claim_id } : region };
-}
+export { BAR_GAP_PT, barBox, markMeaning, toComment, toOverlay, toOverlays } from "./pdf-marks.js";
 
 /** One element per page, rendered or not (see pdf-pages.js). */
 export const PAGE = ".lp-pdf-page-slot";
@@ -124,9 +69,7 @@ export class PDFViewer {
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
             search.pageRendered(page, surface);
-            if (this.docType === "manuscript") {
-              paintClaimCoverage(surface, this.coverageByPage.get(page));
-            }
+            paintClaimCoverage(surface, this.coverageByPage.get(this.docType + ":" + page));
           },
         },
         textLayer: true, linkLayer: true },
@@ -134,12 +77,13 @@ export class PDFViewer {
         documents: { resolve: (docType) => ({ id: String(docType || "manuscript"),
           // A stable URL: the server's content ETag keeps the PDF cacheable.
           src: withBundleContext(this.apiBase + "pdf?doc_type=" + encodeURIComponent(docType || "manuscript")) }) },
-        overlays: { list: () => this.claims.flatMap(toOverlays) },
+        // Each document shows the claims printed in it (main text / supplement).
+        overlays: { list: (document) => this.claims.flatMap((claim) => toOverlays(claim, document?.id)) },
         feed: options.feedContainer && {
-          list: () => this.claims.map((claim) => ({
+          list: (document) => this.claims.map((claim) => ({
             id: claim.claim_id,
             label: claim.claim_id,
-            overlayId: toOverlay(claim)?.id,
+            overlayId: toOverlay(claim, document?.id)?.id,
             data: claim,
           })),
           renderEntry: (entry) => options.renderFeedEntry(entry.data),
@@ -149,9 +93,10 @@ export class PDFViewer {
           },
         },
         comments: {
-          list: () => this.comments.map(toComment),
-          create: async (_document, target, body) => {
-            const nativeTarget = target.overlayId ? { claim_id: target.overlayId } : { page: target.page, bbox: target.bbox };
+          list: (document) => this.comments.filter((c) => commentIn(c, document?.id)).map(toComment),
+          create: async (document, target, body) => {
+            const nativeTarget = target.overlayId ? { claim_id: target.overlayId } : { page: target.page, bbox: target.bbox,
+              ...(document?.id && document.id !== "manuscript" ? { document: document.id } : {}) };
             const comment = await postComment(this.apiBase, { body, target: nativeTarget });
             this.comments.push(comment);
             return toComment(comment);
@@ -193,24 +138,58 @@ export class PDFViewer {
     this.provider.renderer.setInteractive(false);
     if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
   }
-  goToClaim(overlay) {
+  /** Show the claim's mark: in its document (switching to it first), then select it. */
+  async goToClaim(overlay) {
+    // Always through the switch queue: a jump made while another document is
+    // still loading would be measured on the outgoing pages.
+    if (!(await this.showDocument(overlay.document ?? "manuscript"))) return;
     this.provider.selectOverlay(overlay.id);
     this.navigation.goTo(overlay);
   }
-  setClaims(claims) { this.claims = claims || []; this.provider.setOverlays(this.claims.flatMap(toOverlays)); }
+  /** Bring *target* ({document?, page, bbox?}) into view, in its document. */
+  async goTo(target) {
+    if (!(await this.showDocument(target.document ?? "manuscript"))) return;
+    this.navigation.goTo(target);
+  }
+  setClaims(claims) {
+    this.claims = claims || [];
+    this.provider.setOverlays(this.claims.flatMap((claim) => toOverlays(claim, this.docType)));
+  }
   setCoverage(findings) {
     this.coverageByPage.clear();
     for (const finding of findings) {
-      const page = this.coverageByPage.get(finding.page) || [];
+      const key = (finding.document ?? "manuscript") + ":" + finding.page;
+      const page = this.coverageByPage.get(key) || [];
       page.push(finding);
-      this.coverageByPage.set(finding.page, page);
+      this.coverageByPage.set(key, page);
     }
-    if (this.docType !== "manuscript") return;
     for (const [page, { surface }] of this.pageSurfaces) {
-      paintClaimCoverage(surface, this.coverageByPage.get(page));
+      paintClaimCoverage(surface, this.coverageByPage.get(this.docType + ":" + page));
     }
   }
-  setComments(comments) { this.comments = comments || []; this.provider.setComments(this.comments.map(toComment)); }
+  setComments(comments) {
+    this.comments = comments || [];
+    this.provider.setComments(this.comments.filter((c) => commentIn(c, this.docType)).map(toComment));
+  }
+  /**
+   * Switch to another bundle PDF (`manuscript` / `supplementary`). Resolves
+   * true once it is shown; switches are queued, so quick clicks never mix two
+   * documents. The container announces each switch (`live-paper:document`,
+   * detail `{document}`).
+   */
+  showDocument(docType) {
+    this.switching = (this.switching ?? Promise.resolve()).then(async () => {
+      if (docType === this.docType && this.loaded) return true;
+      const shown = await this.load(docType);
+      if (shown) {
+        this.container.dispatchEvent(new CustomEvent("live-paper:document", {
+          bubbles: true, detail: { document: docType },
+        }));
+      }
+      return shown;
+    });
+    return this.switching;
+  }
   async load(docType = "manuscript") {
     this.docType = docType;
     this.loaded = false;
@@ -273,7 +252,7 @@ export class PDFViewer {
     const b = surface.viewportToPdfPoint(x + 1, y + 1);
     return { page, bbox: [
       Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]),
-    ] };
+    ], ...(this.docType && this.docType !== "manuscript" ? { document: this.docType } : {}) };
   }
 
   currentPage() {
@@ -414,56 +393,4 @@ function zoomNavigation(container, action) {
   const zoom = Number(list.style.zoom || 1);
   list.style.zoom = String(action === "reset" ? 1 :
     Math.max(0.5, Math.min(3, zoom + (action === "in" ? 0.2 : -0.2))));
-}
-
-/** Use the viewer's existing overlay buttons as entry points to the side pane. */
-function bindEvidencePane(container) {
-  const listeners = new AbortController();
-  const { signal } = listeners;
-  let lastScroll = -Infinity;
-  let hover;
-  function select(anchor, preview) {
-    if (!preview) {
-      for (const current of container.querySelectorAll('.lp-rich-overlay[aria-current="true"]')) {
-        current.removeAttribute("aria-current");
-      }
-      anchor.setAttribute("aria-current", "true");
-    }
-    container.dispatchEvent(new CustomEvent("live-paper:claim", {
-      bubbles: true,
-      detail: { id: anchor.dataset.overlayId, preview },
-    }));
-  }
-  container.ownerDocument.addEventListener("scroll", (event) => {
-    if (!event.target.contains?.(container)) return;
-    lastScroll = performance.now();
-    clearTimeout(hover);
-  }, { capture: true, passive: true, signal });
-  container.addEventListener("pointerenter", (event) => {
-    const anchor = event.target;
-    if (!anchor.matches?.(".lp-rich-overlay") || container.closest("[data-pdf-pan]")) return;
-    event.stopImmediatePropagation();
-    if (event.pointerType === "touch" || performance.now() - lastScroll < 120) return;
-    clearTimeout(hover);
-    hover = setTimeout(() => {
-      if (anchor.isConnected) select(anchor, true);
-    }, 160);
-  }, { capture: true, signal });
-  container.addEventListener("pointerleave", (event) => {
-    if (event.target.matches?.(".lp-rich-overlay")) clearTimeout(hover);
-  }, { capture: true, signal });
-  container.addEventListener("focus", (event) => {
-    if (event.target.matches?.(".lp-rich-overlay")) event.stopImmediatePropagation();
-  }, { capture: true, signal });
-  container.addEventListener("click", (event) => {
-    const anchor = event.target.closest?.(".lp-rich-overlay");
-    if (!anchor) return;
-    event.stopImmediatePropagation();
-    clearTimeout(hover);
-    select(anchor, false);
-  }, { capture: true, signal });
-  return () => {
-    clearTimeout(hover);
-    listeners.abort();
-  };
 }

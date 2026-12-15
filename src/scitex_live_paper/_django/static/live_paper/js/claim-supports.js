@@ -14,7 +14,7 @@
  * the page moves, and it is redrawn as the paper scrolls or resizes.
  */
 import { withBundleContext } from "./_utils.js";
-import { pickAnchor } from "./claim-overlays.js";
+import { anchorIn } from "./claim-overlays.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const STATE_WORD = {
@@ -140,7 +140,9 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
   }
   function pageOf(id) {
     const claim = viewer.claims.find((item) => item.claim_id === id);
-    const anchor = pickAnchor(claim);
+    // Its page in the shown document (main text or supplement); a support
+    // printed only in the other document has no marker here.
+    const anchor = anchorIn(claim, viewer.docType ?? "manuscript");
     return Number.isInteger(anchor?.page) ? anchor.page : null;
   }
   function line(a, b, support, dashed = false) {
@@ -174,7 +176,7 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
       chip.addEventListener("pointerleave", () => { if (!pinned) schedule(); });
       chip.addEventListener("click", () => {
         const claim = viewer.claims.find((item) => item.claim_id === list[0].id);
-        viewer.navigation.goTo({ page, bbox: pickAnchor(claim)?.bbox });
+        viewer.navigation.goTo({ page, bbox: anchorIn(claim, viewer.docType ?? "manuscript")?.bbox });
         pinned = shown;
       });
       layer.append(chip);

@@ -22,6 +22,9 @@ from hashlib import sha256
 from pathlib import Path
 
 CITATION_REPORT = "citation-verification.json"
+#: scitex-writer's per-PDF name: ``<pdf name>`` + this suffix
+#: (``manuscript.pdf-citation-verification.json``).
+CITATION_REPORT_SUFFIX = "-citation-verification.json"
 CITATION_SCHEMA = "scitex-live-paper/citation-verification/v1"
 #: ``exception``: a reference an author vouches for by hand (no lookup finds
 #: it), shown with its reason -- the author's word, never "verified".
@@ -51,6 +54,36 @@ DETAIL_FIELDS = (
     "provenance",
     "claim_id",
 )
+
+
+def citation_report_names(pdf_name: str, *, legacy: bool = True) -> list[str]:
+    """Report file names for the bundle PDF *pdf_name*, in precedence order.
+
+    The writer's per-PDF name (``<pdf>-citation-verification.json``) first,
+    then, with *legacy* (the manuscript only), the bundle-level
+    :data:`CITATION_REPORT`. A supplement has only its own name.
+    """
+    own = pdf_name + CITATION_REPORT_SUFFIX
+    return [own, CITATION_REPORT] if legacy else [own]
+
+
+def merge_citation_entries(per_document: dict) -> dict:
+    """One verdict per BibTeX key over several documents' citation entries.
+
+    *per_document* maps a document (``manuscript``, ``supplementary``) to its
+    :func:`citation_entries`, in reading order. A key cited in more than one
+    document is listed once, with the first document's verdict and
+    ``documents`` naming every document that cites it, so a count over the
+    result is the number of distinct citations, never a sum over files.
+    """
+    merged: dict = {}
+    for document, entries in per_document.items():
+        for key, entry in entries.items():
+            if key in merged:
+                merged[key]["documents"].append(document)
+            else:
+                merged[key] = {**entry, "documents": [document]}
+    return merged
 
 
 def citation_verification(pdf: Path, citations: dict) -> dict:
@@ -91,11 +124,14 @@ def citation_entries(entries: object) -> dict:
     )
 
 
-def citation_report_issues(report: object, pdf_sha256: str | None) -> list[str]:
+def citation_report_issues(
+    report: object, pdf_sha256: str | None, pdf_name: str = "manuscript.pdf"
+) -> list[str]:
     """Contract violations in a parsed ``citation-verification.json``.
 
-    *pdf_sha256* is the bundled PDF's digest (``None`` skips the binding
-    check). An empty list means a reader applies every verdict in it.
+    *pdf_sha256* is the digest of the bundled PDF *pdf_name* the report
+    describes (``None`` skips the binding check). An empty list means a
+    reader applies every verdict in it.
     """
     if not isinstance(report, dict):
         return ["top level must be a JSON object"]
@@ -105,7 +141,7 @@ def citation_report_issues(report: object, pdf_sha256: str | None) -> list[str]:
             f"schema must be {CITATION_SCHEMA!r}, got {report.get('schema')!r}"
         )
     if pdf_sha256 is not None and report.get("pdf_sha256") != pdf_sha256:
-        issues.append("pdf_sha256 does not match manuscript.pdf (verdicts are ignored)")
+        issues.append(f"pdf_sha256 does not match {pdf_name} (verdicts are ignored)")
     citations = report.get("citations")
     if not isinstance(citations, dict):
         return [*issues, "citations must be an object keyed by BibTeX key"]
