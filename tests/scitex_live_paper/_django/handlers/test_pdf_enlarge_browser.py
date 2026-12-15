@@ -41,14 +41,26 @@ def _full_screen(page):
 
 
 def _menu(page, name):
-    """Choose *name* in the PDF's context menu (a right-click, or a long press)."""
-    box = _paper_box(page)
-    page.evaluate(
-        """([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent(
-          'contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }))""",
-        [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
-    )
-    page.get_by_role("menuitem", name=name).click()
+    """Choose *name* in the PDF's context menu (a right-click, or a long press).
+
+    The right-click is a single synthetic event: if it lands while the reader
+    is still entering or leaving full screen (slow under a loaded machine), no
+    menu opens. Ask again -- as a person would -- until the entry shows.
+    """
+    item = page.get_by_role("menuitem", name=name)
+    for _ in range(20):
+        box = _paper_box(page)
+        page.evaluate(
+            """([x, y]) => document.elementFromPoint(x, y).dispatchEvent(new MouseEvent(
+              'contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }))""",
+            [box["x"] + box["width"] / 2, box["y"] + box["height"] / 2],
+        )
+        page.wait_for_timeout(250)
+        if item.is_visible():
+            break
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(250)
+    item.click()
     page.wait_for_timeout(800)
 
 
