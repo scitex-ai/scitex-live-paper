@@ -49,6 +49,13 @@
   scroll-behavior: auto;
 }
 
+/* The reader fills the window below the host's header (reader-layout.js
+   measures --lp-reader-height): thin edges above and below, so the paper, not
+   the page, gets the height. Only the paper and the evidence pane scroll. */
+#live-paper-root:has(.lp-reader-workspace) {
+  padding-block: 8px 4px;
+}
+
 /* A phone gives the paper every pixel the host leaves: a thin edge above the
    toolbar and none below, since the paper pads itself clear of a floating dock
    (--lp-host-cover, below). A media query, not a container query: the root is
@@ -60,11 +67,19 @@
   }
 }
 
+/* The reader runs to the bottom of the window, under a host's floating dock
+   (reader-layout.js measures it into --lp-host-cover): the last lines of the
+   paper and of the evidence pane scroll clear of it. */
+.lp-reader-document {
+  padding-block-end: calc(clamp(6px, 1vw, 16px) + var(--lp-host-cover, 0px));
+}
+
+.lp-reader-workspace > .live-paper-claims {
+  padding-block-end: calc(16px + var(--lp-host-cover, 0px));
+}
+
 @container (max-width: 750px) {
-  /* Under a host's floating dock (reader-layout.js measures it into
-     --lp-host-cover): the last lines of the paper, or of the claim sheet when
-     it is open below the paper, scroll clear of it. */
-  .lp-reader-document,
+  /* The claim sheet, when it is open below the paper, scrolls clear too. */
   .lp-reader-workspace > .live-paper-claims:is([data-drawer-open], :has(.lp-claim-detail)) {
     padding-block-end: calc(clamp(6px, 1vw, 16px) + var(--lp-host-cover, 0px));
   }

@@ -8,7 +8,7 @@
 
 const LABELS = { manuscript: "Main", supplementary: "Supplementary" };
 
-/** Mount the switch before *pdfContainer*; returns null for a one-PDF bundle. */
+/** Mount the switch above *pdfContainer*'s scroll box; returns null for a one-PDF bundle. */
 export function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
   const types = (documents || []).map((doc) => doc?.doc_type ?? doc).filter((type) => LABELS[type]);
   if (types.length < 2) return null;
@@ -27,7 +27,9 @@ export function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     buttons.set(type, button);
     bar.append(button);
   }
-  pdfContainer.before(bar);
+  // Above the paper's scroll box, not inside it: it stays in view however far
+  // the paper scrolls, and a drag on the paper never takes its clicks.
+  (pdfContainer.closest(".lp-reader-document") ?? pdfContainer).before(bar);
   function select(type) {
     for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === type));
     rootEl.dataset.document = type;

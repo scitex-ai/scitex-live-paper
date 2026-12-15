@@ -87,21 +87,20 @@ export function bindReaderLayout(rootEl) {
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
     const bottom = shell?.getBoundingClientRect().bottom;
-    // End above whatever the host page fixes over the bottom of the window (a
-    // dock, a chat button), so the paper's last lines are never covered; a
-    // dock that grows or shrinks (minimized, expanded) is measured again.
+    // The reader runs to the bottom of the window on every screen, so the
+    // paper gets every pixel below the header. Whatever the host page fixes
+    // over the bottom of the window (a dock, a chat button) floats over it,
+    // and every line still scrolls clear: reader-pages.css pads the paper and
+    // the evidence pane by --lp-host-cover. A dock that grows or shrinks
+    // (minimized, expanded) is measured again.
     const host = hostCover(rootEl);
     for (const element of host.elements) {
       if (watched.has(element)) continue;
       watched.add(element);
       observer.observe(element);
     }
-    // On a phone the paper runs on under a floating dock (every line still
-    // scrolls clear of it: reader-pages.css pads the paper and the claim
-    // sheet by --lp-host-cover); on a wider screen it ends above the dock.
-    const narrow = isNarrowReader(rootEl);
-    rootEl.style.setProperty("--lp-host-cover", (narrow ? host.cover : 0) + "px");
-    const visible = window.innerHeight - (narrow ? 0 : host.cover);
+    rootEl.style.setProperty("--lp-host-cover", Math.ceil(host.cover) + "px");
+    const visible = window.innerHeight;
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     // The workspace's own height (below the toolbar and banners), which the

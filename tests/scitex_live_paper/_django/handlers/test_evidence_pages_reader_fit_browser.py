@@ -94,19 +94,23 @@ def test_a_host_dock_never_covers_the_paper(evidence_host, mounted_browser):
         _shot(page, "reader-host-dock-desktop")
         measured = page.evaluate(
             """() => { const s = document.querySelector('.lp-reader-document');
-              const slot = document.querySelector('#live-paper-pdf > *');
               const pad = parseFloat(getComputedStyle(s).paddingBottom);
+              s.scrollTop = s.scrollHeight;
+              const slots = document.querySelectorAll('#live-paper-pdf > *');
               return { root: document.querySelector('#live-paper-root').getBoundingClientRect().bottom,
-                inner: s.getBoundingClientRect().bottom - pad,
-                page: slot.getBoundingClientRect().bottom, window: innerHeight }; }"""
+                end: Math.min(innerHeight, document.querySelector('#main-content')?.getBoundingClientRect().bottom ?? innerHeight),
+                pad, last: slots[slots.length - 1].getBoundingClientRect().bottom,
+                window: innerHeight }; }"""
         )
         errors = page.lp_errors
-    # Assert: the reader ends above the dock; the whole first page is in view.
+    # Assert: the reader still runs to the end of the host's content area (the
+    # paper keeps the height); scrolled to the end, the last page ends above the dock.
     assert (
-        measured["root"] <= measured["window"] - DOCK + 1,
-        measured["page"] <= measured["inner"] + 1,
+        measured["root"] >= measured["end"] - 8,
+        measured["pad"] >= DOCK,
+        measured["last"] <= measured["window"] - DOCK + 1,
         errors,
-    ) == (True, True, [])
+    ) == (True, True, True, [])
 
 
 def _rows(chain):
@@ -203,12 +207,23 @@ def test_a_floating_dock_mounted_late_never_covers_the_paper(
         page.wait_for_timeout(800)
         _shot(page, "reader-floating-dock-desktop")
         measured = page.evaluate(
-            """() => ({ root: document.querySelector('#live-paper-root').getBoundingClientRect().bottom,
-              dock: document.body.lastElementChild.getBoundingClientRect().top })"""
+            """() => { const s = document.querySelector('.lp-reader-document');
+              s.scrollTop = s.scrollHeight;
+              const slots = document.querySelectorAll('#live-paper-pdf > *');
+              return { root: document.querySelector('#live-paper-root').getBoundingClientRect().bottom,
+                end: Math.min(innerHeight, document.querySelector('#main-content')?.getBoundingClientRect().bottom ?? innerHeight),
+                last: slots[slots.length - 1].getBoundingClientRect().bottom,
+                dock: document.body.lastElementChild.getBoundingClientRect().top,
+                window: innerHeight }; }"""
         )
         errors = page.lp_errors
-    # Assert: the reader ends above the dock's top.
-    assert (measured["root"] <= measured["dock"] + 1, errors) == (True, [])
+    # Assert: the reader runs to the bottom of the window under the floating
+    # dock; scrolled to the end, the paper's last page ends above the dock's top.
+    assert (
+        measured["root"] >= measured["end"] - 8,
+        measured["last"] <= measured["dock"] + 1,
+        errors,
+    ) == (True, True, [])
 
 
 def _wide_stacked_graph(host):
@@ -584,10 +599,16 @@ def test_the_full_graph_is_drawn_from_its_data_when_no_drawing_comes(
     ("build", "width", "height", "device", "expected"),
     [
         pytest.param(
-            _wide_drawing_with_a_stack, 390, 844, {"is_mobile": True, "has_touch": True},
-            (True, False), id="wide-on-a-phone",
+            _wide_drawing_with_a_stack,
+            390,
+            844,
+            {"is_mobile": True, "has_touch": True},
+            (True, False),
+            id="wide-on-a-phone",
         ),
-        pytest.param(_far_inputs, 1_440, 900, {}, (False, False), id="fits-on-a-desktop"),
+        pytest.param(
+            _far_inputs, 1_440, 900, {}, (False, False), id="fits-on-a-desktop"
+        ),
     ],
 )
 def test_the_full_graph_fades_the_side_with_more_beyond_it(

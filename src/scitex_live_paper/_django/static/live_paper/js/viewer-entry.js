@@ -5500,9 +5500,8 @@ function bindReaderLayout(rootEl) {
       watched.add(element2);
       observer.observe(element2);
     }
-    const narrow = isNarrowReader(rootEl);
-    rootEl.style.setProperty("--lp-host-cover", (narrow ? host.cover : 0) + "px");
-    const visible = window.innerHeight - (narrow ? 0 : host.cover);
+    rootEl.style.setProperty("--lp-host-cover", Math.ceil(host.cover) + "px");
+    const visible = window.innerHeight;
     const height = Math.floor(Math.min(bottom ?? visible, visible) - top);
     if (height > 0) rootEl.style.setProperty("--lp-reader-height", height + "px");
     const workspace2 = rootEl.querySelector(".lp-reader-workspace");
@@ -6021,7 +6020,7 @@ function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     buttons.set(type, button);
     bar.append(button);
   }
-  pdfContainer.before(bar);
+  (pdfContainer.closest(".lp-reader-document") ?? pdfContainer).before(bar);
   function select(type) {
     for (const [key, button] of buttons) button.setAttribute("aria-pressed", String(key === type));
     rootEl.dataset.document = type;
@@ -6068,12 +6067,14 @@ function bindScrollImmersive(rootEl, isNarrow) {
       show(false);
       return;
     }
+    if (delta < 0 && top >= paper.scrollHeight - paper.clientHeight - 1) return;
     if (Math.sign(delta) !== Math.sign(travel)) travel = 0;
     travel += delta;
     if (travel > TRAVEL) show(true);
     else if (travel < -TRAVEL) show(false);
   }, { passive: true, signal });
   window.addEventListener("pointerdown", (event) => {
+    if (event.target.closest?.("button, a[href], input, select, summary, [role='tab']")) return;
     if (hidden && event.clientY <= EDGE) show(false);
   }, { capture: true, signal });
   return () => {

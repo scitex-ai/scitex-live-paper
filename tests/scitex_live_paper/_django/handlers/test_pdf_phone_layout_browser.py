@@ -52,10 +52,13 @@ def test_on_a_phone_the_paper_takes_most_of_the_screen_and_clears_the_dock(
         # Act
         pane = page.evaluate(MEASURE)
         _shot(page, "phone-paper-under-dock")
-        page.locator(".lp-reader-document").evaluate(
-            "node => { node.scrollTop = node.scrollHeight; }"
-        )
-        page.wait_for_timeout(800)
+        # Scrolling down hides the host's chrome and the paper grows; the
+        # reader goes on scrolling until the paper's end.
+        for _ in range(2):
+            page.locator(".lp-reader-document").evaluate(
+                "node => { node.scrollTop = node.scrollHeight; }"
+            )
+            page.wait_for_timeout(800)
         last = page.evaluate(
             """() => { const pages = document.querySelectorAll('#live-paper-pdf > *');
               return pages[pages.length - 1].getBoundingClientRect().bottom; }"""
@@ -102,16 +105,19 @@ def test_with_the_hubs_three_row_header_the_paper_still_takes_two_thirds(
     ) == (True, False, [])
 
 
-def test_a_desktop_keeps_the_readers_margins(evidence_host, mounted_browser):
+def test_a_desktop_keeps_the_readers_side_margins_and_gives_the_paper_the_height(
+    evidence_host, mounted_browser
+):
     # Arrange
     with _reader(mounted_browser, 1_440, 900) as page:
         # Act
         padding = page.evaluate(
             """() => { const s = getComputedStyle(document.querySelector('#live-paper-root'));
-              return [parseFloat(s.paddingTop), parseFloat(s.paddingBottom)]; }"""
+              return [parseFloat(s.paddingLeft), parseFloat(s.paddingRight),
+                      parseFloat(s.paddingTop) + parseFloat(s.paddingBottom)]; }"""
         )
-    # Assert: the phone's thin edges do not reach a desktop.
-    assert min(padding) >= 12
+    # Assert: side margins stay; above and below, thin edges (the height is the paper's).
+    assert (min(padding[:2]) >= 12, padding[2] <= 12) == (True, True)
 
 
 def test_a_phone_turned_sideways_fits_the_page_to_the_width(
