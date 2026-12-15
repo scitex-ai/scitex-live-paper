@@ -321,9 +321,17 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
 body.live-paper .lp-claim-panel,
 .lp-viewer-claim-panel { top: var(--lp-viewer-top, 0px); }
 
-/* Main / Supplementary switch above the pages (a bundle with a supplement). */
-.lp-document-switch { display: flex; justify-content: center; gap: 4px; margin: 0 0 12px; }
+/* Main / Supplementary switch above the pages (a bundle with a supplement),
+   sticky at the top of the window however far the paper scrolls; the strip
+   lets clicks through, only the buttons take them. */
+.lp-document-switch {
+  position: sticky; top: 0; z-index: 12;
+  display: flex; justify-content: center; gap: 4px; margin: 0 0 12px;
+  pointer-events: none;
+}
 .lp-document-switch button {
+  pointer-events: auto;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
   border: 1px solid var(--lp-border);
   background: #f6f8fa;
   border-radius: 4px;
