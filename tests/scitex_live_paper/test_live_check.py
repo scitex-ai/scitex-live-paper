@@ -206,3 +206,87 @@ def test_a_source_outside_the_roots_is_never_read(tmp_path):
     claim = by_id(check_claims(bundle_module.load(bundle), project_root=root))["F01"]
     # Assert
     assert (claim["status"], "current_hash" in claim) == ("unchecked", False)
+
+
+# ── The provider's live report (values re-read from the current sources) ──
+
+
+def write_live_report(project: Path, bundle: Path) -> dict:
+    """``evidence-report.live.json`` as a provider writes it: each value re-read now.
+
+    A real (if small) provider: the value is the CSV's second-row last field of
+    the project source, compared with the claim's stated value.
+    """
+    claims = json.loads((bundle / "claims.json").read_text())["claims"]
+    entries = []
+    for claim in claims:
+        path = project / claim["project_source"]
+        stated = float(claim["claim_value"])
+        update = {"source": claim["project_source"], "cited_hash": claim["source_hash"],
+                  "stated_value": stated}
+        if not path.is_file():
+            state = "not_checkable"
+            update.update(state="missing", current_hash=None, current_value=None)
+        else:
+            current = _sha(path)
+            value = float(path.read_text().splitlines()[1].split(",")[-1])
+            same = current.startswith(claim["source_hash"])
+            update.update(state="same" if same else "changed", current_hash=current,
+                          current_value=value)
+            state = "supported" if value == stated else "not_supported"
+        entries.append({"claim_id": claim["claim_id"], "state": state,
+                        "reason": f"re-read: {update['current_value']}",
+                        "stated_value": stated, "update": update})
+    report = {"live": True, "checked_at": "2026-12-17T01:00:00+00:00", "claims": entries}
+    (bundle / "evidence-report.live.json").write_text(json.dumps(report))
+    return report
+
+
+def test_a_live_report_turns_a_changed_number_into_a_mismatch_with_old_and_new(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
+    live = write_live_report(root, bundle)
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root, live=live)
+    claim = by_id(status)["F01"]
+    # Assert
+    assert (status["chain"], claim["status"], claim["stated_value"], claim["source_value"],
+            claim["update"]["state"], claim["update"]["cited_value"],
+            claim["update"]["current_value"], by_id(status)["F02"]["status"],
+            status["values_checked_at"]) == (
+        "broken", "value_mismatch", 101.5, 102.0, "changed", 101.5, 102.0, "verified",
+        "2026-12-17T01:00:00+00:00")
+
+
+def test_a_live_report_keeps_a_changed_source_with_the_same_number_verified(project):
+    # Arrange: the file changed (a new row), the cited number did not.
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("year,gdp\n2025,101.5\n2026,103.0\n")
+    live = write_live_report(root, bundle)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert (claim["status"], "update" in claim) == ("verified", False)
+
+
+def test_a_live_report_says_a_removed_project_source_is_missing(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "jobs.csv").unlink()
+    live = write_live_report(root, bundle)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F02"]
+    # Assert
+    assert (claim["status"], claim["update"]["state"]) == ("source_missing", "missing")
+
+
+def test_a_broken_shipped_copy_outranks_the_live_report(project):
+    # Arrange: the live report is happy, but the paper's own copy was altered.
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    (bundle / "sources" / "gdp.csv").write_text("tampered\n")
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert claim["status"] == "source_changed"

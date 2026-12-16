@@ -26,7 +26,7 @@ from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from test_live_check import make_project  # noqa: E402
+from test_live_check import make_project, write_live_report  # noqa: E402
 
 RECHECK = "() => document.dispatchEvent(new Event('visibilitychange'))"
 
@@ -103,3 +103,53 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         [{"claim_ids": ["F01"], "sources": ["data/gdp.csv"]}],
         True, True, True, [],
     ), (intact, update, broken)
+
+
+@pytest.fixture
+def provider_host(tmp_path):
+    """A host whose provider re-reads the values on GET live_url (writes the live report)."""
+    project, bundle = make_project(tmp_path)
+    calls = []
+
+    def live(request):
+        calls.append(request.method)
+        return JsonResponse(write_live_report(project, bundle))
+
+    context = BundleContext(
+        source=BundleSource.from_directory(bundle),
+        resource_root=project,
+        live_url="/host/live",
+        api_base="/mounted/paper/api/",
+    )
+    urlconf = type("ProviderBrowserURLConf", (), {"urlpatterns": [
+        path("host/live", live),
+        path("mounted/paper/", include(mount(resolver=lambda request, **_: context))),
+    ]})
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]):
+        yield project, calls
+
+
+def test_the_reader_shows_old_and_new_numbers_from_the_providers_live_report(
+    provider_host, mounted_browser
+):
+    # Arrange
+    project, calls = provider_host
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector("#live-paper-live-checked")
+        # Act: the project's source now holds another number.
+        (project / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
+        page.evaluate("() => { document.documentElement.lang = 'ja'; }")
+        page.evaluate(RECHECK)
+        page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
+        text = page.locator("#live-paper-live-status").inner_text()
+        chip = page.locator('.lp-claim[data-claim-id="F01"] .lp-claim-live').first.inner_text()
+        _shot(page, "live-status-provider-numbers")
+        errors = page.lp_errors
+    # Assert: 数値が一致しない with both numbers, and the new numbers offered.
+    assert (
+        "F01: 数値が一致しない (記事 101.5、元資料 102)" in text,
+        "新しい数値があります" in text and "data/gdp.csv: 記事 101.5、元資料 102" in text,
+        chip,
+        set(calls),
+        errors,
+    ) == (True, True, "数値が一致しない", {"GET"}, []), text

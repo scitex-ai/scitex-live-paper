@@ -110,7 +110,7 @@ function brokenSection(status, t) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
     let text = `${claim.claim_id}: ${t[claim.status]}`;
-    if (claim.status === "value_mismatch" && "source_value" in claim) {
+    if (claim.status === "value_mismatch" && claim.source_value != null) {
       text += ` (${t.value(claim.stated_value, claim.source_value)})`;
     } else if (claim.status === "source_changed") {
       text += ` (${t.hash(short(claim.cited_hash), short(claim.current_hash))})`;
@@ -140,7 +140,7 @@ function updateSection(status, t, rebuildUrl) {
     const item = document.createElement("li");
     item.dataset.state = update.state;
     const detail = update.state === "missing" ? t.removed
-      : "current_value" in update ? t.value(update.cited_value, update.current_value)
+      : update.current_value != null ? t.value(update.cited_value, update.current_value)
       : t.hash(short(update.cited_hash), short(update.current_hash));
     item.textContent = `${source}: ${detail} — ${claims.join(", ")}`;
     list.append(item);
@@ -261,6 +261,18 @@ function watchRows(rootEl) {
   rootEl._livePaperRowObserver = observer;
 }
 
+/** Ask the provider to re-read the values now (it rewrites its live report). */
+async function refreshLiveReport(url) {
+  try {
+    const response = await fetch(url, {
+      credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" },
+    });
+    if (!response.ok) console.warn("[live-paper] live report refresh failed", response.status);
+  } catch (error) {
+    console.warn("[live-paper] live report refresh failed", error);
+  }
+}
+
 /**
  * Check now, then on an interval while visible and when the tab returns.
  * Returns a stop function. Resolves the first check's status (or null when
@@ -270,20 +282,33 @@ export function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTER
   let digest = null;
   let stopped = false;
   let inFlight = null;
+  let liveUrl = null;
+
+  async function fetchStatus() {
+    const response = await fetch(withBundleContext(apiBase + "live-status"),
+      { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (response.status === 404) {
+      stop(); // an older server without live verification
+      return null;
+    }
+    return response.ok ? response.json() : null;
+  }
 
   async function check() {
     if (stopped) return null;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
-        const response = await fetch(withBundleContext(apiBase + "live-status"),
-          { headers: { Accept: "application/json" }, cache: "no-store" });
-        if (response.status === 404) {
-          stop(); // an older server without live verification
-          return null;
+        // The provider re-reads the values from the current sources first
+        // (its live report), so this check sees them; then the paper's own.
+        if (liveUrl) await refreshLiveReport(liveUrl);
+        let status = await fetchStatus();
+        if (status && status.live_url && status.live_url !== liveUrl) {
+          liveUrl = status.live_url; // learnt on the first check: read again
+          await refreshLiveReport(liveUrl);
+          status = await fetchStatus();
         }
-        if (!response.ok) return null;
-        const status = await response.json();
+        if (!status) return null;
         if (status.digest !== digest) {
           const first = digest === null;
           digest = status.digest;

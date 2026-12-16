@@ -154,7 +154,47 @@ def _shipped(provenance: Any) -> set[str]:
     return found
 
 
-def _check_one(claim, readers, project, reported, shipped=frozenset()) -> dict[str, Any]:
+def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict[str, Any]:
+    """The claim's state from the provider's live report (its sources re-read now).
+
+    A live entry is an evidence-report claim plus ``update``: ``{"source",
+    "state": "same" | "changed" | "missing", "cited_hash", "current_hash",
+    "stated_value", "current_value"}``. Its ``state`` is the value check
+    against the project's current source: ``not_supported`` → the value
+    differs (``value_mismatch``, with both numbers); a changed source whose
+    place cannot be re-read → ``source_changed``; a vanished one →
+    ``source_missing``. A changed or missing source is also an ``update``
+    (old → new numbers), unless the value it holds is still the stated one.
+    """
+    update = entry.get("update") if isinstance(entry.get("update"), Mapping) else {}
+    source_state = update.get("state")
+    state = entry.get("state")
+    reason = str(entry.get("reason") or "")
+    stated = update.get("stated_value", entry.get("stated_value", claim.claim_value))
+    result["live"] = True
+    if source_state == "missing":
+        result.update(status="source_missing", reason=reason or "The source is no longer in the project.")
+    elif state == _CONTRADICTED:
+        result.update(status="value_mismatch", reason=reason or "The source holds another value.",
+                      stated_value=stated, source_value=update.get("current_value"))
+    elif source_state == "changed" and state != "supported":
+        result.update(status="source_changed", reason=reason or "The source changed.")
+    else:
+        result.update(status="verified", reason=reason or "Re-read from the current source.")
+    if source_state in ("changed", "missing") and result["status"] != "verified":
+        result["update"] = {
+            "source": update.get("source"),
+            "state": source_state,
+            "cited_hash": update.get("cited_hash"),
+            "current_hash": update.get("current_hash"),
+            "cited_value": stated,
+            "current_value": update.get("current_value"),
+        }
+    return result
+
+
+def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None) -> dict[str, Any]:
+    live = live or {}
     source = _relative(claim.source_file)
     cited = claim.source_hash
     result: dict[str, Any] = {
@@ -179,6 +219,9 @@ def _check_one(claim, readers, project, reported, shipped=frozenset()) -> dict[s
     if not _same_hash(cited, current):
         return {**result, "status": "source_changed",
                 "reason": f"{source} has changed since the paper was built."}
+    live_entry = live.get(claim.claim_id)
+    if live_entry is not None:
+        return _apply_live(result, live_entry, claim)
     entry = reported.get(claim.claim_id)
     if entry is not None and entry.get("state") == _CONTRADICTED:
         result.update(status="value_mismatch",
@@ -216,6 +259,7 @@ def check_claims(
     *,
     project_root: str | Path | None = None,
     report: Mapping[str, Any] | None = None,
+    live: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Re-check every claim of *bundle* against its cited source, now.
 
@@ -231,6 +275,13 @@ def check_claims(
         The provider's parsed evidence report (``scitex-live-paper.evidence-
         report``), read fresh by the caller; its ``not_supported`` claims
         whose source is unchanged are ``value_mismatch``.
+    live
+        The provider's live report (``evidence-report.live.json``: the same
+        contract, ``"live": true``, each claim with an ``update``), its
+        values re-read from the project's current sources. Where it has a
+        claim whose shipped copy is intact, it decides that claim's state
+        and update (see :func:`_apply_live`), in place of *report* and of
+        the ``project_source`` hash check.
 
     Returns
     -------
@@ -246,16 +297,17 @@ def check_claims(
     if project is not None and project.resolve() == bundle_root.resolve():
         project = None
     reported = _report_states(report)
+    live_states = _report_states(live)
     shipped = _shipped(getattr(bundle, "provenance", None))
     with ResourceReader(bundle_root) as bundle_reader:
         if project is None:
-            claims = [_check_one(c, [bundle_reader], None, reported, shipped)
+            claims = [_check_one(c, [bundle_reader], None, reported, shipped, live_states)
                       for c in bundle.claims]
         else:
             with ResourceReader(project) as project_reader:
                 claims = [
                     _check_one(c, [bundle_reader, project_reader], project_reader,
-                               reported, shipped)
+                               reported, shipped, live_states)
                     for c in bundle.claims
                 ]
     counts = {state: 0 for state in STATES}
@@ -273,5 +325,7 @@ def check_claims(
         "chain": "broken" if broken else "intact",
         "counts": counts,
         "updates": updates,
+        # When the provider last re-read the values (its live report), if it did.
+        "values_checked_at": live.get("checked_at") if isinstance(live, Mapping) else None,
         "claims": claims,
     }

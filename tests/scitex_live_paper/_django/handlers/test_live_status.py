@@ -19,7 +19,7 @@ from django.urls import include, path
 from scitex_live_paper import BundleContext, BundleSource, mount
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from test_live_check import make_project  # noqa: E402
+from test_live_check import make_project, write_live_report  # noqa: E402
 
 
 @pytest.fixture
@@ -29,6 +29,7 @@ def host(tmp_path):
         source=BundleSource.from_directory(bundle),
         resource_root=project,
         rebuild_url="/hub/project/articles/rebuild",
+        live_url="/hub/project/articles/live",
         api_base="/mounted/paper/api/",
     )
     urlconf = type("LiveHostURLConf", (), {
@@ -73,3 +74,15 @@ def test_the_bundle_report_supplies_value_mismatches(host):
     claims = {c["claim_id"]: c for c in live_status(host)["claims"]}
     # Assert
     assert (claims["F02"]["status"], claims["F02"]["source_value"]) == ("value_mismatch", 1.19)
+
+
+def test_the_bundles_live_report_decides_the_numbers(host):
+    # Arrange: the provider re-read the values after the project source changed.
+    (host.project / "data" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
+    write_live_report(host.project, host.bundle)
+    # Act
+    status = live_status(host)
+    claim = {c["claim_id"]: c for c in status["claims"]}["F02"]
+    # Assert
+    assert (claim["status"], claim["update"]["cited_value"], claim["update"]["current_value"],
+            status["live_url"]) == ("value_mismatch", 1.21, 1.19, "/hub/project/articles/live")
