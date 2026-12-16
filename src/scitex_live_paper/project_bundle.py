@@ -11,10 +11,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-#: Locations relative to the project root, in precedence order: a bundle the
-#: author placed, the one a host builds from the compiled manuscript, then
-#: the project root itself.
-PROJECT_BUNDLE_LOCATIONS = ("data/live_paper/bundle", ".scitex/live_paper/bundle", ".")
+#: Locations relative to the project root, in precedence order: the bundle
+#: Writer publishes (SERI and other Writer flows), a bundle the author placed,
+#: the one a host builds from the compiled manuscript, then the project root.
+PROJECT_BUNDLE_LOCATIONS = (
+    ".scitex/writer/live-paper/bundle",
+    "data/live_paper/bundle",
+    ".scitex/live_paper/bundle",
+    ".",
+)
 DAG_NAVIGATION_FILENAME = "dag-navigation.json"
 
 #: The bundle members a reader opens.

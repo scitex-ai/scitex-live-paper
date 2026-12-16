@@ -33,8 +33,8 @@ caller is the comment's author.
 
 The bundle is found with
 `scitex_live_paper.project_bundle.project_bundle_dir(root)`
-(`data/live_paper/bundle`, then `.scitex/live_paper/bundle`, then the project
-root). A bundle or member that is a link or resolves outside the project
+(`.scitex/writer/live-paper/bundle`, then `data/live_paper/bundle`, then
+`.scitex/live_paper/bundle`, then the project root). A bundle or member that is a link or resolves outside the project
 answers 403 `live-paper.bundle_outside_project`; a project without a bundle
 answers 404 `live-paper.paper_not_found` (an empty list for `papers.list`).
 
