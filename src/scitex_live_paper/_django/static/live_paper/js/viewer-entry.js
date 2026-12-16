@@ -2266,6 +2266,154 @@ function placementText(claim) {
   return places.length ? places.join("; ") : null;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/i18n.js
+var JA = {
+  // Panes and tabs
+  "Selected claim": "\u9078\u3093\u3060\u6570\u5024",
+  "All claims": "\u3059\u3079\u3066\u306E\u6570\u5024",
+  "All claims ({n})": "\u3059\u3079\u3066\u306E\u6570\u5024\uFF08{n}\uFF09",
+  "Comments": "\u30B3\u30E1\u30F3\u30C8",
+  "Claim evidence": "\u6570\u5024\u306E\u6839\u62E0",
+  "Evidence": "\u6839\u62E0",
+  "Paper version:": "\u8A18\u4E8B\u306E\u7248\uFF1A",
+  "Select a highlight or a claim to see its evidence.": "\u8272\u306E\u4ED8\u3044\u305F\u6570\u5024\u304B\u4E00\u89A7\u306E\u884C\u3092\u9078\u3076\u3068\u3001\u305D\u306E\u6839\u62E0\u304C\u51FA\u307E\u3059\u3002",
+  "Search claims": "\u6570\u5024\u3092\u691C\u7D22",
+  "Claim type": "\u6570\u5024\u306E\u7A2E\u985E",
+  "Claim key": "\u8272\u306E\u898B\u65B9",
+  "What the marks on the PDF mean": "PDF \u306E\u8272\u306E\u610F\u5473",
+  // The Key (four states) and kinds
+  "Verified: matches its source": "\u78BA\u8A8D\u6E08\u307F\uFF1A\u5143\u8CC7\u6599\u3068\u4E00\u81F4",
+  "Suspect: not confirmed yet (registered, or no registered source)": "\u672A\u78BA\u8A8D\uFF1A\u307E\u3060\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u306A\u3044",
+  "Failed: mismatch with, or missing, its source": "\u4E0D\u4E00\u81F4\uFF1A\u5143\u8CC7\u6599\u3068\u9055\u3046\u3001\u307E\u305F\u306F\u5143\u8CC7\u6599\u304C\u306A\u3044",
+  "Exception: declared outside the auto-verification chain": "\u5BFE\u8C61\u5916\uFF1A\u81EA\u52D5\u78BA\u8A8D\u306E\u5916\u3068\u5BA3\u8A00\u3055\u308C\u305F\u3082\u306E",
+  "Value or sentence": "\u6570\u5024\u30FB\u6587",
+  "Figure or table": "\u56F3\u30FB\u8868",
+  "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
+  "Verified": "\u78BA\u8A8D\u6E08\u307F",
+  "Suspect": "\u672A\u78BA\u8A8D",
+  "Failed": "\u4E0D\u4E00\u81F4",
+  "Exception": "\u5BFE\u8C61\u5916",
+  "All": "\u3059\u3079\u3066",
+  "Sentences": "\u6587",
+  "Values": "\u6570\u5024",
+  "Statistics": "\u7D71\u8A08",
+  "Tables": "\u8868",
+  "Figures": "\u56F3",
+  "Citations": "\u5F15\u7528",
+  "Other": "\u305D\u306E\u4ED6",
+  "Claims by status": "\u72B6\u614B\u3054\u3068\u306E\u6570",
+  "Claims by kind": "\u7A2E\u985E\u3054\u3068\u306E\u6570",
+  "{n} claims": "{n}\u4EF6",
+  "{n} claim": "{n}\u4EF6",
+  "{n} citations": "\u5F15\u7528 {n}\u4EF6",
+  "{n} citation": "\u5F15\u7528 {n}\u4EF6",
+  "No claims match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u6570\u5024\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "No citations match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "No citations.": "\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "{shown} of {total} citations": "\u5F15\u7528 {total}\u4EF6\u4E2D {shown}\u4EF6",
+  // Registry statuses (the claim's own status when no provider assessed it)
+  "status:verified": "\u78BA\u8A8D\u6E08\u307F",
+  "status:frozen": "\u78BA\u8A8D\u6E08\u307F",
+  "status:suspect": "\u672A\u78BA\u8A8D",
+  "status:registered": "\u767B\u9332\u6E08\u307F",
+  "status:unsourced": "\u5143\u8CC7\u6599\u304C\u672A\u767B\u9332",
+  "status:stale": "\u53E4\u3044\u78BA\u8A8D",
+  "status:mismatch": "\u4E0D\u4E00\u81F4",
+  "status:missing": "\u5143\u8CC7\u6599\u304C\u306A\u3044",
+  "status:failed": "\u4E0D\u4E00\u81F4",
+  "status:exception": "\u5BFE\u8C61\u5916",
+  "status:verifying": "\u78BA\u8A8D\u4E2D",
+  "status:error": "\u30A8\u30E9\u30FC",
+  // Evidence states (the provider's verdict per claim)
+  "Supported": "\u6839\u62E0\u3042\u308A",
+  "Not supported": "\u6839\u62E0\u3068\u98DF\u3044\u9055\u3044",
+  "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
+  "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  // Banner, traces, re-verify
+  "Calculation traces": "\u8A08\u7B97\u306E\u8A18\u9332",
+  "{provider} calculation traces": "{provider} \u306E\u8A08\u7B97\u306E\u8A18\u9332",
+  "Re-verify": "\u518D\u78BA\u8A8D",
+  "Verifying\u2026": "\u78BA\u8A8D\u4E2D\u2026",
+  // Coverage check
+  "Checking for unregistered claims\u2026": "\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u6570\u5024\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026",
+  "Coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D",
+  "Partial coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\uFF08\u4E00\u90E8\uFF09",
+  "{scope} \xB7 No unregistered items detected": "{scope}\uFF1A\u3082\u308C\u306F\u3042\u308A\u307E\u305B\u3093",
+  "{scope} \xB7 {n} unregistered items to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
+  "{scope} \xB7 {n} unregistered item to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
+  "Coverage check unavailable": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\u306F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
+  "Number": "\u6570\u5024",
+  "Figure": "\u56F3",
+  "Table": "\u8868",
+  "Citation": "\u5F15\u7528",
+  "Item": "\u9805\u76EE",
+  "Main": "\u672C\u6587",
+  "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
+  "p. ": "p. ",
+  "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
+  "{shown} of {total} claims": "{total}\u4EF6\u4E2D {shown}\u4EF6",
+  // Toolbar, downloads
+  "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Download PDF": "PDF \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "Download the paper (PDF)": "\u8A18\u4E8B\u3092 PDF \u3067\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "HTML with claims (offline, one file)": "\u6570\u5024\u3064\u304D HTML\uFF08\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u30D5\u30A1\u30A4\u30EB\uFF09",
+  "Evidence bundle (.zip)": "\u6839\u62E0\u4E00\u5F0F\uFF08.zip\uFF09",
+  "PDF with highlights": "\u8272\u4ED8\u304D\u306E PDF",
+  "PDF with highlights and selected graph": "\u8272\u4ED8\u304D\u306E PDF\uFF08\u9078\u3093\u3060\u7D4C\u8DEF\u56F3\u3064\u304D\uFF09",
+  // The selected claim's pane
+  "Author interpretation": "\u8457\u8005\u306E\u89E3\u91C8",
+  "Claim provenance": "\u6570\u5024\u306E\u51FA\u3069\u3053\u308D",
+  "Loading figure\u2026": "\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Go to bibliography entry": "\u6587\u732E\u4E00\u89A7\u3078\u79FB\u52D5",
+  "Open source": "\u5143\u8CC7\u6599\u3092\u958B\u304F",
+  "Loading evidence graph\u2026": "\u6839\u62E0\u306E\u7D4C\u8DEF\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Loading evidence\u2026": "\u6839\u62E0\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
+  "Matches recorded hash \xB7 excerpt": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4\u30FB\u629C\u7C8B",
+  "Matches recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4",
+  "File preview unavailable.": "\u30D5\u30A1\u30A4\u30EB\u306E\u4E2D\u8EAB\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
+  "Open current file": "\u4ECA\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
+  "Open file": "\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
+  "Open containing folder": "\u5165\u3063\u3066\u3044\u308B\u30D5\u30A9\u30EB\u30C0\u3092\u958B\u304F",
+  "First archive entries": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u6700\u521D\u306E\u9805\u76EE",
+  "Recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B",
+  "Input files": "\u5165\u529B\u30D5\u30A1\u30A4\u30EB",
+  "Output files": "\u51FA\u529B\u30D5\u30A1\u30A4\u30EB",
+  "Verification details": "\u78BA\u8A8D\u306E\u8A73\u7D30",
+  "Stated value": "\u8A18\u4E8B\u306E\u6570\u5024",
+  "Source value": "\u5143\u8CC7\u6599\u306E\u6570\u5024",
+  "not reported by the evidence provider": "\u63D0\u4F9B\u5143\u304B\u3089\u306E\u5831\u544A\u306A\u3057",
+  "In the text": "\u672C\u6587\u306E\u5834\u6240",
+  "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
+  "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
+  "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  // Pages pane
+  "Pages": "\u30DA\u30FC\u30B8",
+  "Bookmarks": "\u3057\u304A\u308A"
+};
+function readerLanguage(node) {
+  const doc = typeof document === "undefined" ? null : document;
+  node ??= doc?.getElementById("live-paper-root");
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || doc?.documentElement?.lang || doc && globalThis.navigator?.language || "en";
+  return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+function t(text2, vars = {}, node) {
+  const source = readerLanguage(node) === "ja" ? JA[text2] ?? text2 : text2;
+  return source.replace(/\{(\w+)\}/g, (match, name) => name in vars ? String(vars[name]) : match);
+}
+function localizeStatic(root2 = document) {
+  for (const node of root2.querySelectorAll("[data-lp-t]")) {
+    if (readerLanguage(node) !== "ja") continue;
+    node.textContent = t(node.dataset.lpT || node.textContent.trim(), {}, node);
+  }
+  for (const [attribute, key] of [["placeholder", "lpTPlaceholder"], ["aria-label", "lpTLabel"], ["title", "lpTTitle"]]) {
+    for (const node of root2.querySelectorAll(`[data-lp-t-${attribute === "aria-label" ? "label" : attribute}]`)) {
+      if (readerLanguage(node) !== "ja") continue;
+      node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
+    }
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js
 var GROUPS = ["verified", "suspect", "failed", "exception"];
 function markMeaning(status) {
@@ -2339,7 +2487,7 @@ function citationStats(citations) {
   };
 }
 function plural(count, word) {
-  return `${count} ${count === 1 ? word : word + "s"}`;
+  return t(count === 1 ? `{n} ${word}` : `{n} ${word}s`, { n: count });
 }
 function totalsText(claimCount, citationCount) {
   const parts = [plural(claimCount, "claim")];
@@ -2361,7 +2509,7 @@ function claimSummaryElement(claims, legend, citations) {
   }
   const states = el2("p", "lp-claim-summary-states");
   states.setAttribute("role", "group");
-  states.setAttribute("aria-label", "Claims by status");
+  states.setAttribute("aria-label", t("Claims by status"));
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
   for (const group of GROUPS) {
     const count = summary.groups[group];
@@ -2372,16 +2520,16 @@ function claimSummaryElement(claims, legend, citations) {
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el2("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
-    const name = group.charAt(0).toUpperCase() + group.slice(1);
+    const name = t(group.charAt(0).toUpperCase() + group.slice(1));
     chip.append(swatch, el2("span", null, `${name} (${count}/${summary.total})`));
     states.append(chip);
   }
   const kinds = el2("p", "lp-claim-summary-kinds");
   kinds.setAttribute("role", "group");
-  kinds.setAttribute("aria-label", "Claims by kind");
+  kinds.setAttribute("aria-label", t("Claims by kind"));
   summary.kinds.forEach(([kind, label, count], index) => {
     if (index) kinds.append(" \xB7 ");
-    const item = el2("span", "lp-claim-summary-kind", `${label} ${count}`);
+    const item = el2("span", "lp-claim-summary-kind", `${t(label)} ${count}`);
     item.dataset.kind = kind;
     item.dataset.count = String(count);
     kinds.append(item);
@@ -2555,7 +2703,11 @@ var DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
 async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
   if (!status) return;
   status.hidden = false;
-  status.textContent = "Checking for unregistered claims\u2026";
+  status.textContent = t("Checking for unregistered claims\u2026");
+  const root2 = status.closest("#live-paper-root");
+  const showMarks = (shown) => {
+    if (root2) root2.toggleAttribute("data-coverage-shown", shown);
+  };
   try {
     const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
       credentials: "same-origin"
@@ -2566,36 +2718,44 @@ async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
       throw new Error("Coverage scan unavailable");
     }
     viewer.setCoverage(findings);
-    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
+    const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = `${scope} \xB7 No unregistered items detected`;
+      status.textContent = t("{scope} \xB7 No unregistered items detected", { scope });
       return;
     }
     const details = document.createElement("details");
     details.className = "lp-coverage-findings";
+    details.addEventListener("toggle", () => showMarks(details.open));
     const summary = document.createElement("summary");
-    summary.textContent = `${scope} \xB7 ${findings.length} unregistered ${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)`;
+    summary.textContent = t(
+      findings.length === 1 ? "{scope} \xB7 {n} unregistered item to review (dashed amber marks)" : "{scope} \xB7 {n} unregistered items to review (dashed amber marks)",
+      { scope, n: findings.length }
+    );
     const list = document.createElement("ol");
     for (const finding of findings) {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
-      const where = DOCUMENT[finding.document] ? `${DOCUMENT[finding.document]} p. ` : "p. ";
-      button.textContent = `${where}${finding.page} \xB7 ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
+      const where = DOCUMENT[finding.document] ? `${t(DOCUMENT[finding.document])} p. ` : "p. ";
+      const kind = t(KIND[finding.kind] ?? "Item");
+      button.textContent = `${where}${finding.page} \xB7 ${kind} ${finding.label ?? ""}`.trim();
       if (finding.document) button.dataset.document = finding.document;
       const target = {
         page: finding.page,
         bbox: finding.bbox,
         ...finding.document ? { document: finding.document } : {}
       };
-      button.addEventListener("click", () => (locate ?? ((f) => viewer.goTo?.(f) ?? viewer.navigation?.goTo(f)))(target));
+      button.addEventListener("click", () => {
+        showMarks(true);
+        (locate ?? ((f) => viewer.goTo?.(f) ?? viewer.navigation?.goTo(f)))(target);
+      });
       item.append(button);
       list.append(item);
     }
     details.append(summary, list);
     status.replaceChildren(details);
   } catch {
-    status.textContent = "Coverage check unavailable";
+    status.textContent = t("Coverage check unavailable");
   }
 }
 function paintClaimCoverage(surface, findings = []) {
@@ -3158,8 +3318,8 @@ function displayHash(value) {
 var FAILURE_MARK = "\u26A0";
 var NODE_GROUPS = [
   ["process", "Runs"],
-  ["input", "Input files"],
-  ["output", "Output files"]
+  ["input", t("Input files")],
+  ["output", t("Output files")]
 ];
 function el4(tag, className, text2) {
   const node = document.createElement(tag);
@@ -3223,27 +3383,27 @@ function values(entry, sourceLinks, figure) {
   const code = (value) => el4("code", null, format(value));
   const shown = (value) => el4("code", null, displayValue(value, entry.stated_text) ?? format(value));
   const details = el4("details", "lp-claim-verification-details");
-  details.append(el4("summary", null, "Verification details"));
+  details.append(el4("summary", null, t("Verification details")));
   const stated = figure ? el4("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
-  row("Stated value", stated);
+  row(t("Stated value"), stated);
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
     const dd = row(
-      "Source value",
+      t("Source value"),
       shown(source.value),
       differs ? el4("strong", null, " \u2260 differs from the stated value") : ""
     );
     if (differs) dd.className = "lp-value-differs";
   } else {
-    row("Source value", absent("not reported by the evidence provider"));
+    row(t("Source value"), absent("not reported by the evidence provider"));
   }
   row("Source", source.file ? fileNameElement(document, source.file, sourceLinks) : absent("none linked"));
   row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
   const where = entry.location || {};
-  if (where.file) row("In the text", code(where.file + (where.line ? ":" + where.line : "")));
+  if (where.file) row(t("In the text"), code(where.file + (where.line ? ":" + where.line : "")));
   const verdict = entry.provider_status;
   if (verdict?.name) {
-    row("Provider verdict", code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
+    row(t("Provider verdict"), code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
   }
   return list;
 }
@@ -3327,7 +3487,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
       quote.append(el4("q", null, plainText(quoted)));
       more.append(quote);
     }
-    more.append(el4("h4", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+    more.append(el4("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el4("ul", "lp-claim-checks");
       checks.setAttribute("aria-label", "Provider checks");
@@ -3341,7 +3501,7 @@ function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el4("section", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  box.append(el4("h4", null, "Runs and files in the minimal graph"));
+  box.append(el4("h4", null, t("Runs and files in the minimal graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
   else return null;
@@ -3692,14 +3852,14 @@ function pattern(path) {
   }
   var opened = /* @__PURE__ */ new Map();
   function stackName(texts) {
-    var dirs = texts.map(function(t) {
-      return t.slice(0, t.lastIndexOf("/") + 1);
+    var dirs = texts.map(function(t2) {
+      return t2.slice(0, t2.lastIndexOf("/") + 1);
     });
     var dir = dirs.every(function(d) {
       return d === dirs[0];
     }) ? dirs[0] : "";
-    var exts = texts.map(function(t) {
-      var base = t.slice(t.lastIndexOf("/") + 1);
+    var exts = texts.map(function(t2) {
+      var base = t2.slice(t2.lastIndexOf("/") + 1);
       var dot = base.lastIndexOf(".");
       return dot > 0 ? base.slice(dot) : "";
     });
@@ -4109,8 +4269,8 @@ function pattern(path) {
       var texts = unit.members.map(function(id) {
         return nodeText(byId[id].node);
       });
-      var shown = texts.slice(0, SHOWN2).map(function(t) {
-        return t.slice(t.lastIndexOf("/") + 1);
+      var shown = texts.slice(0, SHOWN2).map(function(t2) {
+        return t2.slice(t2.lastIndexOf("/") + 1);
       });
       if (texts.length > SHOWN2) shown.push("+" + (texts.length - SHOWN2) + " more");
       return {
@@ -4688,13 +4848,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   }
   const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
   if (relation === "author_interpretation") {
-    pane.append(el8("p", "lp-claim-detail-status", "Author interpretation"));
+    pane.append(el8("p", "lp-claim-detail-status", t("Author interpretation")));
   }
   const controller = new AbortController();
   detailRequests.set(pane, controller);
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
-  more.append(el8("h4", null, "Claim provenance"));
+  more.append(el8("h4", null, t("Claim provenance")));
   const prov = el8("ul", "lp-claim-detail-provenance");
   const links = claim.links || {};
   const rows = [
@@ -4738,7 +4898,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
   const box = el8("figure", "lp-claim-figure");
   box.dataset.figureId = figureId;
   box.setAttribute("aria-busy", "true");
-  box.append(el8("p", "lp-claim-figure-loading", "Loading figure\u2026"));
+  box.append(el8("p", "lp-claim-figure-loading", t("Loading figure\u2026")));
   fetchPortFragment(apiBase, "figure", figureId, { signal }).then((fragment) => {
     if (signal.aborted) return;
     box.replaceChildren();
@@ -4780,7 +4940,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
   if (citation.citation_claim) {
     pane.append(citationSourceElement(citation.citation_claim, meanings));
     if (goToReference) {
-      const jump = el8("button", "stx-button", "Go to bibliography entry");
+      const jump = el8("button", "stx-button", t("Go to bibliography entry"));
       jump.type = "button";
       jump.addEventListener("click", goToReference);
       pane.append(jump);
@@ -4804,7 +4964,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     try {
       const url = new URL(citation.link);
       if (url.protocol === "https:" || url.protocol === "http:") {
-        const source = el8("a", "stx-button", "Open source");
+        const source = el8("a", "stx-button", t("Open source"));
         source.href = url.href;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
@@ -4814,7 +4974,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     }
   }
   if (goToReference) {
-    const jump = el8("button", "stx-button", "Go to bibliography entry");
+    const jump = el8("button", "stx-button", t("Go to bibliography entry"));
     jump.type = "button";
     jump.addEventListener("click", goToReference);
     pane.append(jump);
@@ -4851,7 +5011,7 @@ function renderEvidencePreview(panel, claim, apiBase, signal) {
 }
 function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
   const graph = el8("div", "lp-claim-dag");
-  graph.append(el8("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+  graph.append(el8("p", "lp-claim-dag-loading", t("Loading evidence graph\u2026")));
   panel.append(graph);
   const preview = el8("div", "lp-source-preview");
   preview.setAttribute("aria-live", "polite");
@@ -4901,7 +5061,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
     requests.set(destination, current);
     const requestSignal = AbortSignal.any([signal, current.signal]);
     destination.hidden = false;
-    destination.replaceChildren(el8("p", null, "Loading evidence\u2026"));
+    destination.replaceChildren(el8("p", null, t("Loading evidence\u2026")));
     fetch(previewUrl(reference, member), {
       signal: requestSignal,
       headers: { Accept: "application/json" }
@@ -4939,17 +5099,17 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
         );
         appendSourceLinks(destination, result.links);
         if (result.member) {
-          destination.append(previewButton("Archive contents", () => load(reference)));
+          destination.append(previewButton(t("Archive contents"), () => load(reference)));
         }
         return;
       }
       destination.replaceChildren(
         el8("code", null, result.file),
-        el8("span", "lp-source-preview-status", result.truncated ? "Matches recorded hash \xB7 excerpt" : "Matches recorded hash")
+        el8("span", "lp-source-preview-status", result.truncated ? t("Matches recorded hash \xB7 excerpt") : t("Matches recorded hash"))
       );
       appendSourceLinks(destination, result.links);
       if (result.member) {
-        const back = previewButton("Archive contents", () => load(reference));
+        const back = previewButton(t("Archive contents"), () => load(reference));
         destination.append(el8("p", null, result.member), back);
       }
       renderSourceContent(destination, result, (options) => load(reference, { ...options, destination }));
@@ -4957,7 +5117,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
       if (!current.signal.aborted && !signal.aborted) {
         destination.replaceChildren(
           el8("code", null, reference.script_file || reference.label),
-          el8("p", null, error.message || "File preview unavailable.")
+          el8("p", null, error.message || t("File preview unavailable."))
         );
       }
     });
@@ -4966,8 +5126,8 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
 function appendSourceLinks(preview, links, { current = false } = {}) {
   const actions = el8("div", "lp-source-actions");
   const choices = [
-    [links?.file, current ? "Open current file" : "Open file"],
-    [links?.folder, "Open containing folder"]
+    [links?.file, current ? t("Open current file") : t("Open file")],
+    [links?.folder, t("Open containing folder")]
   ];
   for (const [link, label] of choices) {
     const url = hostUrl(link);
@@ -4999,11 +5159,11 @@ function renderSourceContent(panel, result, load) {
       row.append(previewButton(item.name, () => load({ member: item.id })));
       list.append(row);
     }
-    panel.append(el8("p", null, "First archive entries"), list);
+    panel.append(el8("p", null, t("First archive entries")), list);
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
     const identity = el8("details");
-    identity.append(el8("summary", null, "Recorded hash"), displayHash(result.hash));
+    identity.append(el8("summary", null, t("Recorded hash")), displayHash(result.hash));
     panel.append(el8("p", null, `${result.description} \xB7 ${size} bytes`), identity);
   }
 }
@@ -5114,11 +5274,11 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   bindClaimTabs(sidebar);
   const allClaims = sidebar.querySelector("#lp-all-claims-panel");
   const count = claimsPayload.claims.length;
-  sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
+  sidebar.querySelector("#lp-all-claims-tab").textContent = t("All claims ({n})", { n: count });
   if (!count) {
     const message = document.createElement("p");
     message.className = "lp-no-claims";
-    message.textContent = "No claims yet. Register a claim to link a number to its data and code.";
+    message.textContent = t("No claims yet. Register a claim to link a number to its data and code.");
     allClaims.append(message);
   }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -5193,7 +5353,7 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
         row.hidden = !terms.every((term) => row.dataset.search.includes(term));
         if (!row.hidden) shown += 1;
       }
-      status.textContent = terms.length ? shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters." : citations?.summary ?? (citationItems.length ? "" : "No citations.");
+      status.textContent = terms.length ? shown ? t("{shown} of {total} citations", { shown, total: citationItems.length }) : t("No citations match these filters.") : citations?.summary ?? (citationItems.length ? "" : t("No citations."));
       return;
     }
     if (type === "all" && !terms.length) {
@@ -5205,7 +5365,7 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
       (entry) => (type === "all" || type === entry.type) && terms.every((term) => entry.text.includes(term))
     ).map((entry) => entry.id));
     setFilter((entry) => matched.has(entry.id));
-    status.textContent = matched.size ? `${matched.size} of ${claims.length} claims` : "No claims match these filters.";
+    status.textContent = matched.size ? t("{shown} of {total} claims", { shown: matched.size, total: claims.length }) : t("No claims match these filters.");
   }
   search.addEventListener("input", update);
   controls.hidden = false;
@@ -5286,6 +5446,10 @@ function bindTabs(tabList, onSelect) {
     });
   });
 }
+function statusLabel(status) {
+  const label = t(`status:${status}`);
+  return label.startsWith("status:") ? status : label;
+}
 function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   const li = document.createElement("div");
   li.className = "lp-claim";
@@ -5308,19 +5472,19 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
-    statusBadge.textContent = shortStateLabel(entry);
+    statusBadge.textContent = shortStateLabel(entry).replace(/(Not supported|Not checkable|No graph|Supported)$/, (name) => t(name));
     const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
     statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {
     statusBadge.dataset.status = claim.status || "registered";
-    statusBadge.textContent = claim.status || "registered";
+    statusBadge.textContent = statusLabel(claim.status || "registered");
   }
   li.appendChild(statusBadge);
   if (reVerifyEnabled) {
     const btn = document.createElement("button");
     btn.className = "lp-claim-reverify";
     btn.type = "button";
-    btn.textContent = "Re-verify";
+    btn.textContent = t("Re-verify");
     btn.dataset.claimId = claim.claim_id;
     btn.addEventListener("click", function() {
       void reverifyClaim(li, claim.claim_id, pinnedCommit, apiBase);
@@ -5334,7 +5498,7 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   const btn = rowEl.querySelector(".lp-claim-reverify");
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Verifying\u2026";
+    btn.textContent = t("Verifying\u2026");
   }
   if (statusBadge) {
     statusBadge.dataset.status = "verifying";
@@ -5380,7 +5544,7 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Re-verify";
+      btn.textContent = t("Re-verify");
     }
   }
 }
@@ -6655,7 +6819,7 @@ function providerLink(apiBase, packet) {
   link.className = "lp-trace-summary";
   link.href = withBundleContext(reviewPacketUrl(apiBase));
   const provider = packet.provider?.name;
-  link.textContent = typeof provider === "string" && provider ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces` : "Calculation traces";
+  link.textContent = typeof provider === "string" && provider ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` }) : t("Calculation traces");
   return link;
 }
 function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure2 = null) {
@@ -7200,14 +7364,14 @@ function parseTriggers(list) {
 function recheckRow(rootEl, check) {
   let row = rootEl.querySelector("#live-paper-live-recheck");
   if (row) return row;
-  const t = labels(rootEl);
+  const t2 = labels(rootEl);
   row = document.createElement("div");
   row.id = "live-paper-live-recheck";
   row.className = "lp-live-recheck";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stx-button lp-live-recheck-button";
-  button.textContent = t.recheck;
+  button.textContent = t2.recheck;
   const when = document.createElement("span");
   when.className = "lp-live-recheck-when";
   button.addEventListener("click", async () => {
@@ -7337,21 +7501,21 @@ function claimButton(claim, text2) {
   )));
   return button;
 }
-function brokenSection(status, t) {
+function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  lead.textContent = t.broken;
+  lead.textContent = t2.broken;
   section.append(lead);
   const list = document.createElement("ul");
   for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
-    let text2 = `${claim.claim_id}: ${t[claim.status]}`;
+    let text2 = `${claim.claim_id}: ${t2[claim.status]}`;
     if (claim.status === "value_mismatch" && claim.source_value != null) {
-      text2 += ` (${t.value(claim.stated_value, claim.source_value)})`;
+      text2 += ` (${t2.value(claim.stated_value, claim.source_value)})`;
     } else if (claim.status === "source_changed") {
-      text2 += ` (${t.hash(short(claim.cited_hash), short(claim.current_hash))})`;
+      text2 += ` (${t2.hash(short(claim.cited_hash), short(claim.current_hash))})`;
     }
     item.append(claimButton(claim, text2));
     list.append(item);
@@ -7359,7 +7523,7 @@ function brokenSection(status, t) {
   section.append(list);
   return section;
 }
-function updateSection(status, t, rebuildUrl) {
+function updateSection(status, t2, rebuildUrl) {
   const changed = status.claims.filter((c) => c.update);
   const sources = /* @__PURE__ */ new Map();
   for (const claim of changed) {
@@ -7370,39 +7534,39 @@ function updateSection(status, t, rebuildUrl) {
   const section = document.createElement("div");
   section.className = "lp-live-status-update";
   const lead = document.createElement("strong");
-  lead.textContent = t.update([...sources.values()].filter((s) => s.update.state === "changed").length);
+  lead.textContent = t2.update([...sources.values()].filter((s) => s.update.state === "changed").length);
   section.append(lead);
   const list = document.createElement("ul");
   for (const [source, { update, claims }] of sources) {
     const item = document.createElement("li");
     item.dataset.state = update.state;
-    const detail = update.state === "missing" ? t.removed : update.current_value != null ? t.value(update.cited_value, update.current_value) : t.hash(short(update.cited_hash), short(update.current_hash));
+    const detail = update.state === "missing" ? t2.removed : update.current_value != null ? t2.value(update.cited_value, update.current_value) : t2.hash(short(update.cited_hash), short(update.current_hash));
     item.textContent = `${source}: ${detail} \u2014 ${claims.join(", ")}`;
     list.append(item);
   }
   section.append(list);
   if (rebuildUrl && changed.some((c) => c.update.state === "changed")) {
-    section.append(rebuildButton(rebuildUrl, changed, t));
+    section.append(rebuildButton(rebuildUrl, changed, t2));
   }
   return section;
 }
 var requested = /* @__PURE__ */ new Set();
-function rebuildButton(url, changed, t) {
+function rebuildButton(url, changed, t2) {
   const wrap = document.createElement("div");
   wrap.className = "lp-live-status-rebuild";
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stx-button";
-  button.textContent = t.rebuild;
+  button.textContent = t2.rebuild;
   const note2 = document.createElement("span");
   const key = JSON.stringify(changed.map((c) => [c.claim_id, c.update.current_hash]));
   if (requested.has(key)) {
     button.disabled = true;
-    note2.textContent = t.requested;
+    note2.textContent = t2.requested;
   }
   button.addEventListener("click", async () => {
     button.disabled = true;
-    button.textContent = t.rebuilding;
+    button.textContent = t2.rebuilding;
     const csrf = document.querySelector('meta[name="live-paper-csrf-token"]')?.content;
     try {
       const response = await fetch(url, {
@@ -7414,27 +7578,27 @@ function rebuildButton(url, changed, t) {
           sources: [...new Set(changed.map((c) => c.update.source))]
         })
       });
-      note2.textContent = response.ok ? t.requested : t.failed;
+      note2.textContent = response.ok ? t2.requested : t2.failed;
       if (response.ok) requested.add(key);
       else button.disabled = false;
     } catch {
-      note2.textContent = t.failed;
+      note2.textContent = t2.failed;
       button.disabled = false;
     }
-    button.textContent = t.rebuild;
+    button.textContent = t2.rebuild;
   });
   wrap.append(button, note2);
   return wrap;
 }
 function renderLiveStatus(rootEl, status) {
-  const t = words(rootEl);
+  const t2 = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
   const updates = status.claims.some((c) => c.update);
   banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
   const parts = [];
-  if (broken) parts.push(brokenSection(status, t));
-  if (updates) parts.push(updateSection(status, t, status.rebuild_url));
+  if (broken) parts.push(brokenSection(status, t2));
+  if (updates) parts.push(updateSection(status, t2, status.rebuild_url));
   banner.replaceChildren(...parts);
   banner.hidden = parts.length === 0;
   const line = intactLine(rootEl);
@@ -7443,7 +7607,7 @@ function renderLiveStatus(rootEl, status) {
   line.hidden = broken || updates || !checked;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t.intact(checked, time);
+    line.textContent = t2.intact(checked, time);
   }
   rootEl._livePaperLiveStatus = status;
   markRows(rootEl, rootEl);
@@ -7452,7 +7616,7 @@ function renderLiveStatus(rootEl, status) {
 function markRows(rootEl, scope) {
   const status = rootEl._livePaperLiveStatus;
   if (!status) return;
-  const t = words(rootEl);
+  const t2 = words(rootEl);
   const byId = new Map(status.claims.map((c) => [c.claim_id, c]));
   const rows = scope.matches?.(".lp-claim[data-claim-id]") ? [scope] : scope.querySelectorAll(".lp-claim[data-claim-id]");
   for (const row of rows) {
@@ -7466,7 +7630,7 @@ function markRows(rootEl, scope) {
       row.append(chip);
     }
     chip.dataset.status = claim.status;
-    chip.textContent = t[claim.status] ?? claim.status;
+    chip.textContent = t2[claim.status] ?? claim.status;
     chip.title = claim.reason ?? "";
   }
 }
@@ -7569,6 +7733,7 @@ if (!root) {
 }
 async function boot(rootEl) {
   bindMenus(rootEl.ownerDocument);
+  localizeStatic(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom: bindScopedZoom2 } = await import(rootEl.dataset.scopedZoomUrl);
@@ -7637,6 +7802,8 @@ async function boot(rootEl) {
     }
     setStatus(bundleInfo);
     applyClaimLegend(rootEl, claimsPayload?.legend);
+    const key = rootEl.querySelector(".lp-claim-legend");
+    if (key) localizeStatic(key);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
     rootEl._livePaperBundle = bundleInfo;

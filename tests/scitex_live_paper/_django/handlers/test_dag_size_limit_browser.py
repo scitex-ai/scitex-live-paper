@@ -108,8 +108,9 @@ def test_the_size_message_on_a_phone(evidence_host, mounted_browser):
         visible = message.is_visible()
         text = message.inner_text()
         _shot(page, "size-limit-phone")
-        # The same message in a Japanese page (the host sets <html lang>).
-        page.evaluate("document.documentElement.lang = 'ja'")
+        # The same message in a Japanese reader (the page puts the active
+        # language on the reader root, #live-paper-root[lang]).
+        page.evaluate("document.getElementById('live-paper-root').lang = 'ja'")
         page.get_by_role("tab", name="All claims", exact=False).tap()
         page.locator("#live-paper-claims").get_by_role("button", name="value", exact=True).tap()
         page.wait_for_function(

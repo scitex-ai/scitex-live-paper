@@ -16,8 +16,9 @@ MODULE = (
 )
 SCRIPT = """
 import fs from 'node:fs';
-const source = fs.readFileSync(process.argv[1], 'utf8');
-const summary = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+
+// From its file, so its own imports (./i18n.js) resolve.
+const summary = await import(new URL('file://' + process.argv[1]).href);
 const [name, args] = JSON.parse(process.argv[2]);
 process.stdout.write(JSON.stringify(summary[name](...args)));
 """

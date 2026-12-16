@@ -70,7 +70,7 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         _shot(page, "live-status-intact")
         # Act 1: the project gets a newer source; the reader looks again.
         (project / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
-        page.evaluate("() => { document.documentElement.lang = 'ja'; }")
+        page.evaluate("() => { document.getElementById('live-paper-root').lang = 'ja'; }")
         page.evaluate(RECHECK)
         page.wait_for_selector('#live-paper-live-status[data-state="update"]')
         update = banner.inner_text()
@@ -138,7 +138,7 @@ def test_the_reader_shows_old_and_new_numbers_from_the_providers_live_report(
         page.wait_for_selector("#live-paper-live-checked")
         # Act: the project's source now holds another number.
         (project / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
-        page.evaluate("() => { document.documentElement.lang = 'ja'; }")
+        page.evaluate("() => { document.getElementById('live-paper-root').lang = 'ja'; }")
         page.evaluate(RECHECK)
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         text = page.locator("#live-paper-live-status").inner_text()
@@ -182,7 +182,7 @@ def test_with_only_the_button_trigger_the_reader_checks_when_asked(button_only_h
         before = page.locator("#live-paper-live-checked").count()
         (bundle / "sources" / "jobs.csv").unlink()
         # Act
-        page.evaluate("() => { document.documentElement.lang = 'ja'; }")
+        page.evaluate("() => { document.getElementById('live-paper-root').lang = 'ja'; }")
         page.get_by_role("button", name="Re-check").click()
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         when = page.locator(".lp-live-recheck-when").inner_text()

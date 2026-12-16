@@ -50,6 +50,7 @@ from .._paper_version import resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
+from ._ja import localize_page_context
 from ._reader_style import hosted_theme, standalone_theme
 from .handlers import HANDLERS
 from .handlers.ports import handle_port
@@ -163,9 +164,10 @@ def viewer_page(request) -> HttpResponse:
         )
     # Host guidance for the empty state (BundleNotFound title / action).
     guidance = getattr(request, "live_paper_empty_guidance", None) or {}
+    # The lines the server composes (version, stage) in the shell's language.
     html = render_to_string(
         template,
-        {
+        localize_page_context({
             "api_base": api_base,
             "scoped_zoom_available": bool(
                 finders.find("scitex_sdk/ui/js/utils/scoped-zoom.js")
@@ -204,7 +206,7 @@ def viewer_page(request) -> HttpResponse:
             "stage_notice": _stage_notice(context),
             "stage_tags": _stage_tags(context),
             **_paper_version(context),
-        },
+        }),
         request=request,
     )
     return HttpResponse(html)

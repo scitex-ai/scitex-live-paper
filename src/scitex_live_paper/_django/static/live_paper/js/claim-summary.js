@@ -19,6 +19,8 @@
  * The PDF marks take the same group (pdf-viewer.js toOverlay), so a count and
  * the colour of the marks it counts always agree.
  */
+import { t } from "./i18n.js";
+
 /** The Key's four states, in the order the Key lists them. */
 export const GROUPS = ["verified", "suspect", "failed", "exception"];
 
@@ -117,10 +119,10 @@ export function citationStats(citations) {
 }
 
 function plural(count, word) {
-  return `${count} ${count === 1 ? word : word + "s"}`;
+  return t(count === 1 ? `{n} ${word}` : `{n} ${word}s`, { n: count });
 }
 
-/** "N claims · K citations" (citations only when there are some). */
+/** "N claims · K citations" (citations only when there are some), in the reader's language. */
 export function totalsText(claimCount, citationCount) {
   const parts = [plural(claimCount, "claim")];
   if (citationCount) parts.push(plural(citationCount, "citation"));
@@ -147,7 +149,7 @@ export function claimSummaryElement(claims, legend, citations) {
   }
   const states = el("p", "lp-claim-summary-states");
   states.setAttribute("role", "group");
-  states.setAttribute("aria-label", "Claims by status");
+  states.setAttribute("aria-label", t("Claims by status"));
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
   for (const group of GROUPS) {
     const count = summary.groups[group];
@@ -158,16 +160,16 @@ export function claimSummaryElement(claims, legend, citations) {
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
-    const name = group.charAt(0).toUpperCase() + group.slice(1);
+    const name = t(group.charAt(0).toUpperCase() + group.slice(1));
     chip.append(swatch, el("span", null, `${name} (${count}/${summary.total})`));
     states.append(chip);
   }
   const kinds = el("p", "lp-claim-summary-kinds");
   kinds.setAttribute("role", "group");
-  kinds.setAttribute("aria-label", "Claims by kind");
+  kinds.setAttribute("aria-label", t("Claims by kind"));
   summary.kinds.forEach(([kind, label, count], index) => {
     if (index) kinds.append(" · ");
-    const item = el("span", "lp-claim-summary-kind", `${label} ${count}`);
+    const item = el("span", "lp-claim-summary-kind", `${t(label)} ${count}`);
     item.dataset.kind = kind;
     item.dataset.count = String(count);
     kinds.append(item);

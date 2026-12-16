@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- **The reader speaks the shell's language (Japanese in plain words).** The page passes Django's active language to the SDK shell (`shell_lang`; it was always `en`) and puts it on `#live-paper-root` (`lang`), so the reader follows the language the visitor chose even inside a host page. With Japanese active, the pane tabs (選んだ数値 / すべての数値 / コメント), the claim summary (`14件`, 確認済み・未確認・不一致・対象外), the Key, the claim kinds, the search box, the evidence verdicts (根拠あり・根拠と食い違い・確かめられない), the registry statuses, the coverage line (登録もれの確認), the toolbar's downloads and the selected claim's pane read in Japanese (`static/live_paper/js/i18n.js`, templates mark their words with `data-lp-t*`). The server-composed version and stage lines are worded there too (`_django/_ja.py`): "Work in progress (no version tag)" reads 作成中の版（版番号はまだありません）. English is unchanged.
+- **Coverage marks stay off the paper until asked for.** The dashed amber boxes of unregistered items are drawn only while the coverage list is open (or after a finding is chosen): a paper whose numbers are all claims still has table headers, units and dates the scan lists, and boxing them all at first sight read as an error. The coverage line still counts them.
+
 ## [0.5.58] - 2026-12-17
 
 ### Added

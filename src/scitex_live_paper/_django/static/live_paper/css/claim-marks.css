@@ -259,3 +259,11 @@
   text-align: start;
   cursor: pointer;
 }
+
+/* The coverage marks (dashed amber boxes) show only while the coverage list is
+ * open or after a finding was chosen (claim-coverage.js sets
+ * data-coverage-shown on the reader root): boxing every unregistered table
+ * header at first sight reads as an error. */
+#live-paper-root:not([data-coverage-shown]) .lp-coverage-layer {
+  display: none;
+}
