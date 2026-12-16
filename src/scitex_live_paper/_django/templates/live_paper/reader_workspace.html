@@ -17,18 +17,18 @@
     </div>
     {% endif %}
   </div>
-  <aside aria-label="Claim evidence" id="live-paper-claims" class="live-paper-claims" hidden>
+  <aside aria-label="Claim evidence" data-lp-t-label id="live-paper-claims" class="live-paper-claims" hidden>
     <div class="stx-content-tabs lp-claims-tabs" role="tablist" aria-label="Evidence">
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-selection-tab"
-              aria-selected="false" aria-controls="lp-selection-panel" tabindex="-1">Selected claim</button>
+              aria-selected="false" aria-controls="lp-selection-panel" tabindex="-1" data-lp-t>Selected claim</button>
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-all-claims-tab"
-              aria-selected="true" aria-controls="lp-all-claims-panel">All claims</button>
+              aria-selected="true" aria-controls="lp-all-claims-panel" data-lp-t>All claims</button>
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-comments-tab"
-              aria-selected="false" aria-controls="lp-comments-panel" tabindex="-1">Comments</button>
+              aria-selected="false" aria-controls="lp-comments-panel" tabindex="-1" data-lp-t>Comments</button>
     </div>
-    <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
+    <p class="lp-panel-paper-version"><span data-lp-t>Paper version:</span> {{ paper_version_label }}</p>
     <div id="lp-selection-panel" role="tabpanel" aria-labelledby="lp-selection-tab" hidden>
-      <p class="lp-selection-empty">Select a highlight or a claim to see its evidence.</p>
+      <p class="lp-selection-empty" data-lp-t>Select a highlight or a claim to see its evidence.</p>
     </div>
     <div id="lp-comments-panel" role="tabpanel" aria-labelledby="lp-comments-tab" hidden></div>
     <div id="lp-all-claims-panel" role="tabpanel" aria-labelledby="lp-all-claims-tab">
@@ -36,50 +36,50 @@
       {# The coverage check, here rather than above the paper (claim-coverage.js). #}
       <div id="live-paper-coverage" class="lp-coverage-status" role="status" hidden></div>
       <details class="lp-claim-legend">
-        <summary class="stx-button" title="What the marks on the PDF mean">
+        <summary class="stx-button" title="What the marks on the PDF mean" data-lp-t-title>
           <span class="lp-claim-legend-swatch" data-group="verified" aria-hidden="true"></span>
           <span class="lp-claim-legend-swatch" data-group="suspect" aria-hidden="true"></span>
           <span class="lp-claim-legend-swatch" data-group="failed" aria-hidden="true"></span>
-          <span>Claim key</span>
+          <span data-lp-t>Claim key</span>
         </summary>
         {# viewer.js replaces the four state rows with the bundle's own legend wording. #}
         <ul>
-          <li data-group="verified"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Verified: matches its source</span></li>
-          <li data-group="suspect"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Suspect: not confirmed yet (registered, or no registered source)</span></li>
-          <li data-group="failed"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Failed: mismatch with, or missing, its source</span></li>
-          <li data-group="exception"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Exception: declared outside the auto-verification chain</span></li>
-          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Value or sentence</span></li>
-          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" data-shape="figure" aria-hidden="true"></span><span>Figure or table</span></li>
-          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span>Citation: its link in the text, and its reference entry</span></li>
+          <li data-group="verified"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t="Verified: matches its source">Verified: matches its source</span></li>
+          <li data-group="suspect"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t="Suspect: not confirmed yet (registered, or no registered source)">Suspect: not confirmed yet (registered, or no registered source)</span></li>
+          <li data-group="failed"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t="Failed: mismatch with, or missing, its source">Failed: mismatch with, or missing, its source</span></li>
+          <li data-group="exception"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t="Exception: declared outside the auto-verification chain">Exception: declared outside the auto-verification chain</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t>Value or sentence</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" data-shape="figure" aria-hidden="true"></span><span data-lp-t>Figure or table</span></li>
+          <li class="lp-claim-legend-kinds"><span class="lp-claim-legend-swatch" aria-hidden="true"></span><span data-lp-t>Citation: its link in the text, and its reference entry</span></li>
         </ul>
       </details>
       <div class="lp-claim-filters" hidden>
-        <input class="stx-input" type="search" aria-label="Search claims" placeholder="Search claims">
-        <div class="stx-content-tabs lp-claim-type-tabs" role="tablist" aria-label="Claim type">
+        <input class="stx-input" type="search" aria-label="Search claims" placeholder="Search claims" data-lp-t-label data-lp-t-placeholder>
+        <div class="stx-content-tabs lp-claim-type-tabs" role="tablist" aria-label="Claim type" data-lp-t-label>
           <button id="lp-claim-type-all" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="all" aria-controls="lp-claim-type-results"
-                  aria-selected="true">All</button>
+                  aria-selected="true" data-lp-t>All</button>
           <button id="lp-claim-type-sentence" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="sentence" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Sentences</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Sentences</button>
           <button id="lp-claim-type-value" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="value" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Values</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Values</button>
           <button id="lp-claim-type-statistic" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="statistic" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Statistics</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Statistics</button>
           <button id="lp-claim-type-table" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="table" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Tables</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Tables</button>
           <button id="lp-claim-type-figure" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="figure" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Figures</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Figures</button>
           <button id="lp-claim-type-citation" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="citation" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Citations</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Citations</button>
           <button id="lp-claim-type-other" type="button" class="stx-content-tabs__tab"
                   role="tab" data-claim-type="other" aria-controls="lp-claim-type-results"
-                  aria-selected="false" tabindex="-1">Other</button>
+                  aria-selected="false" tabindex="-1" data-lp-t>Other</button>
         </div>
       </div>
       <div id="lp-claim-type-results" role="tabpanel" aria-labelledby="lp-claim-type-all">

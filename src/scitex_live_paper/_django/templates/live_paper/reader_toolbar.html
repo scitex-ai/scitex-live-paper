@@ -1,6 +1,6 @@
 {% load scitex_static %}
 <section class="live-paper-status" aria-label="Manuscript information">
-  <p id="live-paper-loading" role="status">Loading manuscript…</p>
+  <p id="live-paper-loading" role="status" data-lp-t>Loading manuscript…</p>
   <div id="live-paper-bundle-header" hidden></div>
   {% if manuscript_url %}
   <div class="stx-content-tabs lp-format-tabs" role="tablist" aria-label="Manuscript format">
@@ -11,7 +11,7 @@
   </div>
   {% endif %}
   <div class="lp-reader-actions">
-    {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false">Claim evidence</button>{% endif %}
+    {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false" data-lp-t>Claim evidence</button>{% endif %}
     {% if not empty_reason %}
     <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" hidden>
       <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -27,7 +27,7 @@
     {% endif %}
     <div class="lp-pdf-download" data-export-src="{% app_static 'live_paper/js/pdf-export-entry.js' %}" hidden>
       <a class="stx-button lp-toolbar-icon-button" id="live-paper-download-pdf"
-         title="Download the paper (PDF)" aria-label="Download PDF">
+         title="Download the paper (PDF)" aria-label="Download PDF" data-lp-t-title data-lp-t-label>
         <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 3v12m-5-5 5 5 5-5M5 16v4h14v-4"/>
@@ -40,11 +40,11 @@
         </summary>
         <div class="lp-pdf-variants-menu">
           <a data-single-file-download hidden
-             title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline"><span class="lp-download-label">HTML with claims (offline, one file)</span><span class="lp-download-size" data-size-for="html" hidden></span></a>
+             title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline"><span class="lp-download-label" data-lp-t>HTML with claims (offline, one file)</span><span class="lp-download-size" data-size-for="html" hidden></span></a>
           <a data-bundle-download hidden
-             title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures"><span class="lp-download-label">Evidence bundle (.zip)</span><span class="lp-download-size" data-size-for="zip" hidden></span></a>
-          <button type="button" data-pdf-export="highlights"><span class="lp-download-label">PDF with highlights</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
-          <button type="button" data-pdf-export="graph" disabled><span class="lp-download-label">PDF with highlights and selected graph</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
+             title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures"><span class="lp-download-label" data-lp-t>Evidence bundle (.zip)</span><span class="lp-download-size" data-size-for="zip" hidden></span></a>
+          <button type="button" data-pdf-export="highlights"><span class="lp-download-label" data-lp-t>PDF with highlights</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
+          <button type="button" data-pdf-export="graph" disabled><span class="lp-download-label" data-lp-t>PDF with highlights and selected graph</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
           <span role="status"></span>
         </div>
       </details>

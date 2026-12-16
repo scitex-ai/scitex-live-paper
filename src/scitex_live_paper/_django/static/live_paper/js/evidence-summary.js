@@ -10,12 +10,13 @@
 import { fileNameElement } from "./host-links.js";
 import { displayHash } from "./hash-display.js";
 import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
+import { t } from "./i18n.js";
 
 const FAILURE_MARK = "⚠";
 const NODE_GROUPS = [
   ["process", "Runs"],
-  ["input", "Input files"],
-  ["output", "Output files"],
+  ["input", t("Input files")],
+  ["output", t("Output files")],
 ];
 
 function el(tag, className, text) {
@@ -83,25 +84,25 @@ function values(entry, sourceLinks, figure) {
   // Values read as the manuscript states them (`5000`, not `{"value":5000}`).
   const shown = (value) => el("code", null, displayValue(value, entry.stated_text) ?? format(value));
   const details = el("details", "lp-claim-verification-details");
-  details.append(el("summary", null, "Verification details"));
+  details.append(el("summary", null, t("Verification details")));
   // A figure claim states `\ref{fig:...}`: it reads as the figure's name.
   const stated = figure ? el("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
-  row("Stated value", stated);
+  row(t("Stated value"), stated);
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
-    const dd = row("Source value", shown(source.value),
+    const dd = row(t("Source value"), shown(source.value),
       differs ? el("strong", null, " ≠ differs from the stated value") : "");
     if (differs) dd.className = "lp-value-differs";
   } else {
-    row("Source value", absent("not reported by the evidence provider"));
+    row(t("Source value"), absent("not reported by the evidence provider"));
   }
   row("Source", source.file ? fileNameElement(document, source.file, sourceLinks) : absent("none linked"));
   row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
   const where = entry.location || {};
-  if (where.file) row("In the text", code(where.file + (where.line ? ":" + where.line : "")));
+  if (where.file) row(t("In the text"), code(where.file + (where.line ? ":" + where.line : "")));
   const verdict = entry.provider_status;
   if (verdict?.name) {
-    row("Provider verdict", code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
+    row(t("Provider verdict"), code(verdict.name + (present(verdict.code) ? " (" + verdict.code + ")" : "")));
   }
   return list;
 }
@@ -197,7 +198,7 @@ export function renderEvidenceSummary(pane, entry, ctx) {
       quote.append(el("q", null, plainText(quoted)));
       more.append(quote);
     }
-    more.append(el("h4", null, "Stated vs source"), values(entry, ctx.sourceLinks, ctx.figure));
+    more.append(el("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el("ul", "lp-claim-checks");
       checks.setAttribute("aria-label", "Provider checks");
@@ -213,7 +214,7 @@ export function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el("section", "lp-graph-nodes");
   box.setAttribute("aria-label", "Evidence graph nodes");
-  box.append(el("h4", null, "Runs and files in the minimal graph"));
+  box.append(el("h4", null, t("Runs and files in the minimal graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
   else return null;
