@@ -4987,7 +4987,7 @@ function renderSourceContent(panel, result, load) {
     image.alt = result.file;
     panel.append(image);
   } else if (result.kind === "text") {
-    const code = el8("code", result.language ? "language-" + result.language : null, result.text);
+    const code = el8("code", result.language ? "language-" + result.language : "nohighlight", result.text);
     const block = el8("pre");
     block.append(code);
     panel.append(block);
