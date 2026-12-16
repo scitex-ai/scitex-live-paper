@@ -261,6 +261,13 @@ function watchRows(rootEl) {
   rootEl._livePaperRowObserver = observer;
 }
 
+/** *url* with `level=N` in its query (the host's own parameters kept). */
+export function withLevel(url, level) {
+  const target = new URL(url, location.href);
+  target.searchParams.set("level", String(level));
+  return target.origin === location.origin ? target.pathname + target.search : target.href;
+}
+
 /** Ask the provider to re-read the values now (it rewrites its live report). */
 async function refreshLiveReport(url) {
   try {
@@ -279,15 +286,20 @@ async function refreshLiveReport(url) {
  * is a trigger (null otherwise, or when the server has no live-status
  * endpoint); `rootEl._livePaperStopLiveStatus()` stops every trigger.
  */
-export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   const chosen = parseTriggers(triggers);
+  // The levels the host allows (bundle-info live_check_levels; default 1, 2);
+  // a check asks for the chosen one (the 再確認 row's selector), else the
+  // deepest allowed of 1 and 2.
+  chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
+  let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
 
   async function fetchStatus() {
-    const response = await fetch(withBundleContext(apiBase + "live-status"),
+    const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
       { headers: { Accept: "application/json" }, cache: "no-store" });
     if (response.status === 404) {
       stop(); // an older server without live verification
@@ -296,18 +308,20 @@ export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
     return response.ok ? response.json() : null;
   }
 
-  async function check() {
+  async function check(options = {}) {
     if (stopped) return null;
+    if (Number.isInteger(options.level) && chosen.levels.includes(options.level)) level = options.level;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
         // The provider re-reads the values from the current sources first
-        // (its live report), so this check sees them; then the paper's own.
-        if (liveUrl) await refreshLiveReport(liveUrl);
+        // (its live report, at the asked level), so this check sees them;
+        // then the paper's own.
+        if (liveUrl) await refreshLiveReport(withLevel(liveUrl, level));
         let status = await fetchStatus();
         if (status && status.live_url && status.live_url !== liveUrl) {
           liveUrl = status.live_url; // learnt on the first check: read again
-          await refreshLiveReport(liveUrl);
+          await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
         if (!status) return null;

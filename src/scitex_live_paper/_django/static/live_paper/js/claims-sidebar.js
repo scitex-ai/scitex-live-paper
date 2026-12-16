@@ -9,6 +9,7 @@ import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
 import { citationStats, claimKind, kindStats } from "./claim-summary.js";
 import { t } from "./i18n.js";
+import { verificationChip } from "./verification.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -245,7 +246,16 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
 
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  if (entry) {
+  const verified = verificationChip(entry, li);
+  if (verified) {
+    // The provider's honest verdict (verified at level N / link not provable /
+    // does not match) wins over the contract state when it gives one.
+    li.dataset.evidenceState = entry.state;
+    li.dataset.verification = entry.verification.verdict;
+    statusBadge.dataset.status = verified.status;
+    statusBadge.textContent = verified.text;
+    statusBadge.title = verified.title;
+  } else if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
     // The list is narrow: a short state name, the full label on hover.

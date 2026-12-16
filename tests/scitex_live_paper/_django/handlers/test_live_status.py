@@ -98,3 +98,14 @@ def test_the_reader_is_told_the_hosts_check_triggers(host):
     # Assert: canonical names; "manual" is the button, unknown names dropped.
     assert (info["live_check_triggers"], dashboard["bundle"]["live_check_triggers"]) == (
         ["open", "button", "interval:600"], ["open", "button", "interval:600"])
+
+
+def test_a_level_the_host_did_not_enable_is_not_granted(host):
+    # Arrange: this host enables no extra levels (default 1 and 2).
+    url = "/mounted/paper/api/live-status?level=4"
+    # Act
+    status = json.loads(host.client.get(url).content)
+    info = json.loads(host.client.get("/mounted/paper/api/bundle-info").content)
+    # Assert
+    assert (status["level"], status["levels"], info["live_check_levels"], info["source_version"]) == (
+        2, [1, 2], [1, 2], None)

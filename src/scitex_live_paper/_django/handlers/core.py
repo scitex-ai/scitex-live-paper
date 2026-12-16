@@ -13,7 +13,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from ...evidence.live_check import normalize_triggers
+from ...evidence.live_check import normalize_levels, normalize_triggers
+from ...evidence.source_version import read_source_version
 from ..services import get_request_bundle_state
 
 
@@ -67,6 +68,12 @@ def bundle_info(request) -> Mapping[str, Any]:
         "live_check_triggers": normalize_triggers(
             getattr(context, "live_check_triggers", None) if context else None
         ),
+        # Levels 1-4 the 再確認 button may ask for (default 1 and 2).
+        "live_check_levels": normalize_levels(
+            getattr(context, "live_check_levels", None) if context else None
+        ),
+        # The bundle's source-version.json (commit, sentence, history link), or null.
+        "source_version": read_source_version(bundle.root),
         "claim_count": state.claim_count,
         "schema": bundle.schema_version,
         "manuscript": manuscript_name,

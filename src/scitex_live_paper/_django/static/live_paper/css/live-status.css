@@ -40,3 +40,25 @@
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }
 .lp-live-recheck-when { color: var(--lp-status-registered); }
+.lp-live-recheck { flex-wrap: wrap; }
+.lp-live-recheck-level { font-size: 0.8rem; max-width: 13rem; }
+.lp-live-recheck-button { white-space: nowrap; }
+
+/* The provider's verification verdict on a claim chip (verification.js):
+ * verified at a level -> green; does not match -> red; the link cannot be
+ * proven -> neutral, an amber dashed outline: never a pass, never "wrong". */
+.lp-claim-status[data-status="verification-verified"] { background: var(--lp-status-verified); color: #fff; }
+.lp-claim-status[data-status="verification-contradicted"] { background: var(--lp-status-mismatch); color: #fff; }
+.lp-claim-status[data-status="verification-unverifiable"] {
+  background: transparent;
+  color: inherit;
+  border: 1px dashed var(--lp-status-suspect);
+}
+.lp-verification-line[data-status="verification-unverifiable"] {
+  border-left: 3px dashed var(--lp-status-suspect);
+  padding-left: 6px;
+}
+
+/* The paper's source version in its header (source-version.js). */
+.lp-source-version { margin: 2px 0; font-size: 0.8rem; color: var(--lp-status-registered); }
+.lp-source-version a { margin-left: 4px; }

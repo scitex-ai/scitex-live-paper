@@ -244,10 +244,10 @@ async function downloadGraph(viewport, format2, status) {
     }
     if (!blob) throw new Error("Empty graph image");
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "evidence-graph." + format2;
-    link.click();
+    const link2 = document.createElement("a");
+    link2.href = url;
+    link2.download = "evidence-graph." + format2;
+    link2.click();
     setTimeout(() => URL.revokeObjectURL(url), 3e4);
   } catch {
     status.textContent = "Graph download failed. Try again.";
@@ -584,18 +584,18 @@ function bindShare(root2) {
   const input = share.querySelector("input");
   share.hidden = false;
   button.addEventListener("click", async () => {
-    const link = new URL(page.pathname, page.origin);
-    if (project) link.searchParams.set("project", project);
-    link.searchParams.set("shared", "1");
+    const link2 = new URL(page.pathname, page.origin);
+    if (project) link2.searchParams.set("project", project);
+    link2.searchParams.set("shared", "1");
     const panel = root2.querySelector("#lp-selection-panel:not([hidden])");
     const claim = panel?.closest("#live-paper-claims").dataset.pinnedClaim;
-    if (claim) link.searchParams.set("claim", claim);
+    if (claim) link2.searchParams.set("claim", claim);
     input.hidden = true;
     try {
-      await navigator.clipboard.writeText(link.href);
+      await navigator.clipboard.writeText(link2.href);
       status.textContent = claim ? "Claim link copied." : "Paper link copied.";
     } catch {
-      input.value = link.href;
+      input.value = link2.href;
       input.hidden = false;
       input.focus();
       input.select();
@@ -2324,6 +2324,24 @@ var JA = {
   "status:exception": "\u5BFE\u8C61\u5916",
   "status:verifying": "\u78BA\u8A8D\u4E2D",
   "status:error": "\u30A8\u30E9\u30FC",
+  // The provider's verification verdicts (verification.js)
+  "Verified (level {n})": "\u78BA\u8A8D\u6E08\u307F\uFF08\u30EC\u30D9\u30EB {n}\uFF09",
+  "Link not provable": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093",
+  "Does not match": "\u98DF\u3044\u9055\u3044\u3042\u308A",
+  "Verified at level {n}{reason}": "\u30EC\u30D9\u30EB{n}\u3067\u78BA\u8A8D\u6E08\u307F{reason}",
+  "The result does not match{reason}": "\u98DF\u3044\u9055\u3044\u3042\u308A{reason}",
+  "The link cannot be proven{reason}; the result may still be right": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093{reason}\u3002\u7D50\u679C\u304C\u8AA4\u308A\u3068\u306F\u9650\u308A\u307E\u305B\u3093",
+  // Source version (source-version.js)
+  "History": "\u5C65\u6B74",
+  "Commit": "\u30B3\u30DF\u30C3\u30C8",
+  "This article was built from the sources at commit {short}": "\u3053\u306E\u8A18\u4E8B\u306F\u30B3\u30DF\u30C3\u30C8 {short} \u306E\u8CC7\u6599\u304B\u3089\u4F5C\u6210",
+  // Re-check level (live-triggers.js)
+  "Level": "\u78BA\u8A8D\u306E\u6DF1\u3055",
+  "Level 1 \xB7 link": "\u30EC\u30D9\u30EB1\uFF1A\u3064\u306A\u304C\u308A",
+  "Level 2 \xB7 value re-read": "\u30EC\u30D9\u30EB2\uFF1A\u6570\u5024\u306E\u8AAD\u307F\u76F4\u3057",
+  "Level 3 \xB7 re-run": "\u30EC\u30D9\u30EB3\uFF1A\u8A08\u7B97\u306E\u518D\u5B9F\u884C",
+  "Level 4 \xB7 rebuild": "\u30EC\u30D9\u30EB4\uFF1A\u74B0\u5883\u3054\u3068\u518D\u69CB\u7BC9",
+  "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
   // Evidence states (the provider's verdict per claim)
   "Supported": "\u6839\u62E0\u3042\u308A",
   "Not supported": "\u6839\u62E0\u3068\u98DF\u3044\u9055\u3044",
@@ -2680,20 +2698,20 @@ function markCitationLinks(surface, annotations, mark, select) {
       event.preventDefault();
       event.stopImmediatePropagation();
       select(key, () => {
-        link.removeEventListener("click", inspect, true);
-        link.click();
-        link.addEventListener("click", inspect, true);
+        link2.removeEventListener("click", inspect, true);
+        link2.click();
+        link2.addEventListener("click", inspect, true);
       });
     };
     if (annotation.subtype !== "Link" || typeof annotation.dest !== "string" || !annotation.dest.startsWith("cite.") || !Array.isArray(annotation.rect)) continue;
     const [x0, y0, x1, y1] = surface.pdfToViewportRect(annotation.rect);
     const rect = [Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)];
-    const link = links.find((item) => !item.dataset.citationKey && ["left", "top", "width", "height"].every((prop, index) => Math.abs(parseFloat(item.style[prop]) - rect[index]) < 0.5));
-    if (!link) continue;
+    const link2 = links.find((item) => !item.dataset.citationKey && ["left", "top", "width", "height"].every((prop, index) => Math.abs(parseFloat(item.style[prop]) - rect[index]) < 0.5));
+    if (!link2) continue;
     const key = annotation.dest.slice(5);
-    mark(link, key);
-    link.setAttribute("aria-label", "Inspect citation " + key + " (" + link.dataset.status + ")");
-    link.addEventListener("click", inspect, true);
+    mark(link2, key);
+    link2.setAttribute("aria-label", "Inspect citation " + key + " (" + link2.dataset.status + ")");
+    link2.addEventListener("click", inspect, true);
   }
 }
 
@@ -3065,16 +3083,16 @@ function appendFragment(container, fragment) {
   if (provenance.length > 0) {
     const list = document.createElement("ul");
     list.className = "lp-evidence-provenance";
-    for (const link of provenance) {
+    for (const link2 of provenance) {
       const item = document.createElement("li");
-      const url = provenanceUrl(link.href);
+      const url = provenanceUrl(link2.href);
       const entry = document.createElement(url ? "a" : "span");
       if (url) {
         entry.href = url;
         entry.target = "_blank";
         entry.rel = "noopener";
       }
-      entry.textContent = link.label || link.href || "(provenance)";
+      entry.textContent = link2.label || link2.href || "(provenance)";
       item.appendChild(entry);
       list.appendChild(item);
     }
@@ -3105,10 +3123,10 @@ async function addRecipeLinks(rootEl, popup, path) {
       const destination = new URL(entry.url, window.location.origin);
       if (destination.origin !== window.location.origin) continue;
       const item = document.createElement("li");
-      const link = document.createElement("a");
-      link.href = destination.href;
-      link.textContent = `Open recipe in ${entry.label}`;
-      item.appendChild(link);
+      const link2 = document.createElement("a");
+      link2.href = destination.href;
+      link2.textContent = `Open recipe in ${entry.label}`;
+      item.appendChild(link2);
       actions.appendChild(item);
     }
   } catch {
@@ -3314,6 +3332,45 @@ function displayHash(value) {
   return wrapper;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/verification.js
+function verificationChip(entry, node) {
+  const block = entry?.verification;
+  const verdict = block?.verdict;
+  if (!["verified", "unverifiable", "contradicted"].includes(verdict)) return null;
+  const level = Number.isInteger(block.achieved_level) ? block.achieved_level : 0;
+  const text2 = verdict === "verified" ? t("Verified (level {n})", { n: level }, node) : verdict === "contradicted" ? t("Does not match", {}, node) : t("Link not provable", {}, node);
+  return { status: `verification-${verdict}`, text: text2, title: verificationSentence(block, node) };
+}
+function verificationSentence(block, node) {
+  const lang = readerLanguage(node);
+  const own = block?.label?.[lang];
+  if (own) return own;
+  const reason = block?.reason?.[lang] ?? block?.reason?.en ?? "";
+  const level = Number.isInteger(block?.achieved_level) ? block.achieved_level : 0;
+  if (block?.verdict === "verified") {
+    return t("Verified at level {n}{reason}", { n: level, reason: reason ? `: ${reason}` : "" }, node);
+  }
+  if (block?.verdict === "contradicted") {
+    return t("The result does not match{reason}", { reason: reason ? ` (${reason})` : "" }, node);
+  }
+  return t(
+    "The link cannot be proven{reason}; the result may still be right",
+    { reason: reason ? ` (${reason})` : "" },
+    node
+  );
+}
+function verificationLine(entry, node) {
+  const chip = verificationChip(entry, node);
+  if (!chip) return null;
+  const line = document.createElement("p");
+  line.className = "lp-claim-status lp-verification-line";
+  line.dataset.status = chip.status;
+  line.textContent = chip.title;
+  const when = entry.verification.checked_at;
+  if (when) line.title = when;
+  return line;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
 var FAILURE_MARK = "\u26A0";
 var NODE_GROUPS = [
@@ -3469,6 +3526,8 @@ function renderEvidenceSummary(pane, entry, ctx) {
   const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry));
   state.dataset.status = entry.state;
   box.append(state);
+  const verdict = verificationLine(entry, pane);
+  if (verdict) box.append(verdict);
   const file = entry.source?.file;
   if (file) {
     const source = el4("p", "lp-claim-source", "Source: ");
@@ -4607,14 +4666,14 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
         const theme = document.documentElement.dataset.theme;
         if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);
         else graphPage.searchParams.delete("theme");
-        link.href = withBundleContext(graphPage.href);
+        link2.href = withBundleContext(graphPage.href);
       };
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
-      const link = el6("a", "lp-claim-graph-link", "Open full evidence graph");
+      const link2 = el6("a", "lp-claim-graph-link", "Open full evidence graph");
       updateGraphLink();
-      link.addEventListener("click", updateGraphLink);
-      dagBox.append(link);
+      link2.addEventListener("click", updateGraphLink);
+      dagBox.append(link2);
       bindReferences(dagBox, buttons, body.references, selectReference, body.claim_id, Boolean(chain));
       for (const button of buttons) {
         const id = button.dataset.nodeId;
@@ -4713,11 +4772,11 @@ function externalLink(href, text2, className) {
   try {
     const url = new URL(href);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const link = el7("a", className, text2);
-    link.href = url.href;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    return link;
+    const link2 = el7("a", className, text2);
+    link2.href = url.href;
+    link2.target = "_blank";
+    link2.rel = "noopener noreferrer";
+    return link2;
   } catch {
     return null;
   }
@@ -5129,8 +5188,8 @@ function appendSourceLinks(preview, links, { current = false } = {}) {
     [links?.file, current ? t("Open current file") : t("Open file")],
     [links?.folder, t("Open containing folder")]
   ];
-  for (const [link, label] of choices) {
-    const url = hostUrl(link);
+  for (const [link2, label] of choices) {
+    const url = hostUrl(link2);
     if (!url) continue;
     const action = el8("a", "stx-button", label);
     action.href = url;
@@ -5469,7 +5528,14 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   li.appendChild(valueSpan);
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  if (entry) {
+  const verified = verificationChip(entry, li);
+  if (verified) {
+    li.dataset.evidenceState = entry.state;
+    li.dataset.verification = entry.verification.verdict;
+    statusBadge.dataset.status = verified.status;
+    statusBadge.textContent = verified.text;
+    statusBadge.title = verified.title;
+  } else if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
     statusBadge.textContent = shortStateLabel(entry).replace(/(Not supported|Not checkable|No graph|Supported)$/, (name) => t(name));
@@ -6171,10 +6237,10 @@ function bindPdfDownloads(root2, claims, original) {
         if (!response.ok) throw new Error("Original PDF could not be downloaded.");
         const bytes = await module.exportReaderPdf(await response.arrayBuffer(), marks, graphCopy);
         const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = graph ? "manuscript-with-evidence-graph.pdf" : "manuscript-highlighted.pdf";
-        link.click();
+        const link2 = document.createElement("a");
+        link2.href = url;
+        link2.download = graph ? "manuscript-with-evidence-graph.pdf" : "manuscript-highlighted.pdf";
+        link2.click();
         menu.open = false;
         setTimeout(() => URL.revokeObjectURL(url), 3e4);
         status.textContent = "";
@@ -6278,15 +6344,15 @@ function bindDownloadSizes(rootEl, url) {
   menu?.addEventListener("toggle", () => {
     if (!menu.open || asked) return;
     asked = true;
-    for (const [key, link] of Object.entries(generated)) {
-      if (!link?.href || link.hidden) continue;
+    for (const [key, link2] of Object.entries(generated)) {
+      if (!link2?.href || link2.hidden) continue;
       const labels2 = box.querySelectorAll(`[data-size-for="${key}"]`);
       for (const label of labels2) {
         label.textContent = "calculating\u2026";
         label.title = "Working out the size";
         label.hidden = false;
       }
-      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels2.forEach((label) => label.removeAttribute("title")));
+      ask(link2.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels2.forEach((label) => label.removeAttribute("title")));
     }
   });
 }
@@ -6695,13 +6761,13 @@ function renderReReviewBadge(rootEl, bundleInfoPayload) {
     chip.appendChild(notes);
   }
   if (badge.log_url) {
-    const link = document.createElement("a");
-    link.className = "lp-re-review-badge-log";
-    link.href = badge.log_url;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    link.textContent = "view re-review log \u2192";
-    chip.appendChild(link);
+    const link2 = document.createElement("a");
+    link2.className = "lp-re-review-badge-log";
+    link2.href = badge.log_url;
+    link2.target = "_blank";
+    link2.rel = "noopener noreferrer";
+    link2.textContent = "view re-review log \u2192";
+    chip.appendChild(link2);
   }
   host.appendChild(chip);
 }
@@ -6815,12 +6881,12 @@ async function loadReviewPacket(apiBase) {
 }
 function providerLink(apiBase, packet) {
   if (!packet?.counts) return null;
-  const link = document.createElement("a");
-  link.className = "lp-trace-summary";
-  link.href = withBundleContext(reviewPacketUrl(apiBase));
+  const link2 = document.createElement("a");
+  link2.className = "lp-trace-summary";
+  link2.href = withBundleContext(reviewPacketUrl(apiBase));
   const provider = packet.provider?.name;
-  link.textContent = typeof provider === "string" && provider ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` }) : t("Calculation traces");
-  return link;
+  link2.textContent = typeof provider === "string" && provider ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` }) : t("Calculation traces");
+  return link2;
 }
 function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure2 = null) {
   const banner = rootEl.querySelector("#live-paper-trace-status");
@@ -7361,13 +7427,30 @@ function parseTriggers(list) {
   }
   return parsed;
 }
-function recheckRow(rootEl, check) {
+var LEVEL_NAMES = ["Level 1 \xB7 link", "Level 2 \xB7 value re-read", "Level 3 \xB7 re-run", "Level 4 \xB7 rebuild"];
+function levelSelect(rootEl, allowed) {
+  const select = document.createElement("select");
+  select.className = "lp-live-recheck-level";
+  select.setAttribute("aria-label", t("Level", {}, rootEl));
+  for (let level = 1; level <= 4; level += 1) {
+    const option = document.createElement("option");
+    option.value = String(level);
+    const open = allowed.includes(level);
+    option.disabled = !open;
+    option.textContent = t(LEVEL_NAMES[level - 1], {}, rootEl) + (open ? "" : " " + t("(premium)", {}, rootEl));
+    select.append(option);
+  }
+  select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));
+  return select;
+}
+function recheckRow(rootEl, check, allowed) {
   let row = rootEl.querySelector("#live-paper-live-recheck");
   if (row) return row;
   const t2 = labels(rootEl);
   row = document.createElement("div");
   row.id = "live-paper-live-recheck";
   row.className = "lp-live-recheck";
+  const select = levelSelect(rootEl, allowed);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stx-button lp-live-recheck-button";
@@ -7378,13 +7461,13 @@ function recheckRow(rootEl, check) {
     button.disabled = true;
     button.textContent = labels(rootEl).checking;
     try {
-      await check({ force: true });
+      await check({ force: true, level: Number(select.value) });
     } finally {
       button.disabled = false;
       button.textContent = labels(rootEl).recheck;
     }
   });
-  row.append(button, when);
+  row.append(select, button, when);
   const panel = rootEl.querySelector("#lp-all-claims-panel");
   if (panel) panel.insertBefore(row, panel.firstChild);
   else rootEl.append(row);
@@ -7414,7 +7497,7 @@ function bindTriggers(rootEl, check, triggers) {
     stops.push(() => clearInterval(timer));
   }
   if (triggers.button) {
-    const row = recheckRow(rootEl, check);
+    const row = recheckRow(rootEl, check, triggers.levels ?? [1, 2]);
     stops.push(() => row.remove());
   }
   return () => stops.forEach((stop) => stop());
@@ -7649,6 +7732,11 @@ function watchRows(rootEl) {
   );
   rootEl._livePaperRowObserver = observer;
 }
+function withLevel(url, level) {
+  const target = new URL(url, location.href);
+  target.searchParams.set("level", String(level));
+  return target.origin === location.origin ? target.pathname + target.search : target.href;
+}
 async function refreshLiveReport(url) {
   try {
     const response = await fetch(url, {
@@ -7661,15 +7749,17 @@ async function refreshLiveReport(url) {
     console.warn("[live-paper] live report refresh failed", error);
   }
 }
-function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   const chosen = parseTriggers(triggers);
+  chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
+  let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
   async function fetchStatus() {
     const response = await fetch(
-      withBundleContext(apiBase + "live-status"),
+      withBundleContext(`${apiBase}live-status?level=${level}`),
       { headers: { Accept: "application/json" }, cache: "no-store" }
     );
     if (response.status === 404) {
@@ -7678,16 +7768,17 @@ function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
     }
     return response.ok ? response.json() : null;
   }
-  async function check() {
+  async function check(options = {}) {
     if (stopped) return null;
+    if (Number.isInteger(options.level) && chosen.levels.includes(options.level)) level = options.level;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
-        if (liveUrl) await refreshLiveReport(liveUrl);
+        if (liveUrl) await refreshLiveReport(withLevel(liveUrl, level));
         let status = await fetchStatus();
         if (status && status.live_url && status.live_url !== liveUrl) {
           liveUrl = status.live_url;
-          await refreshLiveReport(liveUrl);
+          await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
         if (!status) return null;
@@ -7717,6 +7808,37 @@ function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
   rootEl._livePaperStopLiveStatus = stop;
   rootEl._livePaperCheckLiveStatus = check;
   return chosen.open ? check() : Promise.resolve(null);
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/source-version.js
+function link(href, text2) {
+  const a = document.createElement("a");
+  a.href = href;
+  a.textContent = text2;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+function renderSourceVersion(rootEl, version) {
+  rootEl.querySelector("#live-paper-source-version")?.remove();
+  if (!version) return null;
+  const lang = readerLanguage(rootEl);
+  const sentence = version.summary?.[lang] ?? version.summary?.en ?? (version.short ? t("This article was built from the sources at commit {short}", { short: version.short }, rootEl) : "");
+  if (!sentence) return null;
+  const line = document.createElement("p");
+  line.id = "live-paper-source-version";
+  line.className = "lp-source-version";
+  line.dataset.dirty = version.dirty ? "true" : "false";
+  line.append(sentence);
+  const links = [];
+  if (version.commit_url) links.push(link(version.commit_url, t("Commit", {}, rootEl)));
+  if (version.history_url) links.push(link(version.history_url, t("History", {}, rootEl)));
+  for (const a of links) line.append(" ", a);
+  const status = rootEl.querySelector(".live-paper-status");
+  const anchor = status?.querySelector("#live-paper-bundle-header");
+  if (anchor) anchor.after(line);
+  else (status ?? rootEl).prepend(line);
+  return line;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
@@ -7806,6 +7928,7 @@ async function boot(rootEl) {
     if (key) localizeStatic(key);
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
+    renderSourceVersion(rootEl, bundleInfo.source_version);
     rootEl._livePaperBundle = bundleInfo;
   } catch (err) {
     console.error("[live-paper] boot RPCs failed", err);
@@ -7832,7 +7955,12 @@ async function boot(rootEl) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
-  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
+  if (bundleInfo) {
+    void bindLiveStatus(rootEl, apiBase, {
+      triggers: bundleInfo.live_check_triggers,
+      levels: bundleInfo.live_check_levels
+    });
+  }
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));
@@ -7976,9 +8104,9 @@ async function boot(rootEl) {
     zip.href = withBundleContext(new URL("../bundle.zip", new URL(apiBase, location.href)).href);
     zip.hidden = false;
   }
-  for (const link of [single, zip]) {
-    link?.addEventListener("click", () => {
-      const menu = link.closest("details");
+  for (const link2 of [single, zip]) {
+    link2?.addEventListener("click", () => {
+      const menu = link2.closest("details");
       if (menu) menu.open = false;
     });
   }
@@ -8026,12 +8154,12 @@ async function boot(rootEl) {
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }
 function preloadPdf(href) {
-  const link = document.createElement("link");
-  link.rel = "preload";
-  link.as = "fetch";
-  link.crossOrigin = "anonymous";
-  link.href = href;
-  document.head.append(link);
+  const link2 = document.createElement("link");
+  link2.rel = "preload";
+  link2.as = "fetch";
+  link2.crossOrigin = "anonymous";
+  link2.href = href;
+  document.head.append(link2);
 }
 function startPdfWorker() {
   try {

@@ -333,3 +333,16 @@ def test_an_unchanged_file_is_not_hashed_again(project):
     os.utime(copy, None)
     after_touch = by_id(check_claims(loaded, project_root=root))["F01"]["status"]
     assert (claim["status"], after_touch) == ("verified", "source_changed")
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [(None, [1, 2]), ([3], [1, 3]), ("1,2,3", [1, 2, 3]), (["L4", "2"], [1, 2, 4]), ([0, 5, "x"], [1])],
+)
+def test_the_hosts_levels_are_read_as_1_to_4(given, expected):
+    # Arrange
+    from scitex_live_paper.evidence.live_check import normalize_levels
+    # Act
+    found = normalize_levels(given)
+    # Assert
+    assert found == expected

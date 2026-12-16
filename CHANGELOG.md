@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **Honest verdicts on the claim chips.** When the evidence provider gives a claim a `verification` block (scitex-clew's verification levels: `verdict` verified / unverifiable / contradicted, `achieved_level` 1 link, 2 value re-read, 3 re-run, 4 container rebuild, `reason` / `label` in en and ja), the review packet carries it (packet schema 1.5.0, `evidence._packet.verification_block`) and the chip reads it: 確認済み（レベル N） / Verified (level N), つながりを確認できません / Link not provable -- shown neutral (dashed amber outline), never as a pass and never as wrong, its title saying 結果が誤りとは限りません -- and 食い違いあり / Does not match. The selected claim's pane adds the verdict sentence. Without a block the contract `state` is shown as before.
+- **The paper's source version in its header.** A bundle's `source-version.json` (scitex-clew: the commit the sources were at) is read by `bundle-info` (`source_version`, `evidence.source_version.read_source_version`; http(s) links only) and shown above the paper: 「この記事は 2026-12-17 版（コミット abc1234、…）の資料から作成」 with links to the commit and its history.
+- **The 再確認 button asks for a level.** A level selector beside it: levels 1 and 2 by default; 3 (re-run) and 4 (rebuild) are shown as premium and disabled unless the host enables them (`BundleContext.live_check_levels`, `bundle-info.live_check_levels`). The check sends `level=N` to `api/live-status` (which answers the granted `level`, never above the host's levels) and to the provider's `live_url`.
+
 ### Changed
 
 - **The reader speaks the shell's language (Japanese in plain words).** The page passes Django's active language to the SDK shell (`shell_lang`; it was always `en`) and puts it on `#live-paper-root` (`lang`), so the reader follows the language the visitor chose even inside a host page. With Japanese active, the pane tabs (選んだ数値 / すべての数値 / コメント), the claim summary (`14件`, 確認済み・未確認・不一致・対象外), the Key, the claim kinds, the search box, the evidence verdicts (根拠あり・根拠と食い違い・確かめられない), the registry statuses, the coverage line (登録もれの確認), the toolbar's downloads and the selected claim's pane read in Japanese (`static/live_paper/js/i18n.js`, templates mark their words with `data-lp-t*`). The server-composed version and stage lines are worded there too (`_django/_ja.py`): "Work in progress (no version tag)" reads 作成中の版（版番号はまだありません）. English is unchanged.

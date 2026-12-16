@@ -31,6 +31,7 @@ __all__ = [
     "iter_entries",
     "review_text",
     "self_proof_line",
+    "verification_block",
 ]
 
 PACKET_SCHEMA = "scitex-live-paper.review-packet"
@@ -40,7 +41,9 @@ PACKET_SCHEMA = "scitex-live-paper.review-packet"
 #: 1.4.0 adds top-level ``project_name`` and ``external`` on each entry's
 #: ``location`` / ``source`` (report 1.3.0); ``project_root`` is null when the
 #: report omits it, as 1.3.0 providers do.
-PACKET_SCHEMA_VERSION = "1.4.0"
+#: 1.5.0 adds the optional ``verification`` per entry (the provider's verdict
+#: verified / unverifiable / contradicted and the level it reached).
+PACKET_SCHEMA_VERSION = "1.5.0"
 
 SCOPE = (
     "Registered claims only. Text that is not a registered claim is not "
@@ -115,7 +118,53 @@ def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str,
     }
     if isinstance(claim.get("evidence_relation"), str):
         entry["evidence_relation"] = claim["evidence_relation"]
+    verification = verification_block(claim.get("verification"))
+    if verification is not None:
+        entry["verification"] = verification
     return entry
+
+
+#: The provider's honest verdicts (its verification levels):
+#: ``unverifiable`` says the link cannot be proven -- never that the result is
+#: wrong, and never a pass.
+VERDICTS = ("verified", "unverifiable", "contradicted")
+
+
+def _text_pair(value: Any) -> dict[str, str] | None:
+    if isinstance(value, str) and value:
+        return {"en": value}
+    if not isinstance(value, Mapping):
+        return None
+    pair = {k: v for k, v in value.items() if k in ("en", "ja") and isinstance(v, str) and v}
+    return pair or None
+
+
+def verification_block(raw: Any) -> dict[str, Any] | None:
+    """A claim's ``verification`` (verdict, achieved level 0-4, reason, label, time), or None.
+
+    Read from the report claim as the provider wrote it (``verdict``, or
+    ``status`` from providers that named it so); anything malformed is left
+    out, and the reader then falls back to the contract ``state``.
+    """
+    if not isinstance(raw, Mapping):
+        return None
+    verdict = raw.get("verdict", raw.get("status"))
+    if verdict not in VERDICTS:
+        return None
+    level = raw.get("achieved_level")
+    level = level if isinstance(level, int) and not isinstance(level, bool) and 0 <= level <= 4 else 0
+    if verdict == "unverifiable":
+        level = 0  # nothing was proven
+    block: dict[str, Any] = {"verdict": verdict, "achieved_level": level}
+    for key in ("reason", "label"):
+        pair = _text_pair(raw.get(key))
+        if pair:
+            block[key] = pair
+    for key in ("checked_at", "verified_at", "time"):
+        if isinstance(raw.get(key), str) and raw[key]:
+            block["checked_at"] = raw[key]
+            break
+    return block
 
 
 def build_review_packet(

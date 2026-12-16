@@ -56,9 +56,36 @@ __all__ = [
     "LIVE_CHECK_TRIGGERS",
     "LIVE_STATUS_SCHEMA",
     "STATES",
+    "LIVE_CHECK_LEVELS",
     "check_claims",
+    "normalize_levels",
     "normalize_triggers",
 ]
+
+#: Verification levels the 再確認 button may ask for unless the host enables
+#: more (``BundleContext.live_check_levels``): 1 the link (each source file
+#: still has its recorded hash), 2 the value re-read at its place. 3 (re-run
+#: the computation) and 4 (rebuild its container) are costly; the reader shows
+#: them as not available until the host turns them on.
+LIVE_CHECK_LEVELS = (1, 2)
+_LEVEL_RANGE = range(1, 5)
+
+
+def normalize_levels(levels) -> list[int]:
+    """The host's levels as sorted ints in 1..4; ``None`` → (1, 2). Level 1 is always there."""
+    if levels is None:
+        return list(LIVE_CHECK_LEVELS)
+    if isinstance(levels, (str, int)):
+        levels = str(levels).split(",")
+    found = {1}
+    for raw in levels:
+        try:
+            level = int(str(raw).strip().upper().removeprefix("L"))
+        except ValueError:
+            continue
+        if level in _LEVEL_RANGE:
+            found.add(level)
+    return sorted(found)
 
 LIVE_STATUS_SCHEMA = "scitex-live-paper.live-status/v1"
 
