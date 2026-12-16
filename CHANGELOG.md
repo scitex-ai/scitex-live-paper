@@ -18,6 +18,9 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **Drop-down menus close when you click or tap anywhere else, or press Escape.** The Download ▾ menu and the version list stayed open until their own button was pressed again. Every reader menu (`<details data-lp-menu>`, `menus.js`) now closes on a press outside it -- including on the PDF pages, in the claims pane, and inside an embedded frame, whose presses never reach the page (seen as the window losing focus) -- on Escape (focus returns to the menu's button), and when focus tabs out; opening one closes the others. A press inside the menu keeps it open.
+- **A source preview with no known language shows no "undefined" label in a host page.** Its `<code>` had no class, so a host's auto-highlighter (the hub's code-block script) guessed one and labelled the block `undefined`. It is now marked `nohighlight`; previews with a language are unchanged.
+
 - **The downloaded one-file HTML is exactly the file built, with no host chrome in it.** It was a plain HTML response, so a host's HTML-rewriting middleware (the hub appends its site dock before `</body>`) added ~8 KB of hub markup to the offline file -- and the size shown in the menu was the file's before that. `single-file.html` is now streamed (like `bundle.zip`), which such middleware leaves alone; the size shown equals the bytes downloaded.
 
 ### Fixed
