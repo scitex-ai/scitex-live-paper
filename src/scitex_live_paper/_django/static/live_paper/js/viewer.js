@@ -225,7 +225,7 @@ async function boot(rootEl) {
 
   // Live verification: re-check every claim's source now and while open
   // (live-status.js); the banner and row chips change as the sources do.
-  if (bundleInfo) void bindLiveStatus(rootEl, apiBase);
+  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
 
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();

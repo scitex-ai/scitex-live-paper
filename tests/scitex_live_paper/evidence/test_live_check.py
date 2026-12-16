@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -290,3 +291,45 @@ def test_a_broken_shipped_copy_outranks_the_live_report(project):
     claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
     # Assert
     assert claim["status"] == "source_changed"
+
+
+# ── When the reader checks, and what a check costs ──
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        (None, ["open", "visible", "focus", "button"]),
+        (["open", "manual"], ["open", "button"]),
+        ("open,visible,manual", ["open", "visible", "button"]),
+        (["button", "interval:60", "bogus"], ["button", "interval:60"]),
+        (["interval"], ["interval:30"]),
+        (["interval:1", "interval:2"], ["interval:5"]),
+        (["interval:x"], []),
+        ([], []),
+    ],
+)
+def test_the_hosts_triggers_are_read_in_canonical_form(given, expected):
+    # Arrange
+    from scitex_live_paper.evidence.live_check import normalize_triggers
+    # Act
+    found = normalize_triggers(given)
+    # Assert
+    assert found == expected
+
+
+def test_an_unchanged_file_is_not_hashed_again(project):
+    # Arrange: a first check records the digest under the file's size and mtime.
+    root, bundle = project
+    loaded = bundle_module.load(bundle)
+    check_claims(loaded, project_root=root)
+    copy = bundle / "sources" / "gdp.csv"
+    stat = copy.stat()
+    # Act: same size and mtime, other bytes -- only a re-hash would notice.
+    copy.write_text("year,gdp\n2025,999.9\n")
+    os.utime(copy, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    claim = by_id(check_claims(loaded, project_root=root))["F01"]
+    # Assert: the cached digest stands (cheap checks); a new mtime is seen.
+    os.utime(copy, None)
+    after_touch = by_id(check_claims(loaded, project_root=root))["F01"]["status"]
+    assert (claim["status"], after_touch) == ("verified", "source_changed")

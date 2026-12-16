@@ -30,6 +30,7 @@ def host(tmp_path):
         resource_root=project,
         rebuild_url="/hub/project/articles/rebuild",
         live_url="/hub/project/articles/live",
+        live_check_triggers=("open", "manual", "interval:600", "bogus"),
         api_base="/mounted/paper/api/",
     )
     urlconf = type("LiveHostURLConf", (), {
@@ -86,3 +87,14 @@ def test_the_bundles_live_report_decides_the_numbers(host):
     # Assert
     assert (claim["status"], claim["update"]["cited_value"], claim["update"]["current_value"],
             status["live_url"]) == ("value_mismatch", 1.21, 1.19, "/hub/project/articles/live")
+
+
+def test_the_reader_is_told_the_hosts_check_triggers(host):
+    # Arrange
+    url = "/mounted/paper/api/bundle-info"
+    # Act
+    info = json.loads(host.client.get(url).content)
+    dashboard = json.loads(host.client.get("/mounted/paper/api/dashboard").content)
+    # Assert: canonical names; "manual" is the button, unknown names dropped.
+    assert (info["live_check_triggers"], dashboard["bundle"]["live_check_triggers"]) == (
+        ["open", "button", "interval:600"], ["open", "button", "interval:600"])

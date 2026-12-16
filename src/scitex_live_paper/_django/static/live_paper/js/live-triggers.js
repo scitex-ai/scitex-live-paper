@@ -1,0 +1,106 @@
+// When the reader re-checks its sources (live-status.js). The host chooses
+// (BundleContext.live_check_triggers, sent in bundle-info as canonical names):
+//   "open"            check once when the paper opens
+//   "visible"         when the tab becomes visible again
+//   "focus"           when the window gets focus
+//   "button"          a 再確認 (Re-check) button in the claims pane
+//   "interval:<sec>"  every <sec> seconds while the tab is visible
+// Default (no list from the host): open, visible, focus, button -- no fixed
+// interval. The server only re-hashes files whose size or mtime changed, so
+// these checks are cheap. Vanilla ES module.
+
+export const DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
+
+const LABELS = {
+  en: { recheck: "Re-check", checking: "Checking…", checked: (time) => `Checked ${time}` },
+  ja: { recheck: "再確認", checking: "確認中…", checked: (time) => `最終確認 ${time}` },
+};
+
+function labels(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
+    document.documentElement.lang || navigator.language || "en";
+  return LABELS[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+
+/** `{open, visible, focus, button, intervalMs}` from the host's list (or the default). */
+export function parseTriggers(list) {
+  const names = Array.isArray(list) ? list : DEFAULT_TRIGGERS;
+  const parsed = { open: false, visible: false, focus: false, button: false, intervalMs: 0 };
+  for (const raw of names) {
+    const name = String(raw).trim().toLowerCase();
+    if (name === "manual") parsed.button = true;
+    else if (name in parsed && name !== "intervalMs") parsed[name] = true;
+    else if (name.startsWith("interval")) {
+      const seconds = Number(name.split(":")[1] || 30);
+      if (Number.isFinite(seconds) && seconds >= 5) parsed.intervalMs = seconds * 1000;
+    }
+  }
+  return parsed;
+}
+
+/** The pane's 再確認 row: a button and when the sources were last checked. */
+function recheckRow(rootEl, check) {
+  let row = rootEl.querySelector("#live-paper-live-recheck");
+  if (row) return row;
+  const t = labels(rootEl);
+  row = document.createElement("div");
+  row.id = "live-paper-live-recheck";
+  row.className = "lp-live-recheck";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "stx-button lp-live-recheck-button";
+  button.textContent = t.recheck;
+  const when = document.createElement("span");
+  when.className = "lp-live-recheck-when";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = labels(rootEl).checking;
+    try {
+      await check({ force: true });
+    } finally {
+      button.disabled = false;
+      button.textContent = labels(rootEl).recheck;
+    }
+  });
+  row.append(button, when);
+  const panel = rootEl.querySelector("#lp-all-claims-panel");
+  if (panel) panel.insertBefore(row, panel.firstChild);
+  else rootEl.append(row);
+  return row;
+}
+
+/** Show when the sources were last checked, beside the 再確認 button. */
+export function markChecked(rootEl, checkedAt) {
+  const when = rootEl.querySelector("#live-paper-live-recheck .lp-live-recheck-when");
+  if (!when || !checkedAt) return;
+  const time = new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  when.textContent = labels(rootEl).checked(time);
+}
+
+/**
+ * Wire *check* (an async function) to the chosen triggers. Returns a stop
+ * function that removes every listener and timer.
+ */
+export function bindTriggers(rootEl, check, triggers) {
+  const stops = [];
+  const whenVisible = () => {
+    if (!document.hidden) void check();
+  };
+  if (triggers.visible) {
+    document.addEventListener("visibilitychange", whenVisible);
+    stops.push(() => document.removeEventListener("visibilitychange", whenVisible));
+  }
+  if (triggers.focus) {
+    window.addEventListener("focus", whenVisible);
+    stops.push(() => window.removeEventListener("focus", whenVisible));
+  }
+  if (triggers.intervalMs) {
+    const timer = setInterval(whenVisible, triggers.intervalMs);
+    stops.push(() => clearInterval(timer));
+  }
+  if (triggers.button) {
+    const row = recheckRow(rootEl, check);
+    stops.push(() => row.remove());
+  }
+  return () => stops.forEach((stop) => stop());
+}

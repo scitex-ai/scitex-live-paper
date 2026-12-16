@@ -53,12 +53,56 @@ from typing import Any
 from .._django._evidence_files import ResourceError, ResourceReader
 
 __all__ = [
+    "LIVE_CHECK_TRIGGERS",
     "LIVE_STATUS_SCHEMA",
     "STATES",
     "check_claims",
+    "normalize_triggers",
 ]
 
 LIVE_STATUS_SCHEMA = "scitex-live-paper.live-status/v1"
+
+#: When the reader re-checks, unless the host says otherwise
+#: (``BundleContext.live_check_triggers``): on open, when the tab becomes
+#: visible or focused, and from its 再確認 button. No fixed interval.
+LIVE_CHECK_TRIGGERS = ("open", "visible", "focus", "button")
+_TRIGGER_NAMES = frozenset(LIVE_CHECK_TRIGGERS)
+_TRIGGER_ALIASES = {"manual": "button"}
+#: ``interval:<sec>`` bounds: no faster than 5 s, no slower than a day.
+_INTERVAL_BOUNDS = (5, 86_400)
+_DEFAULT_INTERVAL = 30
+
+
+def normalize_triggers(triggers) -> list[str]:
+    """The host's trigger list in canonical form; ``None`` → the default.
+
+    Accepts the names in :data:`LIVE_CHECK_TRIGGERS`, ``"manual"`` (the same
+    as ``"button"``) and ``"interval:<sec>"`` (a bare ``"interval"`` is 30 s;
+    seconds are clamped to 5 s .. 1 day). Unknown names are dropped; order and
+    duplicates do not matter. A string is read as a comma-separated list.
+    """
+    if triggers is None:
+        return list(LIVE_CHECK_TRIGGERS)
+    if isinstance(triggers, str):
+        triggers = triggers.split(",")
+    found: list[str] = []
+    for raw in triggers:
+        name = str(raw).strip().lower()
+        name = _TRIGGER_ALIASES.get(name, name)
+        if name == "interval" or name.startswith("interval:"):
+            seconds = name.partition(":")[2] or str(_DEFAULT_INTERVAL)
+            try:
+                value = int(float(seconds))
+            except ValueError:
+                continue
+            low, high = _INTERVAL_BOUNDS
+            name = f"interval:{min(max(value, low), high)}"
+            found = [t for t in found if not t.startswith("interval:")]
+        elif name not in _TRIGGER_NAMES:
+            continue
+        if name not in found:
+            found.append(name)
+    return found
 
 #: Per-claim states, in the order the reader counts them.
 STATES = ("verified", "source_changed", "source_missing", "value_mismatch", "unchecked")
