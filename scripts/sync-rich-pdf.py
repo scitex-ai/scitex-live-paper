@@ -9,7 +9,12 @@ from shutil import copyfile
 
 from scitex_rich_pdf import get_frontend_package_dir
 
-RICH_PDF_VERSION = "0.1.4"
+#: The vendored version: the exact pin in the repository's constraints file.
+RICH_PDF_VERSION = next(
+    line.split("==", 1)[1].strip()
+    for line in (Path(__file__).resolve().parent / "constraints.txt").read_text().splitlines()
+    if line.startswith("scitex-rich-pdf==")
+)
 ASSETS = {
     "pdf-provider.js": "js",
     "pdf-provider.d.ts": "js",
