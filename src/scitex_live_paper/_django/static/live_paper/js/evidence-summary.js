@@ -11,6 +11,7 @@ import { fileNameElement } from "./host-links.js";
 import { displayHash } from "./hash-display.js";
 import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
 import { t } from "./i18n.js";
+import { verificationLine } from "./verification.js";
 
 const FAILURE_MARK = "⚠";
 const NODE_GROUPS = [
@@ -178,6 +179,9 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   const state = el("p", "lp-claim-status lp-evidence-state", verdictText(entry));
   state.dataset.status = entry.state;
   box.append(state);
+  // The provider's honest verdict with the level it reached, when it gives one.
+  const verdict = verificationLine(entry, pane);
+  if (verdict) box.append(verdict);
   const file = entry.source?.file;
   if (file) {
     const source = el("p", "lp-claim-source", "Source: ");

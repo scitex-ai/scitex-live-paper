@@ -67,6 +67,7 @@ import { bindFullScreenButton } from "./pdf-full-screen-button.js";
 import { bindScrollImmersive } from "./immersive.js";
 import { bindLiveStatus } from "./live-status.js";
 import { localizeStatic } from "./i18n.js";
+import { renderSourceVersion } from "./source-version.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -190,6 +191,8 @@ async function boot(rootEl) {
     // one is a default the reader is never told.
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
+    // Which version of the sources the paper shows (source-version.json).
+    renderSourceVersion(rootEl, bundleInfo.source_version);
     // Stash for the Archive action (archive.js reads it lazily at
     // click time, so the button renders even when boot RPCs fail).
     rootEl._livePaperBundle = bundleInfo;
@@ -231,7 +234,12 @@ async function boot(rootEl) {
 
   // Live verification: re-check every claim's source now and while open
   // (live-status.js); the banner and row chips change as the sources do.
-  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
+  if (bundleInfo) {
+    void bindLiveStatus(rootEl, apiBase, {
+      triggers: bundleInfo.live_check_triggers,
+      levels: bundleInfo.live_check_levels,
+    });
+  }
 
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
