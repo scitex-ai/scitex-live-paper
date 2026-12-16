@@ -16,49 +16,89 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.58] - 2026-12-17
+
 ### Added
 
 - **The host chooses when the reader re-checks its sources.** New `BundleContext.live_check_triggers`: any of `"open"`, `"visible"`, `"focus"`, `"button"` (`"manual"` is the same) and `"interval:<sec>"` (5 s .. 1 day). The default is open + visible + focus + button: there is **no fixed 30 s poll** any more (an interval is opt-in). With `"button"` the claims pane has a 再確認 / Re-check button and shows when the sources were last checked. `bundle-info` carries the canonical list (`scitex_live_paper.evidence.live_check.normalize_triggers`). Re-hashing stays gated on each file's size and mtime (unchanged files are not read again), so the checks are cheap.
 - **Apps hand bundles to Live Paper instead of writing into its folders.** New `scitex_live_paper.register_bundle(project_root, bundle_dir, *, app, label=None, live_url=None, rebuild_url=None)` (plus `registered_bundles`, `unregister_bundle`, `RegisteredBundle`): the bundle stays where the app built it and Live Paper records it in its own project state (`.scitex/live-paper/bundles.json`, written atomically). `project_bundle_dir` opens the most recent registered bundle first.
+- **The open reader follows its sources live.** New `api/live-status` (`scitex-live-paper.live-status/v1`, `scitex_live_paper.evidence.live_check.check_claims`) re-hashes every claim's cited `source_file` now (SHA-256; clew's 32-character form accepted as a prefix) and answers per claim `verified` / `source_changed` / `source_missing` / `value_mismatch` (the provider's evidence report says `not_supported` while the file is unchanged) / `unchecked`. When the host gives `resource_root`, a claim's `project_source` is hashed too: a newer project file is reported as an `update` ("new numbers are available"), never written into this paper. The reader checks on its triggers (see `live_check_triggers` above), re-drawing only when the answer's `digest` changes: a banner above the paper (broken chain red, update amber, all checked green) and a chip on each claim row, in English and Japanese. New `BundleContext.rebuild_url`: when set, the update banner has a "Rebuild" button that POSTs `{claim_ids, sources}` there; the host builds a new version. A provider's live report (`evidence-report.live.json` in the bundle: the evidence-report contract with `"live": true` and a per-claim `update` of old/new hash and value), when present, decides each claim whose shipped copy is intact -- a re-read value that differs is `value_mismatch` with both numbers, and the "new numbers" banner shows old → new values; new `BundleContext.live_url` (GET) lets the reader have the provider rewrite it before each check. Files are read through the descriptor-rooted `ResourceReader`; digests are kept per worker until a file changes.
 
 ### Deprecated
 
 - **`.scitex/writer/live-paper/bundle`** (the shared folder Writer and SERI published into; hosts opened it first since the 2026-12-16 hot patch) is still found, ahead of the other locations, but warns `DeprecationWarning`: call `register_bundle` instead.
 
-- **The open reader follows its sources live.** New `api/live-status` (`scitex-live-paper.live-status/v1`, `scitex_live_paper.evidence.live_check.check_claims`) re-hashes every claim's cited `source_file` now (SHA-256; clew's 32-character form accepted as a prefix) and answers per claim `verified` / `source_changed` / `source_missing` / `value_mismatch` (the provider's evidence report says `not_supported` while the file is unchanged) / `unchecked`. When the host gives `resource_root`, a claim's `project_source` is hashed too: a newer project file is reported as an `update` ("new numbers are available"), never written into this paper. The reader checks on its triggers (see `live_check_triggers` above), re-drawing only when the answer's `digest` changes: a banner above the paper (broken chain red, update amber, all checked green) and a chip on each claim row, in English and Japanese. New `BundleContext.rebuild_url`: when set, the update banner has a "Rebuild" button that POSTs `{claim_ids, sources}` there; the host builds a new version. A provider's live report (`evidence-report.live.json` in the bundle: the evidence-report contract with `"live": true` and a per-claim `update` of old/new hash and value), when present, decides each claim whose shipped copy is intact -- a re-read value that differs is `value_mismatch` with both numbers, and the "new numbers" banner shows old → new values; new `BundleContext.live_url` (GET) lets the reader have the provider rewrite it before each check. Files are read through the descriptor-rooted `ResourceReader`; digests are kept per worker until a file changes.
+## [0.5.57] - 2026-12-16
 
 ### Fixed
 
 - **Drop-down menus close when you click or tap anywhere else, or press Escape.** The Download ▾ menu and the version list stayed open until their own button was pressed again. Every reader menu (`<details data-lp-menu>`, `menus.js`) now closes on a press outside it -- including on the PDF pages, in the claims pane, and inside an embedded frame, whose presses never reach the page (seen as the window losing focus) -- on Escape (focus returns to the menu's button), and when focus tabs out; opening one closes the others. A press inside the menu keeps it open.
 - **A source preview with no known language shows no "undefined" label in a host page.** Its `<code>` had no class, so a host's auto-highlighter (the hub's code-block script) guessed one and labelled the block `undefined`. It is now marked `nohighlight`; previews with a language are unchanged.
 
+## [0.5.56] - 2026-12-16
+
+### Fixed
+
 - **The downloaded one-file HTML is exactly the file built, with no host chrome in it.** It was a plain HTML response, so a host's HTML-rewriting middleware (the hub appends its site dock before `</body>`) added ~8 KB of hub markup to the offline file -- and the size shown in the menu was the file's before that. `single-file.html` is now streamed (like `bundle.zip`), which such middleware leaves alone; the size shown equals the bytes downloaded.
+
+## [0.5.55] - 2026-12-16
 
 ### Fixed
 
 - **The one-file HTML's size is the downloaded file's, byte for byte.** `api/download-sizes?generated=1` built the one-file reader from its own request, whose path and query differ from the download's; the reader's links follow the request, so on the hub the size shown could be a few KB off the file then downloaded (23,248,147 vs 23,256,581 bytes). The generated downloads are now sized by their own endpoints with the very request the download sends (`single-file.html?measure=1`, `bundle.zip?measure=1`; the flag is taken off the query before anything reads it); `api/download-sizes` gives the PDF sizes only.
 
+## [0.5.54] - 2026-12-15
+
 ### Added
 
 - **Each download shows its size.** The download button shows the paper PDF's size (the file's, exact), the highlighted-PDF exports show "≈" the PDF's size (they are made in the browser from it), and when the menu is first opened the one-file HTML with claims and the evidence bundle are built -- or taken from the snapshot cache, where the download then finds them -- and their exact sizes replace "calculating…" (the menu stays usable meanwhile). Sizes read like "2.1 MB". New endpoint `api/download-sizes` (`generated=1` sizes the generated files; access is the reader's own); the evidence bundle is now cached like the one-file reader (`bundle_zip_bytes`, `single_file_bytes`). No size is shown rather than a wrong one.
 
+## [0.5.53] - 2026-12-15
+
+### Added
+
 - **A download button in the reader's toolbar.** The button downloads the paper PDF; its menu offers "HTML with claims (offline, one file)" (the one-file reader, with the supplementary PDF when the paper has one) and "Evidence bundle (.zip)" for verifiers (the PDFs and their sidecars, `claims.json`, the evidence report and the figures under one folder; new endpoint `bundle.zip`, the same members as the REST `format=bundle` download), then the marked-up PDF exports. Every download is named `<project>_<date>_<commit>.<ext>` from the paper's version as the reader shows it (`wip` and the day of the download without a recorded commit). The one-file reader is rendered once per paper version and evidence and then served from a small disk cache (`_snapshot_cache.py`). Access is the reader's own: whoever can view the paper can download it.
 - **The claims pane's width can be dragged, and is remembered.** On a wide reader (page rail | paper | claims) the pane's inner edge is a handle: drag it (or focus it and use the arrow keys) to make the pane wider or narrower, the paper taking the rest; a double click (or Home) returns to the default. The width is kept in this browser (`livePaper.claimsWidth`); the paper always keeps at least 40% of the width. The edge's button folds the pane to its strip at the right edge, which the strip's tab (or C) brings back; the edge stays put while the pane's list scrolls. On a phone the pane stays the evidence drawer.
+
+## [0.5.52] - 2026-12-15
 
 ### Fixed
 
 - **A wheel or touchpad scroll anywhere over the reader scrolls the paper.** Since the reader fills the window (0.5.49) the page itself does not scroll, so a scroll with the pointer over the reader's own chrome (the app header, the toolbar row, the margins and gaps around the paper) did nothing. Such a scroll now goes to the paper (`wheel-to-paper.js`); a scroll over the paper, the page rail or the evidence pane, or over anything that scrolls itself, is theirs, and a pinch (Ctrl / Cmd + wheel) still zooms. The listeners are passive, so scrolling never waits on the page. Browser tests: wheel notches and touchpad-style small deltas move the paper at 390x844, 1280x800 and 1920x1080, for a one-PDF and a two-PDF paper, and from the header, the toolbar and the edge below the paper.
 
+## [0.5.51] - 2026-12-15
+
 ### Changed
 
 - **The Main / Supplementary switch takes no height from the paper.** In the hub reader it sat in its own row above the paper (35 px). On a wide reader it now sits in the toolbar's row after the PDF / HTML tabs; on a narrow one it floats over the paper's top-left corner, as the full-screen button floats over the top-right, and stays there while a phone hides the toolbar to scroll. A paper with a supplement gets the same height as one without.
 
+## [0.5.50] - 2026-12-15
+
 ### Fixed
 
 - **The one-file reader fits a phone.** The static viewer (and the one-file export, and the hub's one-file download), its index and its claims page had no viewport declaration, so a phone laid them out as a 980 px desktop page shrunk to fit: the paper was a stamp under the open claims pane and page rail. They now declare `width=device-width`, so the narrow-screen layout applies (claims pane and rail closed at first, the page across the screen).
+
+## [0.5.49] - 2026-12-15
+
+### Fixed
+
+- **A phone at the end of the paper no longer flickers its header.** Scrolled to the very end, hiding the host's chrome made the paper taller, the browser pulled the scroll position back, and the reader took that as a scroll up and showed the chrome again, without end (the paper and its controls kept moving). A scroll position pulled back to the end is no longer read as the reader scrolling up. And a tap on a control at the top edge of the screen (the Main / Supplementary switch, with the chrome hidden) is that control's tap: it no longer brings the chrome back first and moves the control from under the finger, which made the switch untappable on a phone once the paper was scrolled.
 - **The paper fills the window.** The hub reader ended above the host's floating dock and kept wide margins, so on a 1280x800 window the paper pane took 541 px of the 690 px below the header (78%), less on a shorter laptop window. The reader now runs to the bottom of the window on every screen (as it already did on a phone): the dock floats over it and the paper and evidence pane pad their ends by the dock's height (`--lp-host-cover`) so every line still scrolls clear, and the reader's top and bottom edges are 8 px and 4 px. Only the paper pane scrolls; the page itself does not.
 - **The Main / Supplementary switch stays in view.** It sat above the first page and scrolled away with the paper. In the hub reader it now sits above the paper's scroll box, a fixed row of the paper's column (so a drag on the paper in pan mode no longer takes its taps either); in the static viewer and the one-file export it is sticky at the top of the window, and only its buttons take clicks, so the page under its strip stays usable.
-- **A phone at the end of the paper no longer flickers its header.** Scrolled to the very end, hiding the host's chrome made the paper taller, the browser pulled the scroll position back, and the reader took that as a scroll up and showed the chrome again, without end (the paper and its controls kept moving). A scroll position pulled back to the end is no longer read as the reader scrolling up. And a tap on a control at the top edge of the screen (the Main / Supplementary switch, with the chrome hidden) is that control's tap: it no longer brings the chrome back first and moves the control from under the finger, which made the switch untappable on a phone once the paper was scrolled.
+
+## [0.5.48] - 2026-12-15
+
+### Added
+
+- **A supplementary PDF beside the manuscript.** A bundle may carry `supplementary.pdf` with its own `supplementary.pdf-anchors.json` and `supplementary.pdf-citation-verification.json` (scitex-writer's names and anchors schema). The loader places each claim printed in the supplement (`Claim.extras["supplementary_anchor"]`; `extras["anchor"]` stays the manuscript's, so readers that know only `anchor` are unchanged) and exposes `Bundle.supplementary_path`, `supplementary_anchors`, `supplementary_noclaim`, `documents` and `document_path()`. `api/pdf?doc_type=supplementary` serves it (404 when absent); `bundle-info` and `api/claims` list `documents`. The hub reader shows a Main / Supplementary switch above the paper: each document carries the marks of the claims printed in it, choosing a claim (list, link, coverage finding) opens the document and page it is printed in, and the claim pane says where ("Printed in: Supplementary, page 2"); page notes record the document they were written on (`target.document`). Citation verdicts from both PDFs are merged per BibTeX key, so a reference cited in both counts once. The coverage scan reads both PDFs, each against the claims' places in that PDF, and every finding names its `document`. The static viewer and the one-file export (`--single-file-viewer`, the hub's download) carry both PDFs with the same switch. `validate` checks the supplement's sidecars and reports supplement sidecars without a supplement. The manuscript's citation report is also read under the writer's name `manuscript.pdf-citation-verification.json` (then the legacy `citation-verification.json`). The REST claim rows add `document`; bundle archives include the PDFs' sidecars and the supplement. Bundles without a supplement load and render as before.
+
+### Fixed
+
+- **A jump to a mark on page 1 lands on page 1.** The paged reader passed its page-layout hook on to each one-page renderer, which numbers its page 1, so page N's surface was filed as page 1 and a jump to a page-1 mark could scroll to the last page rendered. The slot alone reports a page's layout now.
+
+## [0.5.47] - 2026-12-15
+
+### Fixed
 
 - **A figure claim reads as its figure, not its `\ref`.** On the annotated paper page and in the static viewer (and both one-file exports, and the hub's one-file download), a figure claim's panel title, claims list entry and graph page headline read `\ref{fig:<name>}`. They now read "Figure N", the name the manuscript's own references give it (the writer's figure numbering, or the figure environment's order), with its caption quoted under Details; without readable manuscript text, the label made readable ("Figure (overview)"), never raw TeX; the viewer without an evidence report (claims.json fields only) shows it that way too. `claims_data(review, figures)` adds `figure: {label, name, number?, caption?}`; `PaperArtifacts.figures`, `EvidencePages.figures` and `render_viewer(..., figures=...)` carry it (`_figure_claims.figure_texts` / `figure_name`).
 - **Boxed and listed manuscript text reads without TeX.** The annotated page showed `\small`, `\textquotesingle`, `\textasciicircum`, `-{}-` and `\allowbreak` raw inside a boxed environment, and hid the box's title and every description label. Font-size and font-family switches and line-break hints print nothing (and take the spaces after them, as TeX does), the `\text<symbol>` commands print their characters, `{}` prints nothing (`-{}-` reads `--`), `\-` and `\@` print nothing, a box's `title={...}` option is shown as its heading, and `\item[label]` shows its label in bold. The vocabulary moved to `_renderer/_latex_vocabulary.py`.
@@ -66,15 +106,19 @@ may change without a changelog entry.
 
 ### Added
 
-- **A supplementary PDF beside the manuscript.** A bundle may carry `supplementary.pdf` with its own `supplementary.pdf-anchors.json` and `supplementary.pdf-citation-verification.json` (scitex-writer's names and anchors schema). The loader places each claim printed in the supplement (`Claim.extras["supplementary_anchor"]`; `extras["anchor"]` stays the manuscript's, so readers that know only `anchor` are unchanged) and exposes `Bundle.supplementary_path`, `supplementary_anchors`, `supplementary_noclaim`, `documents` and `document_path()`. `api/pdf?doc_type=supplementary` serves it (404 when absent); `bundle-info` and `api/claims` list `documents`. The hub reader shows a Main / Supplementary switch above the paper: each document carries the marks of the claims printed in it, choosing a claim (list, link, coverage finding) opens the document and page it is printed in, and the claim pane says where ("Printed in: Supplementary, page 2"); page notes record the document they were written on (`target.document`). Citation verdicts from both PDFs are merged per BibTeX key, so a reference cited in both counts once. The coverage scan reads both PDFs, each against the claims' places in that PDF, and every finding names its `document`. The static viewer and the one-file export (`--single-file-viewer`, the hub's download) carry both PDFs with the same switch. `validate` checks the supplement's sidecars and reports supplement sidecars without a supplement. The manuscript's citation report is also read under the writer's name `manuscript.pdf-citation-verification.json` (then the legacy `citation-verification.json`). The REST claim rows add `document`; bundle archives include the PDFs' sidecars and the supplement. Bundles without a supplement load and render as before.
-
 - **The one-file viewer lists the paper's citations.** As in the hub reader, the static viewer's claims pane (and `--single-file-viewer`, and the hub's one-file download) says "N claims · K citations" and switches between the claims and the citations: each citation claim (`claims.json` `citations`) with its key, state, reference, the reason for its state and its DOI link. The citation-claim reader moved to `_renderer/_citations.py` (`citation_claims`), shared by `api/claims` and the viewer.
 
 - **Every surface names the paper's own version.** A reviewer who read an older draft can say which one they read: the hub reader, the static viewer, the annotated paper page, the claims/index/graph pages and both one-file exports (`render --single-file`, `--single-file-viewer`, the hub's one-file download) show the paper's version beside the project name in the SDK header's project slot (quiet secondary text; the header row itself is the SDK's), at the top of the evidence/claims panel, in `<title>` (static pages) and in `<meta name="scitex-paper-version">`, so a screenshot or a printed page names it. The line reads `<tag or short commit> · <YYYY-MM-DD>`: `v1.2.0 · 2026-12-01` on a tag, `draft a1b2c3d · 2026-12-14` on an untagged commit, `draft a1b2c3d (uncommitted edits) · ...` for a dirty tree. Where it comes from, most specific first: the host's record (`BundleContext.paper_version`, from the project's repository), a `paper_version:` record in the bundle's `state.yaml`, the bundle's existing `state.yaml` `version` (with `built_at` as its date). With none of these the surfaces say `version unknown`; nothing is invented. The contract becomes `paper-version/2`: optional `commit`, `date`, `dirty` and `latest` (`{"label", "url"}`); `paper-version/1` records are still read. When the host says a newer version exists than the one shown, the hub reader says "Older version; latest is X", linked when the host gives the URL. `render_site(..., paper_version=...)` takes a host record. `state.yaml` parsing moved to `_bundle_state.py`.
 
+
+## [0.5.46] - 2026-12-15
+
 ### Changed
 
 - **A citation vouched for by hand is a declared exception.** Citation claims (from the evidence provider's registry) and the PDF's `citation-verification.json` gain the status `exception`: a reference an author vouches for by hand because no lookup finds it, shown with its reason in the exception colour and counted apart from verified ones. Replaces counting such a reference as verified (`match: manual` with `status: verified`, 0.5.45).
+
+
+## [0.5.45] - 2026-12-14
 
 ### Added
 
@@ -84,6 +128,8 @@ may change without a changelog entry.
 
 - The viewer's claims list showed a figure claim's stated text as raw LaTeX (`\ref{fig:01_concept}`); the list now shows plain text (command arguments kept, commands and braces dropped, `\_` as `_`).
 - The viewer's pages & bookmarks rail and claims pane covered the ends of the header row (the project label read "citex-on-tsubame"); the panes now start below the header row (the header itself stays the SDK's).
+
+## [0.5.44] - 2026-12-14
 
 ### Fixed
 
@@ -111,9 +157,21 @@ may change without a changelog entry.
 - `render --single-file-viewer FILE` (and `scitex_live_paper._renderer.single_file.pack_viewer`): the PDF viewer page as ONE html file that opens by double-click from disk (file://), offline. Opt-in, because it is large (the PDF plus about a third for base64, plus about 2 MB for PDF.js and its worker). The manuscript PDF, `claims.json`, the anchors map, PDF.js and its worker travel in base64 blocks that a small classic script turns into `blob:` URLs before the viewer starts, so `viewer.js` loads unchanged. `--single-file` keeps packing the annotated manuscript page.
 - The viewer page has a claim panel: clicking a claim anchor opens it beside the pages with the claim's status, value, context and source (file, session, hash); the close button or Esc closes it. Before, the click dispatched `live-paper:claim` with nothing on the page listening.
 
+## [0.5.43] - 2026-12-13
+
+### Added
+
 - **The paper's version from its repository's tags.** A host that keeps the paper in a repository describes where it stands, like `git describe --tags` (contract `paper-version/1`, `BundleContext.paper_version`, `scitex_live_paper.PaperVersion`). The reader's one version line, the same on desktop and phone, reads `v1.2.0` on a tag, `v1.2.0 + 3 changes (work in progress)` after it, and `Work in progress (no version tag)` when nothing is tagged. Any tag name is shown exactly as written (`v1.2.3-alpha`, `v1.2.9a`, `submitted`); nothing is parsed or interpreted. With tags, the line opens the paper's snapshot history: every tag with its date, newest first in tag-date order, each just one snapshot (a published version is one tag among others). `bundle-info` carries the same record with its `label`. Live Paper never reads a repository; without a record the bundle's `state.yaml` notice stays.
 
+## [0.5.42] - 2026-12-13
+
+### Added
+
 - **Immersive reading on a phone.** Scrolling the paper down hides the host's header, dock and launcher, the app header, the reader's status row and its page rail; the paper refits to the freed height (at least 90% of the screen, also in a 580 px in-app browser). Scrolling up, reaching the top, or a tap at the top edge of the screen brings them back. The full-screen view asks for the same. Live Paper only sets `data-stx-immersive` on `<html>` (the SDK's immersive contract, `docs/ui/immersive-contract.md`); the host and the SDK hide their own chrome (hub `host-immersive.css`, scitex-sdk `app-header.css`). Desktop is unchanged.
+
+## [0.5.41] - 2026-12-13
+
+### Added
 
 - **One tap to read full screen on a phone.** A small button at the paper's top-right corner (touch screens only) opens the full-screen view, which now covers the host's header and floating dock and drops the reader's own status row; where the browser lets a page do it (not iPhone Safari or in-app browsers), it hides the browser's bars too. The paper then takes at least 90% of the screen, also in a short in-app browser (580 px). A second tap, Back or Esc returns. Desktop is unchanged.
 - **The claims pane folds to the right edge.** C, the small handle on the pane's edge, or "Hide claims pane" in the right-click menu folds it to a slim "Claims" tab; the paper takes the freed width. The choice is remembered in this browser; choosing a claim on the paper unfolds it for that claim. Wide readers only (a phone's pane is the evidence drawer).
@@ -122,15 +180,30 @@ may change without a changelog entry.
 
 - **Only a stated stage reaches the reader.** The stage notice ("Work in progress · Not peer-reviewed") and the "Preprint" mark on the pages show only when the bundle states its stage in `state.yaml`; a bundle that states nothing used to get the default stage's page mark. `bundle-info`'s `paper_state` gains `stage_stated`.
 
+## [0.5.40] - 2026-12-13
+
+### Added
+
 - **A sentence shows what it rests on.** Hover a sentence claim, or tap it on a phone, and a line runs from it to each value, statistic, figure or table it rests on. Each support glows in its own state's colour, a failing support's line is red, and a short note names what fails. A support on a page out of view is a "p. N" marker at the edge of the paper; it jumps there. Citations and files a sentence rests on are named in the note. Nothing on the page moves: the lines are one layer over the paper.
 - **Evidence-report contract 1.6.0** (scitex-clew 0.56): a claim's graph may carry the claims it rests on as `claim` nodes, joined by `supports` edges, each node with its own `state`. The schema is vendored verbatim, an unknown node state is refused, and `api/claim-supports` lists each claim's direct supports from the report.
+
+## [0.5.39] - 2026-12-13
 
 ### Changed
 
 - **On a phone the reader keeps only a thin edge around the paper.** 4 px above its toolbar and none below (the paper already pads itself clear of a floating dock); a touch screen only, so a narrow desktop window keeps its margins. With the hub's header still three rows tall on an iPhone 13, the paper now takes two thirds of the screen once the hub stops reserving a band for its dock on this page (it no longer needs to: the reader clears the dock and the launcher itself).
 
+## [0.5.38] - 2026-12-13
+
+### Changed
+
 - **On a phone the paper takes the screen.** It runs on under a host's floating dock (the hub's) instead of stopping above it; the dock's height is measured and kept as padding, so the last line of the paper, or of the claim sheet open below it, still scrolls clear. On an iPhone 13 with the hub's header and dock the paper now gets at least 65% of the visible height.
 - **A phone turned sideways fits the page to the width.** It is wide enough for the desktop layout, but a whole page in its short pane was a stamp (119 px wide); a touch screen under 500 px tall now fits the width. A desktop keeps the whole page in a short pane.
+
+## [0.5.37] - 2026-12-13
+
+### Changed
+
 - **The PDF pane gives the paper its full height.** The coverage check left the space above the paper for the claims pane: under "All claims" it reads "Coverage check · No unregistered items detected", or the number of findings, which open into a list. Choosing a finding shows its place in the paper (on a phone the pane closes first).
 - **No toolbar buttons over the paper.** Colour theme, download (plain, with highlights, with highlights and the selected graph), copy link and the repository link are in the paper's right-click menu, each action with its shortcut: Full screen (F), Open in new window (Shift + F), Zoom in (Ctrl + +), Zoom out (Ctrl + −), Fit page (Ctrl + 0), Fit width (W). A long press opens the same menu on a phone. What the hidden controls report (preparing, copied, an export error) shows as a short note; when the clipboard refuses, the link to copy still shows. Ctrl + + / − / 0 go to the paper unless another control has focus.
 
@@ -139,13 +212,21 @@ may change without a changelog entry.
 - **Fit width.** W, or "Fit width" in the menu, fits the page to the pane's width; Ctrl + 0 or "Fit page" returns to one whole page, the default. Each fit follows the pane as it resizes.
 - **Open in a new window.** Shift + F, or the menu, opens the reader in a new tab with the paper full screen and its claim marks (`?lp_view=full`). Esc leaves full screen.
 
+## [0.5.36] - 2026-12-12
+
 ### Fixed
 
 - **The full graph page shows the claim's value as the reader's pane does.** It takes the bundle's own claim, as the manuscript states it (e.g. `0.62`), instead of the evidence report's unrounded recorded value (`0.6246690245170765`).
 - **A graph wider than its view hints at what lies beyond.** The view opens on the claim. When more of the graph is left (or right) of the view, that edge fades softly; a few pixels of margin do not count. A graph that fits by width at legible text shows whole, with no fade. No buttons.
 - The host-dock measurement moved from `graph-controls.js` to its own module, `host-cover.js`, which the reader and the graph page share.
 
+## [0.5.35] - 2026-12-12
+
+### Fixed
+
 - **Without a provider drawing, files still group as before.** The evidence chain and the graph drawn from data share one rule (`groupSiblings` in `graph-layout.js`). Sibling files group by folder ("scripts/_runner/*.py (11)"). When that still leaves more than eight entries, single files of one name merge under their common folder ("…/overhead/**/result.json (708)"). The old view grouped them the same way through the provider's stacks. Before, a data-only report listed 744 separate `result.json` rows.
+
+## [0.5.34] - 2026-12-12
 
 ### Added
 
@@ -154,12 +235,20 @@ may change without a changelog entry.
   - A graph that comes as data only (no `rendering`) is drawn in the browser by `graph-layout.js`, on the full graph page and in the static paper's claim popups. It uses a small, dependency-free layered layout read left to right toward the claim. Sibling files that share a folder, an extension and their neighbours are one stacked box with its "+n" badge. Text is 11–12 px, kept at 10 px or more by the legibility floor. The provider's drawing (`rendering`) is still shown when present.
   - The reader no longer asks an installed `graph-render` adapter to draw on each request; `claim_drawing(..., on_demand=True)` still does.
 
+## [0.5.33] - 2026-12-12
+
+### Fixed
+
 - **A claim printed in more than one place is marked at every place.**
   - The writer's anchors file points a claim's `page`/`bbox` at its first appearance and lists the later ones under `occurrences`; a value printed in the text and again in a table may list only its second place there.
   - The anchors reader used to drop an `occurrences` list of one, and the reader drew only the first place. Now every place gets a mark: the same claim, the same state colour, and selecting any of them selects all.
   - The PDF download with highlights marks every place too.
   - The coverage check counts every place as registered, so repeated table cells are no longer reported, and neither are the tables they made look unregistered.
 - **A coverage table box fits its table.** The dashed box of a table with unregistered values is the union of the table's cells; PyMuPDF's own table box could reach past the table's right edge and over its caption.
+
+## [0.5.32] - 2026-12-12
+
+### Fixed
 
 - **The full evidence graph works on a phone.** The graph page opens with
   the claim's node in view, scrolled there when the drawing is wider than the
@@ -168,6 +257,10 @@ may change without a changelog entry.
   fixed over the bottom of the window, as the reader does: the same
   measurement, shared from `graph-controls.js`, re-measured when the dock
   mounts or changes size.
+
+## [0.5.31] - 2026-12-12
+
+### Fixed
 
 - **A group row in the evidence chain shows that it opens.** It carries a
   small chevron that turns when the row is open (a glyph, not a button).
@@ -179,6 +272,8 @@ may change without a changelog entry.
   least at the size where that text is 10 px. This enlarges the drawing past
   its own size when needed, at most 3×, and the graph scrolls in its own
   viewport. Before, a stacked box's member lines were about 5 px at fit.
+
+## [0.5.30] - 2026-12-12
 
 ### Performance
 
@@ -203,6 +298,8 @@ may change without a changelog entry.
   2.0 s to 0.04 s, and opening a claim fell from about 1.7 s each time to
   0.01 s after the first.
 
+## [0.5.29] - 2026-12-12
+
 ### Changed
 
 - **The claim pane lists the evidence chain as text.** The pane no longer
@@ -217,6 +314,8 @@ may change without a changelog entry.
   "Open full evidence graph" still opens the drawing, with Ctrl + / − / 0,
   Ctrl + wheel, pinch and pan.
 
+## [0.5.28] - 2026-12-12
+
 ### Fixed
 
 - **A hub's dock no longer covers the paper.** The dock on SciTeX Cloud
@@ -229,6 +328,8 @@ may change without a changelog entry.
   fitted below the scale at which its labels are 10 px tall (read from its
   node boxes); a graph larger than the pane scrolls inside it and opens with
   the claim at the pane's right edge, what it rests on beside it.
+
+## [0.5.27] - 2026-12-12
 
 ### Added
 
@@ -259,6 +360,8 @@ may change without a changelog entry.
 - **A tall graph stays legible.** A graph is never fitted below 3/4 of its
   drawn size; one too tall for its capped pane scrolls inside it instead of
   shrinking to an unreadable column.
+
+## [0.5.26] - 2026-12-12
 
 ### Changed
 
@@ -293,6 +396,8 @@ may change without a changelog entry.
   "dag request failed: 413". A proxy's 502/503/504 without JSON reads as "The
   server is busy" with a Try again button.
 
+## [0.5.25] - 2026-12-12
+
 ### Added
 
 - **Enlarge the PDF.** A toolbar button beside the theme and download icons
@@ -321,6 +426,24 @@ may change without a changelog entry.
 - **The coverage scan reads the back matter.** The bibliography used to run
   to the last page, so the tables and figure legends after it were never
   scanned. It now ends at the next heading.
+
+## [0.5.24] - 2026-12-12
+
+### Added
+
+- **Text the author marks as not a claim is not flagged.** Some numbers are
+  not results and no rule can tell them apart from one: a level name, a
+  postcode, a statistic quoted from the literature. scitex-writer's
+  `\noclaim{...}` records where such text is printed as the anchors file's
+  optional `noclaim` list of `{page, bbox}` regions (the writer also marks
+  its own word-count line and author block). `read_pdf_sidecar()` returns
+  them, `Bundle.pdf_noclaim` carries them, and `scan_coverage(...,
+  noclaim=...)` skips any finding inside a region; the coverage endpoint
+  passes them. `pdf_anchor_issues()` names a malformed region (#226).
+
+## [0.5.23] - 2026-12-12
+
+### Fixed
 
 - **JPEG figures are shown.** A bundle carries the file a figure claim
   verifies, so a figure saved as JPEG is shipped as `figz/<figure_id>.jpg`
