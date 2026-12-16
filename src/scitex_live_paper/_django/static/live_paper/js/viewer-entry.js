@@ -2731,12 +2731,12 @@ function formatBytes(bytes) {
 }
 function tooLargeMessage(body, node) {
   if (body?.code !== "too_large") return null;
-  const words = text(node);
+  const words2 = text(node);
   const limit = Number.isFinite(body.limit_bytes) ? formatBytes(body.limit_bytes) : null;
   const size = Number.isFinite(body.size_bytes) ? formatBytes(body.size_bytes) : null;
-  if (limit && size) return words.tooLargeSized(limit, size);
-  if (limit) return words.tooLargeLimit(limit);
-  return words.tooLarge();
+  if (limit && size) return words2.tooLargeSized(limit, size);
+  if (limit) return words2.tooLargeLimit(limit);
+  return words2.tooLarge();
 }
 async function requestError(response, node) {
   const raw = await response.text().catch(() => "");
@@ -2748,22 +2748,22 @@ async function requestError(response, node) {
   return failure(response.status, body, node);
 }
 function failure(status, body, node) {
-  const words = text(node);
+  const words2 = text(node);
   const limit = tooLargeMessage(body, node);
   let message;
   let retry = false;
   if (limit) {
     message = limit;
   } else if (status === 413) {
-    message = words.tooLarge();
+    message = words2.tooLarge();
   } else if (!body && [502, 503, 504].includes(status)) {
-    message = words.busy();
+    message = words2.busy();
     retry = true;
   } else if (typeof body?.error === "string" && body.error) {
     message = body.error;
     retry = status >= 500;
   } else {
-    message = words.failed();
+    message = words2.failed();
     retry = status >= 500 || status === 0;
   }
   const error = new Error(message);
@@ -6116,13 +6116,13 @@ function bindDownloadSizes(rootEl, url) {
     asked = true;
     for (const [key, link] of Object.entries(generated)) {
       if (!link?.href || link.hidden) continue;
-      const labels = box.querySelectorAll(`[data-size-for="${key}"]`);
-      for (const label of labels) {
+      const labels2 = box.querySelectorAll(`[data-size-for="${key}"]`);
+      for (const label of labels2) {
         label.textContent = "calculating\u2026";
         label.title = "Working out the size";
         label.hidden = false;
       }
-      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels.forEach((label) => label.removeAttribute("title")));
+      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels2.forEach((label) => label.removeAttribute("title")));
     }
   });
 }
@@ -7173,6 +7173,388 @@ function bindFullScreenButton(rootEl, viewer) {
   return button;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/live-triggers.js
+var DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
+var LABELS2 = {
+  en: { recheck: "Re-check", checking: "Checking\u2026", checked: (time) => `Checked ${time}` },
+  ja: { recheck: "\u518D\u78BA\u8A8D", checking: "\u78BA\u8A8D\u4E2D\u2026", checked: (time) => `\u6700\u7D42\u78BA\u8A8D ${time}` }
+};
+function labels(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
+  return LABELS2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+function parseTriggers(list) {
+  const names = Array.isArray(list) ? list : DEFAULT_TRIGGERS;
+  const parsed = { open: false, visible: false, focus: false, button: false, intervalMs: 0 };
+  for (const raw of names) {
+    const name = String(raw).trim().toLowerCase();
+    if (name === "manual") parsed.button = true;
+    else if (name in parsed && name !== "intervalMs") parsed[name] = true;
+    else if (name.startsWith("interval")) {
+      const seconds = Number(name.split(":")[1] || 30);
+      if (Number.isFinite(seconds) && seconds >= 5) parsed.intervalMs = seconds * 1e3;
+    }
+  }
+  return parsed;
+}
+function recheckRow(rootEl, check) {
+  let row = rootEl.querySelector("#live-paper-live-recheck");
+  if (row) return row;
+  const t = labels(rootEl);
+  row = document.createElement("div");
+  row.id = "live-paper-live-recheck";
+  row.className = "lp-live-recheck";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "stx-button lp-live-recheck-button";
+  button.textContent = t.recheck;
+  const when = document.createElement("span");
+  when.className = "lp-live-recheck-when";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = labels(rootEl).checking;
+    try {
+      await check({ force: true });
+    } finally {
+      button.disabled = false;
+      button.textContent = labels(rootEl).recheck;
+    }
+  });
+  row.append(button, when);
+  const panel = rootEl.querySelector("#lp-all-claims-panel");
+  if (panel) panel.insertBefore(row, panel.firstChild);
+  else rootEl.append(row);
+  return row;
+}
+function markChecked(rootEl, checkedAt) {
+  const when = rootEl.querySelector("#live-paper-live-recheck .lp-live-recheck-when");
+  if (!when || !checkedAt) return;
+  const time = new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  when.textContent = labels(rootEl).checked(time);
+}
+function bindTriggers(rootEl, check, triggers) {
+  const stops = [];
+  const whenVisible = () => {
+    if (!document.hidden) void check();
+  };
+  if (triggers.visible) {
+    document.addEventListener("visibilitychange", whenVisible);
+    stops.push(() => document.removeEventListener("visibilitychange", whenVisible));
+  }
+  if (triggers.focus) {
+    window.addEventListener("focus", whenVisible);
+    stops.push(() => window.removeEventListener("focus", whenVisible));
+  }
+  if (triggers.intervalMs) {
+    const timer = setInterval(whenVisible, triggers.intervalMs);
+    stops.push(() => clearInterval(timer));
+  }
+  if (triggers.button) {
+    const row = recheckRow(rootEl, check);
+    stops.push(() => row.remove());
+  }
+  return () => stops.forEach((stop) => stop());
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/live-status.js
+var MESSAGES2 = {
+  en: {
+    verified: "Verified",
+    source_changed: "Source changed",
+    source_missing: "Source missing",
+    value_mismatch: "Value differs",
+    unchecked: "Not checkable",
+    broken: "The evidence chain is broken:",
+    intact: (n, time) => `All ${n} numbers checked against their sources (${time}).`,
+    update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
+    hash: (from, to) => `content ${from} \u2192 ${to}`,
+    removed: "removed from the project",
+    value: (stated, source) => `stated ${stated}, source ${source}`,
+    rebuild: "Rebuild",
+    rebuilding: "Requesting\u2026",
+    requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
+    failed: "The rebuild could not be requested."
+  },
+  ja: {
+    verified: "\u78BA\u8A8D\u6E08\u307F",
+    source_changed: "\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u305F",
+    source_missing: "\u5143\u8CC7\u6599\u304C\u306A\u3044",
+    value_mismatch: "\u6570\u5024\u304C\u4E00\u81F4\u3057\u306A\u3044",
+    unchecked: "\u78BA\u8A8D\u3067\u304D\u306A\u3044",
+    broken: "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF1A",
+    intact: (n, time) => `${n}\u4EF6\u306E\u6570\u5024\u3092\u3059\u3079\u3066\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
+    update: (n) => `\u65B0\u3057\u3044\u6570\u5024\u304C\u3042\u308A\u307E\u3059\uFF08\u5143\u8CC7\u6599 ${n}\u4EF6\u304C\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\uFF09`,
+    hash: (from, to) => `\u5185\u5BB9 ${from} \u2192 ${to}`,
+    removed: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u304B\u3089\u524A\u9664\u3055\u308C\u307E\u3057\u305F",
+    value: (stated, source) => `\u8A18\u4E8B ${stated}\u3001\u5143\u8CC7\u6599 ${source}`,
+    rebuild: "\u4F5C\u308A\u76F4\u3059",
+    rebuilding: "\u4F9D\u983C\u4E2D\u2026",
+    requested: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3057\u307E\u3057\u305F\u3002\u65B0\u3057\u3044\u7248\u3068\u3057\u3066\u4F5C\u3089\u308C\u3001\u3053\u306E\u7248\u306F\u305D\u306E\u307E\u307E\u6B8B\u308A\u307E\u3059\u3002",
+    failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002"
+  }
+};
+var BROKEN = ["source_changed", "source_missing", "value_mismatch"];
+function words(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
+  return MESSAGES2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+var short = (hash) => typeof hash === "string" ? hash.slice(0, 8) : "?";
+function bannerHost(rootEl) {
+  let banner = rootEl.querySelector("#live-paper-live-status");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "live-paper-live-status";
+    banner.className = "lp-live-status";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    const pane = rootEl.querySelector(".lp-manuscript-pane") || rootEl;
+    pane.insertBefore(banner, pane.firstChild);
+  }
+  return banner;
+}
+function intactLine(rootEl) {
+  let line = rootEl.querySelector("#live-paper-live-checked");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-checked";
+    line.className = "lp-live-status lp-live-checked";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  return line;
+}
+function claimButton(claim, text2) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lp-live-status-claim";
+  button.dataset.claimId = claim.claim_id;
+  button.textContent = text2;
+  button.addEventListener("click", () => button.dispatchEvent(new CustomEvent(
+    "live-paper:claim",
+    { bubbles: true, detail: { id: claim.claim_id, navigate: true } }
+  )));
+  return button;
+}
+function brokenSection(status, t) {
+  const section = document.createElement("div");
+  section.className = "lp-live-status-broken";
+  const lead = document.createElement("strong");
+  lead.textContent = t.broken;
+  section.append(lead);
+  const list = document.createElement("ul");
+  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+    const item = document.createElement("li");
+    item.dataset.status = claim.status;
+    let text2 = `${claim.claim_id}: ${t[claim.status]}`;
+    if (claim.status === "value_mismatch" && claim.source_value != null) {
+      text2 += ` (${t.value(claim.stated_value, claim.source_value)})`;
+    } else if (claim.status === "source_changed") {
+      text2 += ` (${t.hash(short(claim.cited_hash), short(claim.current_hash))})`;
+    }
+    item.append(claimButton(claim, text2));
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+function updateSection(status, t, rebuildUrl) {
+  const changed = status.claims.filter((c) => c.update);
+  const sources = /* @__PURE__ */ new Map();
+  for (const claim of changed) {
+    const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
+    entry.claims.push(claim.claim_id);
+    sources.set(claim.update.source, entry);
+  }
+  const section = document.createElement("div");
+  section.className = "lp-live-status-update";
+  const lead = document.createElement("strong");
+  lead.textContent = t.update([...sources.values()].filter((s) => s.update.state === "changed").length);
+  section.append(lead);
+  const list = document.createElement("ul");
+  for (const [source, { update, claims }] of sources) {
+    const item = document.createElement("li");
+    item.dataset.state = update.state;
+    const detail = update.state === "missing" ? t.removed : update.current_value != null ? t.value(update.cited_value, update.current_value) : t.hash(short(update.cited_hash), short(update.current_hash));
+    item.textContent = `${source}: ${detail} \u2014 ${claims.join(", ")}`;
+    list.append(item);
+  }
+  section.append(list);
+  if (rebuildUrl && changed.some((c) => c.update.state === "changed")) {
+    section.append(rebuildButton(rebuildUrl, changed, t));
+  }
+  return section;
+}
+var requested = /* @__PURE__ */ new Set();
+function rebuildButton(url, changed, t) {
+  const wrap = document.createElement("div");
+  wrap.className = "lp-live-status-rebuild";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "stx-button";
+  button.textContent = t.rebuild;
+  const note2 = document.createElement("span");
+  const key = JSON.stringify(changed.map((c) => [c.claim_id, c.update.current_hash]));
+  if (requested.has(key)) {
+    button.disabled = true;
+    note2.textContent = t.requested;
+  }
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = t.rebuilding;
+    const csrf = document.querySelector('meta[name="live-paper-csrf-token"]')?.content;
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", ...csrf ? { "X-CSRFToken": csrf } : {} },
+        body: JSON.stringify({
+          claim_ids: changed.map((c) => c.claim_id),
+          sources: [...new Set(changed.map((c) => c.update.source))]
+        })
+      });
+      note2.textContent = response.ok ? t.requested : t.failed;
+      if (response.ok) requested.add(key);
+      else button.disabled = false;
+    } catch {
+      note2.textContent = t.failed;
+      button.disabled = false;
+    }
+    button.textContent = t.rebuild;
+  });
+  wrap.append(button, note2);
+  return wrap;
+}
+function renderLiveStatus(rootEl, status) {
+  const t = words(rootEl);
+  const banner = bannerHost(rootEl);
+  const broken = status.chain === "broken";
+  const updates = status.claims.some((c) => c.update);
+  banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
+  const parts = [];
+  if (broken) parts.push(brokenSection(status, t));
+  if (updates) parts.push(updateSection(status, t, status.rebuild_url));
+  banner.replaceChildren(...parts);
+  banner.hidden = parts.length === 0;
+  const line = intactLine(rootEl);
+  const checked = status.counts?.verified ?? 0;
+  line.dataset.state = banner.dataset.state;
+  line.hidden = broken || updates || !checked;
+  if (!line.hidden) {
+    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    line.textContent = t.intact(checked, time);
+  }
+  rootEl._livePaperLiveStatus = status;
+  markRows(rootEl, rootEl);
+  watchRows(rootEl);
+}
+function markRows(rootEl, scope) {
+  const status = rootEl._livePaperLiveStatus;
+  if (!status) return;
+  const t = words(rootEl);
+  const byId = new Map(status.claims.map((c) => [c.claim_id, c]));
+  const rows = scope.matches?.(".lp-claim[data-claim-id]") ? [scope] : scope.querySelectorAll(".lp-claim[data-claim-id]");
+  for (const row of rows) {
+    const claim = byId.get(row.dataset.claimId);
+    if (!claim) continue;
+    row.dataset.liveStatus = claim.status;
+    let chip = row.querySelector(".lp-claim-live");
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.className = "lp-claim-live";
+      row.append(chip);
+    }
+    chip.dataset.status = claim.status;
+    chip.textContent = t[claim.status] ?? claim.status;
+    chip.title = claim.reason ?? "";
+  }
+}
+function watchRows(rootEl) {
+  if (rootEl._livePaperRowObserver) return;
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && !node.classList.contains("lp-claim-live")) markRows(rootEl, node);
+      }
+    }
+  });
+  observer.observe(
+    rootEl.querySelector("#live-paper-claims") || rootEl,
+    { childList: true, subtree: true }
+  );
+  rootEl._livePaperRowObserver = observer;
+}
+async function refreshLiveReport(url) {
+  try {
+    const response = await fetch(url, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" }
+    });
+    if (!response.ok) console.warn("[live-paper] live report refresh failed", response.status);
+  } catch (error) {
+    console.warn("[live-paper] live report refresh failed", error);
+  }
+}
+function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+  const chosen = parseTriggers(triggers);
+  let digest = null;
+  let stopped = false;
+  let inFlight = null;
+  let liveUrl = null;
+  async function fetchStatus() {
+    const response = await fetch(
+      withBundleContext(apiBase + "live-status"),
+      { headers: { Accept: "application/json" }, cache: "no-store" }
+    );
+    if (response.status === 404) {
+      stop();
+      return null;
+    }
+    return response.ok ? response.json() : null;
+  }
+  async function check() {
+    if (stopped) return null;
+    if (inFlight) return inFlight;
+    inFlight = (async () => {
+      try {
+        if (liveUrl) await refreshLiveReport(liveUrl);
+        let status = await fetchStatus();
+        if (status && status.live_url && status.live_url !== liveUrl) {
+          liveUrl = status.live_url;
+          await refreshLiveReport(liveUrl);
+          status = await fetchStatus();
+        }
+        if (!status) return null;
+        markChecked(rootEl, status.checked_at);
+        if (status.digest !== digest) {
+          const first = digest === null;
+          digest = status.digest;
+          renderLiveStatus(rootEl, status);
+          rootEl.dispatchEvent(new CustomEvent("live-paper:live-status", { detail: status }));
+          if (!first) rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated"));
+        }
+        return status;
+      } catch (error) {
+        console.warn("[live-paper] live status check failed", error);
+        return null;
+      } finally {
+        inFlight = null;
+      }
+    })();
+    return inFlight;
+  }
+  const unbind = bindTriggers(rootEl, check, chosen);
+  function stop() {
+    stopped = true;
+    unbind();
+  }
+  rootEl._livePaperStopLiveStatus = stop;
+  rootEl._livePaperCheckLiveStatus = check;
+  return chosen.open ? check() : Promise.resolve(null);
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
 var pdfjsUrl = new URL("../pdfjs/pdf.min.mjs", import.meta.url).href;
 var pdfjsWorkerUrl = new URL(
@@ -7283,6 +7665,7 @@ async function boot(rootEl) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
+  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));

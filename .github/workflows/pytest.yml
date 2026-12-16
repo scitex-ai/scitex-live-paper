@@ -41,7 +41,7 @@ jobs:
           python -m pip install --upgrade pip
           # Exercise the same declared interface dependencies as the canonical
           # reusable matrix, including the shared Dev skills dispatcher.
-          python -m pip install -e '.[all,dev]'
+          python -m pip install -c scripts/constraints.txt -e '.[all,dev]'
 
       - name: Show environment
         run: |
@@ -72,7 +72,8 @@ jobs:
       - name: Install package, Playwright and headless Chromium
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e '.[all,dev]' playwright
+          # scripts/constraints.txt pins the Rich PDF wheel the vendored files match.
+          python -m pip install -c scripts/constraints.txt -e '.[all,dev]' playwright
           python scripts/sync-rich-pdf.py --check
           python -m playwright install --with-deps --only-shell chromium
 

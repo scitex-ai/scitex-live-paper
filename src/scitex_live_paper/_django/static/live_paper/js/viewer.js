@@ -65,6 +65,7 @@ import { bindOpenInNewWindow, bindPdfEnlarge } from "./pdf-enlarge.js";
 import { bindClaimsPane } from "./claims-pane.js";
 import { bindFullScreenButton } from "./pdf-full-screen-button.js";
 import { bindScrollImmersive } from "./immersive.js";
+import { bindLiveStatus } from "./live-status.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -221,6 +222,10 @@ async function boot(rootEl) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
+
+  // Live verification: re-check every claim's source now and while open
+  // (live-status.js); the banner and row chips change as the sources do.
+  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
 
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();

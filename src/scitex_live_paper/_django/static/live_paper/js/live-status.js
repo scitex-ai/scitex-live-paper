@@ -1,0 +1,341 @@
+import { withBundleContext } from "./_utils.js";
+import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
+
+// Live verification (api/live-status). On the host's triggers (live-triggers.js:
+// by default on open, when the tab becomes visible or focused, and from the
+// 再確認 button), the server re-hashes each claim's cited source -- only files
+// whose size or mtime changed. The reader re-draws only when the answer's `digest`
+// changes: a banner over the paper when the evidence chain is broken or a
+// source has a newer version, and a state chip on each claim row. A "Rebuild"
+// button (when the host gives `rebuild_url`) asks the host for a NEW paper
+// version from the newer sources; this version is never overwritten.
+// Vanilla ES module.
+
+const MESSAGES = {
+  en: {
+    verified: "Verified",
+    source_changed: "Source changed",
+    source_missing: "Source missing",
+    value_mismatch: "Value differs",
+    unchecked: "Not checkable",
+    broken: "The evidence chain is broken:",
+    intact: (n, time) => `All ${n} numbers checked against their sources (${time}).`,
+    update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
+    hash: (from, to) => `content ${from} → ${to}`,
+    removed: "removed from the project",
+    value: (stated, source) => `stated ${stated}, source ${source}`,
+    rebuild: "Rebuild",
+    rebuilding: "Requesting…",
+    requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
+    failed: "The rebuild could not be requested.",
+  },
+  ja: {
+    verified: "確認済み",
+    source_changed: "元資料が変わった",
+    source_missing: "元資料がない",
+    value_mismatch: "数値が一致しない",
+    unchecked: "確認できない",
+    broken: "根拠のつながりが切れています：",
+    intact: (n, time) => `${n}件の数値をすべて元資料で確認済み（${time}）`,
+    update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
+    hash: (from, to) => `内容 ${from} → ${to}`,
+    removed: "プロジェクトから削除されました",
+    value: (stated, source) => `記事 ${stated}、元資料 ${source}`,
+    rebuild: "作り直す",
+    rebuilding: "依頼中…",
+    requested: "作り直しを依頼しました。新しい版として作られ、この版はそのまま残ります。",
+    failed: "作り直しを依頼できませんでした。",
+  },
+};
+
+const BROKEN = ["source_changed", "source_missing", "value_mismatch"];
+
+function words(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
+    document.documentElement.lang || navigator.language || "en";
+  return MESSAGES[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+
+const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
+
+/** The banner element, placed above the paper so it shows with the pane closed. */
+function bannerHost(rootEl) {
+  let banner = rootEl.querySelector("#live-paper-live-status");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "live-paper-live-status";
+    banner.className = "lp-live-status";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    const pane = rootEl.querySelector(".lp-manuscript-pane") || rootEl;
+    pane.insertBefore(banner, pane.firstChild);
+  }
+  return banner;
+}
+
+/** The "all checked" line, at the top of the All claims panel. */
+function intactLine(rootEl) {
+  let line = rootEl.querySelector("#live-paper-live-checked");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-checked";
+    line.className = "lp-live-status lp-live-checked";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  return line;
+}
+
+function claimButton(claim, text) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "lp-live-status-claim";
+  button.dataset.claimId = claim.claim_id;
+  button.textContent = text;
+  button.addEventListener("click", () => button.dispatchEvent(new CustomEvent(
+    "live-paper:claim", { bubbles: true, detail: { id: claim.claim_id, navigate: true } })));
+  return button;
+}
+
+function brokenSection(status, t) {
+  const section = document.createElement("div");
+  section.className = "lp-live-status-broken";
+  const lead = document.createElement("strong");
+  lead.textContent = t.broken;
+  section.append(lead);
+  const list = document.createElement("ul");
+  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+    const item = document.createElement("li");
+    item.dataset.status = claim.status;
+    let text = `${claim.claim_id}: ${t[claim.status]}`;
+    if (claim.status === "value_mismatch" && claim.source_value != null) {
+      text += ` (${t.value(claim.stated_value, claim.source_value)})`;
+    } else if (claim.status === "source_changed") {
+      text += ` (${t.hash(short(claim.cited_hash), short(claim.current_hash))})`;
+    }
+    item.append(claimButton(claim, text));
+    list.append(item);
+  }
+  section.append(list);
+  return section;
+}
+
+function updateSection(status, t, rebuildUrl) {
+  const changed = status.claims.filter((c) => c.update);
+  const sources = new Map();
+  for (const claim of changed) {
+    const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
+    entry.claims.push(claim.claim_id);
+    sources.set(claim.update.source, entry);
+  }
+  const section = document.createElement("div");
+  section.className = "lp-live-status-update";
+  const lead = document.createElement("strong");
+  lead.textContent = t.update([...sources.values()].filter((s) => s.update.state === "changed").length);
+  section.append(lead);
+  const list = document.createElement("ul");
+  for (const [source, { update, claims }] of sources) {
+    const item = document.createElement("li");
+    item.dataset.state = update.state;
+    const detail = update.state === "missing" ? t.removed
+      : update.current_value != null ? t.value(update.cited_value, update.current_value)
+      : t.hash(short(update.cited_hash), short(update.current_hash));
+    item.textContent = `${source}: ${detail} — ${claims.join(", ")}`;
+    list.append(item);
+  }
+  section.append(list);
+  if (rebuildUrl && changed.some((c) => c.update.state === "changed")) {
+    section.append(rebuildButton(rebuildUrl, changed, t));
+  }
+  return section;
+}
+
+/** Requests already sent from this page, by their content (kept across re-draws). */
+const requested = new Set();
+
+function rebuildButton(url, changed, t) {
+  const wrap = document.createElement("div");
+  wrap.className = "lp-live-status-rebuild";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "stx-button";
+  button.textContent = t.rebuild;
+  const note = document.createElement("span");
+  const key = JSON.stringify(changed.map((c) => [c.claim_id, c.update.current_hash]));
+  if (requested.has(key)) {
+    button.disabled = true;
+    note.textContent = t.requested;
+  }
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = t.rebuilding;
+    const csrf = document.querySelector('meta[name="live-paper-csrf-token"]')?.content;
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", ...(csrf ? { "X-CSRFToken": csrf } : {}) },
+        body: JSON.stringify({
+          claim_ids: changed.map((c) => c.claim_id),
+          sources: [...new Set(changed.map((c) => c.update.source))],
+        }),
+      });
+      note.textContent = response.ok ? t.requested : t.failed;
+      if (response.ok) requested.add(key);
+      else button.disabled = false;
+    } catch {
+      note.textContent = t.failed;
+      button.disabled = false;
+    }
+    button.textContent = t.rebuild;
+  });
+  wrap.append(button, note);
+  return wrap;
+}
+
+/** Draw *status* into the banner and onto the claim rows. */
+export function renderLiveStatus(rootEl, status) {
+  const t = words(rootEl);
+  const banner = bannerHost(rootEl);
+  const broken = status.chain === "broken";
+  const updates = status.claims.some((c) => c.update);
+  banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
+  const parts = [];
+  if (broken) parts.push(brokenSection(status, t));
+  if (updates) parts.push(updateSection(status, t, status.rebuild_url));
+  banner.replaceChildren(...parts);
+  banner.hidden = parts.length === 0;
+  // All well: one quiet line in the claims pane, never over the paper.
+  const line = intactLine(rootEl);
+  const checked = status.counts?.verified ?? 0;
+  line.dataset.state = banner.dataset.state;
+  line.hidden = broken || updates || !checked;
+  if (!line.hidden) {
+    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    line.textContent = t.intact(checked, time);
+  }
+
+  rootEl._livePaperLiveStatus = status;
+  markRows(rootEl, rootEl);
+  watchRows(rootEl);
+}
+
+/** Put each claim's live state on its rows under *scope*. */
+function markRows(rootEl, scope) {
+  const status = rootEl._livePaperLiveStatus;
+  if (!status) return;
+  const t = words(rootEl);
+  const byId = new Map(status.claims.map((c) => [c.claim_id, c]));
+  const rows = scope.matches?.(".lp-claim[data-claim-id]") ? [scope]
+    : scope.querySelectorAll(".lp-claim[data-claim-id]");
+  for (const row of rows) {
+    const claim = byId.get(row.dataset.claimId);
+    if (!claim) continue;
+    row.dataset.liveStatus = claim.status;
+    let chip = row.querySelector(".lp-claim-live");
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.className = "lp-claim-live";
+      row.append(chip);
+    }
+    chip.dataset.status = claim.status;
+    chip.textContent = t[claim.status] ?? claim.status;
+    chip.title = claim.reason ?? "";
+  }
+}
+
+/** The claim list re-draws its rows (filters, order): mark new rows too. */
+function watchRows(rootEl) {
+  if (rootEl._livePaperRowObserver) return;
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType === 1 && !node.classList.contains("lp-claim-live")) markRows(rootEl, node);
+      }
+    }
+  });
+  observer.observe(rootEl.querySelector("#live-paper-claims") || rootEl,
+    { childList: true, subtree: true });
+  rootEl._livePaperRowObserver = observer;
+}
+
+/** Ask the provider to re-read the values now (it rewrites its live report). */
+async function refreshLiveReport(url) {
+  try {
+    const response = await fetch(url, {
+      credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" },
+    });
+    if (!response.ok) console.warn("[live-paper] live report refresh failed", response.status);
+  } catch (error) {
+    console.warn("[live-paper] live report refresh failed", error);
+  }
+}
+
+/**
+ * Check on the host's triggers (live-triggers.js; default open, visible,
+ * focus and the 再確認 button). Resolves the first check's status when "open"
+ * is a trigger (null otherwise, or when the server has no live-status
+ * endpoint); `rootEl._livePaperStopLiveStatus()` stops every trigger.
+ */
+export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+  const chosen = parseTriggers(triggers);
+  let digest = null;
+  let stopped = false;
+  let inFlight = null;
+  let liveUrl = null;
+
+  async function fetchStatus() {
+    const response = await fetch(withBundleContext(apiBase + "live-status"),
+      { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (response.status === 404) {
+      stop(); // an older server without live verification
+      return null;
+    }
+    return response.ok ? response.json() : null;
+  }
+
+  async function check() {
+    if (stopped) return null;
+    if (inFlight) return inFlight;
+    inFlight = (async () => {
+      try {
+        // The provider re-reads the values from the current sources first
+        // (its live report), so this check sees them; then the paper's own.
+        if (liveUrl) await refreshLiveReport(liveUrl);
+        let status = await fetchStatus();
+        if (status && status.live_url && status.live_url !== liveUrl) {
+          liveUrl = status.live_url; // learnt on the first check: read again
+          await refreshLiveReport(liveUrl);
+          status = await fetchStatus();
+        }
+        if (!status) return null;
+        markChecked(rootEl, status.checked_at);
+        if (status.digest !== digest) {
+          const first = digest === null;
+          digest = status.digest;
+          renderLiveStatus(rootEl, status);
+          rootEl.dispatchEvent(new CustomEvent("live-paper:live-status", { detail: status }));
+          if (!first) rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated"));
+        }
+        return status;
+      } catch (error) {
+        console.warn("[live-paper] live status check failed", error);
+        return null;
+      } finally {
+        inFlight = null;
+      }
+    })();
+    return inFlight;
+  }
+
+  const unbind = bindTriggers(rootEl, check, chosen);
+  function stop() {
+    stopped = true;
+    unbind();
+  }
+  rootEl._livePaperStopLiveStatus = stop;
+  rootEl._livePaperCheckLiveStatus = check;
+  return chosen.open ? check() : Promise.resolve(null);
+}

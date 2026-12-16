@@ -43,6 +43,13 @@ from ._types import (
 )
 from ._paper_version import PaperVersion, TagRef
 from .bundle import Bundle, BundleError, BundleMissingError, Claim
+# Apps hand their bundles to Live Paper (no writing into its folders).
+from .project_bundle import (
+    RegisteredBundle,
+    register_bundle,
+    registered_bundles,
+    unregister_bundle,
+)
 
 
 def _import_mount_resolver():
@@ -116,6 +123,11 @@ __all__ = [
     "BundleError",
     "BundleMissingError",
     "Claim",
+    # Bundle registration (project_bundle.py)
+    "RegisteredBundle",
+    "register_bundle",
+    "registered_bundles",
+    "unregister_bundle",
     # render-time types — the reusable-component public surface
     "BundleContext",
     "BundleResolver",   # zero-arg `Callable[[], Bundle]` for `BundleSource.from_resolver`
