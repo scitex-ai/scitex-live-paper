@@ -391,6 +391,11 @@ class BundleContext:
     #: :class:`PaperVersion` or the plain record. ``None`` → the host keeps no
     #: version history; the reader falls back to the bundle's ``state.yaml``.
     paper_version: Any = None
+    #: Where the reader asks for a new paper version built from newer
+    #: sources: ``api/live-status`` hands it to the reader's "Rebuild"
+    #: button, which POSTs the changed claims there. The host builds a NEW
+    #: version; this one is never overwritten. ``None`` → no button.
+    rebuild_url: str | None = None
 
     def __post_init__(self) -> None:
         if self.paper_version is not None and not isinstance(

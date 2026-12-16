@@ -1,0 +1,75 @@
+"""``api/live-status`` through a real mounted host (no mocks).
+
+The host's context gives the project root (``resource_root``) and a
+``rebuild_url``; a real file edit between two requests shows up in the
+second answer.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from django.test import Client, override_settings
+from django.urls import include, path
+
+from scitex_live_paper import BundleContext, BundleSource, mount
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from test_live_check import make_project  # noqa: E402
+
+
+@pytest.fixture
+def host(tmp_path):
+    project, bundle = make_project(tmp_path)
+    context = BundleContext(
+        source=BundleSource.from_directory(bundle),
+        resource_root=project,
+        rebuild_url="/hub/project/articles/rebuild",
+        api_base="/mounted/paper/api/",
+    )
+    urlconf = type("LiveHostURLConf", (), {
+        "urlpatterns": [path("mounted/paper/", include(mount(resolver=lambda request, **_: context)))],
+    })
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver"]):
+        yield SimpleNamespace(client=Client(), project=project, bundle=bundle)
+
+
+def live_status(host) -> dict:
+    response = host.client.get("/mounted/paper/api/live-status")
+    assert response.status_code == 200
+    return json.loads(response.content)
+
+
+def test_the_reader_is_told_about_a_newer_source_and_where_to_rebuild(host):
+    # Arrange
+    before = live_status(host)
+    (host.project / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
+    # Act
+    after = live_status(host)
+    # Assert
+    assert (before["updates"], after["updates"], before["digest"] != after["digest"],
+            after["rebuild_url"]) == (0, 1, True, "/hub/project/articles/rebuild")
+
+
+def test_a_broken_chain_shows_on_the_next_request(host):
+    # Arrange
+    (host.bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = live_status(host)
+    # Assert
+    assert (status["chain"], status["counts"]["source_missing"]) == ("broken", 1)
+
+
+def test_the_bundle_report_supplies_value_mismatches(host):
+    # Arrange: the provider rewrote its evidence report after a re-read.
+    (host.bundle / "evidence-report.json").write_text(json.dumps({"claims": [
+        {"claim_id": "F02", "state": "not_supported", "reason": "The source holds 1.19.",
+         "stated_value": 1.21, "source": {"value": 1.19}}]}))
+    # Act
+    claims = {c["claim_id"]: c for c in live_status(host)["claims"]}
+    # Assert
+    assert (claims["F02"]["status"], claims["F02"]["source_value"]) == ("value_mismatch", 1.19)

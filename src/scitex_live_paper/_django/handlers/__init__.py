@@ -44,6 +44,7 @@ from .coverage import handle_claim_coverage
 from .dag import handle_dag
 from .dashboard import handle_dashboard
 from .event_log import handle_event_log
+from .live_status import handle_live_status
 from .evidence_pages import (
     handle_claim_json,
     handle_evidence_asset,
@@ -85,6 +86,7 @@ HANDLERS: dict[str, HandlerFn] = {
     "api/claim/verify":   handle_reverify,
     "api/claims/verify":  handle_reverify_all,
     "api/event-log":      handle_event_log,
+    "api/live-status":    handle_live_status,
     "api/comments":       handle_comments,
 }
 # fmt: on
@@ -96,6 +98,7 @@ __all__ = [
     "handle_dag",
     "handle_dashboard",
     "handle_event_log",
+    "handle_live_status",
     "handle_pdf",
     "handle_reverify",
     "handle_reverify_all",

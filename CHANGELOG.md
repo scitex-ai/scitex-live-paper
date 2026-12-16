@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **The open reader follows its sources live.** New `api/live-status` (`scitex-live-paper.live-status/v1`, `scitex_live_paper.live_check.check_claims`) re-hashes every claim's cited `source_file` now (SHA-256; clew's 32-character form accepted as a prefix) and answers per claim `verified` / `source_changed` / `source_missing` / `value_mismatch` (the provider's evidence report says `not_supported` while the file is unchanged) / `unchecked`. When the host gives `resource_root`, a claim's `project_source` is hashed too: a newer project file is reported as an `update` ("new numbers are available"), never written into this paper. The reader checks on open, every 30 s while visible and when the tab returns, re-drawing only when the answer's `digest` changes: a banner above the paper (broken chain red, update amber, all checked green) and a chip on each claim row, in English and Japanese. New `BundleContext.rebuild_url`: when set, the update banner has a "Rebuild" button that POSTs `{claim_ids, sources}` there; the host builds a new version. Files are read through the descriptor-rooted `ResourceReader`; digests are kept per worker until a file changes.
+
 ### Fixed
 
 - **Drop-down menus close when you click or tap anywhere else, or press Escape.** The Download ▾ menu and the version list stayed open until their own button was pressed again. Every reader menu (`<details data-lp-menu>`, `menus.js`) now closes on a press outside it -- including on the PDF pages, in the claims pane, and inside an embedded frame, whose presses never reach the page (seen as the window losing focus) -- on Escape (focus returns to the menu's button), and when focus tabs out; opening one closes the others. A press inside the menu keeps it open.

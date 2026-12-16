@@ -1,0 +1,38 @@
+/* Live verification (js/live-status.js): the banner above the paper and the
+ * per-claim chip. Broken chain → the mismatch red; a newer source → amber;
+ * all checked → a quiet green line. Colours are viewer.css's status tokens. */
+.lp-live-status {
+  margin: 0 0 6px;
+  padding: 6px 10px;
+  border-left: 4px solid var(--lp-status-verified);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+.lp-live-status[data-state="broken"] { border-left-color: var(--lp-status-mismatch); }
+.lp-live-status[data-state="update"] { border-left-color: var(--lp-status-suspect); }
+.lp-live-status ul { margin: 2px 0 4px; padding-left: 1.2em; }
+.lp-live-status-claim {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.lp-live-status-rebuild { display: flex; gap: 8px; align-items: center; }
+.lp-claim-live {
+  align-self: flex-start;
+  width: fit-content;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  color: #fff;
+  background: var(--lp-status-registered);
+}
+.lp-claim-live[data-status="verified"] { background: var(--lp-status-verified); }
+.lp-claim-live[data-status="source_changed"],
+.lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
+.lp-claim-live[data-status="source_missing"] { background: var(--lp-status-missing); }
