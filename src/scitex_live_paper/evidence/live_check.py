@@ -1,0 +1,331 @@
+"""Live verification: is each claim still backed by the source it cites?
+
+The bundle's ``claims.json`` states, per claim, the file the value came from
+(``source_file``) and that file's SHA-256 when the paper was built
+(``source_hash``). :func:`check_claims` re-reads those files NOW and answers,
+per claim, one of four states:
+
+``verified``
+    The cited file is there and has the cited hash (and the provider's
+    evidence report, when there is one, does not contradict the value).
+``source_changed``
+    The cited file is there but its bytes differ from the cited hash.
+``source_missing``
+    The cited file cannot be found where it should be: the bundle records it
+    as shipped (``provenance.yaml`` session inputs/outputs), or the host gave
+    the project root and it is in neither place. A file that is neither
+    shipped nor reachable (no project here) is ``unchecked``, not missing.
+``value_mismatch``
+    The file is unchanged but the provider's evidence report says the value
+    at the cited location is not the stated one (report state
+    ``not_supported``).
+
+A claim that cites no file or no hash is ``unchecked`` (nothing to re-check).
+
+Separately, a claim whose bundle copy is intact may name the project file it
+was copied from (``project_source``, a provider field kept in
+``Claim.extras``). When the host gives the project root, that file is hashed
+too: a different hash means the project has a newer version of the source
+(``update.state == "changed"``), a vanished file ``"missing"``. The paper
+itself stays as it was: a newer version is built as a new paper version,
+never written over this one.
+
+Hashes are SHA-256 hex; a registry's shortened form (a prefix of at least
+16 characters, e.g. 32) is accepted as a prefix of the full digest. Every file is opened through
+the descriptor-rooted :class:`~._django._evidence_files.ResourceReader`
+beneath its authorized root, and each digest is kept per worker under the
+opened file's device, inode, size and modification time, so a periodic
+re-check reads only the files that changed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+from collections import OrderedDict
+from collections.abc import Iterable, Mapping
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .._django._evidence_files import ResourceError, ResourceReader
+
+__all__ = [
+    "LIVE_STATUS_SCHEMA",
+    "STATES",
+    "check_claims",
+]
+
+LIVE_STATUS_SCHEMA = "scitex-live-paper.live-status/v1"
+
+#: Per-claim states, in the order the reader counts them.
+STATES = ("verified", "source_changed", "source_missing", "value_mismatch", "unchecked")
+
+#: The report state that contradicts the stated value.
+_CONTRADICTED = "not_supported"
+
+#: The shortest hash accepted as a prefix of the full digest (shortened forms are often 32).
+_MIN_HASH_CHARS = 16
+
+_DIGESTS: OrderedDict = OrderedDict()
+_DIGESTS_LOCK = threading.Lock()
+_MAX_DIGESTS = 4096
+
+
+class _Absent(Exception):
+    """The file is not beneath the root (404)."""
+
+
+def _file_digest(reader: ResourceReader, name: str) -> str:
+    """SHA-256 hex of *name* beneath the reader's root; :class:`_Absent` if absent."""
+    try:
+        with reader.open_regular_file(name) as stream:
+            info = os.fstat(stream.fileno())
+            key = (str(reader.root), name, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
+            with _DIGESTS_LOCK:
+                if key in _DIGESTS:
+                    _DIGESTS.move_to_end(key)
+                    return _DIGESTS[key]
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: stream.read(1 << 20), b""):
+                digest.update(chunk)
+    except ResourceError as error:
+        if error.status == 404:
+            raise _Absent(name) from None
+        raise
+    value = digest.hexdigest()
+    with _DIGESTS_LOCK:
+        _DIGESTS[key] = value
+        while len(_DIGESTS) > _MAX_DIGESTS:
+            _DIGESTS.popitem(last=False)
+    return value
+
+
+def _same_hash(cited: str, current: str) -> bool:
+    """True when *cited* is the full digest or a shortened prefix of it."""
+    cited = cited.strip().lower()
+    if cited.startswith("sha256:"):
+        cited = cited[len("sha256:"):]
+    return len(cited) >= _MIN_HASH_CHARS and current.startswith(cited)
+
+
+def _relative(name: Any) -> str | None:
+    """A non-empty relative path, else None (absolute paths cite no root)."""
+    if not isinstance(name, str) or not name.strip():
+        return None
+    if Path(name).is_absolute():
+        return None
+    return name
+
+
+def _locate(readers: Iterable[ResourceReader], name: str) -> str:
+    """The digest of *name* under the first root that holds it."""
+    for reader in readers:
+        try:
+            return _file_digest(reader, name)
+        except _Absent:
+            continue
+    raise _Absent(name)
+
+
+def _report_states(report: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
+    claims = report.get("claims") if isinstance(report, Mapping) else None
+    return {
+        entry["claim_id"]: entry
+        for entry in claims or ()
+        if isinstance(entry, Mapping) and isinstance(entry.get("claim_id"), str)
+    }
+
+
+def _shipped(provenance: Any) -> set[str]:
+    """Paths ``provenance.yaml`` records inside the bundle (session inputs/outputs)."""
+    sessions = provenance.get("sessions") if isinstance(provenance, Mapping) else None
+    found: set[str] = set()
+    for session in (sessions or {}).values() if isinstance(sessions, Mapping) else ():
+        if not isinstance(session, Mapping):
+            continue
+        for key in ("inputs", "outputs"):
+            for entry in session.get(key) or ():
+                path = entry.get("path") if isinstance(entry, Mapping) else entry
+                if isinstance(path, str):
+                    found.add(path)
+    return found
+
+
+def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict[str, Any]:
+    """The claim's state from the provider's live report (its sources re-read now).
+
+    A live entry is an evidence-report claim plus ``update``: ``{"source",
+    "state": "same" | "changed" | "missing", "cited_hash", "current_hash",
+    "stated_value", "current_value"}``. Its ``state`` is the value check
+    against the project's current source: ``not_supported`` → the value
+    differs (``value_mismatch``, with both numbers); a changed source whose
+    place cannot be re-read → ``source_changed``; a vanished one →
+    ``source_missing``. A changed or missing source is also an ``update``
+    (old → new numbers), unless the value it holds is still the stated one.
+    """
+    update = entry.get("update") if isinstance(entry.get("update"), Mapping) else {}
+    source_state = update.get("state")
+    state = entry.get("state")
+    reason = str(entry.get("reason") or "")
+    stated = update.get("stated_value", entry.get("stated_value", claim.claim_value))
+    result["live"] = True
+    if source_state == "missing":
+        result.update(status="source_missing", reason=reason or "The source is no longer in the project.")
+    elif state == _CONTRADICTED:
+        result.update(status="value_mismatch", reason=reason or "The source holds another value.",
+                      stated_value=stated, source_value=update.get("current_value"))
+    elif source_state == "changed" and state != "supported":
+        result.update(status="source_changed", reason=reason or "The source changed.")
+    else:
+        result.update(status="verified", reason=reason or "Re-read from the current source.")
+    if source_state in ("changed", "missing") and result["status"] != "verified":
+        result["update"] = {
+            "source": update.get("source"),
+            "state": source_state,
+            "cited_hash": update.get("cited_hash"),
+            "current_hash": update.get("current_hash"),
+            "cited_value": stated,
+            "current_value": update.get("current_value"),
+        }
+    return result
+
+
+def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None) -> dict[str, Any]:
+    live = live or {}
+    source = _relative(claim.source_file)
+    cited = claim.source_hash
+    result: dict[str, Any] = {
+        "claim_id": claim.claim_id,
+        "source_file": claim.source_file,
+        "cited_hash": cited,
+    }
+    if source is None or not isinstance(cited, str) or not cited.strip():
+        return {**result, "status": "unchecked", "reason": "The claim cites no source file and hash."}
+    try:
+        current = _locate(readers, source)
+    except _Absent:
+        if project is None and source not in shipped:
+            # Neither shipped with the paper nor a project to look in: the
+            # source is out of reach here, which is not evidence it is gone.
+            return {**result, "status": "unchecked",
+                    "reason": f"{source} is not shipped with the paper and the project is not available here."}
+        return {**result, "status": "source_missing", "reason": f"{source} cannot be found."}
+    except ResourceError as error:
+        return {**result, "status": "unchecked", "reason": f"{source} cannot be read ({error})."}
+    result["current_hash"] = current
+    if not _same_hash(cited, current):
+        return {**result, "status": "source_changed",
+                "reason": f"{source} has changed since the paper was built."}
+    live_entry = live.get(claim.claim_id)
+    if live_entry is not None:
+        return _apply_live(result, live_entry, claim)
+    entry = reported.get(claim.claim_id)
+    if entry is not None and entry.get("state") == _CONTRADICTED:
+        result.update(status="value_mismatch",
+                      reason=str(entry.get("reason") or "The source holds another value."))
+        source_entry = entry.get("source")
+        if isinstance(source_entry, Mapping) and "value" in source_entry:
+            result["source_value"] = source_entry["value"]
+        result["stated_value"] = entry.get("stated_value", claim.claim_value)
+    else:
+        result.update(status="verified", reason="The source file has the cited hash.")
+    update = _upstream(claim, cited, project)
+    if update is not None:
+        result["update"] = update
+    return result
+
+
+def _upstream(claim, cited: str, project: ResourceReader | None) -> dict[str, Any] | None:
+    """The project file the bundle copy came from, when it is no longer the same."""
+    name = _relative(claim.extras.get("project_source"))
+    if project is None or name is None:
+        return None
+    try:
+        current = _file_digest(project, name)
+    except _Absent:
+        return {"source": name, "state": "missing"}
+    except ResourceError:
+        return None
+    if _same_hash(cited, current):
+        return None
+    return {"source": name, "state": "changed", "cited_hash": cited, "current_hash": current}
+
+
+def check_claims(
+    bundle,
+    *,
+    project_root: str | Path | None = None,
+    report: Mapping[str, Any] | None = None,
+    live: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Re-check every claim of *bundle* against its cited source, now.
+
+    Parameters
+    ----------
+    bundle
+        A loaded :class:`scitex_live_paper.bundle.Bundle`.
+    project_root
+        The host-authorized project directory. Cited files are looked up in
+        the bundle first, then here; a claim's ``project_source`` is looked
+        up here only. ``None`` → bundle only, and no update check.
+    report
+        The provider's parsed evidence report (``scitex-live-paper.evidence-
+        report``), read fresh by the caller; its ``not_supported`` claims
+        whose source is unchanged are ``value_mismatch``.
+    live
+        The provider's live report (``evidence-report.live.json``: the same
+        contract, ``"live": true``, each claim with an ``update``), its
+        values re-read from the project's current sources. Where it has a
+        claim whose shipped copy is intact, it decides that claim's state
+        and update (see :func:`_apply_live`), in place of *report* and of
+        the ``project_source`` hash check.
+
+    Returns
+    -------
+    dict
+        ``{"schema", "checked_at", "digest", "chain", "counts", "updates",
+        "claims": [...]}``. ``chain`` is ``"broken"`` when any claim is not
+        ``verified`` or ``unchecked``. ``digest`` changes exactly when a
+        claim's state, hashes or update change (``checked_at`` excluded), so
+        a polling reader re-draws only on a change.
+    """
+    bundle_root = Path(bundle.root)
+    project = Path(project_root) if project_root is not None else None
+    if project is not None and project.resolve() == bundle_root.resolve():
+        project = None
+    reported = _report_states(report)
+    live_states = _report_states(live)
+    shipped = _shipped(getattr(bundle, "provenance", None))
+    with ResourceReader(bundle_root) as bundle_reader:
+        if project is None:
+            claims = [_check_one(c, [bundle_reader], None, reported, shipped, live_states)
+                      for c in bundle.claims]
+        else:
+            with ResourceReader(project) as project_reader:
+                claims = [
+                    _check_one(c, [bundle_reader, project_reader], project_reader,
+                               reported, shipped, live_states)
+                    for c in bundle.claims
+                ]
+    counts = {state: 0 for state in STATES}
+    for claim in claims:
+        counts[claim["status"]] += 1
+    broken = any(counts[s] for s in ("source_changed", "source_missing", "value_mismatch"))
+    updates = sum(1 for c in claims if c.get("update", {}).get("state") == "changed")
+    digest = hashlib.sha256(
+        json.dumps(claims, sort_keys=True, ensure_ascii=False, default=str).encode()
+    ).hexdigest()
+    return {
+        "schema": LIVE_STATUS_SCHEMA,
+        "checked_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "digest": digest,
+        "chain": "broken" if broken else "intact",
+        "counts": counts,
+        "updates": updates,
+        # When the provider last re-read the values (its live report), if it did.
+        "values_checked_at": live.get("checked_at") if isinstance(live, Mapping) else None,
+        "claims": claims,
+    }

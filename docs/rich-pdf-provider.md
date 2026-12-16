@@ -108,7 +108,7 @@ exports used by Writer. The native viewer supplies its claims through the
 component's synchronized feed, including claims without a resolved PDF region.
 
 To refresh the compatibility assets, install the version pinned in
-`scripts/sync-rich-pdf.py`, run `python scripts/sync-rich-pdf.py`, and rebuild
+`scripts/constraints.txt` (`pip install -c scripts/constraints.txt -e ".[dev]"`), run `python scripts/sync-rich-pdf.py`, and rebuild
 with `npm ci && npm run build:frontend`. Use `--check` to verify asset parity.
 
 ## Reader integration rules

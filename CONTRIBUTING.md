@@ -26,7 +26,7 @@ See [CLA.md](CLA.md) for full details.
 ```bash
 git clone git@github.com:ywatanabe1989/scitex-live-paper.git
 cd scitex-live-paper
-pip install -e ".[dev]"
+pip install -c scripts/constraints.txt -e ".[dev]"
 ```
 
 ## Branch Workflow

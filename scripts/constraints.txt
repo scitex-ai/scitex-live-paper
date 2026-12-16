@@ -1,0 +1,8 @@
+# Exact versions for this repository's own development and CI installs
+# (`pip install -c scripts/constraints.txt -e '.[all,dev]'`). Publishable metadata in
+# pyproject.toml declares compatible ranges only (PS-237).
+#
+# The Rich PDF wheel whose frontend files are vendored under
+# src/scitex_live_paper/_django/static/live_paper/ (scripts/sync-rich-pdf.py
+# reads this line and checks/copies against exactly this version).
+scitex-rich-pdf==0.1.4

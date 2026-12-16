@@ -30,6 +30,16 @@ and special files are refused. Every page/resource retains host selectors and
 passes through the same resolver. GETs never invoke an evidence provider or
 modify the snapshot/manuscript. Missing reports are not silently synthesized.
 
+`api/live-status` re-hashes each claim's cited source on every request
+(bundle first, then `resource_root`) and reports `verified` /
+`source_changed` / `source_missing` / `value_mismatch` / `unchecked`, plus an
+`update` when the project's `project_source` differs. The reader polls it
+(30 s while visible, and on tab return). Set `BundleContext.rebuild_url` to
+show a "Rebuild" button that POSTs the changed claims; build a NEW version.
+A bundle's `evidence-report.live.json` (values re-read by the provider, each
+claim with an `update`) decides intact claims and gives old → new numbers;
+`BundleContext.live_url` (GET) is called before each check to rewrite it.
+
 The Django settings `SCITEX_LIVE_PAPER_MAX_REPORT_BYTES` and
 `SCITEX_LIVE_PAPER_MAX_TEXT_BYTES` default to 64 MiB per report and 4 MiB of
 manuscript text per request. Responses are private/no-store; pages permit only

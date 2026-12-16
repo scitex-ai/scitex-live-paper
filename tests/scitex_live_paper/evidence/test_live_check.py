@@ -1,0 +1,292 @@
+"""Live verification re-reads real files on disk (no mocks).
+
+A SERI-shaped project: the paper bundle sits inside the project, carries a
+copy of each cited source under ``sources/`` with the SHA-256 the claim
+cites, and names the project file it was copied from (``project_source``).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scitex_live_paper import bundle as bundle_module
+from scitex_live_paper.evidence.live_check import LIVE_STATUS_SCHEMA, check_claims
+
+FIXTURE_PDF = Path(__file__).resolve().parents[1] / "fixtures" / "bundle-min" / "manuscript.pdf"
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def make_project(root: Path, *, cited_hash_chars: int = 64) -> tuple[Path, Path]:
+    """``(project, bundle)``: two claims citing two copied CSV sources."""
+    project = root / "project"
+    (project / "data").mkdir(parents=True)
+    (project / "data" / "gdp.csv").write_text("year,gdp\n2025,101.5\n")
+    (project / "data" / "jobs.csv").write_text("month,ratio\n2026-10,1.21\n")
+    bundle = project / "articles" / "2026-10" / "v1"
+    (bundle / "sources").mkdir(parents=True)
+    shutil.copyfile(FIXTURE_PDF, bundle / "manuscript.pdf")
+    claims = []
+    for claim_id, name, value in (("F01", "gdp.csv", "101.5"), ("F02", "jobs.csv", "1.21")):
+        shutil.copyfile(project / "data" / name, bundle / "sources" / name)
+        claims.append({
+            "claim_id": claim_id,
+            "file_path": "manuscript.pdf",
+            "claim_type": "value",
+            "claim_value": value,
+            "source_file": f"sources/{name}",
+            "source_hash": _sha(bundle / "sources" / name)[:cited_hash_chars],
+            "project_source": f"data/{name}",
+        })
+    (bundle / "claims.json").write_text(json.dumps({"claims": claims}))
+    # The sources the bundle ships, as a provider records them.
+    (bundle / "provenance.yaml").write_text(yaml.safe_dump({"sessions": {"article": {
+        "inputs": [{"path": c["source_file"], "hash": c["source_hash"]} for c in claims]}}}))
+    return project, bundle
+
+
+def by_id(status: dict) -> dict:
+    return {claim["claim_id"]: claim for claim in status["claims"]}
+
+
+@pytest.fixture
+def project(tmp_path):
+    return make_project(tmp_path)
+
+
+def test_an_untouched_paper_is_verified_and_its_chain_intact(project):
+    # Arrange
+    root, bundle = project
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert (status["schema"], status["chain"], status["updates"],
+            status["counts"]["verified"]) == (LIVE_STATUS_SCHEMA, "intact", 0, 2)
+
+
+def test_a_changed_source_copy_breaks_the_chain(project):
+    # Arrange
+    root, bundle = project
+    (bundle / "sources" / "gdp.csv").write_text("year,gdp\n2025,99.0\n")
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert (status["chain"], by_id(status)["F01"]["status"],
+            by_id(status)["F02"]["status"]) == ("broken", "source_changed", "verified")
+
+
+def test_a_vanished_source_is_missing(project):
+    # Arrange
+    root, bundle = project
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert (status["chain"], by_id(status)["F02"]["status"]) == ("broken", "source_missing")
+
+
+def test_a_shipped_source_is_missing_even_without_a_project(project):
+    # Arrange
+    _root, bundle = project
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert (status["chain"], by_id(status)["F02"]["status"]) == ("broken", "source_missing")
+
+
+def test_an_unshipped_source_out_of_reach_is_unchecked_not_missing(project):
+    # Arrange: the provenance does not list the copy and no project is given.
+    _root, bundle = project
+    (bundle / "provenance.yaml").unlink()
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert (status["chain"], by_id(status)["F02"]["status"]) == ("intact", "unchecked")
+
+
+def test_a_contradicting_evidence_report_is_a_value_mismatch(project):
+    # Arrange
+    root, bundle = project
+    report = {"claims": [{"claim_id": "F01", "state": "not_supported",
+                          "reason": "The source holds 99.0 at the cited location.",
+                          "stated_value": 101.5, "source": {"file": "x", "value": 99.0}}]}
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, report=report))["F01"]
+    # Assert
+    assert (claim["status"], claim["stated_value"], claim["source_value"]) == (
+        "value_mismatch", 101.5, 99.0)
+
+
+def test_a_newer_project_source_is_offered_as_an_update_without_breaking_the_paper(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    claim = by_id(status)["F01"]
+    # Assert
+    assert (status["chain"], status["updates"], claim["status"], claim["update"]["state"],
+            claim["update"]["current_hash"]) == (
+        "intact", 1, "verified", "changed", _sha(root / "data" / "gdp.csv"))
+
+
+def test_a_removed_project_source_is_reported_on_the_update(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "jobs.csv").unlink()
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root))["F02"]
+    # Assert
+    assert (claim["status"], claim["update"]) == ("verified", {"source": "data/jobs.csv", "state": "missing"})
+
+
+def test_without_a_project_root_only_the_bundle_is_checked(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("changed\n")
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert (status["updates"], "update" in by_id(status)["F01"]) == (0, False)
+
+
+def test_clew_style_32_character_hashes_are_accepted(tmp_path):
+    # Arrange
+    root, bundle = make_project(tmp_path, cited_hash_chars=32)
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert status["counts"]["verified"] == 2
+
+
+def test_the_digest_changes_only_when_a_claim_changes(project):
+    # Arrange
+    root, bundle = project
+    loaded = bundle_module.load(bundle)
+    first = check_claims(loaded, project_root=root)["digest"]
+    again = check_claims(loaded, project_root=root)["digest"]
+    (root / "data" / "jobs.csv").write_text("month,ratio\n2026-10,1.25\n")
+    # Act
+    changed = check_claims(loaded, project_root=root)["digest"]
+    # Assert
+    assert (first == again, first == changed) == (True, False)
+
+
+def test_a_claim_citing_no_source_is_unchecked_not_broken(tmp_path):
+    # Arrange
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    shutil.copyfile(FIXTURE_PDF, bundle / "manuscript.pdf")
+    (bundle / "claims.json").write_text(json.dumps(
+        [{"claim_id": "c1", "file_path": "manuscript.pdf", "claim_type": "value"}]))
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert (status["chain"], status["claims"][0]["status"]) == ("intact", "unchecked")
+
+
+def test_a_source_outside_the_roots_is_never_read(tmp_path):
+    # Arrange
+    root, bundle = make_project(tmp_path)
+    claims = json.loads((bundle / "claims.json").read_text())
+    claims["claims"][0]["source_file"] = "../../../../outside.csv"
+    (tmp_path / "outside.csv").write_text("secret\n")
+    (bundle / "claims.json").write_text(json.dumps(claims))
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root))["F01"]
+    # Assert
+    assert (claim["status"], "current_hash" in claim) == ("unchecked", False)
+
+
+# ── The provider's live report (values re-read from the current sources) ──
+
+
+def write_live_report(project: Path, bundle: Path) -> dict:
+    """``evidence-report.live.json`` as a provider writes it: each value re-read now.
+
+    A real (if small) provider: the value is the CSV's second-row last field of
+    the project source, compared with the claim's stated value.
+    """
+    claims = json.loads((bundle / "claims.json").read_text())["claims"]
+    entries = []
+    for claim in claims:
+        path = project / claim["project_source"]
+        stated = float(claim["claim_value"])
+        update = {"source": claim["project_source"], "cited_hash": claim["source_hash"],
+                  "stated_value": stated}
+        if not path.is_file():
+            state = "not_checkable"
+            update.update(state="missing", current_hash=None, current_value=None)
+        else:
+            current = _sha(path)
+            value = float(path.read_text().splitlines()[1].split(",")[-1])
+            same = current.startswith(claim["source_hash"])
+            update.update(state="same" if same else "changed", current_hash=current,
+                          current_value=value)
+            state = "supported" if value == stated else "not_supported"
+        entries.append({"claim_id": claim["claim_id"], "state": state,
+                        "reason": f"re-read: {update['current_value']}",
+                        "stated_value": stated, "update": update})
+    report = {"live": True, "checked_at": "2026-12-17T01:00:00+00:00", "claims": entries}
+    (bundle / "evidence-report.live.json").write_text(json.dumps(report))
+    return report
+
+
+def test_a_live_report_turns_a_changed_number_into_a_mismatch_with_old_and_new(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
+    live = write_live_report(root, bundle)
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root, live=live)
+    claim = by_id(status)["F01"]
+    # Assert
+    assert (status["chain"], claim["status"], claim["stated_value"], claim["source_value"],
+            claim["update"]["state"], claim["update"]["cited_value"],
+            claim["update"]["current_value"], by_id(status)["F02"]["status"],
+            status["values_checked_at"]) == (
+        "broken", "value_mismatch", 101.5, 102.0, "changed", 101.5, 102.0, "verified",
+        "2026-12-17T01:00:00+00:00")
+
+
+def test_a_live_report_keeps_a_changed_source_with_the_same_number_verified(project):
+    # Arrange: the file changed (a new row), the cited number did not.
+    root, bundle = project
+    (root / "data" / "gdp.csv").write_text("year,gdp\n2025,101.5\n2026,103.0\n")
+    live = write_live_report(root, bundle)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert (claim["status"], "update" in claim) == ("verified", False)
+
+
+def test_a_live_report_says_a_removed_project_source_is_missing(project):
+    # Arrange
+    root, bundle = project
+    (root / "data" / "jobs.csv").unlink()
+    live = write_live_report(root, bundle)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F02"]
+    # Assert
+    assert (claim["status"], claim["update"]["state"]) == ("source_missing", "missing")
+
+
+def test_a_broken_shipped_copy_outranks_the_live_report(project):
+    # Arrange: the live report is happy, but the paper's own copy was altered.
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    (bundle / "sources" / "gdp.csv").write_text("tampered\n")
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert claim["status"] == "source_changed"
