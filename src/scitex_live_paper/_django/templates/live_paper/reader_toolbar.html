@@ -34,7 +34,7 @@
         </svg>
         <span class="lp-download-size" data-size-for="pdf" hidden></span>
       </a>
-      <details class="lp-pdf-variants">
+      <details class="lp-pdf-variants" data-lp-menu>
         <summary class="stx-button" aria-label="More downloads" title="More downloads">
           <span aria-hidden="true">▾</span>
         </summary>
@@ -66,7 +66,7 @@
   </div>
   {% if stage_notice and not empty_reason %}
   {% if stage_tags %}
-  <details class="lp-stage-notice lp-stage-versions" id="live-paper-stage-notice">
+  <details class="lp-stage-notice lp-stage-versions" id="live-paper-stage-notice" data-lp-menu>
     <summary>{{ stage_notice }}</summary>
     <ul aria-label="Snapshots">
       {% for tag in stage_tags %}<li><span class="lp-stage-tag">{{ tag.name }}</span>{% if tag.date %} <time datetime="{{ tag.date }}">{{ tag.date|slice:":10" }}</time>{% endif %}</li>{% endfor %}

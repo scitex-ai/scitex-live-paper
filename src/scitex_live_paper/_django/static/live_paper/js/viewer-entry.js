@@ -6036,6 +6036,42 @@ function pdfColor(style, status) {
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/menus.js
+var OPEN_MENUS = "details[data-lp-menu][open]";
+function bindMenus(doc = document) {
+  const view = doc.defaultView;
+  if (!view || view.__lpMenusBound) return;
+  view.__lpMenusBound = true;
+  function closeAll(except = null) {
+    for (const menu of doc.querySelectorAll(OPEN_MENUS)) {
+      if (menu !== except) menu.open = false;
+    }
+  }
+  view.addEventListener("pointerdown", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    closeAll(target?.closest("details[data-lp-menu]") ?? null);
+  }, true);
+  view.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const menus = doc.querySelectorAll(OPEN_MENUS);
+    if (!menus.length) return;
+    event.preventDefault();
+    for (const menu of menus) {
+      menu.open = false;
+      menu.querySelector(":scope > summary")?.focus({ preventScroll: true });
+    }
+  }, true);
+  view.addEventListener("blur", () => closeAll());
+  doc.addEventListener("focusin", (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    closeAll(target?.closest("details[data-lp-menu]") ?? null);
+  });
+  doc.addEventListener("toggle", (event) => {
+    const menu = event.target;
+    if (menu instanceof Element && menu.matches(OPEN_MENUS)) closeAll(menu);
+  }, true);
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/download-sizes.js
 var UNITS = ["B", "KB", "MB", "GB"];
 function formatBytes2(bytes) {
@@ -7150,6 +7186,7 @@ if (!root) {
   boot(root);
 }
 async function boot(rootEl) {
+  bindMenus(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom: bindScopedZoom2 } = await import(rootEl.dataset.scopedZoomUrl);

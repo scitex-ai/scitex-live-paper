@@ -33,6 +33,7 @@ import {
 } from "./_utils.js";
 import { bindShare, openSharedClaim } from "./share.js";
 import { bindPdfDownloads } from "./pdf-downloads.js";
+import { bindMenus } from "./menus.js";
 import { bindDownloadSizes } from "./download-sizes.js";
 import { PDFViewer, toOverlay } from "./pdf-viewer.js";
 import { claimDocument } from "./claim-overlays.js";
@@ -85,6 +86,8 @@ if (!root) {
 }
 
 async function boot(rootEl) {
+  // Every drop-down menu closes on an outside press or Escape (menus.js).
+  bindMenus(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom } = await import(rootEl.dataset.scopedZoomUrl);
