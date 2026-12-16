@@ -25,7 +25,7 @@ from scitex_live_paper import BundleContext, BundleSource, mount
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
 from test_live_check import make_project, write_live_report  # noqa: E402
 
 RECHECK = "() => document.dispatchEvent(new Event('visibilitychange'))"

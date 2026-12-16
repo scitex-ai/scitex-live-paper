@@ -18,7 +18,7 @@ from django.urls import include, path
 
 from scitex_live_paper import BundleContext, BundleSource, mount
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
 from test_live_check import make_project, write_live_report  # noqa: E402
 
 

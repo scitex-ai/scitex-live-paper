@@ -16,9 +16,9 @@ import pytest
 import yaml
 
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper.live_check import LIVE_STATUS_SCHEMA, check_claims
+from scitex_live_paper.evidence.live_check import LIVE_STATUS_SCHEMA, check_claims
 
-FIXTURE_PDF = Path(__file__).resolve().parent / "fixtures" / "bundle-min" / "manuscript.pdf"
+FIXTURE_PDF = Path(__file__).resolve().parents[1] / "fixtures" / "bundle-min" / "manuscript.pdf"
 
 
 def _sha(path: Path) -> str:

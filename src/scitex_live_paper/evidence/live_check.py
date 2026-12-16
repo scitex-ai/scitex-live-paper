@@ -50,7 +50,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from ._django._evidence_files import ResourceError, ResourceReader
+from .._django._evidence_files import ResourceError, ResourceReader
 
 __all__ = [
     "LIVE_STATUS_SCHEMA",

@@ -1,7 +1,7 @@
 """``api/live-status`` — every claim re-checked against its source, now.
 
 The reader asks on open and then every so often (and when its tab comes back
-into view); see :mod:`scitex_live_paper.live_check` for the states. The
+into view); see :mod:`scitex_live_paper.evidence.live_check` for the states. The
 answer is cheap to repeat: file digests are kept per worker until a file
 changes, and the response's ``digest`` lets the reader re-draw only when
 something changed.
@@ -30,7 +30,7 @@ except ImportError as exc:  # pragma: no cover - the [server] extra
 
 import scitex_logging as slogging
 
-from ...live_check import check_claims
+from ...evidence.live_check import check_claims
 from .._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader
 from .._evidence_request import read_report
 from ..services import get_request_bundle_state
@@ -80,7 +80,7 @@ def _live_report(bundle) -> Mapping[str, Any] | None:
 
 
 def handle_live_status(request) -> Mapping[str, Any]:
-    """Return :func:`~scitex_live_paper.live_check.check_claims` for this paper.
+    """Return :func:`~scitex_live_paper.evidence.live_check.check_claims` for this paper.
 
     Response: the ``scitex-live-paper.live-status/v1`` record plus the host's
     ``rebuild_url`` and ``live_url`` (each null when not given).
