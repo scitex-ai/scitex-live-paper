@@ -1,15 +1,15 @@
 import { withBundleContext } from "./_utils.js";
+import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
 
-// Live verification (api/live-status). On open, then every 30 s while the tab
-// is visible, and whenever it comes back into view, the server re-hashes each
-// claim's cited source. The reader re-draws only when the answer's `digest`
+// Live verification (api/live-status). On the host's triggers (live-triggers.js:
+// by default on open, when the tab becomes visible or focused, and from the
+// 再確認 button), the server re-hashes each claim's cited source -- only files
+// whose size or mtime changed. The reader re-draws only when the answer's `digest`
 // changes: a banner over the paper when the evidence chain is broken or a
 // source has a newer version, and a state chip on each claim row. A "Rebuild"
 // button (when the host gives `rebuild_url`) asks the host for a NEW paper
 // version from the newer sources; this version is never overwritten.
 // Vanilla ES module.
-
-export const LIVE_STATUS_INTERVAL_MS = 30000;
 
 const MESSAGES = {
   en: {
@@ -274,11 +274,13 @@ async function refreshLiveReport(url) {
 }
 
 /**
- * Check now, then on an interval while visible and when the tab returns.
- * Returns a stop function. Resolves the first check's status (or null when
- * the server has no live-status endpoint).
+ * Check on the host's triggers (live-triggers.js; default open, visible,
+ * focus and the 再確認 button). Resolves the first check's status when "open"
+ * is a trigger (null otherwise, or when the server has no live-status
+ * endpoint); `rootEl._livePaperStopLiveStatus()` stops every trigger.
  */
-export function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTERVAL_MS } = {}) {
+export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+  const chosen = parseTriggers(triggers);
   let digest = null;
   let stopped = false;
   let inFlight = null;
@@ -309,6 +311,7 @@ export function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTER
           status = await fetchStatus();
         }
         if (!status) return null;
+        markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;
           digest = status.digest;
@@ -327,19 +330,12 @@ export function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTER
     return inFlight;
   }
 
-  const timer = setInterval(() => {
-    if (!document.hidden) void check();
-  }, intervalMs);
-  const onVisible = () => {
-    if (!document.hidden) void check();
-  };
-  document.addEventListener("visibilitychange", onVisible);
+  const unbind = bindTriggers(rootEl, check, chosen);
   function stop() {
     stopped = true;
-    clearInterval(timer);
-    document.removeEventListener("visibilitychange", onVisible);
+    unbind();
   }
   rootEl._livePaperStopLiveStatus = stop;
   rootEl._livePaperCheckLiveStatus = check;
-  return check();
+  return chosen.open ? check() : Promise.resolve(null);
 }

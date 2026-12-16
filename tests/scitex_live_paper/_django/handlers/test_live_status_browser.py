@@ -153,3 +153,42 @@ def test_the_reader_shows_old_and_new_numbers_from_the_providers_live_report(
         set(calls),
         errors,
     ) == (True, True, "数値が一致しない", {"GET"}, []), text
+
+
+@pytest.fixture
+def button_only_host(tmp_path):
+    """A host that lets the reader check only from its 再確認 button."""
+    project, bundle = make_project(tmp_path)
+    context = BundleContext(
+        source=BundleSource.from_directory(bundle),
+        resource_root=project,
+        live_check_triggers=("button",),
+        api_base="/mounted/paper/api/",
+    )
+    urlconf = type("ButtonOnlyURLConf", (), {"urlpatterns": [
+        path("mounted/paper/", include(mount(resolver=lambda request, **_: context))),
+    ]})
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]):
+        yield project, bundle
+
+
+def test_with_only_the_button_trigger_the_reader_checks_when_asked(button_only_host, mounted_browser):
+    # Arrange
+    project, bundle = button_only_host
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector("#live-paper-live-recheck button")
+        page.evaluate(RECHECK)  # not a trigger here: nothing is checked
+        page.wait_for_timeout(500)
+        before = page.locator("#live-paper-live-checked").count()
+        (bundle / "sources" / "jobs.csv").unlink()
+        # Act
+        page.evaluate("() => { document.documentElement.lang = 'ja'; }")
+        page.get_by_role("button", name="Re-check").click()
+        page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
+        when = page.locator(".lp-live-recheck-when").inner_text()
+        broken = page.locator("#live-paper-live-status").inner_text()
+        _shot(page, "live-status-recheck-button")
+        errors = page.lp_errors
+    # Assert
+    assert (before, "F02: 元資料がない" in broken, when.startswith("最終確認"), errors) == (
+        0, True, True, []), (broken, when)

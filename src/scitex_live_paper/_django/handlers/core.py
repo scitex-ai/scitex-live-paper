@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from ...evidence.live_check import normalize_triggers
 from ..services import get_request_bundle_state
 
 
@@ -61,6 +62,11 @@ def bundle_info(request) -> Mapping[str, Any]:
     paper_version = getattr(context, "paper_version", None) if context else None
 
     return {
+        # When the reader re-checks its sources (live-status.js); the host's
+        # BundleContext.live_check_triggers, or open/visible/focus/button.
+        "live_check_triggers": normalize_triggers(
+            getattr(context, "live_check_triggers", None) if context else None
+        ),
         "claim_count": state.claim_count,
         "schema": bundle.schema_version,
         "manuscript": manuscript_name,

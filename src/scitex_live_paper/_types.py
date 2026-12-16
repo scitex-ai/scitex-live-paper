@@ -396,6 +396,8 @@ class BundleContext:
     #: ``rebuild_url`` (POST) builds a NEW version, never overwriting this one.
     rebuild_url: str | None = None
     live_url: str | None = None
+    #: When the reader re-checks (``evidence.live_check.normalize_triggers``).
+    live_check_triggers: tuple[str, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.paper_version is not None and not isinstance(

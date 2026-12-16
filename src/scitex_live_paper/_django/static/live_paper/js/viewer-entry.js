@@ -6116,13 +6116,13 @@ function bindDownloadSizes(rootEl, url) {
     asked = true;
     for (const [key, link] of Object.entries(generated)) {
       if (!link?.href || link.hidden) continue;
-      const labels = box.querySelectorAll(`[data-size-for="${key}"]`);
-      for (const label of labels) {
+      const labels2 = box.querySelectorAll(`[data-size-for="${key}"]`);
+      for (const label of labels2) {
         label.textContent = "calculating\u2026";
         label.title = "Working out the size";
         label.hidden = false;
       }
-      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels.forEach((label) => label.removeAttribute("title")));
+      ask(link.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels2.forEach((label) => label.removeAttribute("title")));
     }
   });
 }
@@ -7173,8 +7173,90 @@ function bindFullScreenButton(rootEl, viewer) {
   return button;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/live-triggers.js
+var DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
+var LABELS2 = {
+  en: { recheck: "Re-check", checking: "Checking\u2026", checked: (time) => `Checked ${time}` },
+  ja: { recheck: "\u518D\u78BA\u8A8D", checking: "\u78BA\u8A8D\u4E2D\u2026", checked: (time) => `\u6700\u7D42\u78BA\u8A8D ${time}` }
+};
+function labels(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
+  return LABELS2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+function parseTriggers(list) {
+  const names = Array.isArray(list) ? list : DEFAULT_TRIGGERS;
+  const parsed = { open: false, visible: false, focus: false, button: false, intervalMs: 0 };
+  for (const raw of names) {
+    const name = String(raw).trim().toLowerCase();
+    if (name === "manual") parsed.button = true;
+    else if (name in parsed && name !== "intervalMs") parsed[name] = true;
+    else if (name.startsWith("interval")) {
+      const seconds = Number(name.split(":")[1] || 30);
+      if (Number.isFinite(seconds) && seconds >= 5) parsed.intervalMs = seconds * 1e3;
+    }
+  }
+  return parsed;
+}
+function recheckRow(rootEl, check) {
+  let row = rootEl.querySelector("#live-paper-live-recheck");
+  if (row) return row;
+  const t = labels(rootEl);
+  row = document.createElement("div");
+  row.id = "live-paper-live-recheck";
+  row.className = "lp-live-recheck";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "stx-button lp-live-recheck-button";
+  button.textContent = t.recheck;
+  const when = document.createElement("span");
+  when.className = "lp-live-recheck-when";
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = labels(rootEl).checking;
+    try {
+      await check({ force: true });
+    } finally {
+      button.disabled = false;
+      button.textContent = labels(rootEl).recheck;
+    }
+  });
+  row.append(button, when);
+  const panel = rootEl.querySelector("#lp-all-claims-panel");
+  if (panel) panel.insertBefore(row, panel.firstChild);
+  else rootEl.append(row);
+  return row;
+}
+function markChecked(rootEl, checkedAt) {
+  const when = rootEl.querySelector("#live-paper-live-recheck .lp-live-recheck-when");
+  if (!when || !checkedAt) return;
+  const time = new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  when.textContent = labels(rootEl).checked(time);
+}
+function bindTriggers(rootEl, check, triggers) {
+  const stops = [];
+  const whenVisible = () => {
+    if (!document.hidden) void check();
+  };
+  if (triggers.visible) {
+    document.addEventListener("visibilitychange", whenVisible);
+    stops.push(() => document.removeEventListener("visibilitychange", whenVisible));
+  }
+  if (triggers.focus) {
+    window.addEventListener("focus", whenVisible);
+    stops.push(() => window.removeEventListener("focus", whenVisible));
+  }
+  if (triggers.intervalMs) {
+    const timer = setInterval(whenVisible, triggers.intervalMs);
+    stops.push(() => clearInterval(timer));
+  }
+  if (triggers.button) {
+    const row = recheckRow(rootEl, check);
+    stops.push(() => row.remove());
+  }
+  return () => stops.forEach((stop) => stop());
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/live-status.js
-var LIVE_STATUS_INTERVAL_MS = 3e4;
 var MESSAGES2 = {
   en: {
     verified: "Verified",
@@ -7415,7 +7497,8 @@ async function refreshLiveReport(url) {
     console.warn("[live-paper] live report refresh failed", error);
   }
 }
-function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTERVAL_MS } = {}) {
+function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+  const chosen = parseTriggers(triggers);
   let digest = null;
   let stopped = false;
   let inFlight = null;
@@ -7444,6 +7527,7 @@ function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTERVAL_MS 
           status = await fetchStatus();
         }
         if (!status) return null;
+        markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;
           digest = status.digest;
@@ -7461,21 +7545,14 @@ function bindLiveStatus(rootEl, apiBase, { intervalMs = LIVE_STATUS_INTERVAL_MS 
     })();
     return inFlight;
   }
-  const timer = setInterval(() => {
-    if (!document.hidden) void check();
-  }, intervalMs);
-  const onVisible = () => {
-    if (!document.hidden) void check();
-  };
-  document.addEventListener("visibilitychange", onVisible);
+  const unbind = bindTriggers(rootEl, check, chosen);
   function stop() {
     stopped = true;
-    clearInterval(timer);
-    document.removeEventListener("visibilitychange", onVisible);
+    unbind();
   }
   rootEl._livePaperStopLiveStatus = stop;
   rootEl._livePaperCheckLiveStatus = check;
-  return check();
+  return chosen.open ? check() : Promise.resolve(null);
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/viewer.js
@@ -7588,7 +7665,7 @@ async function boot(rootEl) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
-  if (bundleInfo) void bindLiveStatus(rootEl, apiBase);
+  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
     closeClaimDetail(ensureClaimsSidebar(rootEl));
