@@ -106,11 +106,13 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
 
 
 def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mounted_browser):
-    # Arrange: one number compared, one the provider could not check.
+    # Arrange
+    # One number compared, one the provider could not check.
     _, bundle, _ = live_host
     (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
         {"claim_id": "F01", "state": "supported", "reason": "Read again."},
         {"claim_id": "F02", "state": "not_checkable", "reason": "Cannot be read."}]}))
+    # Act
     with _reader(mounted_browser, 1_280, 800) as page:
         page.wait_for_selector("#live-paper-live-checked")
         line = page.locator("#live-paper-live-checked")
