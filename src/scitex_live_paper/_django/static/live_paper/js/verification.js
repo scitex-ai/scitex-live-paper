@@ -6,8 +6,17 @@ import { readerLanguage, t } from "./i18n.js";
 //   verified      proven at level N (1 link, 2 value re-read, 3 re-run, 4 rebuild)
 //   unverifiable  the link cannot be proven -- NOT a pass and NOT "wrong"
 //   contradicted  the result does not match
+// A level is shown by its name (LEVEL_NAMES), never by its number.
 // Without a block the reader keeps the contract `state` (claims-sidebar.js).
 // Vanilla ES module.
+
+/** What agreed at levels 1-4: the names a reader sees instead of a number. */
+const LEVEL_NAMES = ["Record match", "Value match", "Re-run match", "Clean-room match"];
+
+/** Level *n*'s name in the reader's language; "Verified" for a level without one. */
+export function levelName(n, node) {
+  return t(LEVEL_NAMES[n - 1] ?? "Verified", {}, node);
+}
 
 /** {status, text, title} for a chip, or null when the entry has no usable block. */
 export function verificationChip(entry, node) {
@@ -16,20 +25,23 @@ export function verificationChip(entry, node) {
   if (!["verified", "unverifiable", "contradicted"].includes(verdict)) return null;
   const level = Number.isInteger(block.achieved_level) ? block.achieved_level : 0;
   const text = verdict === "verified"
-    ? t("Verified (level {n})", { n: level }, node)
+    ? levelName(level, node)
     : verdict === "contradicted" ? t("Does not match", {}, node) : t("Link not provable", {}, node);
   return { status: `verification-${verdict}`, text, title: verificationSentence(block, node) };
 }
 
-/** The verdict as one sentence in the reader's language (the provider's label first). */
+/**
+ * The verdict as one sentence in the reader's language: a passed check by its
+ * level's name and the provider's reason, any other by the provider's label.
+ */
 export function verificationSentence(block, node) {
   const lang = readerLanguage(node);
-  const own = block?.label?.[lang];
-  if (own) return own;
   const reason = block?.reason?.[lang] ?? block?.reason?.en ?? "";
   const level = Number.isInteger(block?.achieved_level) ? block.achieved_level : 0;
+  const own = block?.label?.[lang];
+  if (own && block?.verdict !== "verified") return own;
   if (block?.verdict === "verified") {
-    return t("Verified at level {n}{reason}", { n: level, reason: reason ? `: ${reason}` : "" }, node);
+    return levelName(level, node) + (reason ? `: ${reason}` : "");
   }
   if (block?.verdict === "contradicted") {
     return t("The result does not match{reason}", { reason: reason ? ` (${reason})` : "" }, node);
