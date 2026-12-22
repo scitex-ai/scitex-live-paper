@@ -88,14 +88,18 @@ export function nextInspection(order, id) {
   return next === id ? null : next;
 }
 
+/** The text as it is, with {name} filled in: this file loads alone, so the reader's `t` (i18n.js) is passed in. */
+const english = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
+
 /** "Claim 7 of 74 in reading order · 2 of 5 needing inspection". */
-export function positionText(readingIds, inspectionIds, id) {
+export function positionText(readingIds, inspectionIds, id, t = english) {
   const reading = readingIds.indexOf(id);
   const inspection = inspectionIds.indexOf(id);
-  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
+  const where = reading < 0 ? t("Not in the claim list")
+    : t("Claim {n} of {total} in reading order", { n: reading + 1, total: readingIds.length });
   const need = inspection >= 0
-    ? `${inspection + 1} of ${inspectionIds.length} needing inspection`
-    : `${inspectionIds.length} need inspection`;
+    ? t("{n} of {total} needing inspection", { n: inspection + 1, total: inspectionIds.length })
+    : t("{n} need inspection", { n: inspectionIds.length });
   return `${where} · ${need}`;
 }
 

@@ -91,7 +91,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   const more = el("details", "lp-claim-more");
   more.append(el("summary", null, t("Details")));
   const header = el("p", "lp-claim-detail-header");
-  header.append("Claim ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  header.append(t("Claim") + " ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
   if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
     more.append(el("p", "lp-claim-detail-label", claim.label.trim()));

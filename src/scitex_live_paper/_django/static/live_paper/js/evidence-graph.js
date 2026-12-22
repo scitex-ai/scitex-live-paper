@@ -186,8 +186,8 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
         const all = (expanded) => chain.root.dispatchEvent(
           new CustomEvent("lp-graph-stacks", { detail: { expanded } }));
         bindGraphMenu(wrap, [
-          { label: "Expand all stacks", run: () => all(true) },
-          { label: "Collapse all", run: () => all(false) },
+          { label: t("Expand all stacks"), run: () => all(true) },
+          { label: t("Collapse all"), run: () => all(false) },
         ], signal);
       }
     } else if (claimScope && body.drawing) {
@@ -200,7 +200,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       buttons = figure.buttons;
     } else if (claimScope) {
       wrap = el("p", "lp-claim-dag-empty",
-        "No drawing of this graph is available; its sources are listed below.");
+        t("No drawing of this graph is available; its sources are listed below."));
     } else {
       wrap = await bundleGraph(body);
     }

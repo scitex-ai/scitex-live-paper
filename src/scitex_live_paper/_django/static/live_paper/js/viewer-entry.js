@@ -2166,11 +2166,12 @@ function nextInspection(order, id) {
   const next = order[(order.indexOf(id) + 1) % order.length];
   return next === id ? null : next;
 }
-function positionText(readingIds, inspectionIds, id) {
+var english = (text2, vars = {}) => text2.replace(/\{(\w+)\}/g, (match, name) => name in vars ? String(vars[name]) : match);
+function positionText(readingIds, inspectionIds, id, t2 = english) {
   const reading = readingIds.indexOf(id);
   const inspection = inspectionIds.indexOf(id);
-  const where = reading < 0 ? "Not in the claim list" : `Claim ${reading + 1} of ${readingIds.length} in reading order`;
-  const need = inspection >= 0 ? `${inspection + 1} of ${inspectionIds.length} needing inspection` : `${inspectionIds.length} need inspection`;
+  const where = reading < 0 ? t2("Not in the claim list") : t2("Claim {n} of {total} in reading order", { n: reading + 1, total: readingIds.length });
+  const need = inspection >= 0 ? t2("{n} of {total} needing inspection", { n: inspection + 1, total: inspectionIds.length }) : t2("{n} need inspection", { n: inspectionIds.length });
   return `${where} \xB7 ${need}`;
 }
 function claimHash(id) {
@@ -2408,6 +2409,45 @@ var JA = {
   "Evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF",
   "Bundle graph": "\u5168\u4F53\u306E\u7D4C\u8DEF",
   "Open full evidence graph": "\u7D4C\u8DEF\u3092\u5927\u304D\u304F\u8868\u793A",
+  "Claim navigation": "\u6570\u5024\u306E\u79FB\u52D5",
+  "Source": "\u5143\u8CC7\u6599",
+  "Locator": "\u8CC7\u6599\u306E\u4E2D\u306E\u5834\u6240",
+  "none linked": "\u767B\u9332\u306A\u3057",
+  "none": "\u306A\u3057",
+  "not stated": "\u8A18\u8F09\u306A\u3057",
+  "differs from the stated value": "\u8A18\u4E8B\u306E\u6570\u5024\u3068\u9055\u3044\u307E\u3059",
+  "Where the evidence broke": "\u6839\u62E0\u304C\u9014\u5207\u308C\u305F\u5834\u6240",
+  "Runs": "\u51E6\u7406",
+  "Checks": "\u78BA\u8A8D\u3057\u305F\u9805\u76EE",
+  "Evidence assessment": "\u6839\u62E0\u306E\u5224\u5B9A",
+  "Evidence graph nodes": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306B\u3042\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  "Not in the claim list": "\u4E00\u89A7\u306B\u306A\u3044\u6570\u5024",
+  "Claim {n} of {total} in reading order": "\u672C\u6587\u306E\u9806\u3067 {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
+  "{n} of {total} needing inspection": "\u8981\u78BA\u8A8D {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
+  "{n} need inspection": "\u8981\u78BA\u8A8D {n}\u4EF6",
+  // The evidence graph and its chain (evidence-chain.js)
+  "Expand all stacks": "\u307E\u3068\u307E\u308A\u3092\u3059\u3079\u3066\u958B\u304F",
+  "Collapse all": "\u3059\u3079\u3066\u9589\u3058\u308B",
+  "No drawing of this graph is available; its sources are listed below.": "\u7D4C\u8DEF\u306E\u56F3\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u5143\u8CC7\u6599\u3092\u4E0B\u306B\u4E26\u3079\u307E\u3059\u3002",
+  "Evidence chain": "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A",
+  "claim": "\u6570\u5024",
+  "output": "\u51FA\u529B",
+  "run": "\u51E6\u7406",
+  "input": "\u5165\u529B",
+  "inputs": "\u5165\u529B",
+  "Claim": "\u6570\u5024",
+  "Output": "\u51FA\u529B",
+  "Run": "\u51E6\u7406",
+  "Input": "\u5165\u529B",
+  "verified": "\u78BA\u8A8D\u6E08\u307F",
+  "failed": "\u4E0D\u4E00\u81F4",
+  "missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
+  "not checked": "\u672A\u78BA\u8A8D",
+  "Mismatched": "\u4E0D\u4E00\u81F4",
+  "Missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
+  "Changed": "\u5909\u308F\u3063\u3066\u3044\u307E\u3059",
+  "shown above": "\u4E0A\u306B\u8868\u793A",
+  "{n} more": "\u307B\u304B {n}\u4EF6",
   // Pages pane
   "Pages & bookmarks": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A",
   "Pages": "\u30DA\u30FC\u30B8",
@@ -3423,7 +3463,7 @@ function verificationLine(entry, node) {
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-summary.js
 var FAILURE_MARK = "\u26A0";
 var NODE_GROUPS = [
-  ["process", "Runs"],
+  ["process", t("Runs")],
   ["input", t("Input files")],
   ["output", t("Output files")]
 ];
@@ -3454,7 +3494,7 @@ function same(a, b) {
 function navigation(entry, ctx) {
   const group = el4("div", "lp-claim-nav");
   group.setAttribute("role", "group");
-  group.setAttribute("aria-label", "Claim navigation");
+  group.setAttribute("aria-label", t("Claim navigation"));
   const choices = [
     [t("\u2190 Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
     [t("Next claim \u2192"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
@@ -3490,21 +3530,21 @@ function values(entry, sourceLinks, figure) {
   const shown = (value) => el4("code", null, displayValue(value, entry.stated_text) ?? format(value));
   const details = el4("details", "lp-claim-verification-details");
   details.append(el4("summary", null, t("Verification details")));
-  const stated = figure ? el4("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent("not stated");
+  const stated = figure ? el4("code", null, figureName(figure)) : present(entry.stated_value) ? shown(entry.stated_value) : absent(t("not stated"));
   row(t("Stated value"), stated);
   if (source.value_reported) {
     const differs = present(entry.stated_value) && !same(source.value, entry.stated_value);
     const dd = row(
       t("Source value"),
       shown(source.value),
-      differs ? el4("strong", null, " \u2260 differs from the stated value") : ""
+      differs ? el4("strong", null, " \u2260 " + t("differs from the stated value")) : ""
     );
     if (differs) dd.className = "lp-value-differs";
   } else {
-    row(t("Source value"), absent("not reported by the evidence provider"));
+    row(t("Source value"), absent(t("not reported by the evidence provider")));
   }
-  row("Source", source.file ? fileNameElement(document, source.file, sourceLinks) : absent("none linked"));
-  row("Locator", present(source.locator) ? code(source.locator) : absent("none"));
+  row(t("Source"), source.file ? fileNameElement(document, source.file, sourceLinks) : absent(t("none linked")));
+  row(t("Locator"), present(source.locator) ? code(source.locator) : absent(t("none")));
   const where = entry.location || {};
   if (where.file) row(t("In the text"), code(where.file + (where.line ? ":" + where.line : "")));
   const verdict = entry.provider_status;
@@ -3517,8 +3557,8 @@ function broke(entry) {
   const failing = entry.failing_nodes || [];
   const box = el4("div", "lp-claim-evidence-broke");
   box.setAttribute("role", "group");
-  box.setAttribute("aria-label", "Where the evidence broke");
-  box.append(el4("p", null, "Where the evidence broke:"));
+  box.setAttribute("aria-label", t("Where the evidence broke"));
+  box.append(el4("p", null, t("Where the evidence broke") + ":"));
   const list = el4("ul", "lp-failing-nodes");
   for (const node of failing) {
     const item = el4("li");
@@ -3527,7 +3567,7 @@ function broke(entry) {
     const file = el4("code", null, name);
     file.title = node.label;
     item.append(
-      el4("span", "lp-failure-badge", FAILURE_MARK + " " + (node.failure_label || node.failure)),
+      el4("span", "lp-failure-badge", FAILURE_MARK + " " + t(node.failure_label || node.failure || "")),
       " ",
       file,
       node.detail ? " \u2014 " + plainText(node.detail) : ""
@@ -3574,7 +3614,7 @@ function verdictText(entry, node) {
 }
 function renderEvidenceSummary(pane, entry, ctx) {
   const box = el4("section", "lp-evidence-summary");
-  box.setAttribute("aria-label", "Evidence assessment");
+  box.setAttribute("aria-label", t("Evidence assessment"));
   const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry, pane));
   state.dataset.status = entry.state;
   box.append(state);
@@ -3592,7 +3632,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
   pane.append(box);
   const more = ctx.more;
   if (more) {
-    more.append(el4("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id)));
+    more.append(el4("p", "lp-claim-position", positionText(ctx.readingOrder, ctx.inspectionOrder, entry.claim_id, t)));
     const quoted = ctx.figure?.caption ?? (ctx.figure ? null : entry.stated_text);
     if (quoted) {
       const quote = el4("p", "lp-claim-quote");
@@ -3604,7 +3644,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
       const checks = el4("ul", "lp-claim-checks");
       checks.setAttribute("aria-label", "Provider checks");
       for (const detail of entry.details) checks.append(el4("li", null, plainText(format(detail))));
-      more.append(el4("h4", null, "Checks"), checks);
+      more.append(el4("h4", null, t("Checks")), checks);
     }
   }
   return box;
@@ -3612,7 +3652,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
 function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el4("section", "lp-graph-nodes");
-  box.setAttribute("aria-label", "Evidence graph nodes");
+  box.setAttribute("aria-label", t("Evidence graph nodes"));
   box.append(el4("h4", null, t("Runs and files in the minimal graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
@@ -3676,17 +3716,17 @@ function buildChain(body, { stateKey } = {}) {
     const path = node.kind === "process" && node.file ? node.file : node.label;
     const name = node.kind === "claim" ? node.label ?? "claim" : baseName(path);
     button.title = path ?? "";
-    button.setAttribute("aria-label", `${NAME[node.kind] ?? node.kind} ${path ?? name}, ${WORD[state]}` + (node.failure_label ? ` (${node.failure_label})` : ""));
+    button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}` + (node.failure_label ? ` (${t(node.failure_label)})` : ""));
     button.append(
       el5("span", "lp-chain-icon", ICON[state]),
-      el5("span", "lp-chain-kind", KIND2[node.kind] ?? node.kind),
+      el5("span", "lp-chain-kind", t(KIND2[node.kind] ?? node.kind)),
       el5("span", "lp-chain-name", name)
     );
     if (node.failure_label || node.detail) {
       button.append(el5(
         "span",
         "lp-chain-detail",
-        [node.failure_label, node.detail].filter(Boolean).join(" \u2014 ")
+        [node.failure_label && t(node.failure_label), node.detail].filter(Boolean).join(" \u2014 ")
       ));
     }
     buttons.push(button);
@@ -3734,7 +3774,7 @@ function buildChain(body, { stateKey } = {}) {
     li.setAttribute("role", "treeitem");
     li.append(row(node));
     if (shown.has(node.id)) {
-      li.append(el5("span", "lp-chain-again", "shown above"));
+      li.append(el5("span", "lp-chain-again", t("shown above")));
       return li;
     }
     shown.add(node.id);
@@ -3757,7 +3797,7 @@ function buildChain(body, { stateKey } = {}) {
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(
       el5("span", "lp-chain-icon", ICON[state]),
-      el5("span", "lp-chain-kind", "inputs"),
+      el5("span", "lp-chain-kind", t("inputs")),
       el5("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
       chevron
     );
@@ -3788,7 +3828,7 @@ function buildChain(body, { stateKey } = {}) {
     const li = el5("li", "lp-chain-item");
     const toggle = el5("button", "lp-chain-row lp-chain-more");
     toggle.type = "button";
-    toggle.append(el5("span", "lp-chain-name", `${rest.length} more`));
+    toggle.append(el5("span", "lp-chain-name", t("{n} more", { n: rest.length })));
     toggle.addEventListener("click", () => {
       li.replaceWith(...rest);
     }, { once: true });
@@ -3797,7 +3837,7 @@ function buildChain(body, { stateKey } = {}) {
   }
   const root2 = el5("ul", "lp-chain");
   root2.setAttribute("role", "tree");
-  root2.setAttribute("aria-label", "Evidence chain");
+  root2.setAttribute("aria-label", t("Evidence chain"));
   const ends = chain.nodes.filter((node) => node.kind === "claim");
   const starts = ends.length ? ends : chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
   for (const node of starts) root2.append(item(node));
@@ -4686,8 +4726,8 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
           new CustomEvent("lp-graph-stacks", { detail: { expanded } })
         );
         bindGraphMenu(wrap, [
-          { label: "Expand all stacks", run: () => all(true) },
-          { label: "Collapse all", run: () => all(false) }
+          { label: t("Expand all stacks"), run: () => all(true) },
+          { label: t("Collapse all"), run: () => all(false) }
         ], signal);
       }
     } else if (claimScope && body.drawing) {
@@ -4703,7 +4743,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       wrap = el6(
         "p",
         "lp-claim-dag-empty",
-        "No drawing of this graph is available; its sources are listed below."
+        t("No drawing of this graph is available; its sources are listed below.")
       );
     } else {
       wrap = await bundleGraph(body);
@@ -4945,7 +4985,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   const more = el8("details", "lp-claim-more");
   more.append(el8("summary", null, t("Details")));
   const header = el8("p", "lp-claim-detail-header");
-  header.append("Claim ", el8("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  header.append(t("Claim") + " ", el8("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
   if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
     more.append(el8("p", "lp-claim-detail-label", claim.label.trim()));

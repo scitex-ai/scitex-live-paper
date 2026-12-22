@@ -10,6 +10,8 @@
 // opens in place on a tap, Enter or Space and closes again (or on Esc); open
 // rows stay open while the page is open. Vanilla ES module.
 
+import { t } from "./i18n.js";
+
 const ORDER = { claim: 0, output: 1, process: 2, input: 3 };
 const KIND = { claim: "claim", output: "output", process: "run", input: "input" };
 /** Sibling rows shown before a "more" row, and the smallest auto-grouped stack. */
@@ -78,16 +80,16 @@ export function buildChain(body, { stateKey } = {}) {
     const path = node.kind === "process" && node.file ? node.file : node.label;
     const name = node.kind === "claim" ? (node.label ?? "claim") : baseName(path);
     button.title = path ?? "";
-    button.setAttribute("aria-label", `${NAME[node.kind] ?? node.kind} ${path ?? name}, ${WORD[state]}`
-      + (node.failure_label ? ` (${node.failure_label})` : ""));
+    button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}`
+      + (node.failure_label ? ` (${t(node.failure_label)})` : ""));
     button.append(
       el("span", "lp-chain-icon", ICON[state]),
-      el("span", "lp-chain-kind", KIND[node.kind] ?? node.kind),
+      el("span", "lp-chain-kind", t(KIND[node.kind] ?? node.kind)),
       el("span", "lp-chain-name", name),
     );
     if (node.failure_label || node.detail) {
       button.append(el("span", "lp-chain-detail",
-        [node.failure_label, node.detail].filter(Boolean).join(" — ")));
+        [node.failure_label && t(node.failure_label), node.detail].filter(Boolean).join(" — ")));
     }
     buttons.push(button);
     return button;
@@ -144,7 +146,7 @@ export function buildChain(body, { stateKey } = {}) {
     li.setAttribute("role", "treeitem");
     li.append(row(node));
     if (shown.has(node.id)) {
-      li.append(el("span", "lp-chain-again", "shown above"));
+      li.append(el("span", "lp-chain-again", t("shown above")));
       return li;
     }
     shown.add(node.id);
@@ -168,7 +170,7 @@ export function buildChain(body, { stateKey } = {}) {
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(
       el("span", "lp-chain-icon", ICON[state]),
-      el("span", "lp-chain-kind", "inputs"),
+      el("span", "lp-chain-kind", t("inputs")),
       el("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
       chevron,
     );
@@ -199,7 +201,7 @@ export function buildChain(body, { stateKey } = {}) {
     const li = el("li", "lp-chain-item");
     const toggle = el("button", "lp-chain-row lp-chain-more");
     toggle.type = "button";
-    toggle.append(el("span", "lp-chain-name", `${rest.length} more`));
+    toggle.append(el("span", "lp-chain-name", t("{n} more", { n: rest.length })));
     toggle.addEventListener("click", () => {
       li.replaceWith(...rest);
     }, { once: true });
@@ -209,7 +211,7 @@ export function buildChain(body, { stateKey } = {}) {
 
   const root = el("ul", "lp-chain");
   root.setAttribute("role", "tree");
-  root.setAttribute("aria-label", "Evidence chain");
+  root.setAttribute("aria-label", t("Evidence chain"));
   const ends = chain.nodes.filter((node) => node.kind === "claim");
   const starts = ends.length ? ends
     : chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
