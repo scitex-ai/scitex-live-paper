@@ -23,7 +23,8 @@ per claim, one of four states:
     at the cited location is not the stated one (report state
     ``not_supported``).
 
-A claim that cites no file or no hash is ``unchecked`` (nothing to re-check),
+A claim that cites no file or no hash is ``unchecked`` (nothing to re-check;
+``checked: "no_file"`` when the provider's report supports it through other claims),
 and so is one the provider's report could not check (``not_checkable``): an
 unchanged file is no evidence for its number.
 
@@ -287,6 +288,11 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         "cited_hash": cited,
     }
     if source is None or not isinstance(cited, str) or not cited.strip():
+        entry = reported.get(claim.claim_id)
+        if source is None and entry is not None and entry.get("state") == SUPPORTED:
+            # A sentence or a table resting on other claims: those are re-checked, each on its own.
+            return {**result, "status": "unchecked", "checked": "no_file",
+                    "reason": "The claim cites no file of its own; it rests on other claims."}
         return {**result, "status": "unchecked", "reason": "The claim cites no source file and hash."}
     try:
         current = _locate(readers, source)

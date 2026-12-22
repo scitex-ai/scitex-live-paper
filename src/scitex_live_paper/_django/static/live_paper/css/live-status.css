@@ -38,7 +38,8 @@
 .lp-claim-live[data-status="verified"] { background: var(--lp-status-verified); }
 .lp-claim-live[data-status="verified"][data-checked="source"] { background: var(--lp-status-registered); }
 /* Not looked at again here (its source is not in this copy): neutral, not a warning. */
-.lp-claim-live[data-checked="unavailable"] { background: #6e7781; }
+.lp-claim-live[data-checked="unavailable"],
+.lp-claim-live[data-checked="no_file"] { background: #6e7781; }
 .lp-claim-live[data-status="source_changed"],
 .lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
 .lp-claim-live[data-status="source_missing"] { background: var(--lp-status-missing); }

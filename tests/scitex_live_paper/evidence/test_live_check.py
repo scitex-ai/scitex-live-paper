@@ -207,6 +207,21 @@ def test_a_claim_citing_no_source_is_unchecked_not_broken(tmp_path):
     assert (status["chain"], status["claims"][0]["status"]) == ("intact", "unchecked")
 
 
+@pytest.mark.parametrize("state, checked", [("supported", "no_file"), ("not_checkable", None)])
+def test_a_claim_resting_on_other_claims_has_no_file_to_recheck(tmp_path, state, checked):
+    # Arrange
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    shutil.copyfile(FIXTURE_PDF, bundle / "manuscript.pdf")
+    (bundle / "claims.json").write_text(json.dumps(
+        [{"claim_id": "s1", "file_path": "manuscript.pdf", "claim_type": "text"}]))
+    report = {"claims": [{"claim_id": "s1", "state": state}]}
+    # Act
+    status = check_claims(bundle_module.load(bundle), report=report)
+    # Assert
+    assert status["claims"][0].get("checked") == checked
+
+
 def test_a_source_outside_the_roots_is_never_read(tmp_path):
     # Arrange
     root, bundle = make_project(tmp_path)

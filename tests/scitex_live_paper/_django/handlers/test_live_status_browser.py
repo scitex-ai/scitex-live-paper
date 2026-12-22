@@ -149,6 +149,28 @@ def test_a_copy_without_its_sources_says_not_rechecked_instead_of_not_checkable(
         {"Not re-checked here"}, "unavailable", True, False), text
 
 
+def test_a_claim_resting_on_other_claims_is_not_called_not_checkable(live_host, mounted_browser):
+    # Arrange: F02 cites no file; the provider supports it through F01.
+    _, bundle, _ = live_host
+    claims = json.loads((bundle / "claims.json").read_text())
+    listed = claims["claims"] if isinstance(claims, dict) else claims
+    second = next(c for c in listed if c["claim_id"] == "F02")
+    for key in ("source_file", "source_hash"):
+        second.pop(key, None)
+    (bundle / "claims.json").write_text(json.dumps(claims))
+    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
+        {"claim_id": "F01", "state": "supported", "reason": "Read again."},
+        {"claim_id": "F02", "state": "supported", "reason": "Its support verifies."}]}))
+    # Act
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
+        text = page.locator("#live-paper-live-checked").inner_text()
+        chip = page.locator('.lp-claim[data-claim-id="F02"] .lp-claim-live').first.inner_text()
+    # Assert
+    assert ("1 cite no file of their own" in text, "not checkable" in text, chip) == (
+        True, False, "No file to re-check"), text
+
+
 @pytest.fixture
 def provider_host(tmp_path):
     """A host whose provider re-reads the values on GET live_url (writes the live report)."""

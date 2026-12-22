@@ -7636,12 +7636,14 @@ var MESSAGES2 = {
     value_mismatch: "Value differs",
     unchecked: "Not checkable",
     unavailable: "Not re-checked here",
+    no_file: "No file to re-check",
     broken: "The evidence chain is broken:",
-    intact: ({ value, source, unchecked, unavailable }, time) => source || unchecked || unavailable ? [
+    intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
       source && `${source}: the source is unchanged, the number itself was not compared`,
       unchecked && `${unchecked} not checkable`,
-      unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`
+      unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
+      noFile && `${noFile} cite no file of their own (they rest on other claims)`
     ].filter(Boolean).join("; ") + ` (${time}).` : `All ${value} numbers checked against their sources (${time}).`,
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} \u2192 ${to}`,
@@ -7660,12 +7662,14 @@ var MESSAGES2 = {
     value_mismatch: "\u6570\u5024\u304C\u4E00\u81F4\u3057\u306A\u3044",
     unchecked: "\u78BA\u8A8D\u3067\u304D\u306A\u3044",
     unavailable: "\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u306A\u3057",
+    no_file: "\u518D\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916",
     broken: "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF1A",
-    intact: ({ value, source, unchecked, unavailable }, time) => source || unchecked || unavailable ? [
+    intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value}\u4EF6\u306E\u6570\u5024\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
       source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
       unchecked && `${unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`,
-      unavailable && `${unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`
+      unavailable && `${unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`,
+      noFile && `${noFile}\u4EF6\u306F\u3001\u307B\u304B\u306E\u6570\u5024\u306A\u3069\u3092\u6839\u62E0\u3068\u3057\u3001\u76F4\u63A5\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u306A\u3044\u305F\u3081\u5BFE\u8C61\u5916\u3067\u3059`
     ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09` : `${value}\u4EF6\u306E\u6570\u5024\u3092\u3059\u3079\u3066\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
     update: (n) => `\u65B0\u3057\u3044\u6570\u5024\u304C\u3042\u308A\u307E\u3059\uFF08\u5143\u8CC7\u6599 ${n}\u4EF6\u304C\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\uFF09`,
     hash: (from, to) => `\u5185\u5BB9 ${from} \u2192 ${to}`,
@@ -7683,8 +7687,10 @@ function words(node) {
   return MESSAGES2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
 }
 var isUnavailable = (claim) => claim.status === "unchecked" && claim.checked === "unavailable";
+var hasNoFile = (claim) => claim.status === "unchecked" && claim.checked === "no_file";
 function stateWords(claim, t2) {
   if (isUnavailable(claim)) return t2.unavailable;
+  if (hasNoFile(claim)) return t2.no_file;
   if (claim.status === "verified" && claim.checked === "source") return t2.unchanged;
   return t2[claim.status] ?? claim.status;
 }
@@ -7831,14 +7837,16 @@ function renderLiveStatus(rootEl, status) {
   const verified = status.claims.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
   const unavailable = status.claims.filter(isUnavailable).length;
+  const noFile = status.claims.filter(hasNoFile).length;
   const counts = {
     value: verified.length - source,
     source,
     unavailable,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable
+    noFile,
+    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile
   };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
