@@ -1,3 +1,4 @@
+import { claimKind } from "./claim-summary.js";
 import { t } from "./i18n.js";
 
 // How far a passed check reaches: up to the value (or the figure), never to
@@ -24,5 +25,5 @@ export function scopeText(claim, entry) {
   if (isAuthorInterpretation(claim, entry)) return null; // the pane says so itself
   const type = String(claim?.claim_type ?? "").toLowerCase();
   if (type === "citation") return null;
-  return t(SCOPE[type] ?? SCOPE.value); // the reader root's language: the pane is not attached yet
+  return t(SCOPE[claimKind(claim)] ?? SCOPE.value); // the reader root's language: the pane is not attached yet
 }

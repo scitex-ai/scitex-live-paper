@@ -246,12 +246,14 @@ def _loaded_bundle(context):
 
     A resolver-backed source is not loaded twice for the page's version
     lines; a bundle error is the API's to report, so the page stays up.
+    Without a context (``scitex-live-paper serve``) it is the pinned bundle,
+    as for the API.
     """
     source = getattr(context, "source", None)
-    if source is None or source.resolver is not None:
+    if context is not None and (source is None or source.resolver is not None):
         return None
     try:
-        return source.load()
+        return source.load() if source is not None else services.get_bundle_state().bundle
     except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
         return None
 

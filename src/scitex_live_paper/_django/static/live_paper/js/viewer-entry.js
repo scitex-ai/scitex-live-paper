@@ -708,7 +708,6 @@ function createRichPdfViewer(options) {
       button.dataset.overlayId = overlay.id;
       button.dataset.status = overlay.status ?? "";
       if (overlay.appearance) button.dataset.appearance = overlay.appearance;
-      if (overlay.tone) button.dataset.tone = overlay.tone;
       if (overlay.id === selectedOverlayId) button.setAttribute("aria-current", "true");
       button.setAttribute("aria-label", overlay.label || `Overlay ${overlay.id}`);
       if (preview) {
@@ -1160,7 +1159,7 @@ function createPdfNavigation({
   const titlebar = document.createElement("div");
   titlebar.className = "rpdf-nav-titlebar";
   const title = document.createElement("span");
-  title.textContent = title.dataset.lpT = "Pages & bookmarks";
+  title.textContent = "Pages & bookmarks";
   const toggle = control("", () => setOpen(container.hasAttribute("data-collapsed")));
   toggle.className = "rpdf-nav-toggle";
   content.id = container.id + "-content";
@@ -1173,8 +1172,6 @@ function createPdfNavigation({
   content.append(pagePanel, bookmarkPanel);
   const pageTab = control("Pages", () => select("pages"));
   const bookmarkTab = control("Bookmarks", () => select("bookmarks"));
-  pageTab.dataset.lpT = "Pages";
-  bookmarkTab.dataset.lpT = "Bookmarks";
   controls.append(pageTab, bookmarkTab);
   let generation = 0;
   let observer;
@@ -2593,17 +2590,15 @@ function toOverlay(claim, document2 = "manuscript") {
   if (!Number.isInteger(anchor?.page) || anchor.page < 1 || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   const group = claimGroup(claim);
+  const sentence = group === "verified" && claimKind(claim) === "sentence";
   return {
     id: claim.claim_id,
     document: document2,
     page: anchor.page,
     bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + (group === "verified" && claimKind(claim) === "sentence" ? " (evidence verified)" : " (" + group + ")"),
-    status: group === markMeaning(claim.status) ? claim.status : group,
-    // The evidence behind a sentence is checked, not what the sentence concludes:
-    // it never wears the verified colour (the writer's PDF does the same).
-    tone: group === "verified" && claimKind(claim) === "sentence" ? "neutral" : void 0,
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + (sentence ? " (evidence verified)" : " (" + group + ")"),
+    status: sentence ? "sentence" : group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
@@ -3346,7 +3341,7 @@ function scopeText(claim, entry) {
   if (isAuthorInterpretation(claim, entry)) return null;
   const type = String(claim?.claim_type ?? "").toLowerCase();
   if (type === "citation") return null;
-  return t(SCOPE[type] ?? SCOPE.value);
+  return t(SCOPE[claimKind(claim)] ?? SCOPE.value);
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/hash-display.js
@@ -5907,6 +5902,13 @@ function movePickerIntoHeaderSlot(rootEl) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-viewer.js
+function localizeNavigation(container) {
+  if (!container) return;
+  for (const label of container.querySelectorAll(".rpdf-nav-titlebar > span, .rpdf-nav-controls > button")) {
+    label.dataset.lpT = label.textContent;
+  }
+  localizeStatic(container);
+}
 var PAGE = ".lp-pdf-page-slot";
 var PDFViewer = class {
   constructor(options) {
@@ -5935,7 +5937,7 @@ var PDFViewer = class {
         search.documentLoaded(doc);
       }
     });
-    if (options.navigation?.container) localizeStatic(options.navigation.container);
+    localizeNavigation(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
@@ -6306,7 +6308,7 @@ function bindPdfDownloads(root2, claims, original) {
       const style = getComputedStyle(root2);
       const marks = claims.flatMap((claim) => toOverlays(claim)).map((mark) => ({
         ...mark,
-        color: pdfColor(style, mark)
+        color: pdfColor(style, mark.status)
       }));
       const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
       busy = true;
@@ -6341,8 +6343,8 @@ function bindPdfDownloads(root2, claims, original) {
   update();
   options.hidden = false;
 }
-function pdfColor(style, { status, tone }) {
-  const group = tone === "neutral" ? "sentence" : markMeaning(status);
+function pdfColor(style, status) {
+  const group = status === "sentence" ? status : markMeaning(status);
   const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);

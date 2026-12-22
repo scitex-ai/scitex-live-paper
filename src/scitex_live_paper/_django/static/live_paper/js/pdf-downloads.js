@@ -29,7 +29,7 @@ export function bindPdfDownloads(root, claims, original) {
       const style = getComputedStyle(root);
       const marks = claims.flatMap((claim) => toOverlays(claim)).map(mark => ({
         ...mark,
-        color: pdfColor(style, mark),
+        color: pdfColor(style, mark.status),
       }));
       const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
       busy = true;
@@ -62,8 +62,8 @@ export function bindPdfDownloads(root, claims, original) {
 }
 
 /** The mark's colour in the reader (claim-marks.css), as 0-1 red, green, blue. */
-function pdfColor(style, { status, tone }) {
-  const group = tone === "neutral" ? "sentence" : markMeaning(status);
+function pdfColor(style, status) {
+  const group = status === "sentence" ? status : markMeaning(status);
   const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map(value => parseInt(value, 16) / 255);

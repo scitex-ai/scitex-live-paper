@@ -86,7 +86,7 @@
 }
 
 /* A sentence whose evidence is verified: grey. Only what was compared is green. */
-.pdf-viewer-host .lp-rich-overlay[data-appearance][data-tone="neutral"] {
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="sentence"] {
   --lp-rich-mark: var(--lp-mark-sentence);
 }
 

@@ -77,7 +77,6 @@ export function createRichPdfViewer(options) {
       button.dataset.overlayId = overlay.id;
       button.dataset.status = overlay.status ?? "";
       if (overlay.appearance) button.dataset.appearance = overlay.appearance;
-      if (overlay.tone) button.dataset.tone = overlay.tone;
       if (overlay.id === selectedOverlayId) button.setAttribute("aria-current", "true");
       button.setAttribute("aria-label", overlay.label || `Overlay ${overlay.id}`);
       if (preview) {
@@ -507,7 +506,7 @@ export function createPdfNavigation({ container, toggle: externalToggle, pdfjs, 
   const titlebar = document.createElement("div");
   titlebar.className = "rpdf-nav-titlebar";
   const title = document.createElement("span");
-  title.textContent = title.dataset.lpT = "Pages & bookmarks";
+  title.textContent = "Pages & bookmarks";
   const toggle = control("", () => setOpen(container.hasAttribute("data-collapsed")));
   toggle.className = "rpdf-nav-toggle";
   content.id = container.id + "-content";
@@ -521,8 +520,6 @@ export function createPdfNavigation({ container, toggle: externalToggle, pdfjs, 
   content.append(pagePanel, bookmarkPanel);
   const pageTab = control("Pages", () => select("pages"));
   const bookmarkTab = control("Bookmarks", () => select("bookmarks"));
-  pageTab.dataset.lpT = "Pages";
-  bookmarkTab.dataset.lpT = "Bookmarks";
   controls.append(pageTab, bookmarkTab);
   let generation = 0;
   let observer;

@@ -8,9 +8,12 @@ it concludes was not checked. The header names the commit a bundle records.
 from __future__ import annotations
 
 import json
+import os
 
 import pymupdf
 import pytest
+
+from scitex_live_paper._django.views import _paper_version
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
@@ -92,5 +95,20 @@ def test_the_header_names_the_commit_the_bundle_records(paper, mounted_browser):
     with _reader(mounted_browser, 1440, 900) as page:
         # Act
         shown = page.locator("[data-lp-paper-version]").first.inner_text()
+    # Assert
+    assert shown == "draft a1b2c3d · 2026-12-23"
+
+
+def test_a_page_served_without_a_host_names_the_commit_too(paper):
+    # Arrange: `scitex-live-paper serve` pins the bundle; no context on the request
+    before = os.environ.get("SCITEX_LIVE_PAPER_BUNDLE")
+    os.environ["SCITEX_LIVE_PAPER_BUNDLE"] = str(paper)
+    # Act
+    try:
+        shown = _paper_version(None)["paper_version_label"]
+    finally:
+        os.environ.pop("SCITEX_LIVE_PAPER_BUNDLE")
+        if before is not None:
+            os.environ["SCITEX_LIVE_PAPER_BUNDLE"] = before
     # Assert
     assert shown == "draft a1b2c3d · 2026-12-23"
