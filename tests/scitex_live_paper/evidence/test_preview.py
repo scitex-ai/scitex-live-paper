@@ -169,15 +169,19 @@ TABLE = "市町別年齢別人口,総数\r\n静岡県計,\"3,435,186\"\r\n熱海
 
 @pytest.mark.parametrize("encoding", ["cp932", "euc_jp"])
 def test_a_japanese_table_reads_as_published_and_says_its_encoding(encoding):
+    # Arrange
+    published = TABLE.encode(encoding)
     # Act
-    shown = preview_file("14nenreisan_8.csv", TABLE.encode(encoding))
+    shown = preview_file("14nenreisan_8.csv", published)
     # Assert
     assert (shown["text"], shown["encoding"]) == (TABLE, encoding)
 
 
 def test_utf8_stays_as_it_was():
+    # Arrange
+    published = TABLE.encode()
     # Act
-    shown = preview_file("table.csv", TABLE.encode())
+    shown = preview_file("table.csv", published)
     # Assert
     assert shown == {"kind": "text", "text": TABLE, "truncated": False}
 
@@ -192,8 +196,9 @@ def test_utf8_stays_as_it_was():
     ],
 )
 def test_text_that_cannot_be_read_for_sure_is_refused(name, content):
+    # Arrange
+    said = "text encoding of this evidence file is not known"
     # Act
-    with pytest.raises(PreviewError) as refused:
-        preview_file(name, content)
     # Assert
-    assert refused.value.code == "cannot_decode"
+    with pytest.raises(PreviewError, match=said):
+        preview_file(name, content)
