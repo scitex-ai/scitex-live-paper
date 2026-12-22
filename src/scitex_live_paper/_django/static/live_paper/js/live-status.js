@@ -14,12 +14,17 @@ import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
 const MESSAGES = {
   en: {
     verified: "Verified",
+    unchanged: "Source unchanged",
     source_changed: "Source changed",
     source_missing: "Source missing",
     value_mismatch: "Value differs",
     unchecked: "Not checkable",
     broken: "The evidence chain is broken:",
-    intact: (n, time) => `All ${n} numbers checked against their sources (${time}).`,
+    intact: ({ value, source, unchecked }, time) => (source || unchecked
+      ? [value && `${value} numbers checked against their sources`,
+        source && `${source}: the source is unchanged, the number itself was not compared`,
+        unchecked && `${unchecked} not checkable`].filter(Boolean).join("; ") + ` (${time}).`
+      : `All ${value} numbers checked against their sources (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
     removed: "removed from the project",
@@ -31,12 +36,17 @@ const MESSAGES = {
   },
   ja: {
     verified: "確認済み",
+    unchanged: "元資料は同じ",
     source_changed: "元資料が変わった",
     source_missing: "元資料がない",
     value_mismatch: "数値が一致しない",
     unchecked: "確認できない",
     broken: "根拠のつながりが切れています：",
-    intact: (n, time) => `${n}件の数値をすべて元資料で確認済み（${time}）`,
+    intact: ({ value, source, unchecked }, time) => (source || unchecked
+      ? [value && `${value}件の数値を元資料で確認済み`,
+        source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
+        unchecked && `${unchecked}件は確認できません`].filter(Boolean).join("、") + `（${time}）`
+      : `${value}件の数値をすべて元資料で確認済み（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
     removed: "プロジェクトから削除されました",
@@ -55,6 +65,10 @@ function words(node) {
     document.documentElement.lang || navigator.language || "en";
   return MESSAGES[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
 }
+
+/** "Verified" only where the number was compared; an unchanged file alone says less. */
+const stateWords = (claim, t) => (claim.status === "verified" && claim.checked === "source"
+  ? t.unchanged : t[claim.status] ?? claim.status);
 
 const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
 
@@ -209,12 +223,16 @@ export function renderLiveStatus(rootEl, status) {
   banner.hidden = parts.length === 0;
   // All well: one quiet line in the claims pane, never over the paper.
   const line = intactLine(rootEl);
-  const checked = status.counts?.verified ?? 0;
+  const verified = status.claims.filter((c) => c.status === "verified");
+  const source = verified.filter((c) => c.checked === "source").length;
+  const counts = { value: verified.length - source, source,
+    unchecked: status.claims.filter((c) => c.status === "unchecked").length };
   line.dataset.state = banner.dataset.state;
-  line.hidden = broken || updates || !checked;
+  line.dataset.checked = counts.source || counts.unchecked ? "partly" : "value";
+  line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t.intact(checked, time);
+    line.textContent = t.intact(counts, time);
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -241,7 +259,8 @@ function markRows(rootEl, scope) {
       row.append(chip);
     }
     chip.dataset.status = claim.status;
-    chip.textContent = t[claim.status] ?? claim.status;
+    chip.dataset.checked = claim.checked ?? "";
+    chip.textContent = stateWords(claim, t);
     chip.title = claim.reason ?? "";
   }
 }

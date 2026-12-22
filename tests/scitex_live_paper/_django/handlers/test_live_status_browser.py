@@ -1,7 +1,7 @@
 """The open reader follows its sources live, in Chromium (no mocks).
 
 A real mounted Django server, the real reader, real files: the banner says
-all numbers are checked; a newer project source turns it into "new numbers
+how far the numbers are checked; a newer project source turns it into "new numbers
 are available" with a Rebuild button that POSTs the changed claims to the
 host; a vanished bundle source then shows the broken chain and the claim's
 row chip -- each change seen when the tab comes back into view, without a
@@ -90,7 +90,7 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         errors = page.lp_errors
     # Assert
     assert (
-        "All 2 numbers checked" in intact and intact_banner_hidden,
+        "2: the source is unchanged, the number itself was not compared" in intact and intact_banner_hidden,
         sorted(set(chips)),
         "新しい数値があります" in update and "data/gdp.csv" in update and "F01" in update,
         requests,
@@ -103,6 +103,25 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         [{"claim_ids": ["F01"], "sources": ["data/gdp.csv"]}],
         True, True, True, [],
     ), (intact, update, broken)
+
+
+def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mounted_browser):
+    # Arrange: one number compared, one the provider could not check.
+    _, bundle, _ = live_host
+    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
+        {"claim_id": "F01", "state": "supported", "reason": "Read again."},
+        {"claim_id": "F02", "state": "not_checkable", "reason": "Cannot be read."}]}))
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector("#live-paper-live-checked")
+        line = page.locator("#live-paper-live-checked")
+        text, checked = line.inner_text(), line.get_attribute("data-checked")
+        page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
+        chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] .lp-claim-live')]
+          .map((c) => c.closest('.lp-claim').dataset.claimId + ':' + c.textContent)""")
+        _shot(page, "live-status-partly-checked")
+    # Assert
+    assert ("All" not in text and "1 numbers checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
+        True, "partly", ["F01:Verified", "F02:Not checkable"]), text
 
 
 @pytest.fixture
