@@ -57,6 +57,9 @@
   color: inherit;
   border: 1px dashed var(--lp-status-suspect);
 }
+.lp-verification-line { overflow-wrap: anywhere; }
+.lp-verification-line[data-status="verification-verified"] { color: var(--lp-status-verified); }
+.lp-verification-line[data-status="verification-contradicted"] { color: var(--lp-status-mismatch); }
 .lp-verification-line[data-status="verification-unverifiable"] {
   border-left: 3px dashed var(--lp-status-suspect);
   padding-left: 6px;

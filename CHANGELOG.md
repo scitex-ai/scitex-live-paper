@@ -29,6 +29,8 @@ may change without a changelog entry.
 - **Sentences are no longer marked as verified.** A sentence whose evidence is verified is marked grey on the page, as in the writer's PDF; green is for what was compared with its source. The Key says so.
 - **The PDF with highlights has its highlights.** The download dropped every mark; it now carries them in the reader's colours.
 - **The header names the commit a bundle records.** Without a host record or a `state.yaml` version, the version comes from the bundle's `source-version.json` instead of reading "version unknown".
+- **The selected claim's verdict is readable again.** The provider's verification sentence used the class of the list's status chip, whose grid place pushed the other lines into a column one letter wide and stretched a coloured block over the pane. It is now a line of text in the verdict's colour.
+- **The selected claim's pane, the document switch and the page list follow the reader's language.** These still showed English words to a Japanese reader.
 
 ### Changed
 
