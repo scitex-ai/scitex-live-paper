@@ -414,6 +414,29 @@ function renderSourceContent(panel, result, load) {
     const image = el("img");
     image.src = `data:${result.media_type};base64,${result.data}`;
     image.alt = result.file;
+    if (result.page) {
+      const place = `${t("Page")} ${result.page} / ${result.page_count}`;
+      image.alt = `${result.file}, ${place}`;
+      panel.append(el("p", "lp-source-page", place));
+      if (result.text_layer === false) {
+        panel.append(el("p", "lp-source-page-note",
+          t("This page is an image. The file is unchanged; compare the number yourself.")));
+      }
+      // A dense page is unreadable at pane width: the page is its own zoom button.
+      const button = el("button", "lp-source-page-image");
+      button.type = "button";
+      const zoom = (on) => {
+        button.setAttribute("aria-pressed", String(on));
+        button.title = on ? t("Fit page to width") : t("Enlarge page");
+      };
+      button.addEventListener("click", () => zoom(button.getAttribute("aria-pressed") !== "true"));
+      zoom(false);
+      button.append(image);
+      const frame = el("div", "lp-source-page-frame");
+      frame.append(button);
+      panel.append(frame);
+      return;
+    }
     panel.append(image);
   } else if (result.kind === "text") {
     const code = el("code", result.language ? "language-" + result.language : "nohighlight", result.text);

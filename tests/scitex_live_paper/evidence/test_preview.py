@@ -1,9 +1,11 @@
+import base64
 import gzip
 import io
 import struct
 import tarfile
 import zipfile
 
+import pymupdf
 import pytest
 
 from scitex_live_paper.evidence.preview import PreviewError, preview_byte_limit, preview_file
@@ -85,4 +87,78 @@ def test_library_rejects_negative_windows():
     preview = lambda: preview_file(name, data, start=-1)
     # Assert
     with pytest.raises(PreviewError, match="Invalid preview window or member"):
+        preview()
+
+
+@pytest.fixture
+def two_page_pdf():
+    with pymupdf.open() as document:
+        document.new_page(width=612, height=792)
+        document.new_page(width=612, height=792).insert_text((72, 72), "ratio 1.20")
+        content = document.tobytes()
+    yield content
+
+
+def test_pdf_page_is_one_based_and_counted(two_page_pdf):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    view = preview_file(name, two_page_pdf, page=2)
+    # Assert
+    assert (view["kind"], view["page"], view["page_count"]) == ("image", 2, 2)
+
+
+@pytest.mark.parametrize(("page", "has_text"), [(1, False), (2, True)])
+def test_pdf_page_reports_whether_it_holds_text(two_page_pdf, page, has_text):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    view = preview_file(name, two_page_pdf, page=page)
+    # Assert
+    assert view["text_layer"] is has_text
+
+
+@pytest.mark.parametrize("size", [(72, 72), (14400, 14400), (612, 792)])
+def test_pdf_page_image_is_bounded_for_any_declared_size(size):
+    # Arrange
+    with pymupdf.open() as document:
+        document.new_page(width=size[0], height=size[1])
+        content = document.tobytes()
+    # Act
+    image = pymupdf.Pixmap(base64.b64decode(preview_file("sheet.pdf", content)["data"]))
+    # Assert
+    assert max(image.width, image.height) in range(1599, 1602)
+
+
+def test_pdf_page_outside_the_document_is_refused(two_page_pdf):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    preview = lambda: preview_file(name, two_page_pdf, page=3)
+    # Assert
+    with pytest.raises(PreviewError, match="no page 3"):
+        preview()
+
+
+@pytest.mark.parametrize("content", [b"", b"not a pdf", b"%PDF-1.7\ntruncated"])
+def test_unreadable_pdf_is_a_preview_error(content):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    preview = lambda: preview_file(name, content)
+    # Assert
+    with pytest.raises(PreviewError):
+        preview()
+
+
+def test_password_protected_pdf_is_refused(two_page_pdf):
+    # Arrange
+    with pymupdf.open(stream=two_page_pdf, filetype="pdf") as document:
+        locked = document.tobytes(
+            encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="reader", owner_pw="owner"
+        )
+    # Act
+    preview = lambda: preview_file("release.pdf", locked)
+    # Assert
+    with pytest.raises(PreviewError, match="password-protected"):
         preview()

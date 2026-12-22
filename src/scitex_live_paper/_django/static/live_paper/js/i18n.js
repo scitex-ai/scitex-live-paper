@@ -136,6 +136,11 @@ const JA = {
   "Archive contents": "アーカイブの中身",
   "Matches recorded hash · excerpt": "記録した指紋と一致・抜粋",
   "Matches recorded hash": "記録した指紋と一致",
+  "Page": "ページ",
+  "Enlarge page": "ページを拡大",
+  "Fit page to width": "幅に合わせる",
+  "This page is an image. The file is unchanged; compare the number yourself.":
+    "このページは画像です。ファイルは記録時と同じです。数値は見比べてご確認ください。",
   "File preview unavailable.": "ファイルの中身を表示できません。",
   "Open current file": "今のファイルを開く",
   "Open file": "ファイルを開く",

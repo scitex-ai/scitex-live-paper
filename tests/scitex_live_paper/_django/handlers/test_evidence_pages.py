@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
+import pymupdf
 import pytest
 from django.test import Client, override_settings
 from django.urls import include, path
@@ -822,3 +823,36 @@ def test_one_file_download_needs_the_same_authorization_as_the_pdf(evidence_host
         pdf.status_code,
         False,
     )
+
+
+@pytest.mark.parametrize(
+    ("locator", "page"),
+    [
+        ({".": {"page": 2}}, 2),
+        ({"page": 2}, 2),
+        ({"a": {"page": 1}, "b": {"page": 2}}, 1),
+        ("/value", 1),
+        (None, 1),
+    ],
+)
+def test_pdf_preview_opens_the_page_the_claim_cites(evidence_host, locator, page):
+    # Arrange
+    path = evidence_host.roots["alice"] / "release.pdf"
+    with pymupdf.open() as document:
+        document.new_page()
+        document.new_page()
+        path.write_bytes(document.tobytes())
+    claim = evidence_host.reports["alice"]["claims"][0]
+    claim["source"] = {"file": "release.pdf", "locator": locator}
+    claim["graph"]["nodes"].append(
+        {
+            "id": "release",
+            "kind": "input",
+            "label": "release.pdf",
+            "hash": hashlib.sha256(path.read_bytes()).hexdigest(),
+        }
+    )
+    # Act
+    view = get(evidence_host, "preview.json", claim_id="value", node_id="release")
+    # Assert
+    assert (view.status_code, view.json().get("page")) == (200, page)
