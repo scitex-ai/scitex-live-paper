@@ -7642,7 +7642,7 @@ var MESSAGES2 = {
     unchecked: "Not checkable",
     unavailable: "Not re-checked here",
     no_file: "No file to re-check",
-    broken: "The evidence chain is broken:",
+    broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
       source && `${source}: the source is unchanged, the number itself was not compared`,
@@ -7668,7 +7668,7 @@ var MESSAGES2 = {
     unchecked: "\u78BA\u8A8D\u3067\u304D\u306A\u3044",
     unavailable: "\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u306A\u3057",
     no_file: "\u518D\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916",
-    broken: "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF1A",
+    broken: (n) => `\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF08${n}\u4EF6\uFF09\uFF1A`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value}\u4EF6\u306E\u6570\u5024\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
       source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
@@ -7742,10 +7742,11 @@ function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  lead.textContent = t2.broken;
+  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  lead.textContent = t2.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
-  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+  for (const claim of claims) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
     let text2 = `${claim.claim_id}: ${t2[claim.status]}`;

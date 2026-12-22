@@ -105,6 +105,27 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
     ), (intact, update, broken)
 
 
+def test_a_long_broken_list_leaves_the_paper_in_view(live_host, mounted_browser):
+    # Arrange
+    # As on a real paper: hundreds of claims rest on one source, and it is gone.
+    _, bundle, _ = live_host
+    claims = json.loads((bundle / "claims.json").read_text())["claims"]
+    many = [{**claims[1], "claim_id": f"G{n:03d}"} for n in range(300)]
+    (bundle / "claims.json").write_text(json.dumps({"claims": claims + many}))
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
+        page.wait_for_selector(".lp-pdf-page-slot")
+        lead = page.locator("#live-paper-live-status strong").first.inner_text()
+        banner = page.locator("#live-paper-live-status").bounding_box()
+        paper_top = page.locator(".lp-pdf-page-slot").first.bounding_box()["y"]
+        _shot(page, "live-status-long-list")
+    # Assert
+    assert ("301 claims" in lead, banner["height"] <= 200, paper_top < 500) == (True, True, True), (
+        lead, banner, paper_top)
+
+
 def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mounted_browser):
     # Arrange
     # One number compared, one the provider could not check.
