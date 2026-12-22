@@ -35,6 +35,9 @@ _CODE_LANGUAGE = {
 }
 _IMAGES = {".png": "image/png", ".jpeg": "image/jpeg", ".jpg": "image/jpeg"}
 _CONTAINERS = {".tar", ".tgz", ".gz", ".zip"}
+_PDF = {".pdf"}
+#: Longest side of a rendered PDF page, whatever page size the file declares.
+_PAGE_PIXELS = 1600
 
 
 def _has(path, suffixes):
@@ -43,7 +46,7 @@ def _has(path, suffixes):
 
 def preview_byte_limit(name: str) -> int:
     """Maximum stored bytes the preview API accepts for this filename."""
-    return MAX_CONTAINER_BYTES if _has(name, _CONTAINERS) else MAX_INLINE_BYTES
+    return MAX_CONTAINER_BYTES if _has(name, _CONTAINERS | _PDF) else MAX_INLINE_BYTES
 
 
 def _statistics(text):
@@ -75,6 +78,40 @@ def _regular(name, content):
             result["language"] = language
         return result
     return {"kind": "metadata", "description": "Inline preview is unavailable for this format."}
+
+
+def _pdf_page(content, page):
+    """One whole page as an image. ``page`` is 1-based, as printed in a citation.
+
+    No region is marked: a page is the only location a PDF citation carries.
+    ``text_layer`` is false for a scanned page, whose numbers were read by
+    someone or something and cannot be re-read from the file.
+    """
+    import pymupdf
+
+    try:
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            if document.needs_pass:
+                raise PreviewError("This PDF is password-protected.", "cannot_decode")
+            count = document.page_count
+            if not 1 <= page <= count:
+                raise PreviewError(f"This PDF has no page {page}.", "outside_window")
+            sheet = document[page - 1]
+            longest = max(sheet.rect.width, sheet.rect.height)
+            if not longest > 0:
+                raise PreviewError("This PDF page has no size.", "cannot_decode")
+            zoom = _PAGE_PIXELS / longest
+            image = sheet.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+            return {
+                "kind": "image", "media_type": "image/png",
+                "data": base64.b64encode(image.tobytes("png")).decode("ascii"),
+                "page": page, "page_count": count,
+                "text_layer": bool(sheet.get_text().strip()),
+            }
+    except (pymupdf.FileDataError, pymupdf.EmptyFileError, RuntimeError, ValueError) as error:
+        if isinstance(error, PreviewError):
+            raise
+        raise PreviewError("The recorded file could not be decoded for preview.", "cannot_decode") from None
 
 
 class _BoundedArchive:
@@ -163,15 +200,16 @@ def _tar(stream, selected):
 
 
 def preview_file(
-    name: str, content: bytes, *, start: int = 0, member: int | None = None,
+    name: str, content: bytes, *, start: int = 0, member: int | None = None, page: int = 1,
 ) -> dict:
     """Preview a known file format or report its metadata as JSON-safe data.
 
     ``member`` selects an ID from a ZIP or uncompressed TAR listing. Gzip files
-    are shown as files. Callers provide the original filename and verify access
+    are shown as files. ``page`` selects a 1-based PDF page and is ignored for
+    other formats. Callers provide the original filename and verify access
     and provenance before supplying bytes.
     """
-    if type(start) is not int or start < 0 or (
+    if type(start) is not int or start < 0 or type(page) is not int or page < 1 or (
         member is not None and (type(member) is not int or member < 0)
     ):
         raise PreviewError("Invalid preview window or member.", "invalid_selector")
@@ -185,6 +223,8 @@ def preview_file(
         if _has(name, {".zip", ".tar"}):
             with io.BytesIO(content) as stream:
                 return _zip(stream, member) if _has(name, {".zip"}) else _tar(stream, member)
+        if _has(name, _PDF):
+            return _pdf_page(content, page)
         return _regular(name, content)
     except (OSError, EOFError, RuntimeError, struct.error, tarfile.TarError, zipfile.BadZipFile, zlib.error):
         raise PreviewError("The recorded file could not be decoded for preview.", "cannot_decode") from None

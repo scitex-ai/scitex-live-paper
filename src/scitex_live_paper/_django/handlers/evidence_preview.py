@@ -46,6 +46,24 @@ def _source(entry: Mapping, node_id: str) -> tuple[str, str | None]:
     return name, digest
 
 
+def _cited_page(entry: Mapping, name: str) -> int:
+    """The 1-based page the claim's own locator names in ``name``, else 1.
+
+    Only a page every locator of the claim agrees on is used; the viewer
+    states the page shown, so a default is visible as page 1.
+    """
+    source = entry.get("source") or {}
+    locator = source.get("locator")
+    if source.get("file") != name or not isinstance(locator, Mapping):
+        return 1
+    places = [locator, *locator.values()]
+    pages = {
+        place["page"] for place in places
+        if isinstance(place, Mapping) and type(place.get("page")) is int and place["page"] >= 1
+    }
+    return pages.pop() if len(pages) == 1 else 1
+
+
 def _links(request, root: Path, name: str) -> dict:
     resolver = getattr(request, "live_paper_evidence_links", None)
     if resolver is None:
@@ -59,7 +77,7 @@ def _links(request, root: Path, name: str) -> dict:
     return {"links": links} if links else {}
 
 
-def _preview(root: Path, name: str, digest: str | None, *, start: int, member: int | None) -> dict:
+def _preview(root: Path, name: str, digest: str | None, *, start: int, member: int | None, page: int) -> dict:
     match = _DIGEST.fullmatch(digest) if isinstance(digest, str) else None
     if match is None:
         raise ResourceError("A comparable file hash was not recorded.", 409)
@@ -70,7 +88,7 @@ def _preview(root: Path, name: str, digest: str | None, *, start: int, member: i
         raise ResourceError("The current file differs from the recorded evidence.", 409)
     return {
         "file": name, "hash": digest, "size": len(content),
-        **preview_file(name, content, start=start, member=member),
+        **preview_file(name, content, start=start, member=member, page=page),
     }
 
 
@@ -104,6 +122,7 @@ def handle_evidence_preview(request):
         return respond({**_preview(
             root, name, digest, start=int(start),
             member=int(member) if member is not None else None,
+            page=_cited_page(entry, name),
         ), **links})
     except PreviewError as error:
         return respond({"error": str(error), "code": error.code, **links}, _PREVIEW_STATUS[error.code])

@@ -1278,6 +1278,16 @@
   font-size: 0.78rem;
 }
 
+.lp-source-page,
+.lp-source-page-note {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+}
+
+.lp-source-page {
+  font-weight: 600;
+}
+
 .lp-source-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1335,6 +1345,38 @@
   max-inline-size: 100%;
   max-block-size: 14rem;
   object-fit: contain;
+}
+
+/* A cited page is read, not glanced at: full pane width; pressed, full size. */
+.lp-source-page-frame {
+  /* The enlarged page scrolls in here; it must not widen the panel. */
+  contain: inline-size;
+  max-block-size: 80vh;
+  overflow: auto;
+}
+
+.lp-source-page-image {
+  display: block;
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.lp-source-page-image[aria-pressed="true"] {
+  inline-size: max-content;
+  cursor: zoom-out;
+}
+
+.lp-source-preview .lp-source-page-image img {
+  inline-size: 100%;
+  max-block-size: none;
+}
+
+.lp-source-preview .lp-source-page-image[aria-pressed="true"] img {
+  inline-size: auto;
+  max-inline-size: none;
 }
 
 .lp-verification-banner {

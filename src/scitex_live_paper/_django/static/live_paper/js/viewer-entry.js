@@ -2389,6 +2389,10 @@ var JA = {
   "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
   "Matches recorded hash \xB7 excerpt": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4\u30FB\u629C\u7C8B",
   "Matches recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4",
+  "Page": "\u30DA\u30FC\u30B8",
+  "Enlarge page": "\u30DA\u30FC\u30B8\u3092\u62E1\u5927",
+  "Fit page to width": "\u5E45\u306B\u5408\u308F\u305B\u308B",
+  "This page is an image. The file is unchanged; compare the number yourself.": "\u3053\u306E\u30DA\u30FC\u30B8\u306F\u753B\u50CF\u3067\u3059\u3002\u30D5\u30A1\u30A4\u30EB\u306F\u8A18\u9332\u6642\u3068\u540C\u3058\u3067\u3059\u3002\u6570\u5024\u306F\u898B\u6BD4\u3079\u3066\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002",
   "File preview unavailable.": "\u30D5\u30A1\u30A4\u30EB\u306E\u4E2D\u8EAB\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
   "Open current file": "\u4ECA\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
   "Open file": "\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
@@ -5204,6 +5208,31 @@ function renderSourceContent(panel, result, load) {
     const image = el8("img");
     image.src = `data:${result.media_type};base64,${result.data}`;
     image.alt = result.file;
+    if (result.page) {
+      const place = `${t("Page")} ${result.page} / ${result.page_count}`;
+      image.alt = `${result.file}, ${place}`;
+      panel.append(el8("p", "lp-source-page", place));
+      if (result.text_layer === false) {
+        panel.append(el8(
+          "p",
+          "lp-source-page-note",
+          t("This page is an image. The file is unchanged; compare the number yourself.")
+        ));
+      }
+      const button = el8("button", "lp-source-page-image");
+      button.type = "button";
+      const zoom = (on) => {
+        button.setAttribute("aria-pressed", String(on));
+        button.title = on ? t("Fit page to width") : t("Enlarge page");
+      };
+      button.addEventListener("click", () => zoom(button.getAttribute("aria-pressed") !== "true"));
+      zoom(false);
+      button.append(image);
+      const frame = el8("div", "lp-source-page-frame");
+      frame.append(button);
+      panel.append(frame);
+      return;
+    }
     panel.append(image);
   } else if (result.kind === "text") {
     const code = el8("code", result.language ? "language-" + result.language : "nohighlight", result.text);
