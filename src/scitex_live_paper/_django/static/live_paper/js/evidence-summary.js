@@ -10,7 +10,7 @@
 import { fileNameElement } from "./host-links.js";
 import { displayHash } from "./hash-display.js";
 import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
-import { t } from "./i18n.js";
+import { readerLanguage, t } from "./i18n.js";
 import { verificationLine } from "./verification.js";
 
 const FAILURE_MARK = "⚠";
@@ -53,9 +53,9 @@ function navigation(entry, ctx) {
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Claim navigation");
   const choices = [
-    ["← Previous claim", "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
-    ["Next claim →", "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
-    [FAILURE_MARK + " Next needing inspection", "lp-next-inspection",
+    [t("← Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
+    [t("Next claim →"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
+    [FAILURE_MARK + " " + t("Next needing inspection"), "lp-next-inspection",
       nextInspection(ctx.inspectionOrder, entry.claim_id)],
   ];
   for (const [label, className, target] of choices) {
@@ -159,9 +159,13 @@ export function plainText(text) {
 }
 
 /** "✓ Supported: matches the recorded run" -- the verdict as one sentence. */
-export function verdictText(entry) {
+export function verdictText(entry, node) {
   const label = String(entry.label ?? entry.state ?? "").trim();
-  const sentence = label ? label[0].toUpperCase() + label.slice(1).toLowerCase() : "";
+  const sentence = label ? t(label[0].toUpperCase() + label.slice(1).toLowerCase(), {}, node) : "";
+  // The provider's reason is English; its verification line says it in the reader's language.
+  if (readerLanguage(node) === "ja" && entry.verification?.label?.ja) {
+    return [entry.symbol, sentence].filter(Boolean).join(" ");
+  }
   const reason = plainText(entry.reason);
   return [entry.symbol, sentence + (reason ? ": " + reason : "")].filter(Boolean).join(" ");
 }
@@ -176,7 +180,7 @@ export function verdictText(entry) {
 export function renderEvidenceSummary(pane, entry, ctx) {
   const box = el("section", "lp-evidence-summary");
   box.setAttribute("aria-label", "Evidence assessment");
-  const state = el("p", "lp-claim-status lp-evidence-state", verdictText(entry));
+  const state = el("p", "lp-claim-status lp-evidence-state", verdictText(entry, pane));
   state.dataset.status = entry.state;
   box.append(state);
   // The provider's honest verdict with the level it reached, when it gives one.
@@ -186,7 +190,7 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   if (ctx.scope) box.append(el("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;
   if (file) {
-    const source = el("p", "lp-claim-source", "Source: ");
+    const source = el("p", "lp-claim-source", t("Source: "));
     source.append(fileNameElement(document, file, ctx.sourceLinks));
     box.append(source);
   }

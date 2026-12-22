@@ -1159,7 +1159,7 @@ function createPdfNavigation({
   const titlebar = document.createElement("div");
   titlebar.className = "rpdf-nav-titlebar";
   const title = document.createElement("span");
-  title.textContent = "Pages & bookmarks";
+  title.textContent = title.dataset.lpT = "Pages & bookmarks";
   const toggle = control("", () => setOpen(container.hasAttribute("data-collapsed")));
   toggle.className = "rpdf-nav-toggle";
   content.id = container.id + "-content";
@@ -1172,6 +1172,8 @@ function createPdfNavigation({
   content.append(pagePanel, bookmarkPanel);
   const pageTab = control("Pages", () => select("pages"));
   const bookmarkTab = control("Bookmarks", () => select("bookmarks"));
+  pageTab.dataset.lpT = "Pages";
+  bookmarkTab.dataset.lpT = "Bookmarks";
   controls.append(pageTab, bookmarkTab);
   let generation = 0;
   let observer;
@@ -2242,30 +2244,6 @@ function withoutTags(text2) {
   return text2.replace(/^\s*(?:\[[^\]\n]*\]\s*)+/, "").trim() || null;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
-function pickAnchor(claim) {
-  return claim?.anchor ?? claim?.extras?.anchor ?? null;
-}
-var DOCUMENTS = ["manuscript", "supplementary"];
-function anchorIn(claim, document2 = "manuscript") {
-  if (document2 === "supplementary") {
-    return claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor ?? null;
-  }
-  return document2 === "manuscript" ? pickAnchor(claim) : null;
-}
-function claimDocuments(claim) {
-  return DOCUMENTS.filter((document2) => Number.isInteger(anchorIn(claim, document2)?.page));
-}
-function claimDocument(claim, preferred) {
-  const documents = claimDocuments(claim);
-  return documents.includes(preferred) ? preferred : documents[0] ?? null;
-}
-function placementText(claim) {
-  const names = { manuscript: "Main text", supplementary: "Supplementary" };
-  const places = claimDocuments(claim).map((document2) => names[document2] + ", page " + anchorIn(claim, document2).page);
-  return places.length ? places.join("; ") : null;
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/i18n.js
 var JA = {
   // Panes and tabs
@@ -2413,7 +2391,26 @@ var JA = {
   "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
   "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
   "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  // The selected claim's pane
+  "Supported by evidence": "\u6839\u62E0\u3042\u308A",
+  "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
+  "Registered, not checkable": "\u767B\u9332\u6E08\u307F\u30FB\u78BA\u8A8D\u3067\u304D\u306A\u3044",
+  "No evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057",
+  "Details": "\u8A73\u7D30",
+  "Printed in: {places}": "\u63B2\u8F09\u5834\u6240\uFF1A{places}",
+  "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
+  "Main text": "\u672C\u6587",
+  "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
+  "; ": "\u3001",
+  "Source: ": "\u5143\u8CC7\u6599\uFF1A",
+  "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
+  "Next claim \u2192": "\u6B21\u306E\u6570\u5024 \u2192",
+  "Next needing inspection": "\u6B21\u306E\u8981\u78BA\u8A8D",
+  "Evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF",
+  "Bundle graph": "\u5168\u4F53\u306E\u7D4C\u8DEF",
+  "Open full evidence graph": "\u7D4C\u8DEF\u3092\u5927\u304D\u304F\u8868\u793A",
   // Pages pane
+  "Pages & bookmarks": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A",
   "Pages": "\u30DA\u30FC\u30B8",
   "Bookmarks": "\u3057\u304A\u308A"
 };
@@ -2438,6 +2435,30 @@ function localizeStatic(root2 = document) {
       node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
     }
   }
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
+function pickAnchor(claim) {
+  return claim?.anchor ?? claim?.extras?.anchor ?? null;
+}
+var DOCUMENTS = ["manuscript", "supplementary"];
+function anchorIn(claim, document2 = "manuscript") {
+  if (document2 === "supplementary") {
+    return claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor ?? null;
+  }
+  return document2 === "manuscript" ? pickAnchor(claim) : null;
+}
+function claimDocuments(claim) {
+  return DOCUMENTS.filter((document2) => Number.isInteger(anchorIn(claim, document2)?.page));
+}
+function claimDocument(claim, preferred) {
+  const documents = claimDocuments(claim);
+  return documents.includes(preferred) ? preferred : documents[0] ?? null;
+}
+function placementText(claim) {
+  const names = { manuscript: "Main text", supplementary: "Supplementary" };
+  const places = claimDocuments(claim).map((document2) => t("{document}, page {n}", { document: t(names[document2]), n: anchorIn(claim, document2).page }));
+  return places.length ? places.join(t("; ")) : null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js
@@ -3391,7 +3412,7 @@ function verificationLine(entry, node) {
   const chip = verificationChip(entry, node);
   if (!chip) return null;
   const line = document.createElement("p");
-  line.className = "lp-claim-status lp-verification-line";
+  line.className = "lp-verification-line";
   line.dataset.status = chip.status;
   line.textContent = chip.title;
   const when = entry.verification.checked_at;
@@ -3435,10 +3456,10 @@ function navigation(entry, ctx) {
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Claim navigation");
   const choices = [
-    ["\u2190 Previous claim", "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
-    ["Next claim \u2192", "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
+    [t("\u2190 Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
+    [t("Next claim \u2192"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
     [
-      FAILURE_MARK + " Next needing inspection",
+      FAILURE_MARK + " " + t("Next needing inspection"),
       "lp-next-inspection",
       nextInspection(ctx.inspectionOrder, entry.claim_id)
     ]
@@ -3542,16 +3563,19 @@ function nodeList(graph) {
 function plainText(text2) {
   return String(text2 ?? "").replace(/\|([^|\n]+)\|/g, "$1").replace(/\s+/g, " ").trim();
 }
-function verdictText(entry) {
+function verdictText(entry, node) {
   const label = String(entry.label ?? entry.state ?? "").trim();
-  const sentence = label ? label[0].toUpperCase() + label.slice(1).toLowerCase() : "";
+  const sentence = label ? t(label[0].toUpperCase() + label.slice(1).toLowerCase(), {}, node) : "";
+  if (readerLanguage(node) === "ja" && entry.verification?.label?.ja) {
+    return [entry.symbol, sentence].filter(Boolean).join(" ");
+  }
   const reason = plainText(entry.reason);
   return [entry.symbol, sentence + (reason ? ": " + reason : "")].filter(Boolean).join(" ");
 }
 function renderEvidenceSummary(pane, entry, ctx) {
   const box = el4("section", "lp-evidence-summary");
   box.setAttribute("aria-label", "Evidence assessment");
-  const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry));
+  const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry, pane));
   state.dataset.status = entry.state;
   box.append(state);
   const verdict = verificationLine(entry, pane);
@@ -3559,7 +3583,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
   if (ctx.scope) box.append(el4("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;
   if (file) {
-    const source = el4("p", "lp-claim-source", "Source: ");
+    const source = el4("p", "lp-claim-source", t("Source: "));
     source.append(fileNameElement(document, file, ctx.sourceLinks));
     box.append(source);
   }
@@ -4685,7 +4709,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       wrap = await bundleGraph(body);
     }
     if (signal?.aborted) return;
-    const heading = el6("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
+    const heading = el6("h3", "lp-claim-graph-title", t(claimScope ? "Evidence graph" : "Bundle graph"));
     if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
@@ -4699,7 +4723,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       };
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
-      const link2 = el6("a", "lp-claim-graph-link", "Open full evidence graph");
+      const link2 = el6("a", "lp-claim-graph-link", t("Open full evidence graph"));
       updateGraphLink();
       link2.addEventListener("click", updateGraphLink);
       dagBox.append(link2);
@@ -4908,7 +4932,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.appendChild(value);
   const placement = documents ? placementText(claim) : null;
   if (documents) {
-    const line = el8("p", "lp-claim-detail-document", placement ? "Printed in: " + placement : "Not marked in the PDFs");
+    const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
   }
@@ -4919,7 +4943,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     pane.appendChild(line);
   }
   const more = el8("details", "lp-claim-more");
-  more.append(el8("summary", null, "Details"));
+  more.append(el8("summary", null, t("Details")));
   const header = el8("p", "lp-claim-detail-header");
   header.append("Claim ", el8("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
@@ -5906,6 +5930,7 @@ var PDFViewer = class {
         search.documentLoaded(doc);
       }
     });
+    if (options.navigation?.container) localizeStatic(options.navigation.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
@@ -6424,7 +6449,7 @@ function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.document = type;
-    button.textContent = LABELS[type];
+    button.textContent = t(LABELS[type]);
     button.setAttribute("aria-pressed", String(type === (viewer.docType ?? "manuscript")));
     button.addEventListener("click", () => void viewer.showDocument(type));
     buttons.set(type, button);

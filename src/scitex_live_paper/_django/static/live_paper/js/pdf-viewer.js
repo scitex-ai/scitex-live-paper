@@ -13,6 +13,7 @@ import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
 import { isNarrowReader } from "./reader-layout.js";
+import { localizeStatic } from "./i18n.js";
 
 export { BAR_GAP_PT, barBox, markMeaning, toComment, toOverlay, toOverlays } from "./pdf-marks.js";
 
@@ -47,6 +48,7 @@ export class PDFViewer {
         search.documentLoaded(doc);
       },
     });
+    if (options.navigation?.container) localizeStatic(options.navigation.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,

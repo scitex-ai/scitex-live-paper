@@ -16,6 +16,7 @@
 // Vanilla ES module — no build step.
 
 import { claimText } from "./claim-order.js";
+import { t } from "./i18n.js";
 
 const STATUS_CLASS = {
   verified: "lp-status-verified",
@@ -97,8 +98,8 @@ export function claimDocument(claim, preferred) {
 export function placementText(claim) {
   const names = { manuscript: "Main text", supplementary: "Supplementary" };
   const places = claimDocuments(claim).map((document) =>
-    names[document] + ", page " + anchorIn(claim, document).page);
-  return places.length ? places.join("; ") : null;
+    t("{document}, page {n}", { document: t(names[document]), n: anchorIn(claim, document).page }));
+  return places.length ? places.join(t("; ")) : null;
 }
 
 export function paintClaimAnchor(overlayEl, viewport, claim) {

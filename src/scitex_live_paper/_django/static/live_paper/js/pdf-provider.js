@@ -506,7 +506,7 @@ export function createPdfNavigation({ container, toggle: externalToggle, pdfjs, 
   const titlebar = document.createElement("div");
   titlebar.className = "rpdf-nav-titlebar";
   const title = document.createElement("span");
-  title.textContent = "Pages & bookmarks";
+  title.textContent = title.dataset.lpT = "Pages & bookmarks";
   const toggle = control("", () => setOpen(container.hasAttribute("data-collapsed")));
   toggle.className = "rpdf-nav-toggle";
   content.id = container.id + "-content";
@@ -520,6 +520,8 @@ export function createPdfNavigation({ container, toggle: externalToggle, pdfjs, 
   content.append(pagePanel, bookmarkPanel);
   const pageTab = control("Pages", () => select("pages"));
   const bookmarkTab = control("Bookmarks", () => select("bookmarks"));
+  pageTab.dataset.lpT = "Pages";
+  bookmarkTab.dataset.lpT = "Bookmarks";
   controls.append(pageTab, bookmarkTab);
   let generation = 0;
   let observer;

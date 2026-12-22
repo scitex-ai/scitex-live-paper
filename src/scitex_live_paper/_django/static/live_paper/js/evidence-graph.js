@@ -5,6 +5,7 @@ import { bindGraphMenu, graphControls } from "../../../../_renderer/assets/graph
 import "../../../../_renderer/assets/graph-figure.js";
 // groupSiblings: the chain groups files as the drawn graph does.
 import "../../../../_renderer/assets/graph-layout.js";
+import { t } from "./i18n.js";
 
 // The claim's evidence graph pane. A claim graph (`api/dag?claim_id=`) is
 // DISPLAYED, never drawn here: the evidence provider (or a graph-render
@@ -205,7 +206,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     }
     if (signal?.aborted) return;
     // One quiet heading; the verdict is said once, above (evidence-summary.js).
-    const heading = el("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
+    const heading = el("h3", "lp-claim-graph-title", t(claimScope ? "Evidence graph" : "Bundle graph"));
     if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
@@ -214,7 +215,7 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     if (claimScope) {
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
-      const link = el("a", "lp-claim-graph-link", "Open full evidence graph");
+      const link = el("a", "lp-claim-graph-link", t("Open full evidence graph"));
       function updateGraphLink() {
         const theme = document.documentElement.dataset.theme;
         if (theme === "light" || theme === "dark") graphPage.searchParams.set("theme", theme);

@@ -24,6 +24,11 @@ may change without a changelog entry.
 - **The paper's source version in its header.** A bundle's `source-version.json` (scitex-clew: the commit the sources were at) is read by `bundle-info` (`source_version`, `evidence.source_version.read_source_version`; http(s) links only) and shown above the paper: 「この記事は 2026-12-17 版（コミット abc1234、…）の資料から作成」 with links to the commit and its history.
 - **The 再確認 button asks for a level.** A level selector beside it: levels 1 and 2 by default; 3 (re-run) and 4 (rebuild) are shown as premium and disabled unless the host enables them (`BundleContext.live_check_levels`, `bundle-info.live_check_levels`). The check sends `level=N` to `api/live-status` (which answers the granted `level`, never above the host's levels) and to the provider's `live_url`.
 
+### Fixed
+
+- **The selected claim's verdict is readable again.** The provider's verification sentence used the class of the list's status chip, whose grid place pushed the other lines into a column one letter wide and stretched a coloured block over the pane. It is now a line of text in the verdict's colour.
+- **The selected claim's pane, the document switch and the page list follow the reader's language.** These still showed English words to a Japanese reader.
+
 ### Changed
 
 - **"Checked against its source" only where the number was compared.** `api/live-status` gives each verified claim `checked`: `"value"` when the provider's report compared the number with its source, `"source"` when only the file is known to be unchanged. The line in the claims pane and the claim chips say which: 「2件は元資料が変わっていないことだけを確認（数値は照合していません）」 instead of 「2件の数値をすべて元資料で確認済み」. A claim the report calls `not_checkable` is now `unchecked`; it was `verified` whenever its file was unchanged. Claims that could not be checked are counted in the line. A live report without an evidence graph for the claim (`no_evidence_graph`), or with an unknown state, no longer counts as compared either: `"source"` when it says the file is the same, else `unchecked`.
