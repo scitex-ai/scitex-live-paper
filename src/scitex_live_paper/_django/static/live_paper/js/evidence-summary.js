@@ -171,7 +171,7 @@ export function verdictText(entry) {
  * sentence, the source file's name, where the evidence broke and the claim
  * navigation. The rest (stated vs source, locator, provider codes, checks)
  * goes into *ctx.more*, the claim's one collapsed "Details".
- * ctx: {readingOrder, inspectionOrder, navigate(id), sourceLinks, figure, more}.
+ * ctx: {readingOrder, inspectionOrder, navigate(id), sourceLinks, figure, scope, more}.
  */
 export function renderEvidenceSummary(pane, entry, ctx) {
   const box = el("section", "lp-evidence-summary");
@@ -182,6 +182,8 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   // The provider's honest verdict with the level it reached, when it gives one.
   const verdict = verificationLine(entry, pane);
   if (verdict) box.append(verdict);
+  // How far the check reaches (check-scope.js): up to the value, not the sentence.
+  if (ctx.scope) box.append(el("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;
   if (file) {
     const source = el("p", "lp-claim-source", "Source: ");

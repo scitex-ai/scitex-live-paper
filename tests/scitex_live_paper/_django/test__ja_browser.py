@@ -68,7 +68,7 @@ def test_coverage_marks_stay_off_the_paper_until_the_list_is_opened(evidence_hos
         summary = _text(page, "#live-paper-coverage summary")
         # Act
         status.locator("summary").click()
-        page.wait_for_timeout(300)
+        page.wait_for_function(f"({SHOWN_MARKS})() > 0")
         after = page.evaluate(SHOWN_MARKS)
         _shot(page, "coverage-opened-japanese")
         errors = page.lp_errors

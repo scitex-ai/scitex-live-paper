@@ -2347,6 +2347,10 @@ var JA = {
   "Not supported": "\u6839\u62E0\u3068\u98DF\u3044\u9055\u3044",
   "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
   "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  // How far a passed check reaches (check-scope.js)
+  "Checked up to this value. What the sentence concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6570\u5024\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
+  "Checked up to this figure. What the text concludes from it is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u56F3\u307E\u3067\u3067\u3059\u3002\u56F3\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
+  "The evidence behind this sentence was checked. What it concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6587\u306E\u6839\u62E0\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
   // Banner, traces, re-verify
   "Calculation traces": "\u8A08\u7B97\u306E\u8A18\u9332",
   "{provider} calculation traces": "{provider} \u306E\u8A08\u7B97\u306E\u8A18\u9332",
@@ -3299,6 +3303,26 @@ function renderStatistics(panel, data, loadPlot) {
   panel.append(card);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/check-scope.js
+var SCOPE = {
+  sentence: "The evidence behind this sentence was checked. What it concludes is up to the authors.",
+  figure: "Checked up to this figure. What the text concludes from it is up to the authors.",
+  value: "Checked up to this value. What the sentence concludes is up to the authors."
+};
+function isAuthorInterpretation(claim, entry) {
+  const relation = entry?.evidence_relation ?? claim?.extras?.evidence_relation ?? claim?.extras?.metadata?.evidence_relation;
+  return relation === "author_interpretation";
+}
+function scopeText(claim, entry) {
+  if (entry?.state !== "supported") return null;
+  const verdict = entry.verification?.verdict;
+  if (verdict && verdict !== "verified") return null;
+  if (isAuthorInterpretation(claim, entry)) return null;
+  const type = String(claim?.claim_type ?? "").toLowerCase();
+  if (type === "citation") return null;
+  return t(SCOPE[type] ?? SCOPE.value);
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/hash-display.js
 function displayHash(value) {
   const hash = String(value ?? "");
@@ -3532,6 +3556,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
   box.append(state);
   const verdict = verificationLine(entry, pane);
   if (verdict) box.append(verdict);
+  if (ctx.scope) box.append(el4("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;
   if (file) {
     const source = el4("p", "lp-claim-source", "Source: ");
@@ -4903,14 +4928,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   }
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, more });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, scope: scopeText(claim, entry), more });
   } else {
     const status = el8("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
-  const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
-  if (relation === "author_interpretation") {
+  if (isAuthorInterpretation(claim, entry)) {
     pane.append(el8("p", "lp-claim-detail-status", t("Author interpretation")));
   }
   const controller = new AbortController();
