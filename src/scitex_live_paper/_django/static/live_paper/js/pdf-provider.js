@@ -77,6 +77,7 @@ export function createRichPdfViewer(options) {
       button.dataset.overlayId = overlay.id;
       button.dataset.status = overlay.status ?? "";
       if (overlay.appearance) button.dataset.appearance = overlay.appearance;
+      if (overlay.tone) button.dataset.tone = overlay.tone;
       if (overlay.id === selectedOverlayId) button.setAttribute("aria-current", "true");
       button.setAttribute("aria-label", overlay.label || `Overlay ${overlay.id}`);
       if (preview) {

@@ -3,7 +3,7 @@
  * pdf-viewer.js, which re-exports these names. */
 import { anchorIn } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
-import { claimGroup, markMeaning } from "./claim-summary.js";
+import { claimGroup, claimKind, markMeaning } from "./claim-summary.js";
 
 /** The claim's mark in *document* (the manuscript unless named), or null
  * when it is not printed there. */
@@ -17,8 +17,12 @@ export function toOverlay(claim, document = "manuscript") {
   const group = claimGroup(claim);
   return { id: claim.claim_id, document, page: anchor.page, bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) +
+      (group === "verified" && claimKind(claim) === "sentence" ? " (evidence verified)" : " (" + group + ")"),
     status: group === markMeaning(claim.status) ? claim.status : group,
+    // The evidence behind a sentence is checked, not what the sentence concludes:
+    // it never wears the verified colour (the writer's PDF does the same).
+    tone: group === "verified" && claimKind(claim) === "sentence" ? "neutral" : undefined,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };
 }

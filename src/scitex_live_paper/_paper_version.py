@@ -226,13 +226,14 @@ def coerce(value: Any) -> PaperVersion | None:
 
 
 def resolve_paper_version(
-    host: Any = None, paper_state: Any = None
+    host: Any = None, paper_state: Any = None, root: Any = None
 ) -> PaperVersion | None:
     """The version a surface shows, from the most specific source that has one.
 
     1. the host's record (``BundleContext.paper_version``, from its repository);
     2. the bundle's ``state.yaml`` ``paper_version:`` record;
-    3. the bundle's ``state.yaml`` ``version`` (+ ``built_at`` date).
+    3. the bundle's ``state.yaml`` ``version`` (+ ``built_at`` date);
+    4. the commit in the ``source-version.json`` of the bundle at *root*.
 
     ``None`` when none of them states it; the surface then says
     :data:`UNKNOWN_LABEL` rather than guess.
@@ -240,13 +241,25 @@ def resolve_paper_version(
     found = coerce(host)
     if found is not None:
         return found
-    if paper_state is None:
-        return None
     recorded = getattr(paper_state, "paper_version", None)
     if recorded is not None:
         return coerce(recorded)
-    return PaperVersion.from_state(
+    stated = PaperVersion.from_state(
         getattr(paper_state, "version", None), getattr(paper_state, "built_at", None)
+    )
+    return stated or (_from_sources(root) if root is not None else None)
+
+
+def _from_sources(root: Any) -> PaperVersion | None:
+    """The commit the bundle's sources were at, if its file names one."""
+    from .evidence.source_version import read_source_version
+
+    source = read_source_version(root) or {}
+    commit = source.get("commit") or source.get("short")
+    if not commit or not _HEX.fullmatch(commit):
+        return None
+    return PaperVersion(
+        commit=commit, date=source.get("committed_at") or "", dirty=source["dirty"]
     )
 
 

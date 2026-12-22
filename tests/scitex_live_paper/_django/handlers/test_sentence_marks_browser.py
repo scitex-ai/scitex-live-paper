@@ -1,0 +1,96 @@
+"""What the marks on the paper promise, in Chromium (no mocks).
+
+A number compared with its source is green. A sentence resting on verified
+evidence is grey, on the page and in the PDF downloaded with highlights: what
+it concludes was not checked. The header names the commit a bundle records.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pymupdf
+import pytest
+
+from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages_browser import mounted_browser  # noqa: F401
+from .test_pdf_reader_pages_browser import _reader, _shot
+from .test_pdf_supplementary_browser import _two_pdf_paper, _wait_for_document
+
+GREEN, GREY = "#2da44e", "#6e7781"
+COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+
+#: The mark colour of each claim on the first page.
+COLOURS = """() => Object.fromEntries([...document.querySelectorAll('.lp-rich-overlay')]
+  .map((mark) => [mark.dataset.overlayId,
+    getComputedStyle(mark).getPropertyValue('--lp-rich-mark').trim()]))"""
+
+
+@pytest.fixture
+def paper(evidence_host):  # noqa: F811
+    """Two verified claims on page 1 of the paper: a sentence and a number."""
+    root = _two_pdf_paper(evidence_host)
+    claims = json.loads((root / "claims.json").read_text())
+    anchors = json.loads((root / "manuscript.pdf-anchors.json").read_text())
+    (root / "source-version.json").write_text(
+        json.dumps(
+            {
+                "commit": COMMIT,
+                "short": COMMIT[:7],
+                "committed_at": "2026-12-23T01:39:45+09:00",
+                "dirty": False,
+            }
+        )
+    )
+    first = claims["claims"][0]
+    sentence = {**first, "claim_id": "a_sentence", "claim_type": "text"}
+    number = {**first, "claim_id": "a_number", "claim_type": "value"}
+    for claim in (sentence, number):
+        claim.update(status="verified", display_group="verified")
+        claim["anchor"] = {"page": 1, "bbox": [72, 600, 300, 620]}
+    number["anchor"] = {"page": 1, "bbox": [72, 500, 300, 520]}
+    claims["claims"] = [sentence, number]
+    (root / "claims.json").write_text(json.dumps(claims))
+    places = anchors.get("anchors", anchors)
+    if isinstance(places, dict):
+        for claim in (sentence, number):
+            places[claim["claim_id"]] = claim["anchor"]
+        (root / "manuscript.pdf-anchors.json").write_text(json.dumps(anchors))
+    return root
+
+
+def test_only_the_compared_number_is_marked_as_verified(paper, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1440, 900) as page:
+        _wait_for_document(page, "manuscript")
+        # Act
+        colours = page.evaluate(COLOURS)
+        _shot(page, "sentence-mark-neutral")
+    # Assert
+    assert colours == {"a_sentence": GREY, "a_number": GREEN}
+
+
+def test_the_downloaded_pdf_carries_the_same_marks(paper, mounted_browser, tmp_path):  # noqa: F811
+    # Arrange
+    target = tmp_path / "highlighted.pdf"
+    with _reader(mounted_browser, 1440, 900) as page:
+        _wait_for_document(page, "manuscript")
+        page.locator(".lp-pdf-download details > summary").first.click()
+        # Act
+        with page.expect_download() as download:
+            page.locator('[data-pdf-export="highlights"]').click()
+        download.value.save_as(target)
+    with pymupdf.open(target) as pdf:
+        fills = [d["fill"] for d in pdf[0].get_drawings() if d.get("fill")]
+    colours = {"#" + "".join(f"{round(c * 255):02x}" for c in fill) for fill in fills}
+    # Assert
+    assert {GREY, GREEN} <= colours, colours
+
+
+def test_the_header_names_the_commit_the_bundle_records(paper, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1440, 900) as page:
+        # Act
+        shown = page.locator("[data-lp-paper-version]").first.inner_text()
+    # Assert
+    assert shown == "draft a1b2c3d · 2026-12-23"

@@ -708,6 +708,7 @@ function createRichPdfViewer(options) {
       button.dataset.overlayId = overlay.id;
       button.dataset.status = overlay.status ?? "";
       if (overlay.appearance) button.dataset.appearance = overlay.appearance;
+      if (overlay.tone) button.dataset.tone = overlay.tone;
       if (overlay.id === selectedOverlayId) button.setAttribute("aria-current", "true");
       button.setAttribute("aria-label", overlay.label || `Overlay ${overlay.id}`);
       if (preview) {
@@ -2287,6 +2288,7 @@ var JA = {
   "Failed: mismatch with, or missing, its source": "\u4E0D\u4E00\u81F4\uFF1A\u5143\u8CC7\u6599\u3068\u9055\u3046\u3001\u307E\u305F\u306F\u5143\u8CC7\u6599\u304C\u306A\u3044",
   "Exception: declared outside the auto-verification chain": "\u5BFE\u8C61\u5916\uFF1A\u81EA\u52D5\u78BA\u8A8D\u306E\u5916\u3068\u5BA3\u8A00\u3055\u308C\u305F\u3082\u306E",
   "Value or sentence": "\u6570\u5024\u30FB\u6587",
+  "Sentence: its evidence was checked; what it concludes is up to the authors": "\u6587\uFF1A\u6839\u62E0\u3092\u78BA\u8A8D\u6E08\u307F\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E",
   "Figure or table": "\u56F3\u30FB\u8868",
   "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
   "Verified": "\u78BA\u8A8D\u6E08\u307F",
@@ -2576,8 +2578,11 @@ function toOverlay(claim, document2 = "manuscript") {
     page: anchor.page,
     bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + (group === "verified" && claimKind(claim) === "sentence" ? " (evidence verified)" : " (" + group + ")"),
     status: group === markMeaning(claim.status) ? claim.status : group,
+    // The evidence behind a sentence is checked, not what the sentence concludes:
+    // it never wears the verified colour (the writer's PDF does the same).
+    tone: group === "verified" && claimKind(claim) === "sentence" ? "neutral" : void 0,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
@@ -6274,9 +6279,9 @@ function bindPdfDownloads(root2, claims, original) {
       const graph = button === withGraph ? graphSelection() : null;
       if (button === withGraph && !graph) return;
       const style = getComputedStyle(root2);
-      const marks = claims.flatMap(toOverlays).map((mark) => ({
+      const marks = claims.flatMap((claim) => toOverlays(claim)).map((mark) => ({
         ...mark,
-        color: pdfColor(style, mark.status)
+        color: pdfColor(style, mark)
       }));
       const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
       busy = true;
@@ -6311,10 +6316,9 @@ function bindPdfDownloads(root2, claims, original) {
   update();
   options.hidden = false;
 }
-function pdfColor(style, status) {
-  const allowed = ["verified", "suspect", "unsourced", "mismatch", "missing", "registered"];
-  const token = allowed.includes(status) ? status : "registered";
-  const hex = style.getPropertyValue("--lp-status-" + token).trim();
+function pdfColor(style, { status, tone }) {
+  const group = tone === "neutral" ? "sentence" : markMeaning(status);
+  const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }

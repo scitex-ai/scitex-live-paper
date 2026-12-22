@@ -167,7 +167,9 @@ def render_evidence_pages(
         or (str(bundle.root) if bundle else None)
     )
     version = resolve_paper_version(
-        paper_version, bundle.paper_state if bundle else None
+        paper_version,
+        bundle.paper_state if bundle else None,
+        bundle.root if bundle else None,
     )
     paper = render_paper(
         packet,

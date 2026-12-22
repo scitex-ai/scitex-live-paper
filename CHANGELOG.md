@@ -24,6 +24,12 @@ may change without a changelog entry.
 - **The paper's source version in its header.** A bundle's `source-version.json` (scitex-clew: the commit the sources were at) is read by `bundle-info` (`source_version`, `evidence.source_version.read_source_version`; http(s) links only) and shown above the paper: 「この記事は 2026-12-17 版（コミット abc1234、…）の資料から作成」 with links to the commit and its history.
 - **The 再確認 button asks for a level.** A level selector beside it: levels 1 and 2 by default; 3 (re-run) and 4 (rebuild) are shown as premium and disabled unless the host enables them (`BundleContext.live_check_levels`, `bundle-info.live_check_levels`). The check sends `level=N` to `api/live-status` (which answers the granted `level`, never above the host's levels) and to the provider's `live_url`.
 
+### Fixed
+
+- **Sentences are no longer marked as verified.** A sentence whose evidence is verified is marked grey on the page, as in the writer's PDF; green is for what was compared with its source. The Key says so.
+- **The PDF with highlights has its highlights.** The download dropped every mark; it now carries them in the reader's colours.
+- **The header names the commit a bundle records.** Without a host record or a `state.yaml` version, the version comes from the bundle's `source-version.json` instead of reading "version unknown".
+
 ### Changed
 
 - **"Checked against its source" only where the number was compared.** `api/live-status` gives each verified claim `checked`: `"value"` when the provider's report compared the number with its source, `"source"` when only the file is known to be unchanged. The line in the claims pane and the claim chips say which: 「2件は元資料が変わっていないことだけを確認（数値は照合していません）」 instead of 「2件の数値をすべて元資料で確認済み」. A claim the report calls `not_checkable` is now `unchecked`; it was `verified` whenever its file was unchanged. Claims that could not be checked are counted in the line. A live report without an evidence graph for the claim (`no_evidence_graph`), or with an unknown state, no longer counts as compared either: `"source"` when it says the file is the same, else `unchecked`.

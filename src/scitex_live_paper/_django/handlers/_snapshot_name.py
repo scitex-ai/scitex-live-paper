@@ -31,7 +31,8 @@ def snapshot_name(request, extension: str, part: str = "", bundle=None) -> str:
     try:
         version = resolve_paper_version(
             getattr(context, "paper_version", None),
-            getattr(bundle, "paper_state", None) if bundle is not None else None,
+            getattr(bundle, "paper_state", None),
+            getattr(bundle, "root", None),
         )
     except ValueError:  # a malformed record names nothing
         version = None

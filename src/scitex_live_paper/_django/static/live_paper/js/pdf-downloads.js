@@ -1,4 +1,4 @@
-import { toOverlays } from "./pdf-viewer.js";
+import { markMeaning, toOverlays } from "./pdf-viewer.js";
 
 export function bindPdfDownloads(root, claims, original) {
   const options = root.querySelector(".lp-pdf-download");
@@ -27,9 +27,9 @@ export function bindPdfDownloads(root, claims, original) {
       const graph = button === withGraph ? graphSelection() : null;
       if (button === withGraph && !graph) return;
       const style = getComputedStyle(root);
-      const marks = claims.flatMap(toOverlays).map(mark => ({
+      const marks = claims.flatMap((claim) => toOverlays(claim)).map(mark => ({
         ...mark,
-        color: pdfColor(style, mark.status),
+        color: pdfColor(style, mark),
       }));
       const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
       busy = true;
@@ -61,10 +61,10 @@ export function bindPdfDownloads(root, claims, original) {
   options.hidden = false;
 }
 
-function pdfColor(style, status) {
-  const allowed = ["verified", "suspect", "unsourced", "mismatch", "missing", "registered"];
-  const token = allowed.includes(status) ? status : "registered";
-  const hex = style.getPropertyValue("--lp-status-" + token).trim();
+/** The mark's colour in the reader (claim-marks.css), as 0-1 red, green, blue. */
+function pdfColor(style, { status, tone }) {
+  const group = tone === "neutral" ? "sentence" : markMeaning(status);
+  const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map(value => parseInt(value, 16) / 255);
 }

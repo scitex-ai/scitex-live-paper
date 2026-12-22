@@ -20,10 +20,12 @@
   --lp-group-suspect: #d29922;
   --lp-group-failed: #cf222e;
   --lp-group-exception: #8250df;
+  --lp-group-sentence: #6e7781;
   --lp-mark-verified: var(--lp-group-verified);
   --lp-mark-suspect: var(--lp-group-suspect);
   --lp-mark-failed: var(--lp-group-failed);
   --lp-mark-exception: var(--lp-group-exception);
+  --lp-mark-sentence: var(--lp-group-sentence);
   --lp-mark-tint: 22%;
   --lp-mark-blend: multiply;
   /* The claim pane (badges, card edges) uses the same groups. */
@@ -48,6 +50,7 @@
   --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
   --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
   --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
+  --lp-mark-sentence: color-mix(in srgb, var(--lp-group-sentence) 65%, white);
   --lp-mark-tint: 30%;
   --lp-mark-blend: normal;
 }
@@ -58,6 +61,7 @@
     --lp-mark-suspect: color-mix(in srgb, var(--lp-group-suspect) 75%, white);
     --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
     --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
+    --lp-mark-sentence: color-mix(in srgb, var(--lp-group-sentence) 65%, white);
     --lp-mark-tint: 30%;
     --lp-mark-blend: normal;
   }
@@ -79,6 +83,11 @@
 .pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key])[data-status="exception"] {
   --lp-rich-mark: var(--lp-mark-exception);
   --lp-citation-mark: var(--lp-mark-exception);
+}
+
+/* A sentence whose evidence is verified: grey. Only what was compared is green. */
+.pdf-viewer-host .lp-rich-overlay[data-appearance][data-tone="neutral"] {
+  --lp-rich-mark: var(--lp-mark-sentence);
 }
 
 /* A value or sentence: a tint plus a solid underline. */
@@ -226,6 +235,7 @@
 .lp-claim-legend [data-group="suspect"] { --swatch: var(--lp-group-suspect); }
 .lp-claim-legend [data-group="failed"] { --swatch: var(--lp-group-failed); }
 .lp-claim-legend [data-group="exception"] { --swatch: var(--lp-group-exception); }
+.lp-claim-legend [data-group="sentence"] { --swatch: var(--lp-group-sentence); }
 .lp-claim-legend .lp-claim-legend-kinds { --swatch: var(--lp-muted); }
 
 @media print {

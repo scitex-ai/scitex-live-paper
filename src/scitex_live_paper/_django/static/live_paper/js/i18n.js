@@ -30,6 +30,8 @@ const JA = {
   "Failed: mismatch with, or missing, its source": "不一致：元資料と違う、または元資料がない",
   "Exception: declared outside the auto-verification chain": "対象外：自動確認の外と宣言されたもの",
   "Value or sentence": "数値・文",
+  "Sentence: its evidence was checked; what it concludes is up to the authors":
+    "文：根拠を確認済み。文の解釈は著者によるもの",
   "Figure or table": "図・表",
   "Citation: its link in the text, and its reference entry": "引用：本文のリンクと文献一覧",
   "Verified": "確認済み",
