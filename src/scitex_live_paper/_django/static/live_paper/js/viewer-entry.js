@@ -2242,30 +2242,6 @@ function withoutTags(text2) {
   return text2.replace(/^\s*(?:\[[^\]\n]*\]\s*)+/, "").trim() || null;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
-function pickAnchor(claim) {
-  return claim?.anchor ?? claim?.extras?.anchor ?? null;
-}
-var DOCUMENTS = ["manuscript", "supplementary"];
-function anchorIn(claim, document2 = "manuscript") {
-  if (document2 === "supplementary") {
-    return claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor ?? null;
-  }
-  return document2 === "manuscript" ? pickAnchor(claim) : null;
-}
-function claimDocuments(claim) {
-  return DOCUMENTS.filter((document2) => Number.isInteger(anchorIn(claim, document2)?.page));
-}
-function claimDocument(claim, preferred) {
-  const documents = claimDocuments(claim);
-  return documents.includes(preferred) ? preferred : documents[0] ?? null;
-}
-function placementText(claim) {
-  const names = { manuscript: "Main text", supplementary: "Supplementary" };
-  const places = claimDocuments(claim).map((document2) => names[document2] + ", page " + anchorIn(claim, document2).page);
-  return places.length ? places.join("; ") : null;
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/i18n.js
 var JA = {
   // Panes and tabs
@@ -2287,6 +2263,7 @@ var JA = {
   "Failed: mismatch with, or missing, its source": "\u4E0D\u4E00\u81F4\uFF1A\u5143\u8CC7\u6599\u3068\u9055\u3046\u3001\u307E\u305F\u306F\u5143\u8CC7\u6599\u304C\u306A\u3044",
   "Exception: declared outside the auto-verification chain": "\u5BFE\u8C61\u5916\uFF1A\u81EA\u52D5\u78BA\u8A8D\u306E\u5916\u3068\u5BA3\u8A00\u3055\u308C\u305F\u3082\u306E",
   "Value or sentence": "\u6570\u5024\u30FB\u6587",
+  "Sentence: its evidence was checked; what it concludes is up to the authors": "\u6587\uFF1A\u6839\u62E0\u3092\u78BA\u8A8D\u6E08\u307F\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E",
   "Figure or table": "\u56F3\u30FB\u8868",
   "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
   "Verified": "\u78BA\u8A8D\u6E08\u307F",
@@ -2413,7 +2390,26 @@ var JA = {
   "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
   "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
   "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  // The selected claim's pane
+  "Supported by evidence": "\u6839\u62E0\u3042\u308A",
+  "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
+  "Registered, not checkable": "\u767B\u9332\u6E08\u307F\u30FB\u78BA\u8A8D\u3067\u304D\u306A\u3044",
+  "No evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057",
+  "Details": "\u8A73\u7D30",
+  "Printed in: {places}": "\u63B2\u8F09\u5834\u6240\uFF1A{places}",
+  "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
+  "Main text": "\u672C\u6587",
+  "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
+  "; ": "\u3001",
+  "Source: ": "\u5143\u8CC7\u6599\uFF1A",
+  "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
+  "Next claim \u2192": "\u6B21\u306E\u6570\u5024 \u2192",
+  "Next needing inspection": "\u6B21\u306E\u8981\u78BA\u8A8D",
+  "Evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF",
+  "Bundle graph": "\u5168\u4F53\u306E\u7D4C\u8DEF",
+  "Open full evidence graph": "\u7D4C\u8DEF\u3092\u5927\u304D\u304F\u8868\u793A",
   // Pages pane
+  "Pages & bookmarks": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A",
   "Pages": "\u30DA\u30FC\u30B8",
   "Bookmarks": "\u3057\u304A\u308A"
 };
@@ -2438,6 +2434,30 @@ function localizeStatic(root2 = document) {
       node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
     }
   }
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
+function pickAnchor(claim) {
+  return claim?.anchor ?? claim?.extras?.anchor ?? null;
+}
+var DOCUMENTS = ["manuscript", "supplementary"];
+function anchorIn(claim, document2 = "manuscript") {
+  if (document2 === "supplementary") {
+    return claim?.supplementary_anchor ?? claim?.extras?.supplementary_anchor ?? null;
+  }
+  return document2 === "manuscript" ? pickAnchor(claim) : null;
+}
+function claimDocuments(claim) {
+  return DOCUMENTS.filter((document2) => Number.isInteger(anchorIn(claim, document2)?.page));
+}
+function claimDocument(claim, preferred) {
+  const documents = claimDocuments(claim);
+  return documents.includes(preferred) ? preferred : documents[0] ?? null;
+}
+function placementText(claim) {
+  const names = { manuscript: "Main text", supplementary: "Supplementary" };
+  const places = claimDocuments(claim).map((document2) => t("{document}, page {n}", { document: t(names[document2]), n: anchorIn(claim, document2).page }));
+  return places.length ? places.join(t("; ")) : null;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js
@@ -2570,14 +2590,15 @@ function toOverlay(claim, document2 = "manuscript") {
   if (!Number.isInteger(anchor?.page) || anchor.page < 1 || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   const group = claimGroup(claim);
+  const sentence = group === "verified" && claimKind(claim) === "sentence";
   return {
     id: claim.claim_id,
     document: document2,
     page: anchor.page,
     bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + " (" + group + ")",
-    status: group === markMeaning(claim.status) ? claim.status : group,
+    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + (sentence ? " (evidence verified)" : " (" + group + ")"),
+    status: sentence ? "sentence" : group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
   };
@@ -3320,7 +3341,7 @@ function scopeText(claim, entry) {
   if (isAuthorInterpretation(claim, entry)) return null;
   const type = String(claim?.claim_type ?? "").toLowerCase();
   if (type === "citation") return null;
-  return t(SCOPE[type] ?? SCOPE.value);
+  return t(SCOPE[claimKind(claim)] ?? SCOPE.value);
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/hash-display.js
@@ -3391,7 +3412,7 @@ function verificationLine(entry, node) {
   const chip = verificationChip(entry, node);
   if (!chip) return null;
   const line = document.createElement("p");
-  line.className = "lp-claim-status lp-verification-line";
+  line.className = "lp-verification-line";
   line.dataset.status = chip.status;
   line.textContent = chip.title;
   const when = entry.verification.checked_at;
@@ -3435,10 +3456,10 @@ function navigation(entry, ctx) {
   group.setAttribute("role", "group");
   group.setAttribute("aria-label", "Claim navigation");
   const choices = [
-    ["\u2190 Previous claim", "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
-    ["Next claim \u2192", "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
+    [t("\u2190 Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
+    [t("Next claim \u2192"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
     [
-      FAILURE_MARK + " Next needing inspection",
+      FAILURE_MARK + " " + t("Next needing inspection"),
       "lp-next-inspection",
       nextInspection(ctx.inspectionOrder, entry.claim_id)
     ]
@@ -3542,16 +3563,19 @@ function nodeList(graph) {
 function plainText(text2) {
   return String(text2 ?? "").replace(/\|([^|\n]+)\|/g, "$1").replace(/\s+/g, " ").trim();
 }
-function verdictText(entry) {
+function verdictText(entry, node) {
   const label = String(entry.label ?? entry.state ?? "").trim();
-  const sentence = label ? label[0].toUpperCase() + label.slice(1).toLowerCase() : "";
+  const sentence = label ? t(label[0].toUpperCase() + label.slice(1).toLowerCase(), {}, node) : "";
+  if (readerLanguage(node) === "ja" && entry.verification?.label?.ja) {
+    return [entry.symbol, sentence].filter(Boolean).join(" ");
+  }
   const reason = plainText(entry.reason);
   return [entry.symbol, sentence + (reason ? ": " + reason : "")].filter(Boolean).join(" ");
 }
 function renderEvidenceSummary(pane, entry, ctx) {
   const box = el4("section", "lp-evidence-summary");
   box.setAttribute("aria-label", "Evidence assessment");
-  const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry));
+  const state = el4("p", "lp-claim-status lp-evidence-state", verdictText(entry, pane));
   state.dataset.status = entry.state;
   box.append(state);
   const verdict = verificationLine(entry, pane);
@@ -3559,7 +3583,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
   if (ctx.scope) box.append(el4("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;
   if (file) {
-    const source = el4("p", "lp-claim-source", "Source: ");
+    const source = el4("p", "lp-claim-source", t("Source: "));
     source.append(fileNameElement(document, file, ctx.sourceLinks));
     box.append(source);
   }
@@ -4685,7 +4709,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       wrap = await bundleGraph(body);
     }
     if (signal?.aborted) return;
-    const heading = el6("h3", "lp-claim-graph-title", claimScope ? "Evidence graph" : "Bundle graph");
+    const heading = el6("h3", "lp-claim-graph-title", t(claimScope ? "Evidence graph" : "Bundle graph"));
     if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
@@ -4699,7 +4723,7 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
       };
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);
-      const link2 = el6("a", "lp-claim-graph-link", "Open full evidence graph");
+      const link2 = el6("a", "lp-claim-graph-link", t("Open full evidence graph"));
       updateGraphLink();
       link2.addEventListener("click", updateGraphLink);
       dagBox.append(link2);
@@ -4908,7 +4932,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.appendChild(value);
   const placement = documents ? placementText(claim) : null;
   if (documents) {
-    const line = el8("p", "lp-claim-detail-document", placement ? "Printed in: " + placement : "Not marked in the PDFs");
+    const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
   }
@@ -4919,7 +4943,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     pane.appendChild(line);
   }
   const more = el8("details", "lp-claim-more");
-  more.append(el8("summary", null, "Details"));
+  more.append(el8("summary", null, t("Details")));
   const header = el8("p", "lp-claim-detail-header");
   header.append("Claim ", el8("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
@@ -5878,6 +5902,13 @@ function movePickerIntoHeaderSlot(rootEl) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-viewer.js
+function localizeNavigation(container) {
+  if (!container) return;
+  for (const label of container.querySelectorAll(".rpdf-nav-titlebar > span, .rpdf-nav-controls > button")) {
+    label.dataset.lpT = label.textContent;
+  }
+  localizeStatic(container);
+}
 var PAGE = ".lp-pdf-page-slot";
 var PDFViewer = class {
   constructor(options) {
@@ -5906,6 +5937,7 @@ var PDFViewer = class {
         search.documentLoaded(doc);
       }
     });
+    localizeNavigation(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
@@ -6274,7 +6306,7 @@ function bindPdfDownloads(root2, claims, original) {
       const graph = button === withGraph ? graphSelection() : null;
       if (button === withGraph && !graph) return;
       const style = getComputedStyle(root2);
-      const marks = claims.flatMap(toOverlays).map((mark) => ({
+      const marks = claims.flatMap((claim) => toOverlays(claim)).map((mark) => ({
         ...mark,
         color: pdfColor(style, mark.status)
       }));
@@ -6312,9 +6344,8 @@ function bindPdfDownloads(root2, claims, original) {
   options.hidden = false;
 }
 function pdfColor(style, status) {
-  const allowed = ["verified", "suspect", "unsourced", "mismatch", "missing", "registered"];
-  const token = allowed.includes(status) ? status : "registered";
-  const hex = style.getPropertyValue("--lp-status-" + token).trim();
+  const group = status === "sentence" ? status : markMeaning(status);
+  const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map((value) => parseInt(value, 16) / 255);
 }
@@ -6424,7 +6455,7 @@ function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.document = type;
-    button.textContent = LABELS[type];
+    button.textContent = t(LABELS[type]);
     button.setAttribute("aria-pressed", String(type === (viewer.docType ?? "manuscript")));
     button.addEventListener("click", () => void viewer.showDocument(type));
     buttons.set(type, button);

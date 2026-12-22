@@ -43,7 +43,8 @@ export function verificationLine(entry, node) {
   const chip = verificationChip(entry, node);
   if (!chip) return null;
   const line = document.createElement("p");
-  line.className = "lp-claim-status lp-verification-line";
+  // Not .lp-claim-status: that is the list's chip, placed in the row's grid.
+  line.className = "lp-verification-line";
   line.dataset.status = chip.status;
   line.textContent = chip.title;
   const when = entry.verification.checked_at;

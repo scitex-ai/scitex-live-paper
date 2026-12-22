@@ -77,7 +77,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   // With a supplement: which document (and page) the claim is printed in.
   const placement = documents ? placementText(claim) : null;
   if (documents) {
-    const line = el("p", "lp-claim-detail-document", placement ? "Printed in: " + placement : "Not marked in the PDFs");
+    const line = el("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
   }
@@ -89,7 +89,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   }
 
   const more = el("details", "lp-claim-more");
-  more.append(el("summary", null, "Details"));
+  more.append(el("summary", null, t("Details")));
   const header = el("p", "lp-claim-detail-header");
   header.append("Claim ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);

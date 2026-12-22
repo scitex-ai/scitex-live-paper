@@ -120,3 +120,49 @@ def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(ve
         [("1", False), ("2", False), ("3", False), ("4", True)], True,
         True, [],
     ), (chips, header, levels)
+
+
+# Each line of the pane's verdict box: its width relative to the box, and its number of text lines.
+PANE_LINES = """() => {
+  const box = document.querySelector('.lp-claim-detail .lp-evidence-summary');
+  const width = box.getBoundingClientRect().width;
+  return Object.fromEntries(['.lp-evidence-state', '.lp-verification-line', '.lp-check-scope']
+    .map((name) => [name, box.querySelector(name)]).filter(([, node]) => node).map(([name, node]) => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rows = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+      return [name, [node.getBoundingClientRect().width > 0.8 * width, rows.size <= 4]];
+    }));
+}"""
+
+
+def _pane(browser, claim_id, width, height):
+    """Layout and text of the selected claim's pane, as a Japanese reader gets it."""
+    with _reader(browser, width, height, locale="ja-JP") as page:
+        page.wait_for_selector('.lp-claim[data-verification="contradicted"]', state="attached")
+        page.evaluate("id => { location.hash = 'claim-' + id; }", claim_id)
+        pane = page.locator(f".lp-claim-detail[data-claim-id='{claim_id}']")
+        pane.locator(".lp-verification-line").wait_for()
+        _shot(page, f"selected-claim-{claim_id[-4:]}-{width}-ja")
+        return page.evaluate(PANE_LINES), pane.inner_text()
+
+
+@pytest.mark.parametrize(("width", "height"), [(1_440, 900), (390, 844)])
+@pytest.mark.parametrize("claim_id", list(VERDICTS))
+def test_every_line_of_the_verdict_has_the_width_of_the_pane(verdict_host, mounted_browser, claim_id, width, height):
+    # Arrange
+    good = [True, True]
+    # Act
+    lines, _ = _pane(mounted_browser, claim_id, width, height)
+    # Assert
+    assert {name: line for name, line in lines.items() if line != good} == {}
+
+
+def test_a_japanese_reader_gets_the_selected_claims_pane_in_japanese(verdict_host, mounted_browser):
+    # Arrange
+    claim_id = next(iter(VERDICTS))
+    english = ("Supported by evidence", "Source:", "Previous claim", "Next claim", "Next needing", "Details", "Open full")
+    # Act
+    _, text = _pane(mounted_browser, claim_id, 1_440, 900)
+    # Assert
+    assert [word for word in english if word in text] == [], text

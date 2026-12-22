@@ -191,7 +191,7 @@ def render_claims_sidebar(
         ),
         support_css_url="assets/support.css" if review is not None else None,
         **header_context(
-            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state, bundle.root),
             project_label=project_label),
     )
     claims_html = out_dir / "claims.html"

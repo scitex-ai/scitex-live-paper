@@ -7,6 +7,7 @@
 // (`live-paper:document` on the reader).
 
 import { isNarrowReader } from "./reader-layout.js";
+import { t } from "./i18n.js";
 
 const LABELS ={ manuscript: "Main", supplementary: "Supplementary" };
 
@@ -23,7 +24,7 @@ export function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.document = type;
-    button.textContent = LABELS[type];
+    button.textContent = t(LABELS[type]);
     button.setAttribute("aria-pressed", String(type === (viewer.docType ?? "manuscript")));
     button.addEventListener("click", () => void viewer.showDocument(type));
     buttons.set(type, button);
