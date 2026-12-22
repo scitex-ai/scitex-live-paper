@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from .handlers.test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .handlers.test_evidence_pages_browser import mounted_browser  # noqa: F401
+from .handlers.test_evidence_pages_claim_detail_browser import _prepare
 from .handlers.test_pdf_enlarge_browser import _paper_with_open_values
 from .handlers.test_pdf_reader_pages_browser import _reader, _shot
 
@@ -74,3 +75,30 @@ def test_coverage_marks_stay_off_the_paper_until_the_list_is_opened(evidence_hos
         errors = page.lp_errors
     # Assert
     assert (before, after > 0, "登録されていない箇所" in summary, errors) == (0, True, True, []), summary
+
+
+#: The reader's own words of the selected claim and the page list, in English.
+ENGLISH = (
+    "Previous claim", "Next claim", "Next needing inspection", "Source:", "Evidence graph",
+    "Open full evidence graph", "Details", "Not supported", "Pages & bookmarks", "Bookmarks", "Checks", "Locator",
+    "in reading order", "Where the evidence broke", "Claim ", "Mismatched",
+)
+
+
+def test_a_japanese_visitor_reads_the_selected_claim_in_japanese(evidence_host, mounted_browser):
+    # Arrange: the claim "value" (not supported, with its chain).
+    _prepare(evidence_host)
+    with _reader(mounted_browser, 1_440, 900, "#claim-value", locale="ja-JP") as page:
+        pane = page.locator("#live-paper-claims .lp-claim-detail")
+        # Act
+        pane.locator(".lp-claim-dag .lp-claim-chain").wait_for()
+        page.wait_for_timeout(400)
+        pane.locator(".lp-claim-more > summary").click()
+        _shot(page, "selected-claim-japanese")
+        shown = pane.inner_text() + "\n" + "\n".join(page.locator(".rpdf-navigation").all_inner_texts())
+        kinds = set(pane.locator(".lp-chain-kind").all_inner_texts())
+        errors = page.lp_errors
+    # Assert
+    english = [word for word in ENGLISH if word in shown]
+    assert (english, "前の数値" in shown, "しおり" in shown, "数値" in kinds, kinds & {"claim", "run", "input", "output"}, errors) == (
+        [], True, True, True, set(), []), shown
