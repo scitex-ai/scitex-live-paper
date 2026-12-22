@@ -91,6 +91,13 @@ const JA = {
   "Not supported": "根拠と食い違い",
   "Not checkable": "確かめられない",
   "No graph": "経路の記録なし",
+  // How far a passed check reaches (check-scope.js)
+  "Checked up to this value. What the sentence concludes is up to the authors.":
+    "確認したのは、この数値までです。文の解釈は著者によるものです。",
+  "Checked up to this figure. What the text concludes from it is up to the authors.":
+    "確認したのは、この図までです。図の解釈は著者によるものです。",
+  "The evidence behind this sentence was checked. What it concludes is up to the authors.":
+    "確認したのは、この文の根拠までです。文の解釈は著者によるものです。",
   // Banner, traces, re-verify
   "Calculation traces": "計算の記録",
   "{provider} calculation traces": "{provider} の計算の記録",

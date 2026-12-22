@@ -10,6 +10,7 @@ import { withBundleContext } from "./_utils.js";
 import { claimText, displayValue, figureName, withoutTags } from "./claim-order.js";
 import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
+import { isAuthorInterpretation, scopeText } from "./check-scope.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { displayHash } from "./hash-display.js";
 import { fileNameElement, hostUrl } from "./host-links.js";
@@ -98,14 +99,13 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
 
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, more });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: scopeText(claim, entry), more });
   } else {
     const status = el("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
-  const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
-  if (relation === "author_interpretation") {
+  if (isAuthorInterpretation(claim, entry)) {
     pane.append(el("p", "lp-claim-detail-status", t("Author interpretation")));
   }
 
