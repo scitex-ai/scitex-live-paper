@@ -18,6 +18,7 @@ may change without a changelog entry.
 
 ### Added
 
+- **Japanese tables in the source preview.** `.csv`, `.tsv` and `.txt` files in Shift_JIS (cp932) or EUC-JP, as Japanese authorities publish them, are shown instead of refused, with the encoding named (`encoding` in the preview). Every attempt is strict: a file that cannot be read for sure is still refused, and nothing is replaced.
 - **A paper read without its source files says so.** When the sources are neither shipped nor reachable, the re-check line and the claim chips say "Not re-checked here" in grey instead of "Not checkable", which stood beside "Verified" and read as a doubt. A sentence or table that rests on other claims says "No file to re-check". `api/live-status` adds `"checked": "unavailable"` or `"no_file"` to those claims; `status` stays `unchecked`.
 - **One Japanese text per word.** "Not supported" had two; a claim in the evidence chain is 数値・文, because a claim may be a sentence.
 - **The whole pane of a selected claim in Japanese.** On a Japanese page the kinds in the evidence chain, the rows under the details, the position in the list and the failure words follow the reader's language too. The provider's own sentences stay as it writes them.

@@ -374,6 +374,11 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
         el("span", "lp-source-preview-status", result.truncated
           ? t("Matches recorded hash · excerpt") : t("Matches recorded hash")),
       );
+      // Not UTF-8: say how the bytes were read (evidence/preview.py).
+      if (result.encoding) {
+        const name = { cp932: "Shift_JIS (cp932)", euc_jp: "EUC-JP" }[result.encoding] ?? result.encoding;
+        destination.append(el("span", "lp-source-preview-status", t("Text encoding: {name}", { name })));
+      }
       appendSourceLinks(destination, result.links);
       if (result.member) {
         const back = previewButton(t("Archive contents"), () => load(reference));

@@ -162,3 +162,38 @@ def test_password_protected_pdf_is_refused(two_page_pdf):
     # Assert
     with pytest.raises(PreviewError, match="password-protected"):
         preview()
+
+
+TABLE = "市町別年齢別人口,総数\r\n静岡県計,\"3,435,186\"\r\n熱海市,32.0 \r\n"
+
+
+@pytest.mark.parametrize("encoding", ["cp932", "euc_jp"])
+def test_a_japanese_table_reads_as_published_and_says_its_encoding(encoding):
+    # Act
+    shown = preview_file("14nenreisan_8.csv", TABLE.encode(encoding))
+    # Assert
+    assert (shown["text"], shown["encoding"]) == (TABLE, encoding)
+
+
+def test_utf8_stays_as_it_was():
+    # Act
+    shown = preview_file("table.csv", TABLE.encode())
+    # Assert
+    assert shown == {"kind": "text", "text": TABLE, "truncated": False}
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("letter.txt", "Le r\u00e9sum\u00e9 du caf\u00e9, d\u00e9j\u00e0 vu".encode("latin-1")),
+        ("noise.csv", bytes(range(128, 256))),
+        ("half.csv", TABLE.encode("cp932")[:3] + b"\xff" + TABLE.encode("cp932")[3:]),
+        ("script.py", "# 静岡県の人口を読む".encode("cp932")),
+    ],
+)
+def test_text_that_cannot_be_read_for_sure_is_refused(name, content):
+    # Act
+    with pytest.raises(PreviewError) as refused:
+        preview_file(name, content)
+    # Assert
+    assert refused.value.code == "cannot_decode"
