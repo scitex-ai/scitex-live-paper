@@ -8,6 +8,8 @@
   font-size: 0.85rem;
   line-height: 1.4;
 }
+/* Above the paper: many rows scroll in here, so the paper always stays in view. */
+#live-paper-live-status { flex: none; max-height: min(9rem, 25vh); overflow-y: auto; }
 .lp-live-status[data-state="broken"] { border-left-color: var(--lp-status-mismatch); }
 .lp-live-status[data-state="update"] { border-left-color: var(--lp-status-suspect); }
 /* Some numbers were not compared with their source: not the green of a full check. */

@@ -30,6 +30,9 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **A long list of changed sources no longer pushes the paper off the screen.** The red list names how many claims it holds and scrolls in its own box above the paper.
+- **Marked numbers are readable.** The green tint over a number the PDF already prints in green hid the digits; the tint is now faint, without a frame, and the underline carries the state.
+- **The PDF's size is no longer cut off** at the lower edge of the download button: it stands beside the icon.
 - **Sentences are no longer marked as verified.** A sentence whose evidence is verified is marked grey on the page, as in the writer's PDF; green is for what was compared with its source. The Key says so.
 - **The PDF with highlights has its highlights.** The download dropped every mark; it now carries them in the reader's colours.
 - **The header names the commit a bundle records.** Without a host record or a `state.yaml` version, the version comes from the bundle's `source-version.json` instead of reading "version unknown".

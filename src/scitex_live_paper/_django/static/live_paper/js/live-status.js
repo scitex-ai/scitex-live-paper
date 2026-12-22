@@ -21,7 +21,7 @@ const MESSAGES = {
     unchecked: "Not checkable",
     unavailable: "Not re-checked here",
     no_file: "No file to re-check",
-    broken: "The evidence chain is broken:",
+    broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
       ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
         source && `${source}: the source is unchanged, the number itself was not compared`,
@@ -47,7 +47,7 @@ const MESSAGES = {
     unchecked: "確認できない",
     unavailable: "ここでは再確認なし",
     no_file: "再確認の対象外",
-    broken: "根拠のつながりが切れています：",
+    broken: (n) => `根拠のつながりが切れています（${n}件）：`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
       ? [value && `${value}件の数値を元資料で確認済み`,
         source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
@@ -134,10 +134,11 @@ function brokenSection(status, t) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  lead.textContent = t.broken;
+  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  lead.textContent = t.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
-  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+  for (const claim of claims) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
     let text = `${claim.claim_id}: ${t[claim.status]}`;
