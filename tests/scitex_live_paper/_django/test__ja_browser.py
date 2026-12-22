@@ -100,5 +100,5 @@ def test_a_japanese_visitor_reads_the_selected_claim_in_japanese(evidence_host, 
         errors = page.lp_errors
     # Assert
     english = [word for word in ENGLISH if word in shown]
-    assert (english, "前の数値" in shown, "しおり" in shown, "数値" in kinds, kinds & {"claim", "run", "input", "output"}, errors) == (
+    assert (english, "前の数値" in shown, "しおり" in shown, "数値・文" in kinds, kinds & {"claim", "run", "input", "output"}, errors) == (
         [], True, True, True, set(), []), shown

@@ -18,6 +18,8 @@ may change without a changelog entry.
 
 ### Added
 
+- **A paper read without its source files says so.** When the sources are neither shipped nor reachable, the re-check line and the claim chips say "Not re-checked here" in grey instead of "Not checkable", which stood beside "Verified" and read as a doubt. A sentence or table that rests on other claims says "No file to re-check". `api/live-status` adds `"checked": "unavailable"` or `"no_file"` to those claims; `status` stays `unchecked`.
+- **One Japanese text per word.** "Not supported" had two; a claim in the evidence chain is 数値・文, because a claim may be a sentence.
 - **The whole pane of a selected claim in Japanese.** On a Japanese page the kinds in the evidence chain, the rows under the details, the position in the list and the failure words follow the reader's language too. The provider's own sentences stay as it writes them.
 - **A passed check says how far it reaches.** Under the verdict of a supported claim the selected claim's pane adds: "Checked up to this value. What the sentence concludes is up to the authors." (figures and sentences have their own wording; Japanese too). Not shown for a claim that did not pass, for a citation, or where the pane already says "Author interpretation".
 - **A cited PDF page opens beside the claim.** The evidence preview renders the whole page named by the claim's locator (`{"page": n}`, 1-based; `scitex_live_paper.evidence.preview.preview_file(..., page=n)`) and states "Page n / N". For a page that is an image, the viewer says that the file is unchanged and that the number must be compared by eye. No region is marked. PDFs up to 16 MiB.

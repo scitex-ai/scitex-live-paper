@@ -115,6 +115,17 @@ def test_an_unshipped_source_out_of_reach_is_unchecked_not_missing(project):
     assert (status["chain"], by_id(status)["F02"]["status"]) == ("intact", "unchecked")
 
 
+def test_an_unshipped_source_out_of_reach_says_it_was_not_looked_at_again(project):
+    # Arrange
+    _root, bundle = project
+    (bundle / "provenance.yaml").unlink()
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert by_id(status)["F02"].get("checked") == "unavailable"
+
+
 def test_a_contradicting_evidence_report_is_a_value_mismatch(project):
     # Arrange
     root, bundle = project
@@ -194,6 +205,21 @@ def test_a_claim_citing_no_source_is_unchecked_not_broken(tmp_path):
     status = check_claims(bundle_module.load(bundle))
     # Assert
     assert (status["chain"], status["claims"][0]["status"]) == ("intact", "unchecked")
+
+
+@pytest.mark.parametrize("state, checked", [("supported", "no_file"), ("not_checkable", None)])
+def test_a_claim_resting_on_other_claims_has_no_file_to_recheck(tmp_path, state, checked):
+    # Arrange
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    shutil.copyfile(FIXTURE_PDF, bundle / "manuscript.pdf")
+    (bundle / "claims.json").write_text(json.dumps(
+        [{"claim_id": "s1", "file_path": "manuscript.pdf", "claim_type": "text"}]))
+    report = {"claims": [{"claim_id": "s1", "state": state}]}
+    # Act
+    status = check_claims(bundle_module.load(bundle), report=report)
+    # Assert
+    assert status["claims"][0].get("checked") == checked
 
 
 def test_a_source_outside_the_roots_is_never_read(tmp_path):

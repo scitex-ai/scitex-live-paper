@@ -16,13 +16,15 @@ per claim, one of four states:
     The cited file cannot be found where it should be: the bundle records it
     as shipped (``provenance.yaml`` session inputs/outputs), or the host gave
     the project root and it is in neither place. A file that is neither
-    shipped nor reachable (no project here) is ``unchecked``, not missing.
+    shipped nor reachable (no project here) is ``unchecked`` with
+    ``checked: "unavailable"`` (not looked at again here), not missing.
 ``value_mismatch``
     The file is unchanged but the provider's evidence report says the value
     at the cited location is not the stated one (report state
     ``not_supported``).
 
-A claim that cites no file or no hash is ``unchecked`` (nothing to re-check),
+A claim that cites no file or no hash is ``unchecked`` (nothing to re-check;
+``checked: "no_file"`` when the provider's report supports it through other claims),
 and so is one the provider's report could not check (``not_checkable``): an
 unchanged file is no evidence for its number.
 
@@ -286,6 +288,11 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         "cited_hash": cited,
     }
     if source is None or not isinstance(cited, str) or not cited.strip():
+        entry = reported.get(claim.claim_id)
+        if source is None and entry is not None and entry.get("state") == SUPPORTED:
+            # A sentence or a table resting on other claims: those are re-checked, each on its own.
+            return {**result, "status": "unchecked", "checked": "no_file",
+                    "reason": "The claim cites no file of its own; it rests on other claims."}
         return {**result, "status": "unchecked", "reason": "The claim cites no source file and hash."}
     try:
         current = _locate(readers, source)
@@ -293,7 +300,7 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         if project is None and source not in shipped:
             # Neither shipped with the paper nor a project to look in: the
             # source is out of reach here, which is not evidence it is gone.
-            return {**result, "status": "unchecked",
+            return {**result, "status": "unchecked", "checked": "unavailable",
                     "reason": f"{source} is not shipped with the paper and the project is not available here."}
         return {**result, "status": "source_missing", "reason": f"{source} cannot be found."}
     except ResourceError as error:
