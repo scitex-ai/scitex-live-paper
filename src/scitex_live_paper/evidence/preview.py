@@ -75,18 +75,23 @@ def _decoded(content, *, japanese):
     """``(text, encoding)``; the encoding is ``None`` for UTF-8. Every attempt is strict: nothing is replaced or left out.
 
     Japanese authorities publish many tables in cp932 (Shift_JIS). EUC-JP comes first, because cp932 accepts much
-    EUC-JP text as half-width katakana, while ordinary cp932 text fails as EUC-JP.
+    EUC-JP text as half-width katakana, while ordinary cp932 text fails as EUC-JP. Bytes that read as nothing but
+    half-width katakana in cp932 and as EUC-JP too are refused: evidence is not guessed.
     """
     try:
         return content.decode("utf-8"), None
     except UnicodeDecodeError:
         pass
+    read = {}
     for encoding in ("euc_jp", "cp932") if japanese else ():
         try:
-            text = content.decode(encoding)
+            read[encoding] = content.decode(encoding)
         except UnicodeDecodeError:
             continue
-        if _is_japanese(text):
+    # Half-width katakana in cp932 (names, bank data) is also valid EUC-JP, as other words: nobody can tell which.
+    unclear = len(read) == 2 and all(char.isascii() or "\uff61" <= char <= "\uff9f" for char in read["cp932"])
+    for encoding, text in read.items():
+        if _is_japanese(text) and not unclear:
             return text, encoding
     raise PreviewError("The text encoding of this evidence file is not known.", "cannot_decode")
 
