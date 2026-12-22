@@ -237,6 +237,22 @@ def test_a_live_report_that_could_not_check_a_number_does_not_verify_it(project)
         "unchecked", "The place cannot be read.", "verified", "value")
 
 
+@pytest.mark.parametrize("state", ["no_evidence_graph", "a_state_of_a_later_version"])
+@pytest.mark.parametrize(
+    ("update", "expected"),
+    [({"state": "same"}, ("verified", "source")), (None, ("unchecked", None))],
+)
+def test_a_live_report_verifies_a_number_only_where_it_compared_it(project, state, update, expected):
+    # Arrange
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    live["claims"][0].update(state=state, update=update)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert (claim["status"], claim.get("checked")) == expected
+
+
 # ── The provider's live report (values re-read from the current sources) ──
 
 
