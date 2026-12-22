@@ -21,7 +21,7 @@ const MESSAGES = {
     unchecked: "Not checkable",
     broken: "The evidence chain is broken:",
     intact: ({ value, source, unchecked }, time) => (source || unchecked
-      ? [value && `${value} numbers checked against their sources`,
+      ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
         source && `${source}: the source is unchanged, the number itself was not compared`,
         unchecked && `${unchecked} not checkable`].filter(Boolean).join("; ") + ` (${time}).`
       : `All ${value} numbers checked against their sources (${time}).`),
