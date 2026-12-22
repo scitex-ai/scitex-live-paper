@@ -257,8 +257,13 @@ def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict
         result.update(status="source_changed", reason=reason or "The source changed.")
     elif state == NOT_CHECKABLE:
         result.update(status="unchecked", reason=reason or "The number could not be checked.")
-    else:
+    elif state == SUPPORTED:
         result.update(status="verified", checked="value", reason=reason or "Re-read from the current source.")
+    elif source_state == "same":
+        # No evidence graph, or a state this version does not know: only the file was compared.
+        result.update(status="verified", checked="source", reason=reason or "The source is unchanged.")
+    else:
+        result.update(status="unchecked", reason=reason or "The number could not be checked.")
     if source_state in ("changed", "missing") and result["status"] != "verified":
         result["update"] = {
             "source": update.get("source"),
