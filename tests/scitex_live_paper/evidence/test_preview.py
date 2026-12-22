@@ -193,6 +193,7 @@ def test_utf8_stays_as_it_was():
         ("noise.csv", bytes(range(128, 256))),
         ("half.csv", TABLE.encode("cp932")[:3] + b"\xff" + TABLE.encode("cp932")[3:]),
         ("script.py", "# 静岡県の人口を読む".encode("cp932")),
+        ("names.csv", "ｱｲｳｴ,1\nｶｷｸｹ,2\n".encode("cp932")),  # as EUC-JP: 渦慨,1 / 況弦,2
     ],
 )
 def test_text_that_cannot_be_read_for_sure_is_refused(name, content):
@@ -202,3 +203,13 @@ def test_text_that_cannot_be_read_for_sure_is_refused(name, content):
     # Assert
     with pytest.raises(PreviewError, match=said):
         preview_file(name, content)
+
+
+@pytest.mark.parametrize("words", ["ﾔﾏﾀﾞ ﾀﾛｳ", "ﾎｯｶｲﾄﾞｳ,ｻｯﾎﾟﾛｼ", "氏名,ｱｲｳｴ"])
+def test_half_width_katakana_that_can_only_be_cp932_is_shown(words):
+    # Arrange
+    published = words.encode("cp932")
+    # Act
+    shown = preview_file("names.csv", published)
+    # Assert
+    assert (shown["text"], shown["encoding"]) == (words, "cp932")
