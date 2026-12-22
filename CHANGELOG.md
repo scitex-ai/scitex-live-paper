@@ -18,6 +18,7 @@ may change without a changelog entry.
 
 ### Added
 
+- **A bundle can state its own version.** A full `paper_version:` record in `state.yaml` now names the version on every page, also when the host hands over a record of the whole project: the line stands beside this bundle's PDF. What only the host knows stays: a newer version is still announced (also when only the host's tag list shows it), and the detail line says when the project has changed since, or that the version is the author's own statement. The short `version` field stays behind the host's record, as before.
 - **Japanese tables in the source preview.** `.csv`, `.tsv` and `.txt` files in Shift_JIS (cp932) or EUC-JP, as Japanese authorities publish them, are shown instead of refused, with the encoding named (`encoding` in the preview). Every attempt is strict: a file that cannot be read for sure is still refused, and nothing is replaced.
 - **A paper read without its source files says so.** When the sources are neither shipped nor reachable, the re-check line and the claim chips say "Not re-checked here" in grey instead of "Not checkable", which stood beside "Verified" and read as a doubt. A sentence or table that rests on other claims says "No file to re-check". `api/live-status` adds `"checked": "unavailable"` or `"no_file"` to those claims; `status` stays `unchecked`.
 - **One Japanese text per word.** "Not supported" had two; a claim in the evidence chain is 数値・文, because a claim may be a sentence.
