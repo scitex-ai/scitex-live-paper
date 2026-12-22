@@ -10,6 +10,8 @@
 }
 .lp-live-status[data-state="broken"] { border-left-color: var(--lp-status-mismatch); }
 .lp-live-status[data-state="update"] { border-left-color: var(--lp-status-suspect); }
+/* Some numbers were not compared with their source: not the green of a full check. */
+.lp-live-checked[data-checked="partly"] { border-left-color: var(--lp-status-registered); }
 .lp-live-status ul { margin: 2px 0 4px; padding-left: 1.2em; }
 .lp-live-status-claim {
   border: 0;
@@ -33,6 +35,7 @@
   background: var(--lp-status-registered);
 }
 .lp-claim-live[data-status="verified"] { background: var(--lp-status-verified); }
+.lp-claim-live[data-status="verified"][data-checked="source"] { background: var(--lp-status-registered); }
 .lp-claim-live[data-status="source_changed"],
 .lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
 .lp-claim-live[data-status="source_missing"] { background: var(--lp-status-missing); }

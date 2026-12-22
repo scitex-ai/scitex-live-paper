@@ -8,6 +8,8 @@ per claim, one of four states:
 ``verified``
     The cited file is there and has the cited hash (and the provider's
     evidence report, when there is one, does not contradict the value).
+    ``checked`` says how far: ``"value"`` when a report compared the number
+    with its source, ``"source"`` when only the file is known to be unchanged.
 ``source_changed``
     The cited file is there but its bytes differ from the cited hash.
 ``source_missing``
@@ -20,7 +22,9 @@ per claim, one of four states:
     at the cited location is not the stated one (report state
     ``not_supported``).
 
-A claim that cites no file or no hash is ``unchecked`` (nothing to re-check).
+A claim that cites no file or no hash is ``unchecked`` (nothing to re-check),
+and so is one the provider's report could not check (``not_checkable``): an
+unchanged file is no evidence for its number.
 
 Separately, a claim whose bundle copy is intact may name the project file it
 was copied from (``project_source``, a provider field kept in
@@ -51,6 +55,7 @@ from pathlib import Path
 from typing import Any
 
 from .._django._evidence_files import ResourceError, ResourceReader
+from ._states import NOT_CHECKABLE, SUPPORTED
 
 __all__ = [
     "LIVE_CHECK_TRIGGERS",
@@ -250,8 +255,10 @@ def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict
                       stated_value=stated, source_value=update.get("current_value"))
     elif source_state == "changed" and state != "supported":
         result.update(status="source_changed", reason=reason or "The source changed.")
+    elif state == NOT_CHECKABLE:
+        result.update(status="unchecked", reason=reason or "The number could not be checked.")
     else:
-        result.update(status="verified", reason=reason or "Re-read from the current source.")
+        result.update(status="verified", checked="value", reason=reason or "Re-read from the current source.")
     if source_state in ("changed", "missing") and result["status"] != "verified":
         result["update"] = {
             "source": update.get("source"),
@@ -301,8 +308,13 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         if isinstance(source_entry, Mapping) and "value" in source_entry:
             result["source_value"] = source_entry["value"]
         result["stated_value"] = entry.get("stated_value", claim.claim_value)
+    elif entry is not None and entry.get("state") == NOT_CHECKABLE:
+        result.update(status="unchecked", reason=str(entry.get("reason") or "The number could not be checked."))
+    elif entry is not None and entry.get("state") == SUPPORTED:
+        result.update(status="verified", checked="value",
+                      reason=str(entry.get("reason") or "The number was compared with its source."))
     else:
-        result.update(status="verified", reason="The source file has the cited hash.")
+        result.update(status="verified", checked="source", reason="The source file has the cited hash.")
     update = _upstream(claim, cited, project)
     if update is not None:
         result["update"] = update

@@ -209,6 +209,34 @@ def test_a_source_outside_the_roots_is_never_read(tmp_path):
     assert (claim["status"], "current_hash" in claim) == ("unchecked", False)
 
 
+@pytest.mark.parametrize("report, expected", [
+    (None, ("verified", "source")),  # only the file was compared
+    ({"claims": [{"claim_id": "F01", "state": "supported", "reason": "Read again at B2."}]}, ("verified", "value")),
+    ({"claims": [{"claim_id": "F01", "state": "no_evidence_graph"}]}, ("verified", "source")),
+    ({"claims": [{"claim_id": "F01", "state": "not_checkable", "reason": "The place cannot be read."}]}, ("unchecked", None)),
+])
+def test_an_unchanged_file_is_not_a_compared_number(project, report, expected):
+    # Arrange
+    root, bundle = project
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root, report=report)
+    claim = by_id(status)["F01"]
+    # Assert
+    assert ((claim["status"], claim.get("checked")), status["chain"]) == (expected, "intact")
+
+
+def test_a_live_report_that_could_not_check_a_number_does_not_verify_it(project):
+    # Arrange
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    live["claims"][0].update(state="not_checkable", reason="The place cannot be read.")
+    # Act
+    claims = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))
+    # Assert
+    assert (claims["F01"]["status"], claims["F01"]["reason"], claims["F02"]["status"], claims["F02"]["checked"]) == (
+        "unchecked", "The place cannot be read.", "verified", "value")
+
+
 # ── The provider's live report (values re-read from the current sources) ──
 
 
