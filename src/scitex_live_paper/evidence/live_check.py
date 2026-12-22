@@ -16,7 +16,8 @@ per claim, one of four states:
     The cited file cannot be found where it should be: the bundle records it
     as shipped (``provenance.yaml`` session inputs/outputs), or the host gave
     the project root and it is in neither place. A file that is neither
-    shipped nor reachable (no project here) is ``unchecked``, not missing.
+    shipped nor reachable (no project here) is ``unchecked`` with
+    ``checked: "unavailable"`` (not looked at again here), not missing.
 ``value_mismatch``
     The file is unchanged but the provider's evidence report says the value
     at the cited location is not the stated one (report state
@@ -293,7 +294,7 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         if project is None and source not in shipped:
             # Neither shipped with the paper nor a project to look in: the
             # source is out of reach here, which is not evidence it is gone.
-            return {**result, "status": "unchecked",
+            return {**result, "status": "unchecked", "checked": "unavailable",
                     "reason": f"{source} is not shipped with the paper and the project is not available here."}
         return {**result, "status": "source_missing", "reason": f"{source} cannot be found."}
     except ResourceError as error:

@@ -90,7 +90,6 @@ const JA = {
   "(premium)": "（有料プラン）",
   // Evidence states (the provider's verdict per claim)
   "Supported": "根拠あり",
-  "Not supported": "根拠と食い違い",
   "Not checkable": "確かめられない",
   "No graph": "経路の記録なし",
   // How far a passed check reaches (check-scope.js)
@@ -205,7 +204,7 @@ const JA = {
   "Collapse all": "すべて閉じる",
   "No drawing of this graph is available; its sources are listed below.": "経路の図はありません。元資料を下に並べます。",
   "Evidence chain": "根拠のつながり",
-  "claim": "数値", "output": "出力", "run": "処理", "input": "入力", "inputs": "入力",
+  "claim": "数値・文", "output": "出力", "run": "処理", "input": "入力", "inputs": "入力",
   "Claim": "数値", "Output": "出力", "Run": "処理", "Input": "入力",
   "verified": "確認済み", "failed": "不一致", "missing": "見つからない", "not checked": "未確認",
   "Mismatched": "不一致", "Missing": "見つからない", "Changed": "変わっています",

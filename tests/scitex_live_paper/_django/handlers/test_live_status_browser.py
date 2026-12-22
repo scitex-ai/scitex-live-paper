@@ -126,6 +126,29 @@ def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mount
         True, "partly", ["F01:Verified", "F02:Not checkable"]), text
 
 
+def test_a_copy_without_its_sources_says_not_rechecked_instead_of_not_checkable(tmp_path, mounted_browser):
+    # Arrange: the paper alone -- no project, and its sources are not shipped.
+    _project, bundle = make_project(tmp_path)
+    (bundle / "provenance.yaml").unlink()
+    for source in (bundle / "sources").iterdir():
+        source.unlink()
+    context = BundleContext(source=BundleSource.from_directory(bundle), api_base="/mounted/paper/api/")
+    urlconf = type("AloneURLConf", (), {"urlpatterns": [
+        path("mounted/paper/", include(mount(resolver=lambda request, **_: context)))]})
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]):
+        # Act
+        with _reader(mounted_browser, 1_280, 800) as page:
+            page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
+            line = page.locator("#live-paper-live-checked")
+            text, checked = line.inner_text(), line.get_attribute("data-checked")
+            chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] .lp-claim-live')]
+              .map((c) => c.textContent)""")
+            _shot(page, "live-status-without-sources")
+    # Assert
+    assert (set(chips), checked, "2 not re-checked here" in text, "not checkable" in text) == (
+        {"Not re-checked here"}, "unavailable", True, False), text
+
+
 @pytest.fixture
 def provider_host(tmp_path):
     """A host whose provider re-reads the values on GET live_url (writes the live report)."""

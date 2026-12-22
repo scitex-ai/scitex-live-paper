@@ -2322,7 +2322,6 @@ var JA = {
   "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
   // Evidence states (the provider's verdict per claim)
   "Supported": "\u6839\u62E0\u3042\u308A",
-  "Not supported": "\u6839\u62E0\u3068\u98DF\u3044\u9055\u3044",
   "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
   "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
   // How far a passed check reaches (check-scope.js)
@@ -2430,7 +2429,7 @@ var JA = {
   "Collapse all": "\u3059\u3079\u3066\u9589\u3058\u308B",
   "No drawing of this graph is available; its sources are listed below.": "\u7D4C\u8DEF\u306E\u56F3\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u5143\u8CC7\u6599\u3092\u4E0B\u306B\u4E26\u3079\u307E\u3059\u3002",
   "Evidence chain": "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A",
-  "claim": "\u6570\u5024",
+  "claim": "\u6570\u5024\u30FB\u6587",
   "output": "\u51FA\u529B",
   "run": "\u51E6\u7406",
   "input": "\u5165\u529B",
@@ -7636,11 +7635,13 @@ var MESSAGES2 = {
     source_missing: "Source missing",
     value_mismatch: "Value differs",
     unchecked: "Not checkable",
+    unavailable: "Not re-checked here",
     broken: "The evidence chain is broken:",
-    intact: ({ value, source, unchecked }, time) => source || unchecked ? [
+    intact: ({ value, source, unchecked, unavailable }, time) => source || unchecked || unavailable ? [
       value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
       source && `${source}: the source is unchanged, the number itself was not compared`,
-      unchecked && `${unchecked} not checkable`
+      unchecked && `${unchecked} not checkable`,
+      unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`
     ].filter(Boolean).join("; ") + ` (${time}).` : `All ${value} numbers checked against their sources (${time}).`,
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} \u2192 ${to}`,
@@ -7658,11 +7659,13 @@ var MESSAGES2 = {
     source_missing: "\u5143\u8CC7\u6599\u304C\u306A\u3044",
     value_mismatch: "\u6570\u5024\u304C\u4E00\u81F4\u3057\u306A\u3044",
     unchecked: "\u78BA\u8A8D\u3067\u304D\u306A\u3044",
+    unavailable: "\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u306A\u3057",
     broken: "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF1A",
-    intact: ({ value, source, unchecked }, time) => source || unchecked ? [
+    intact: ({ value, source, unchecked, unavailable }, time) => source || unchecked || unavailable ? [
       value && `${value}\u4EF6\u306E\u6570\u5024\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
       source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
-      unchecked && `${unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`
+      unchecked && `${unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`,
+      unavailable && `${unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`
     ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09` : `${value}\u4EF6\u306E\u6570\u5024\u3092\u3059\u3079\u3066\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
     update: (n) => `\u65B0\u3057\u3044\u6570\u5024\u304C\u3042\u308A\u307E\u3059\uFF08\u5143\u8CC7\u6599 ${n}\u4EF6\u304C\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\uFF09`,
     hash: (from, to) => `\u5185\u5BB9 ${from} \u2192 ${to}`,
@@ -7679,7 +7682,12 @@ function words(node) {
   const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
   return MESSAGES2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
 }
-var stateWords = (claim, t2) => claim.status === "verified" && claim.checked === "source" ? t2.unchanged : t2[claim.status] ?? claim.status;
+var isUnavailable = (claim) => claim.status === "unchecked" && claim.checked === "unavailable";
+function stateWords(claim, t2) {
+  if (isUnavailable(claim)) return t2.unavailable;
+  if (claim.status === "verified" && claim.checked === "source") return t2.unchanged;
+  return t2[claim.status] ?? claim.status;
+}
 var short = (hash) => typeof hash === "string" ? hash.slice(0, 8) : "?";
 function bannerHost(rootEl) {
   let banner = rootEl.querySelector("#live-paper-live-status");
@@ -7822,13 +7830,15 @@ function renderLiveStatus(rootEl, status) {
   const line = intactLine(rootEl);
   const verified = status.claims.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
+  const unavailable = status.claims.filter(isUnavailable).length;
   const counts = {
     value: verified.length - source,
     source,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length
+    unavailable,
+    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable
   };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = counts.source || counts.unchecked ? "partly" : "value";
+  line.dataset.checked = unavailable === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });

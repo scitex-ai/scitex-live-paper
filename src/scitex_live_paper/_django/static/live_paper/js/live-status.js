@@ -19,11 +19,13 @@ const MESSAGES = {
     source_missing: "Source missing",
     value_mismatch: "Value differs",
     unchecked: "Not checkable",
+    unavailable: "Not re-checked here",
     broken: "The evidence chain is broken:",
-    intact: ({ value, source, unchecked }, time) => (source || unchecked
+    intact: ({ value, source, unchecked, unavailable }, time) => (source || unchecked || unavailable
       ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
         source && `${source}: the source is unchanged, the number itself was not compared`,
-        unchecked && `${unchecked} not checkable`].filter(Boolean).join("; ") + ` (${time}).`
+        unchecked && `${unchecked} not checkable`,
+        unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`].filter(Boolean).join("; ") + ` (${time}).`
       : `All ${value} numbers checked against their sources (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
@@ -41,11 +43,13 @@ const MESSAGES = {
     source_missing: "元資料がない",
     value_mismatch: "数値が一致しない",
     unchecked: "確認できない",
+    unavailable: "ここでは再確認なし",
     broken: "根拠のつながりが切れています：",
-    intact: ({ value, source, unchecked }, time) => (source || unchecked
+    intact: ({ value, source, unchecked, unavailable }, time) => (source || unchecked || unavailable
       ? [value && `${value}件の数値を元資料で確認済み`,
         source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
-        unchecked && `${unchecked}件は確認できません`].filter(Boolean).join("、") + `（${time}）`
+        unchecked && `${unchecked}件は確認できません`,
+        unavailable && `${unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`].filter(Boolean).join("、") + `（${time}）`
       : `${value}件の数値をすべて元資料で確認済み（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
@@ -66,9 +70,15 @@ function words(node) {
   return MESSAGES[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
 }
 
+/** The source is out of reach here: nothing was looked at again, so nothing is in doubt either. */
+const isUnavailable = (claim) => claim.status === "unchecked" && claim.checked === "unavailable";
+
 /** "Verified" only where the number was compared; an unchanged file alone says less. */
-const stateWords = (claim, t) => (claim.status === "verified" && claim.checked === "source"
-  ? t.unchanged : t[claim.status] ?? claim.status);
+function stateWords(claim, t) {
+  if (isUnavailable(claim)) return t.unavailable;
+  if (claim.status === "verified" && claim.checked === "source") return t.unchanged;
+  return t[claim.status] ?? claim.status;
+}
 
 const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
 
@@ -225,10 +235,12 @@ export function renderLiveStatus(rootEl, status) {
   const line = intactLine(rootEl);
   const verified = status.claims.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
-  const counts = { value: verified.length - source, source,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length };
+  const unavailable = status.claims.filter(isUnavailable).length;
+  const counts = { value: verified.length - source, source, unavailable,
+    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = counts.source || counts.unchecked ? "partly" : "value";
+  line.dataset.checked = unavailable === status.claims.length ? "unavailable"
+    : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
