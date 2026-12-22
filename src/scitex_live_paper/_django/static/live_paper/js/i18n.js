@@ -144,6 +144,7 @@ const JA = {
   "Archive contents": "アーカイブの中身",
   "Matches recorded hash · excerpt": "記録した指紋と一致・抜粋",
   "Matches recorded hash": "記録した指紋と一致",
+  "Text encoding: {name}": "文字コード：{name}",
   "Page": "ページ",
   "Enlarge page": "ページを拡大",
   "Fit page to width": "幅に合わせる",

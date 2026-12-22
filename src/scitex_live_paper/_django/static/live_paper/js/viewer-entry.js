@@ -2370,6 +2370,7 @@ var JA = {
   "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
   "Matches recorded hash \xB7 excerpt": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4\u30FB\u629C\u7C8B",
   "Matches recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4",
+  "Text encoding: {name}": "\u6587\u5B57\u30B3\u30FC\u30C9\uFF1A{name}",
   "Page": "\u30DA\u30FC\u30B8",
   "Enlarge page": "\u30DA\u30FC\u30B8\u3092\u62E1\u5927",
   "Fit page to width": "\u5E45\u306B\u5408\u308F\u305B\u308B",
@@ -5257,6 +5258,10 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
         el8("code", null, result.file),
         el8("span", "lp-source-preview-status", result.truncated ? t("Matches recorded hash \xB7 excerpt") : t("Matches recorded hash"))
       );
+      if (result.encoding) {
+        const name = { cp932: "Shift_JIS (cp932)", euc_jp: "EUC-JP" }[result.encoding] ?? result.encoding;
+        destination.append(el8("span", "lp-source-preview-status", t("Text encoding: {name}", { name })));
+      }
       appendSourceLinks(destination, result.links);
       if (result.member) {
         const back = previewButton(t("Archive contents"), () => load(reference));

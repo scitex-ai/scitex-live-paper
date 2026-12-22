@@ -2,6 +2,7 @@
 
 import base64
 import io
+import re
 import stat
 import struct
 import tarfile
@@ -28,6 +29,10 @@ _TEXT = frozenset({
     ".csv", ".ini", ".ipynb", ".json", ".jsonl", ".md", ".py", ".r", ".sh",
     ".tex", ".toml", ".tsv", ".txt", ".yaml", ".yml",
 })
+#: Tables and texts as others publish them; the code and settings of a project are UTF-8.
+_PUBLISHED_TEXT = frozenset({".csv", ".tsv", ".txt"})
+#: Two or more Japanese characters in a row (kana, kanji, full-width signs and letters).
+_JAPANESE_WORD = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uff01-\uff9f]{2,}")
 _CODE_LANGUAGE = {
     ".ini": "ini", ".ipynb": "json", ".json": "json", ".jsonl": "json",
     ".md": "markdown", ".py": "python", ".r": "r", ".sh": "bash",
@@ -57,6 +62,35 @@ def _statistics(text):
     return preview_result(text)
 
 
+def _is_japanese(text):
+    """Whether what is not ASCII reads as Japanese: words, not one odd character here and there.
+
+    A Western file (``r\u00e9sum\u00e9`` in Latin-1) can pass as cp932, with single kanji between its letters.
+    """
+    other = sum(not char.isascii() for char in text)
+    return other > 0 and 2 * sum(map(len, _JAPANESE_WORD.findall(text))) > other
+
+
+def _decoded(content, *, japanese):
+    """``(text, encoding)``; the encoding is ``None`` for UTF-8. Every attempt is strict: nothing is replaced or left out.
+
+    Japanese authorities publish many tables in cp932 (Shift_JIS). EUC-JP comes first, because cp932 accepts much
+    EUC-JP text as half-width katakana, while ordinary cp932 text fails as EUC-JP.
+    """
+    try:
+        return content.decode("utf-8"), None
+    except UnicodeDecodeError:
+        pass
+    for encoding in ("euc_jp", "cp932") if japanese else ():
+        try:
+            text = content.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        if _is_japanese(text):
+            return text, encoding
+    raise PreviewError("The text encoding of this evidence file is not known.", "cannot_decode")
+
+
 def _regular(name, content):
     suffix = Path(name).suffix.lower()
     if suffix in {".gz", ".tgz"} or content.startswith(b"\x1f\x8b"):
@@ -67,13 +101,12 @@ def _regular(name, content):
             "data": base64.b64encode(content).decode("ascii"),
         }
     if suffix in _TEXT:
-        try:
-            text = content.decode("utf-8")
-        except UnicodeDecodeError:
-            raise PreviewError("This evidence file is not UTF-8 text.", "cannot_decode") from None
+        text, encoding = _decoded(content, japanese=suffix in _PUBLISHED_TEXT)
         if suffix == ".json" and (statistics := _statistics(text)) is not None:
             return {"kind": "statistics", "statistics": statistics}
         result = {"kind": "text", "text": text[:_MAX_TEXT], "truncated": len(text) > _MAX_TEXT}
+        if encoding:
+            result["encoding"] = encoding
         if language := _CODE_LANGUAGE.get(suffix):
             result["language"] = language
         return result
