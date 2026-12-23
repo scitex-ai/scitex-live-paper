@@ -11,6 +11,7 @@ template, Django's ``RequestFactory``.
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from pathlib import Path
@@ -22,7 +23,7 @@ pytest.importorskip("django")
 from django.test import RequestFactory
 from scitex_live_paper import BundleContext, BundleSource, PaperState, PaperVersion
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper._django.views import viewer_page
+from scitex_live_paper._django.views import api_dispatch, viewer_page
 from scitex_live_paper._paper_version import resolve_paper_version
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/bundle-min"
@@ -123,7 +124,7 @@ def test_the_line_names_the_version_the_article_states(tmp_path):
 
 
 def test_every_place_of_a_page_names_the_same_version(tmp_path):
-    """Meta tag, header, line above the manuscript, side panel and tag list: one record."""
+    """Meta tag, header, line above the manuscript, side panel, tag list and bundle-info: one record."""
     # Arrange
     root = _bundle(tmp_path, VERSION_STATE)
     tags = [{"name": "atami-v3", "date": "2026-12-24"}, {"name": "atami-v2", "date": "2026-12-23"}]
@@ -139,11 +140,13 @@ def test_every_place_of_a_page_names_the_same_version(tmp_path):
         "line": re.search(r"<summary>([^<]*)</summary>", body.split("live-paper-stage-notice", 1)[1])[1],
         "panel": re.search(r"Paper version:</span>([^<]*)<", body)[1].strip(),
         "tags": re.findall(r'class="lp-stage-tag">([^<]*)<', body),
+        "bundle-info": json.loads(api_dispatch(request, "api/bundle-info").content)["paper_version"],
     }
     # Assert
     assert places == {
         **dict.fromkeys(("meta", "header", "line", "panel"), one.label()),
         "tags": [tag.name for tag in one.tags],
+        "bundle-info": one.to_dict(),
     }
 
 

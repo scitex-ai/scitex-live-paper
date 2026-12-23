@@ -46,7 +46,7 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
 
 from scitex_live_paper.ports._registry import PortNotFound
 
-from .._paper_version import resolve_paper_version, version_context
+from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
@@ -224,12 +224,12 @@ def _shown_version(context):
     The same one as in the header (:func:`_paper_version`), so that the lines of a
     page cannot name two versions.
     """
-    record = getattr(context, "paper_version", None)
     bundle = _loaded_bundle(context)
-    state = getattr(bundle, "paper_state", None)
-    if record is None and getattr(state, "paper_version", None) is None:
-        return None
-    return resolve_paper_version(record, state, getattr(bundle, "root", None))
+    return recorded_paper_version(
+        getattr(context, "paper_version", None),
+        getattr(bundle, "paper_state", None),
+        getattr(bundle, "root", None),
+    )
 
 
 def _stage_notice(context) -> str:

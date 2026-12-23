@@ -18,7 +18,7 @@ may change without a changelog entry.
 
 ### Fixed
 
-- **The line above the manuscript names the same version as the header.** It still took the host's record of the whole project, although the article states its own version.
+- **The line above the manuscript names the same version as the header.** It still took the host's record of the whole project, although the article states its own version. So did `paper_version` in `bundle-info`: it now holds the record the page shows, and is still `null` when neither the host nor the bundle states one in full.
 - **A version is no stage.** A `state.yaml` that holds only a `paper_version:` no longer makes the page say "Preprint · Not peer-reviewed".
 
 ## [0.5.60] - 2026-12-23
