@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.62] - 2026-12-23
+
 ### Fixed
 
 - **The badge of a claim speaks the reader's language.** In a Japanese reader inside an English page the list said "Source match"; a row that was not in the page yet took the language of the page around it.
