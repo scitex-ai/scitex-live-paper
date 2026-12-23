@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ language }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title }} · {{ paper_version_label }}</title>
+<title>{{ title }}{{ paper_version_suffix }}</title>
 <meta name="generator" content="scitex-live-paper">
 <meta name="scitex-paper-version" content="{{ paper_version_exact }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
@@ -18,7 +18,7 @@
 <div data-stx-app-header
      data-app-title="SciTeX Live Paper"
      data-app-version="{{ app_version }}">
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}{{ paper_version_suffix }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
   {% include "_paper_version.html.j2" %}
 </div>
@@ -26,9 +26,9 @@
 
 <div class="lp-paper-layout{% if compiled is not none %} lp-compiled-layout{% endif %}">
   {% if headings %}
-  <nav class="lp-section-nav" aria-label="Manuscript sections">
+  <nav class="lp-section-nav" aria-label="{{ tr("Manuscript sections") }}">
     <details open>
-      <summary>Sections</summary>
+      <summary>{{ tr("Sections") }}</summary>
       {% for id, label, level in headings %}
       <a class="lp-section-level-{{ level }}" href="#{{ id }}">{{ label }}</a>
       {% endfor %}
@@ -74,17 +74,17 @@
     {% macro paper_section(s, key) %}
     <section class="lp-paper-section{% if s.figure %} lp-paper-figure{% endif %}"{% if s.figure %} id="{{ s.figure.anchor }}"{% endif %}>
     <p class="lp-paper-file"><code>{{ s.file }}</code></p>
-    {% if s.is_latex %}<input type="checkbox" class="lp-source-toggle" id="lp-source-{{ key }}"><label class="lp-source-label" for="lp-source-{{ key }}">Show LaTeX source</label>{% endif %}
+    {% if s.is_latex %}<input type="checkbox" class="lp-source-toggle" id="lp-source-{{ key }}"><label class="lp-source-label" for="lp-source-{{ key }}">{{ tr("Show LaTeX source") }}</label>{% endif %}
     <article class="lp-paper-text" data-file="{{ s.file }}"{% if s.is_latex %} data-latex="true"{% endif %}>
-      {% if s.figure %}{% if s.figure.thumbnail %}<a class="lp-tex-figure" href="#{{ s.figure.anchor }}" data-figure-id="{{ s.figure.thumbnail.id }}" title="Show {{ s.figure.name }} and its provenance"><img src="{{ s.figure.thumbnail.src }}" alt="{{ s.figure.name }}" loading="lazy"></a>{% else %}<span class="lp-tex-figure-note">{{ s.figure.name }}: the figure image is not shipped with this paper.</span>{% endif %}<strong class="lp-figure-name">{{ s.figure.name }}.</strong> {% endif %}
-      {% for line in s.reader_lines %}<span class="lp-paper-line {{ line.kind }}"{% if line.heading %} role="heading" aria-level="{{ line.heading }}"{% endif %}>{{ line.html }}</span>{% if line.figure %}<a class="lp-tex-figure" id="lp-figure-{{ line.figure.id }}" href="#lp-figure-{{ line.figure.id }}" data-figure-id="{{ line.figure.id }}" title="Show figure {{ line.figure.id }} and its provenance"><img src="{{ line.figure.src }}" alt="Figure {{ line.figure.id }}" loading="lazy"></a>{% elif line.figure_note %}<span class="lp-tex-figure-note">Figure reference — view source for details.</span>{% endif %}{% if line.placed %}{{ paper_section(line.placed, key ~ "-" ~ loop.index) }}{% endif %}
+      {% if s.figure %}{% if s.figure.thumbnail %}<a class="lp-tex-figure" href="#{{ s.figure.anchor }}" data-figure-id="{{ s.figure.thumbnail.id }}" title="{{ tr("Show {name} and its provenance", name=s.figure.name) }}"><img src="{{ s.figure.thumbnail.src }}" alt="{{ s.figure.name }}" loading="lazy"></a>{% else %}<span class="lp-tex-figure-note">{{ tr("{name}: the figure image is not shipped with this paper.", name=s.figure.name) }}</span>{% endif %}<strong class="lp-figure-name">{{ s.figure.name }}.</strong> {% endif %}
+      {% for line in s.reader_lines %}<span class="lp-paper-line {{ line.kind }}"{% if line.heading %} role="heading" aria-level="{{ line.heading }}"{% endif %}>{{ line.html }}</span>{% if line.figure %}<a class="lp-tex-figure" id="lp-figure-{{ line.figure.id }}" href="#lp-figure-{{ line.figure.id }}" data-figure-id="{{ line.figure.id }}" title="Show figure {{ line.figure.id }} and its provenance"><img src="{{ line.figure.src }}" alt="Figure {{ line.figure.id }}" loading="lazy"></a>{% elif line.figure_note %}<span class="lp-tex-figure-note">{{ tr("Figure reference — view source for details.") }}</span>{% endif %}{% if line.placed %}{{ paper_section(line.placed, key ~ "-" ~ loop.index) }}{% endif %}
       {% endfor %}
     </article>
     </section>
     {% endmacro %}
     {% for s in sections %}{{ paper_section(s, loop.index) }}{% endfor %}
     {% if figure_sections %}
-    <h2 class="lp-paper-figures-heading">Figures</h2>
+    <h2 class="lp-paper-figures-heading">{{ tr("Figures") }}</h2>
     {% for s in figure_sections %}{{ paper_section(s, "figure-" ~ loop.index) }}{% endfor %}
     {% endif %}
   </main>
@@ -101,7 +101,7 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
-  <p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>
+  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
   <div class="lp-claim-panel-body"></div>
 </aside>
 

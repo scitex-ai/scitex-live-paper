@@ -4,7 +4,7 @@ The viewer, the annotated paper page, the claims, index and graph pages, and
 both one-file exports (``pack_page`` and ``pack_viewer``) carry the version
 beside the project label, in ``<title>``, in ``<meta name="scitex-paper-version">``
 and in the evidence panel's header, so a screenshot or a printed page names
-the version read. A bundle that records nothing says "version unknown".
+the version read. A bundle that records nothing shows no version line.
 
 No mocks: real bundles (copied fixtures, a reference provider's report), the
 real renderers and packers.
@@ -82,15 +82,16 @@ def test_the_viewer_fallback_header_line_names_the_version(tmp_path):
     )
 
 
-def test_the_viewer_says_version_unknown_without_a_record(tmp_path):
+def test_without_a_record_the_viewer_shows_no_version(tmp_path):
     # Arrange: bundle-min has no state.yaml.
     state = None
     # Act
     html = _viewer(tmp_path, state)
     # Assert
-    assert (
-        "data-lp-paper-version data-unknown" in html
-        and "· version unknown</title>" in html
+    # Programs still find it in <meta>; a reader would take it for a fault.
+    assert (html.count("version unknown"), "data-lp-paper-version" in html) == (
+        1,
+        False,
     )
 
 

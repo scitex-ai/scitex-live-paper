@@ -114,3 +114,44 @@ def test_unreadable_caption_directory_leaves_the_text_readable(evidence_host):
         False,
         True,
     )
+
+
+def test_a_figure_shipped_under_its_source_name_is_shown(evidence_host):
+    # Arrange: clew ships a figure claim's source file; the caption is named otherwise.
+    _prepare(evidence_host)
+    root = evidence_host.roots["alice"]
+    (root / "figz" / "loss_plot.svg").write_text(
+        "<svg xmlns='http://www.w3.org/2000/svg' width='40' height='20'/>"
+    )
+    claims = evidence_host.reports["alice"]["claims"]
+    claims.append(
+        {
+            **claims[0],
+            "claim_id": "fig:02_loss",
+            "claim_type": "figure",
+            "location": {"file": f"{CAPTIONS}/02_loss.tex", "line": 2},
+            "source": {"file": "scripts/plot_out/loss_plot.svg", "locator": None},
+        }
+    )
+    # Act
+    html = get(evidence_host, inline="1").content.decode()
+    # Assert
+    assert 'data-figure-id="loss_plot"' in _section(html, "lp-writer-figure-02_loss")
+
+
+def test_the_view_inside_a_japanese_reader_is_in_japanese(evidence_host):
+    # Arrange
+    _prepare(evidence_host)
+    # Act
+    html = evidence_host.client.get(
+        "/mounted/paper/paper.html",
+        {"project": "alice", "inline": "1"},
+        headers={"accept-language": "ja"},
+    ).content.decode()
+    # Assert
+    assert (
+        '<html lang="ja">' in html,
+        "LaTeX の原文を表示" in html,
+        "Show LaTeX source" in html,
+        "is not shipped" in html,
+    ) == (True, True, False, False)

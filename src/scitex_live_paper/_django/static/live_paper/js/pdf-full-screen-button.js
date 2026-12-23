@@ -6,6 +6,8 @@
 // (pdf-full-screen-button.css shows the button only for a coarse pointer).
 // Vanilla ES module.
 
+import { t } from "./i18n.js";
+
 const ENLARGED = "data-pdf-enlarged";
 
 export function bindFullScreenButton(rootEl, viewer) {
@@ -19,7 +21,7 @@ export function bindFullScreenButton(rootEl, viewer) {
 
   const sync = () => {
     const open = fullScreen.isOpen();
-    button.setAttribute("aria-label", open ? "Leave full screen" : "Full screen");
+    button.setAttribute("aria-label", t(open ? "Leave full screen" : "Full screen"));
     button.toggleAttribute("data-open", open);
     // Left by Back or Esc: give the browser's bars back as well.
     if (!open && document.fullscreenElement) document.exitFullscreen().catch(() => {});

@@ -17,7 +17,6 @@ MODULE = (
 # Just enough of the DOM for applyClaimLegend: the Key's <ul>, its rows, and
 # the elements the credit line is built from. Prints the <ul>'s extra items.
 SCRIPT = """
-import fs from 'node:fs';
 class El {
   constructor(tag) {
     this.tagName = tag; this.children = []; this.className = ''; this.textContent = '';
@@ -38,12 +37,12 @@ class El {
     return null;
   }
 }
-globalThis.document = { createElement: (tag) => new El(tag) };
+globalThis.document = { createElement: (tag) => new El(tag), getElementById: () => null, documentElement: { lang: 'en' } };
 const list = new El('ul');
 const root = new El('div');
 root.style = { setProperty() {} };
-const source = fs.readFileSync(process.argv[1], 'utf8');
-const { applyClaimLegend } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+// From its file, so its own imports (./i18n.js) resolve.
+const { applyClaimLegend } = await import(new URL('file://' + process.argv[1]).href);
 for (const legend of JSON.parse(process.argv[2])) applyClaimLegend(root, legend);
 process.stdout.write(JSON.stringify(list.children.map((li) => ({
   className: li.className,

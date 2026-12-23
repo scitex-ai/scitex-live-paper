@@ -29,6 +29,7 @@ from .._evidence_files import (
     too_large,
 )
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
+from .._ja import is_japanese
 
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -141,6 +142,7 @@ def _page(request, kind):
                     paper_url=paper_url,
                     asset_url=asset,
                     stated_display=_shown_value(request, entry["claim_id"]),
+                    language="ja" if is_japanese() else "en",
                     paper_version=_paper_version(request),
                 )
             else:
@@ -197,6 +199,9 @@ def _page(request, kind):
                         figures=request_figures(request),
                         list_names=list_names,
                         paper_version=_paper_version(request),
+                        # The page of its own is in English throughout; the
+                        # view inside the reader speaks the reader's language.
+                        language="ja" if inline_paper and is_japanese() else "en",
                     )
                 if result is None:
                     raise ResourceError(

@@ -40,7 +40,7 @@ function whereText(claim, entry) {
   const line = location?.file ? location.line : claim.line_number;
   if (!file) return null;
   const name = String(file).split("/").filter(Boolean).pop();
-  return line != null ? name + ", line " + line : name;
+  return line != null ? t("{file}, line {n}", { file: name, n: line }) : name;
 }
 
 /**
@@ -58,7 +58,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   const pane = el("div", "lp-claim-detail");
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
-  pane.setAttribute("aria-label", "Claim detail");
+  pane.setAttribute("aria-label", t("Claim detail"));
 
   // Visible: the value and where it appears, the verdict, the source file and
   // the graph. Everything else is in one collapsed "Details".
@@ -101,7 +101,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: scopeText(claim, entry), more });
   } else {
-    const status = el("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
+    const status = el("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
@@ -130,14 +130,14 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   for (const [label, value, fileLinks] of rows) {
     if (!value) continue;
     const item = el("li");
-    item.appendChild(el("span", "lp-claim-detail-prov-label", label + ": "));
+    item.appendChild(el("span", "lp-claim-detail-prov-label", t(label + ": ")));
     item.appendChild(label === "hash" ? displayHash(value) : fileNameElement(document, value, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
     // Opens the figure with its provenance (figure port popup).
     const item = el("li");
-    item.appendChild(el("span", "lp-claim-detail-prov-label", "figure: "));
+    item.appendChild(el("span", "lp-claim-detail-prov-label", t("figure: ")));
     const show = el("button", "lp-claim-figure-link", String(figureId));
     show.type = "button";
     show.addEventListener("click", () => show.dispatchEvent(new CustomEvent("live-paper:evidence-request",
@@ -177,7 +177,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
     const image = appendFragment(box, fragment);
     image.tabIndex = 0;
     image.setAttribute("role", "button");
-    image.setAttribute("aria-label", "Open " + (name || "the figure") + " with its provenance");
+    image.setAttribute("aria-label", t("Open {name} with its provenance", { name: name || t("the figure") }));
     const open = () => image.dispatchEvent(new CustomEvent("live-paper:evidence-request",
       { bubbles: true, detail: { port: "figure", target: figureId } }));
     image.addEventListener("click", open);
@@ -189,7 +189,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
   }).catch((error) => {
     if (signal.aborted) return;
     box.replaceChildren(el("p", "lp-claim-figure-error",
-      "Figure unavailable: " + (error.message || "the figure port did not answer")));
+      t("Figure unavailable: {reason}", { reason: error.message || t("the figure port did not answer") })));
   }).finally(() => box.removeAttribute("aria-busy"));
   return box;
 }
@@ -200,7 +200,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
   sidebar.querySelector("#lp-selection-tab").click();
   const pane = el("div", "lp-claim-detail");
   pane.setAttribute("role", "region");
-  pane.setAttribute("aria-label", "Citation evidence");
+  pane.setAttribute("aria-label", t("Citation evidence"));
   pane.dataset.citationKey = key;
   pane.append(el("h3", "lp-evidence-preview-title", key));
   if (citation.citation_claim) {
@@ -211,7 +211,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
       jump.addEventListener("click", goToReference);
       pane.append(jump);
     }
-    const close = el("button", "stx-button", "Close");
+    const close = el("button", "stx-button", t("Close"));
     close.type = "button";
     close.addEventListener("click", () => closeClaimDetail(sidebar));
     pane.append(close);
@@ -219,7 +219,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
     sidebar.scrollTop = 0;
     return pane;
   }
-  const badge = el("p", "lp-citation-status", "Provider status · " + citation.status);
+  const badge = el("p", "lp-citation-status", t("Provider status") + " · " + t(citation.status));
   badge.dataset.status = citation.status;
   pane.append(badge);
   if (citation.reason) pane.append(el("p", "", citation.reason));
@@ -249,9 +249,9 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
     detailRequests.set(pane, controller);
     renderEvidenceDetails(pane, { claim_id: citation.claim_id }, apiBase, controller.signal, true);
   } else {
-    pane.append(el("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
+    pane.append(el("p", "lp-claim-dag-empty", t("No retrieval graph is recorded for this citation.")));
   }
-  const close = el("button", "stx-button", "Close");
+  const close = el("button", "stx-button", t("Close"));
   close.type = "button";
   close.addEventListener("click", () => closeClaimDetail(sidebar));
   pane.append(close);

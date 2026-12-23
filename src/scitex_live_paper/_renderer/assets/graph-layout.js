@@ -20,8 +20,12 @@
 (function () {
   'use strict';
 
-  var KIND_WORD = { process: 'Run', input: 'Input', output: 'Output', claim: 'Claim' };
-  var KIND_LINE = { process: 'Processing', input: 'Input', output: 'Output', claim: 'Claim' };
+  // In the page's language; English is the source.
+  var JA = typeof document !== 'undefined' && /^ja/i.test(document.documentElement?.lang || '');
+  var KIND_WORD = JA ? { process: '処理', input: '入力', output: '出力', claim: '数値' }
+    : { process: 'Run', input: 'Input', output: 'Output', claim: 'Claim' };
+  var KIND_LINE = JA ? KIND_WORD
+    : { process: 'Processing', input: 'Input', output: 'Output', claim: 'Claim' };
   var FILL = { input: '#f6f8fa', output: '#f6f8fa', process: '#e8f1fb', claim: '#e6f4ea', other: '#f6f8fa' };
   var STROKE = { input: '#57606a', output: '#57606a', process: '#1769aa', claim: '#1a7f37', other: '#57606a' };
   var TITLE_PX = 12;
@@ -219,13 +223,13 @@
     if (unit.members.length > 1) {
       var texts = unit.members.map(function (id) { return nodeText(byId[id].node); });
       var shown = texts.slice(0, SHOWN).map(function (t) { return t.slice(t.lastIndexOf('/') + 1); });
-      if (texts.length > SHOWN) shown.push('+' + (texts.length - SHOWN) + ' more');
+      if (texts.length > SHOWN) shown.push(JA ? 'ほか ' + (texts.length - SHOWN) + '件' : '+' + (texts.length - SHOWN) + ' more');
       return { title: shorten(lastParts(unit.label || window.LivePaperGraphFigure.stackName(texts)) +
         ' (' + texts.length + ')'),
         kind: KIND_LINE[first.kind] || 'Node', rest: shown.map(shorten) };
     }
     var hash = nodeHash(first);
-    var kind = (KIND_LINE[first.kind] || 'Node') + (first.script ? ' · Script' : '') +
+    var kind = (KIND_LINE[first.kind] || 'Node') + (first.script ? (JA ? ' · スクリプト' : ' · Script') : '') +
       (hash && first.kind !== 'claim' ? ' · ' + hash.slice(hash.indexOf(':') + 1).slice(0, 6) : '');
     return { title: shorten(nodeText(first)), kind: kind, rest: [] };
   }

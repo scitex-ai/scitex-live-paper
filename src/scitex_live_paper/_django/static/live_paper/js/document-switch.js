@@ -18,7 +18,7 @@ export function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
   const bar = document.createElement("div");
   bar.className = "lp-document-switch";
   bar.setAttribute("role", "group");
-  bar.setAttribute("aria-label", "Document");
+  bar.setAttribute("aria-label", t("Document"));
   const buttons = new Map();
   for (const type of types) {
     const button = document.createElement("button");

@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 export function bindShare(root) {
   const share = root.querySelector(".lp-share");
   const page = new URL(location.href);
@@ -18,13 +20,13 @@ export function bindShare(root) {
     input.hidden = true;
     try {
       await navigator.clipboard.writeText(link.href);
-      status.textContent = claim ? "Claim link copied." : "Paper link copied.";
+      status.textContent = t(claim ? "Claim link copied." : "Paper link copied.");
     } catch {
       input.value = link.href;
       input.hidden = false;
       input.focus();
       input.select();
-      status.textContent = "Copy the selected link.";
+      status.textContent = t("Copy the selected link.");
     }
   });
   return status;
@@ -35,7 +37,7 @@ export function openSharedClaim(root, claims, status, goTo) {
   const claim = params.get("claim");
   if (params.get("shared") !== "1" || !claim) return;
   if (!claims.some((entry) => entry.claim_id === claim)) {
-    if (status) status.textContent = "This claim is unavailable in the current paper.";
+    if (status) status.textContent = t("This claim is unavailable in the current paper.");
     return;
   }
   const anchor = root.querySelector('[data-overlay-id="' + CSS.escape(claim) + '"]');

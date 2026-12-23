@@ -85,7 +85,7 @@ const nodeKinds = {
 function labelNode(node, kind, label) {
   if (!Object.hasOwn(nodeKinds, kind)) return;
   node.dataset.graphKind = kind;
-  node.setAttribute("aria-label", label ? nodeKinds[kind] + ": " + label : nodeKinds[kind]);
+  node.setAttribute("aria-label", t(nodeKinds[kind]) + (label ? ": " + label : ""));
 }
 
 function navigateClaim(node, claimId) {
@@ -207,11 +207,11 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     if (signal?.aborted) return;
     // One quiet heading; the verdict is said once, above (evidence-summary.js).
     const heading = el("h3", "lp-claim-graph-title", t(claimScope ? "Evidence graph" : "Bundle graph"));
-    if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
+    if (body.provider) heading.title = t("Drawn by the evidence provider {name}", { name: body.provider });
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
     // No buttons: Ctrl + / − / 0, Ctrl + wheel, pinch and the right-click menu.
-    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
+    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal, t));
     if (claimScope) {
       const graphPage = new URL("../graph.html", new URL(apiBase, location.href));
       graphPage.searchParams.set("claim_id", claimId);

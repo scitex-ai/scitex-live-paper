@@ -1,9 +1,9 @@
 {% load scitex_static %}
-<section class="live-paper-status" aria-label="Manuscript information">
+<section class="live-paper-status" aria-label="Manuscript information" data-lp-t-label>
   <p id="live-paper-loading" role="status" data-lp-t>Loading manuscript…</p>
   <div id="live-paper-bundle-header" hidden></div>
   {% if manuscript_url %}
-  <div class="stx-content-tabs lp-format-tabs" role="tablist" aria-label="Manuscript format">
+  <div class="stx-content-tabs lp-format-tabs" role="tablist" aria-label="Manuscript format" data-lp-t-label>
     <button type="button" class="stx-content-tabs__tab" role="tab" id="lp-format-pdf"
             aria-selected="true" aria-controls="lp-format-panel-pdf">PDF</button>
     <button type="button" class="stx-content-tabs__tab" role="tab" id="lp-format-html"
@@ -13,7 +13,7 @@
   <div class="lp-reader-actions">
     {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false" data-lp-t>Claim evidence</button>{% endif %}
     {% if not empty_reason %}
-    <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" hidden>
+    <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" data-lp-t-title hidden>
       <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M12 3a9 9 0 0 0 0 18Z" fill="currentColor"/>
@@ -35,13 +35,13 @@
         <span class="lp-download-size" data-size-for="pdf" hidden></span>
       </a>
       <details class="lp-pdf-variants" data-lp-menu>
-        <summary class="stx-button" aria-label="More downloads" title="More downloads">
+        <summary class="stx-button" aria-label="More downloads" title="More downloads" data-lp-t-label data-lp-t-title>
           <span aria-hidden="true">▾</span>
         </summary>
         <div class="lp-pdf-variants-menu">
-          <a data-single-file-download hidden
+          <a data-single-file-download data-lp-t-title hidden
              title="This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline"><span class="lp-download-label" data-lp-t>HTML with claims (offline, one file)</span><span class="lp-download-size" data-size-for="html" hidden></span></a>
-          <a data-bundle-download hidden
+          <a data-bundle-download data-lp-t-title hidden
              title="The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures"><span class="lp-download-label" data-lp-t>Evidence bundle (.zip)</span><span class="lp-download-size" data-size-for="zip" hidden></span></a>
           <button type="button" data-pdf-export="highlights"><span class="lp-download-label" data-lp-t>PDF with highlights</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
           <button type="button" data-pdf-export="graph" disabled><span class="lp-download-label" data-lp-t>PDF with highlights and selected graph</span><span class="lp-download-size" data-size-for="pdf_exports" hidden></span></button>
@@ -51,7 +51,7 @@
     </div>
     {% if not empty_reason %}
     <div class="lp-share" hidden>
-      <button type="button" class="stx-button lp-toolbar-icon-button" title="Share" aria-label="Share">
+      <button type="button" class="stx-button lp-toolbar-icon-button" title="Share" aria-label="Share" data-lp-t-title data-lp-t-label>
         <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
              stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="m8.6 10.4 6.8-3.8m-6.8 7 6.8 3.8"/>
@@ -59,10 +59,10 @@
         </svg>
       </button>
       <span role="status"></span>
-      <input class="stx-input" aria-label="Share link" readonly hidden>
+      <input class="stx-input" aria-label="Share link" data-lp-t-label readonly hidden>
     </div>
     {% endif %}
-    {% if project_tools_url %}<a class="stx-button" href="{{ project_tools_url }}">Open Repository</a>{% endif %}
+    {% if project_tools_url %}<a class="stx-button" href="{{ project_tools_url }}" data-lp-t>Open Repository</a>{% endif %}
   </div>
   {% if stage_notice and not empty_reason %}
   {% if stage_tags %}
@@ -78,6 +78,6 @@
   {% endif %}
   {% if paper_version_latest and not empty_reason %}
   {# The host says a newer version exists than the one shown (paper-version/2 "latest"). #}
-  <p class="lp-stage-notice lp-older-version" id="live-paper-older-version" role="note">Older version; latest is {% if paper_version_latest.url %}<a href="{{ paper_version_latest.url }}">{{ paper_version_latest.label }}</a>{% else %}{{ paper_version_latest.label }}{% endif %}</p>
+  <p class="lp-stage-notice lp-older-version" id="live-paper-older-version" role="note"><span data-lp-t>Older version; latest is</span> {% if paper_version_latest.url %}<a href="{{ paper_version_latest.url }}">{{ paper_version_latest.label }}</a>{% else %}{{ paper_version_latest.label }}{% endif %}</p>
   {% endif %}
 </section>

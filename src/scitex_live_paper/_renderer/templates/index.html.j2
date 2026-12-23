@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title|default('Live Paper') }} · {{ paper_version_label }}</title>
+<title>{{ title|default('Live Paper') }}{{ paper_version_suffix }}</title>
 <meta name="generator" content="scitex-live-paper">
 <meta name="scitex-paper-version" content="{{ paper_version_exact }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
@@ -18,7 +18,7 @@
   {# file:// fallback: module scripts (SDK component) only run over
      http(s); this line keeps a title row where they don't. Hidden the
      moment the component mounts (see CSS). #}
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}{{ paper_version_suffix }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
   {% include "_paper_version.html.j2" %}
 </div>

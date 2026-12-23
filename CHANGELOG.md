@@ -16,6 +16,34 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.66] - 2026-12-24
+
+### Fixed
+
+- **Nothing covers the text around a chosen number.** The dark hint said "Rests on 1
+  claim" of a number that rests on its own source file, in English, cut off, and it
+  stayed over the HTML view. The evidence pane says all of it, so a number has no hint,
+  and neither has a chosen or tapped sentence. A mouse over a sentence that rests on
+  other numbers still gets one: whole, in the page's language, clear of the sentence.
+  `api/claim-supports` lists only claims that rest on other claims or citations; a file
+  is a `file`, also an output.
+- **The number that was chosen can be read.** Its frame stands around it; the stronger
+  tint and the bar over its digits are gone. The paper's own links have a thin line
+  instead of a blue block.
+- **The Japanese reader is in Japanese.** The page list ("1 ページ"), comments, the
+  right-click menu, search, downloads, figure and citation details, every label a
+  screen reader speaks, the HTML view and the large evidence graph. What the paper, its
+  files and the evidence provider say stays in their words.
+- **A paper without a version shows no version line** in the header, above the paper, in
+  the evidence pane or in the page title. `<meta name="scitex-paper-version">` still says
+  "version unknown" for programs that cite or compare.
+- **The HTML view shows a figure shipped under its source file's name.** It said that the
+  image is not shipped when the caption file had another name.
+- **What a sentence rests on is shown once, each with its own state.** In the evidence
+  pane every supporting number took the sentence's state: one that holds was marked ✗
+  under a failed sentence, and one that fails ✓ under a supported one.
+- "Next needing inspection" and its warning sign are left out where nothing needs it.
+
 ## [0.5.65] - 2026-12-24
 
 ### Added

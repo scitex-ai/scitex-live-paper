@@ -4,6 +4,7 @@
 import { anchorIn } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
 import { CHANGED, claimGroup, claimKind, markMeaning } from "./claim-summary.js";
+import { t } from "./i18n.js";
 
 /** The claim's mark in *document* (the manuscript unless named), or null
  * when it is not printed there. */
@@ -21,8 +22,8 @@ export function toOverlay(claim, document = "manuscript") {
   const sentence = group === "verified" && claimKind(claim) === "sentence";
   return { id: claim.claim_id, document, page: anchor.page, bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) +
-      (sentence ? " (evidence verified)" : " (" + group + ")"),
+    label: t("Trace evidence for {claim} ({state})", { claim: claimText(claim) ?? claim.claim_id,
+      state: t(sentence ? "evidence verified" : group) }),
     status: sentence ? "sentence" : group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };

@@ -31,10 +31,12 @@ function baseName(path) {
   return String(path ?? "").split("/").filter(Boolean).pop() || String(path ?? "");
 }
 
-/** verified / failed / missing / pending: a node's own state in the chain. */
+/** verified / failed / missing / pending: a node's own state in the chain. A
+ * number that a sentence rests on has its own, never the sentence's. */
 function nodeState(node, claimState) {
   if (node.kind === "claim") {
-    return claimState === "supported" ? "verified" : claimState === "not_supported" ? "failed" : "pending";
+    const own = node.state ?? claimState;
+    return own === "supported" ? "verified" : own === "not_supported" ? "failed" : "pending";
   }
   if (!node.failure) return "verified";
   return /missing|absent|not.found/i.test(node.failure) ? "missing" : "failed";
@@ -212,9 +214,11 @@ export function buildChain(body, { stateKey } = {}) {
   const root = el("ul", "lp-chain");
   root.setAttribute("role", "tree");
   root.setAttribute("aria-label", t("Evidence chain"));
-  const ends = chain.nodes.filter((node) => node.kind === "claim");
-  const starts = ends.length ? ends
-    : chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
+  // The claim itself: what it rests on hangs below it, once.
+  const starts = chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
+  if (starts.some((node) => node.kind === "claim")) {
+    starts.splice(0, starts.length, ...starts.filter((node) => node.kind === "claim"));
+  }
   for (const node of starts) root.append(item(node));
   // The figure's "Expand all stacks" / "Collapse all" apply here too.
   root.addEventListener("lp-graph-stacks", (event) => {

@@ -138,16 +138,18 @@ def test_without_a_host_record_the_bundle_state_version_is_shown(tmp_path):
     assert ">paper-v0.3 · 2026-12-03</span>" in body
 
 
-def test_without_any_record_the_version_is_unknown(tmp_path):
+def test_without_any_record_the_page_shows_no_version(tmp_path):
     # Arrange: bundle-min records no version.
     version = None
     # Act
     body = _page(tmp_path, version)
     # Assert
+    # Only <meta>, for programs: a reader would take "version unknown" for a fault.
     assert (
-        "data-lp-paper-version data-unknown" in body
-        and ">version unknown</span>" in body
-    )
+        '<meta name="scitex-paper-version" content="version unknown">' in body,
+        body.count("version unknown"),
+        "lp-panel-paper-version" in body,
+    ) == (True, 1, False)
 
 
 def test_an_older_snapshot_links_to_the_latest(tmp_path):
@@ -161,7 +163,7 @@ def test_an_older_snapshot_links_to_the_latest(tmp_path):
     body = _page(tmp_path, version)
     # Assert
     assert (
-        'Older version; latest is <a href="/project/alice/live-paper/">v1.2.0</a>'
+        'Older version; latest is</span> <a href="/project/alice/live-paper/">v1.2.0</a>'
         in body
     )
 
