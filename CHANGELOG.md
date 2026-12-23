@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Labels in the static graph page are text.** A label could carry HTML and load a picture from elsewhere. The reader already drew its graphs this way.
+
 ## [0.5.62] - 2026-12-23
 
 ### Fixed
