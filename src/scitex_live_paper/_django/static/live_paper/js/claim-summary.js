@@ -32,14 +32,39 @@ export const GROUPS = ["verified", "suspect", "failed", "exception"];
 /** The state of a claim whose source has changed, or gone, since the paper was made. */
 export const CHANGED = "changed";
 
-/** Keep what the live check says of each claim on the claim itself. */
+const BROKEN = new Set(["source_changed", "source_missing", "value_mismatch"]);
+
+/**
+ * Keep what the live check says of each claim on the claim itself, and mark the claims without a
+ * live answer of their own (a sentence cites no file) that rest on a broken one, directly or
+ * through others (`supports`: claim ids; its `cite:` and `file:` entries name no claim).
+ */
 export function applyLiveStatus(claims, status) {
   const live = new Map((status?.claims ?? []).map((entry) => [entry.claim_id, entry]));
-  for (const claim of claims ?? []) claim.live = live.get(claim.claim_id) ?? null;
+  const list = claims ?? [];
+  for (const claim of list) claim.live = live.get(claim.claim_id) ?? null;
+  const shaken = new Set(list.filter((claim) => BROKEN.has(claim.live?.status)).map((claim) => claim.claim_id));
+  const waiting = new Set(list.filter((claim) => !claim.live || claim.live.status === "unchecked"));
+  for (const claim of list) claim.rests_on_broken = false;
+  // Each round only adds claims, so a circle of supports ends too.
+  for (let before = -1; before !== shaken.size;) {
+    before = shaken.size;
+    for (const claim of waiting) {
+      const supports = claim.supports ?? claim.extras?.supports;
+      if (!Array.isArray(supports) || !supports.some((id) => shaken.has(id))) continue;
+      claim.rests_on_broken = true;
+      shaken.add(claim.claim_id);
+      waiting.delete(claim);
+    }
+  }
 }
 
 /** The state the live check puts a claim in, or null where it leaves the stored one. */
-function liveGroup(live, stored) {
+function liveGroup(claim, stored) {
+  const live = claim?.live;
+  // A changed source does not show that a failure is gone.
+  if (stored === "failed") return null;
+  if (claim?.rests_on_broken && stored === "verified") return "suspect";
   if (live?.status === "source_changed" || live?.status === "source_missing") return CHANGED;
   if (live?.status === "value_mismatch") return "failed";
   // Its cited source was looked at and settled nothing. A source out of reach here, or a claim
@@ -74,7 +99,14 @@ function normalize(text) {
 /** The state a claim is shown in: the live check's (applyLiveStatus), else the stored one. */
 export function claimGroup(claim, displayGroups = {}) {
   const stored = storedGroup(claim, displayGroups);
-  return liveGroup(claim?.live, stored) ?? stored;
+  return liveGroup(claim, stored) ?? stored;
+}
+
+/** The state that replaces the stored one now, or null while the stored one holds. */
+export function changedGroup(claim, displayGroups = {}) {
+  const stored = storedGroup(claim, displayGroups);
+  const now = claimGroup(claim, displayGroups);
+  return now === stored ? null : now;
 }
 
 /** The Key state the paper was made with. `displayGroups` is the legend's status -> group map. */

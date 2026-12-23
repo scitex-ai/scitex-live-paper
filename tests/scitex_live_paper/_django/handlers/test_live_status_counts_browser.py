@@ -68,7 +68,7 @@ def test_a_changed_source_leaves_verified_everywhere_at_once(verified_paper, mou
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         seen = _seen(page, '.lp-claim[data-claim-id="F02"][data-live-status="source_changed"]', "live-counts-changed")
     # Assert
-    assert (seen["counts"], "元データが変更 (1/2)" in seen["words"], "(1/2)" in seen["tab"], seen["stored"], seen["marks"]) == (
+    assert (seen["counts"], "元資料が変わった (1/2)" in seen["words"], "(1/2)" in seen["tab"], seen["stored"], seen["marks"]) == (
         {"verified": 1, "suspect": 0, "failed": 0, "exception": 0, "changed": 1}, True, True, ["F01"],
         {"F01": "verified", "F02": "suspect"}), seen
 
@@ -81,3 +81,22 @@ def test_a_missing_source_counts_as_changed_not_as_a_mismatch(verified_paper, mo
         seen = _seen(page, '.lp-claim-summary-state[data-group="changed"]', "live-counts-missing")
     # Assert
     assert (seen["counts"]["verified"], seen["counts"]["failed"], seen["counts"]["changed"]) == (1, 0, 1), seen
+
+
+def test_a_sentence_on_a_changed_number_is_no_longer_verified(verified_paper, mounted_browser):  # noqa: F811
+    # Arrange: S1 states the changing number, S2 rests on S1, S3 states the other one.
+    path = verified_paper / "claims.json"
+    claims = json.loads(path.read_text())["claims"]
+    for n, (claim_id, rests) in enumerate((("S1", ["F02"]), ("S2", ["S1", "cite:Smith2020"]), ("S3", ["F01"]))):
+        claims.append({"claim_id": claim_id, "file_path": "manuscript.pdf", "claim_type": "text",
+                       "claim_value": claim_id, "status": "verified",
+                       "supports": rests, "anchor": {"page": 1, "bbox": [72, 400 - 40 * n, 200, 415 - 40 * n]}})
+    path.write_text(json.dumps({"claims": claims}))
+    (verified_paper / "sources" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
+    # Act
+    with _reader(mounted_browser, 1_280, 800) as page:
+        seen = _seen(page, '.lp-claim[data-claim-id="S2"][data-live-group="suspect"] .lp-claim-rests', "live-counts-sentence")
+    # Assert
+    assert (seen["counts"], seen["stored"], seen["marks"]["S1"], seen["marks"]["S2"], seen["marks"]["S3"]) == (
+        {"verified": 2, "suspect": 2, "failed": 0, "exception": 0, "changed": 1}, ["F01", "S3"],
+        "suspect", "suspect", "sentence"), seen

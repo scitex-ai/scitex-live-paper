@@ -2269,7 +2269,8 @@ var JA = {
   "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
   "Verified": "\u78BA\u8A8D\u6E08\u307F",
   "Suspect": "\u672A\u78BA\u8A8D",
-  "Source changed": "\u5143\u30C7\u30FC\u30BF\u304C\u5909\u66F4",
+  "Source changed": "\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u305F",
+  "Rests on a changed number": "\u6839\u62E0\u306E\u6570\u5024\u304C\u5909\u308F\u3063\u305F",
   "Failed": "\u4E0D\u4E00\u81F4",
   "Exception": "\u5BFE\u8C61\u5916",
   "All": "\u3059\u3079\u3066",
@@ -2502,11 +2503,29 @@ function placementText(claim) {
 // src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js
 var GROUPS = ["verified", "suspect", "failed", "exception"];
 var CHANGED = "changed";
+var BROKEN = /* @__PURE__ */ new Set(["source_changed", "source_missing", "value_mismatch"]);
 function applyLiveStatus(claims, status) {
   const live = new Map((status?.claims ?? []).map((entry) => [entry.claim_id, entry]));
-  for (const claim of claims ?? []) claim.live = live.get(claim.claim_id) ?? null;
+  const list = claims ?? [];
+  for (const claim of list) claim.live = live.get(claim.claim_id) ?? null;
+  const shaken = new Set(list.filter((claim) => BROKEN.has(claim.live?.status)).map((claim) => claim.claim_id));
+  const waiting = new Set(list.filter((claim) => !claim.live || claim.live.status === "unchecked"));
+  for (const claim of list) claim.rests_on_broken = false;
+  for (let before = -1; before !== shaken.size; ) {
+    before = shaken.size;
+    for (const claim of waiting) {
+      const supports = claim.supports ?? claim.extras?.supports;
+      if (!Array.isArray(supports) || !supports.some((id) => shaken.has(id))) continue;
+      claim.rests_on_broken = true;
+      shaken.add(claim.claim_id);
+      waiting.delete(claim);
+    }
+  }
 }
-function liveGroup(live, stored) {
+function liveGroup(claim, stored) {
+  const live = claim?.live;
+  if (stored === "failed") return null;
+  if (claim?.rests_on_broken && stored === "verified") return "suspect";
   if (live?.status === "source_changed" || live?.status === "source_missing") return CHANGED;
   if (live?.status === "value_mismatch") return "failed";
   if (live?.status === "unchecked" && live.cited_hash && !["unavailable", "no_file"].includes(live.checked) && stored === "verified") return "suspect";
@@ -2531,7 +2550,12 @@ function normalize(text2) {
 }
 function claimGroup(claim, displayGroups = {}) {
   const stored = storedGroup(claim, displayGroups);
-  return liveGroup(claim?.live, stored) ?? stored;
+  return liveGroup(claim, stored) ?? stored;
+}
+function changedGroup(claim, displayGroups = {}) {
+  const stored = storedGroup(claim, displayGroups);
+  const now = claimGroup(claim, displayGroups);
+  return now === stored ? null : now;
 }
 function storedGroup(claim, displayGroups) {
   const own = claim?.extras?.display_group ?? claim?.display_group;
@@ -5497,7 +5521,7 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
       claimsPayload.legend,
       claimsPayload.citations
     ),
-    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id))
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id), claimsPayload.legend)
   };
 }
 function normalize2(text2) {
@@ -5534,7 +5558,13 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     type: claimKind(claim),
     text: normalize2([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
   }));
-  const relabel = () => labelClaimTabs(tabList, claims, legend, citations);
+  const relabel = () => {
+    labelClaimTabs(tabList, claims, legend, citations);
+    const byId = new Map(claims.map((claim) => [claim.claim_id, claim]));
+    for (const row of feed?.querySelectorAll(".lp-claim[data-claim-id]") ?? []) {
+      markChangedRow(row, byId.get(row.dataset.claimId), legend);
+    }
+  };
   relabel();
   panel.addEventListener("live-paper:claims-changed", relabel);
   let type = "all";
@@ -5651,7 +5681,18 @@ function statusLabel(status) {
   const label = t(`status:${status}`);
   return label.startsWith("status:") ? status : label;
 }
-function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
+function markChangedRow(row, claim, legend) {
+  const group = changedGroup(claim, legend?.display_groups);
+  if (group) row.dataset.liveGroup = group;
+  else delete row.dataset.liveGroup;
+  row.querySelector(":scope > .lp-claim-rests")?.remove();
+  if (!group || !claim.rests_on_broken) return;
+  const note2 = document.createElement("span");
+  note2.className = "lp-claim-rests";
+  note2.textContent = t("Rests on a changed number", {}, row);
+  row.append(note2);
+}
+function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry, legend) {
   const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
@@ -5699,6 +5740,7 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
     });
     li.appendChild(btn);
   }
+  markChangedRow(li, claim, legend);
   return li;
 }
 async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
@@ -7706,7 +7748,7 @@ var MESSAGES2 = {
     failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002"
   }
 };
-var BROKEN = ["source_changed", "source_missing", "value_mismatch"];
+var BROKEN2 = ["source_changed", "source_missing", "value_mismatch"];
 function words(node) {
   const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
   return MESSAGES2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
@@ -7762,7 +7804,7 @@ function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  const claims = status.claims.filter((c) => BROKEN2.includes(c.status));
   lead.textContent = t2.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");

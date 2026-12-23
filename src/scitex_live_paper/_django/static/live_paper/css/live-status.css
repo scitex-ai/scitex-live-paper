@@ -46,8 +46,17 @@
 .lp-claim-live[data-status="source_changed"],
 .lp-claim-live[data-status="source_missing"] { background: var(--lp-status-suspect); color: #1f2328; }
 /* The state the paper was made with no longer holds: only the live one is shown. */
-.lp-claim:is([data-live-status="source_changed"], [data-live-status="source_missing"],
-  [data-live-status="value_mismatch"]) > .lp-claim-status { display: none; }
+.lp-claim[data-live-group] > .lp-claim-status { display: none; }
+.lp-claim-rests {
+  align-self: flex-start;
+  width: fit-content;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  color: #1f2328;
+  background: var(--lp-status-suspect);
+}
 
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }

@@ -180,3 +180,38 @@ def test_what_the_live_check_found_goes_before_the_stored_state(live, group):
     found = run("claimGroup", claim, {})
     # Assert
     assert found == group
+
+
+def test_a_stored_failure_stays_one_when_its_source_changes():
+    # Arrange
+    claim = {"status": "mismatch", "live": {"status": "source_changed"}}
+    # Act
+    found = run("claimGroup", claim, {})
+    # Assert
+    assert found == "failed"
+
+
+APPLIED = """
+import fs from 'node:fs';
+const summary = await import(new URL('file://' + process.argv[1]).href);
+const [claims, status] = JSON.parse(process.argv[2]);
+summary.applyLiveStatus(claims, status);
+process.stdout.write(JSON.stringify(Object.fromEntries(claims.map((c) => [c.claim_id, summary.claimGroup(c)]))));
+"""
+
+
+def test_what_rests_on_a_broken_number_is_suspect_over_any_number_of_steps():
+    # Arrange: S1 -> F02 (changed), S2 -> S1, S3 -> F01 (unchanged), A <-> B rest on each other only.
+    def claim(claim_id, *supports):
+        return {"claim_id": claim_id, "status": "verified", "extras": {"supports": list(supports)}}
+
+    claims = [claim("S2", "S1", "cite:x"), claim("S1", "F02"), claim("S3", "F01", "file:a.yaml"),
+              claim("A", "B"), claim("B", "A"), claim("F01"), claim("F02")]
+    status = {"claims": [{"claim_id": "F01", "status": "verified"}, {"claim_id": "F02", "status": "source_changed"},
+                         {"claim_id": "S1", "status": "unchecked", "checked": "no_file"}]}
+    # Act
+    done = subprocess.run([NODE, "--input-type=module", "-e", APPLIED, str(MODULE), json.dumps([claims, status])],
+                          capture_output=True, text=True, timeout=10, check=True)
+    # Assert
+    assert json.loads(done.stdout) == {"S2": "suspect", "S1": "suspect", "S3": "verified", "A": "verified",
+                                       "B": "verified", "F01": "verified", "F02": "changed"}
