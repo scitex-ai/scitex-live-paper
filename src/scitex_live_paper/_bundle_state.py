@@ -36,6 +36,18 @@ _STATE_TYPED_FIELDS = frozenset(
 _VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
 
 
+def _states_lifecycle(path: Path) -> bool:
+    """Whether ``state.yaml`` says anything about the paper's stage.
+
+    A file that holds only a ``paper_version:`` names a version, no stage: a
+    magazine article is not "Not peer-reviewed" because it has a version.
+    """
+    if not path.is_file():
+        return False
+    stated = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return not isinstance(stated, dict) or bool(set(stated) - {"paper_version"})
+
+
 def _load_paper_state(path: Path) -> PaperState:
     """Parse ``state.yaml`` into :class:`PaperState`; absent → preprint default.
 
@@ -44,8 +56,8 @@ def _load_paper_state(path: Path) -> PaperState:
 
     .. code-block:: yaml
 
-       stage: accepted             # required if file present; one of the
-                                   # five PaperStage literals.
+       stage: accepted             # one of the five PaperStage literals; may be
+                                   # left out beside a paper_version
        journal: Nature             # optional
        doi: 10.1038/s41586-...     # optional
        accepted_at: 2026-06-01...  # optional ISO-8601 string

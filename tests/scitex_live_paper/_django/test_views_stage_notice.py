@@ -11,6 +11,8 @@ template, Django's ``RequestFactory``.
 
 from __future__ import annotations
 
+import json
+import re
 import shutil
 from pathlib import Path
 
@@ -19,9 +21,10 @@ import pytest
 pytest.importorskip("django")
 
 from django.test import RequestFactory
-from scitex_live_paper import BundleContext, BundleSource, PaperState
+from scitex_live_paper import BundleContext, BundleSource, PaperState, PaperVersion
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper._django.views import viewer_page
+from scitex_live_paper._django.views import api_dispatch, viewer_page
+from scitex_live_paper._paper_version import resolve_paper_version
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures/bundle-min"
 
@@ -93,6 +96,89 @@ def test_accepted_bundle_has_no_notice(tmp_path):
     body = _page(root)
     # Assert
     assert 'id="live-paper-stage-notice"' not in body
+
+
+VERSION_STATE = 'paper_version:\n  schema: paper-version/2\n  tag: "atami-v2"\n  date: "2026-12-23"\n'
+
+
+def _notice(root: Path, host: dict | None = None) -> str:
+    """The text of the line above the manuscript; empty without one."""
+    request = RequestFactory().get("/")
+    record = PaperVersion.from_mapping({"schema": "paper-version/2", **host}) if host else None
+    request.live_paper_context = BundleContext(
+        source=BundleSource.from_directory(root), paper_version=record
+    )
+    body = viewer_page(request).content.decode()
+    if 'id="live-paper-stage-notice"' not in body:
+        return ""
+    return re.sub(r"<[^>]+>|\s+", " ", body.split('id="live-paper-stage-notice"', 1)[1][:600])
+
+
+def test_the_line_names_the_version_the_article_states(tmp_path):
+    # Arrange
+    root = _bundle(tmp_path, VERSION_STATE)
+    # Act
+    line = _notice(root, {"tag": None, "changes": 40})
+    # Assert
+    assert ("atami-v2" in line, "no version tag" in line) == (True, False)
+
+
+def test_every_place_of_a_page_names_the_same_version(tmp_path):
+    """Meta tag, header, line above the manuscript, side panel, tag list and bundle-info: one record."""
+    # Arrange
+    root = _bundle(tmp_path, VERSION_STATE)
+    tags = [{"name": "atami-v3", "date": "2026-12-24"}, {"name": "atami-v2", "date": "2026-12-23"}]
+    host = PaperVersion.from_mapping({"schema": "paper-version/2", "tag": "atami-v3", "changes": 7, "tags": tags})
+    request = RequestFactory().get("/")
+    request.live_paper_context = BundleContext(source=BundleSource.from_directory(root), paper_version=host)
+    one = resolve_paper_version(host, bundle_module.load(root).paper_state, root)
+    # Act
+    body = viewer_page(request).content.decode()
+    places = {
+        "meta": re.search(r'name="scitex-paper-version" content="([^"]*)"', body)[1],
+        "header": re.search(r"<span[^>]*data-lp-paper-version[^>]*>([^<]*)<", body)[1].strip(),
+        "line": re.search(r"<summary>([^<]*)</summary>", body.split("live-paper-stage-notice", 1)[1])[1],
+        "panel": re.search(r"Paper version:</span>([^<]*)<", body)[1].strip(),
+        "tags": re.findall(r'class="lp-stage-tag">([^<]*)<', body),
+        "bundle-info": json.loads(api_dispatch(request, "api/bundle-info").content)["paper_version"],
+    }
+    # Assert
+    assert places == {
+        **dict.fromkeys(("meta", "header", "line", "panel"), one.label()),
+        "tags": [tag.name for tag in one.tags],
+        "bundle-info": one.to_dict(),
+    }
+
+
+def test_a_version_without_a_stage_says_nothing_about_review(tmp_path):
+    # Arrange
+    root = _bundle(tmp_path, VERSION_STATE)
+    # Act
+    line = _notice(root)
+    # Assert
+    assert ("atami-v2" in line, "peer-reviewed" in line) == (True, False)
+
+
+def test_the_hosts_version_stands_when_the_article_states_none(tmp_path):
+    # Arrange
+    root = _bundle(tmp_path, None)
+    # Act
+    line = _notice(root, {"tag": "v1.2.0"})
+    # Assert
+    assert "v1.2.0" in line
+
+
+@pytest.mark.parametrize(
+    "state, stated",
+    [(None, False), (VERSION_STATE, False), (VERSION_STATE + "stage: draft\n", True), (DRAFT_STATE, True), ("", True)],
+)
+def test_only_a_file_that_says_so_states_a_stage(tmp_path, state, stated):
+    # Arrange
+    root = _bundle(tmp_path, state)
+    # Act
+    found = bundle_module.load(root)
+    # Assert
+    assert found.stage_stated is stated
 
 
 def test_page_without_a_bundle_has_no_notice():

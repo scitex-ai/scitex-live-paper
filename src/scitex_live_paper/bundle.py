@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ._bundle_state import _load_paper_state  # re-exported
+from ._bundle_state import _load_paper_state, _states_lifecycle  # re-exported
 from ._documents import (
     DOCUMENT_TYPES,
     SUPPLEMENTARY_ANCHOR,
@@ -450,7 +450,7 @@ def load(path: str | Path) -> Bundle:
         figz_dir=figz_dir,
         schema_version=schema_version,
         paper_state=paper_state,
-        stage_stated=(root / "state.yaml").is_file(),
+        stage_stated=_states_lifecycle(root / "state.yaml"),
         pdf_anchors_path=pdf_anchors_path,
         pdf_anchors=pdf_anchors,
         pdf_noclaim=pdf_noclaim,

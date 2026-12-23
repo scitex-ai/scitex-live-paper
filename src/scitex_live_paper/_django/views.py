@@ -46,7 +46,7 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
 
 from scitex_live_paper.ports._registry import PortNotFound
 
-from .._paper_version import resolve_paper_version, version_context
+from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
@@ -214,15 +214,29 @@ def viewer_page(request) -> HttpResponse:
 
 def _stage_tags(context) -> list:
     """The paper's tags with their dates, newest first, for the list under the label."""
-    version = getattr(context, "paper_version", None)
+    version = _shown_version(context)
     return list(version.tags) if version is not None else []
+
+
+def _shown_version(context):
+    """The version record the host or the bundle states in full; ``None`` when neither does.
+
+    The same one as in the header (:func:`_paper_version`), so that the lines of a
+    page cannot name two versions.
+    """
+    bundle = _loaded_bundle(context)
+    return recorded_paper_version(
+        getattr(context, "paper_version", None),
+        getattr(bundle, "paper_state", None),
+        getattr(bundle, "root", None),
+    )
 
 
 def _stage_notice(context) -> str:
     """The paper's one version line, shown wherever the reader shows its stage.
 
-    When the host describes the paper's version from its repository's tags
-    (``BundleContext.paper_version``, contract ``paper-version/1``), the line
+    When the bundle states its version in full, or the host describes it from
+    its repository's tags (``BundleContext.paper_version``), the line
     is that version: "v1.2.0", "v1.2.0 + 3 changes (work in progress)" or
     "Work in progress (no version tag)". Otherwise the bundle's own notice
     ("Work in progress · Not peer-reviewed · ...") below.
@@ -232,7 +246,7 @@ def _stage_notice(context) -> str:
     an in-memory or directory bundle; a resolver-backed source is not
     loaded twice for this line.
     """
-    version = getattr(context, "paper_version", None)
+    version = _shown_version(context)
     if version is not None:
         return version.label()
     bundle = _loaded_bundle(context)
