@@ -24,7 +24,7 @@
  * counted under "Source changed", never under Verified. That state is listed
  * only while a claim is in it.
  */
-import { t } from "./i18n.js";
+import { readerLanguage, t } from "./i18n.js";
 
 /** The Key's four states, in the order the Key lists them. */
 export const GROUPS = ["verified", "suspect", "failed", "exception"];
@@ -193,6 +193,14 @@ export function totalsText(claimCount, citationCount) {
   return parts.join(" · ");
 }
 
+/** The Key's line for each group (reader_workspace.html). */
+const KEY = {
+  verified: "Verified: matches its source",
+  suspect: "Suspect: not confirmed yet (registered, or no registered source)",
+  failed: "Failed: mismatch with, or missing, its source",
+  exception: "Exception: declared outside the auto-verification chain",
+};
+
 /**
  * The summary rows for `claims` (states, kinds) and the totals line
  * "N claims · K citations", or null when there are neither claims nor
@@ -220,7 +228,9 @@ export function claimSummaryElement(claims, legend, citations) {
     const chip = el("span", "lp-claim-summary-state");
     chip.dataset.group = group;
     chip.dataset.count = String(count);
-    const meaning = statuses.find((entry) => entry?.status === group)?.meaning;
+    // The bundle words its meanings in English; a Japanese reader gets the Key's.
+    const meaning = readerLanguage() === "ja" ? KEY[group] && t(KEY[group])
+      : statuses.find((entry) => entry?.status === group)?.meaning;
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");

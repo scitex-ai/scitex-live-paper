@@ -74,16 +74,19 @@
 
 .lp-support-tip {
   position: absolute;
-  max-inline-size: 256px;
+  inline-size: max-content;
+  max-inline-size: min(360px, calc(100% - 8px));
   margin: 0;
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--lp-fg, #1f2430);
   color: var(--lp-bg, #fff);
   font: 12px/1.5 system-ui, sans-serif;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+}
+
+.lp-support-tip[hidden] {
+  display: none;
 }
 
 @media print {

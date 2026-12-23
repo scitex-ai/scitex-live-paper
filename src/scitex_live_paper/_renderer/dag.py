@@ -42,6 +42,7 @@ from scitex_live_paper.evidence import claim_drawing, failure_label
 from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import value_presentation
+from ._words import translator
 
 __all__ = [
     "MERMAID_VERSION",
@@ -133,6 +134,8 @@ def render_dag(
     provenance_map = _collect_source_hashes(bundle)
 
     env = _jinja_env()
+    # The static site is in English.
+    env.globals.update(language="en", tr=translator("en"))
     template = env.get_template("dag.html.j2")
     _copy_into(out_dir, "assets/file-url-notice.js", _ASSETS_DIR / "file-url-notice.js")
     html = template.render(
@@ -242,6 +245,7 @@ def render_claim_graph(
     asset_url: Callable[[str], str] | None = None,
     renderer: Any | None = None,
     stated_display: str | None = None,
+    language: str = "en",
 ) -> Path:
     """Render one claim's minimal evidence graph page (``claim-graph-*.html``).
 
@@ -252,6 +256,7 @@ def render_claim_graph(
     ``graph-render`` adapter, else a list of the graph's nodes.
     *stated_display* is the claim's value as the reader shows it elsewhere
     (the bundle's own claim, formatted); default: the report's stated value.
+    *language* ("ja" or "en") is that of the page's own words.
     """
     out_dir = Path(out_dir).expanduser().resolve()
     _copy_dag_assets(out_dir)
@@ -263,9 +268,17 @@ def render_claim_graph(
 
     template = _jinja_env().get_template("dag.html.j2")
     asset = asset_url if asset_url is not None else str
+    tr = translator(language)
     html = template.render(
-        verdict=verdict_text(entry),
-        title=f"Live Paper — evidence graph for {claim_id}",
+        verdict=verdict_text(entry, language),
+        reason=reason_text(entry, language),
+        language=language,
+        tr=tr,
+        title=(
+            f"Live Paper — evidence graph for {claim_id}"
+            if language != "ja"
+            else "Live Paper — " + tr("Evidence graph of {name}", name=claim_id)
+        ),
         subtitle=(
             f"Minimal evidence graph of claim {claim_id}"
             + (f" · {summary}" if summary else "")
@@ -316,11 +329,18 @@ def plain_text(text: Any) -> str:
     return " ".join(_PIPE_CODE.sub(r"\1", "" if text is None else str(text)).split())
 
 
-def verdict_text(entry: Mapping[str, Any]) -> str:
+def reason_text(entry: Mapping[str, Any], language: str = "en") -> str:
+    """The provider's reason; in Japanese its own Japanese one, when it gives one."""
+    worded = (entry.get("verification") or {}).get("reason") or {}
+    japanese = plain_text(worded.get("ja")) if language == "ja" else ""
+    return japanese or plain_text(entry.get("reason"))
+
+
+def verdict_text(entry: Mapping[str, Any], language: str = "en") -> str:
     """The verdict as one sentence: ``✓ Supported by evidence: <reason>``."""
     label = str(entry.get("label") or entry.get("state") or "").strip()
-    sentence = label[:1].upper() + label[1:].lower()
-    reason = plain_text(entry.get("reason"))
+    sentence = translator(language)(label[:1].upper() + label[1:].lower())
+    reason = reason_text(entry, language)
     return " ".join(
         part
         for part in (entry.get("symbol"), sentence + (f": {reason}" if reason else ""))

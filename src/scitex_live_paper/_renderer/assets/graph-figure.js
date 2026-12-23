@@ -32,6 +32,9 @@
 (function () {
   'use strict';
 
+  /** Whether the page is in Japanese (<html lang>). */
+  function ja() { return /^ja/i.test(document.documentElement.lang); }
+
   // Every style is set through the CSSOM (element.style), never a <style>
   // element or style="" markup, so hosts with a strict CSP need no change
   // and no stylesheet has to ship with the figure.
@@ -276,7 +279,7 @@
     toggle.type = 'button';
     toggle.className = 'lp-graph-stack-toggle';
     toggle.setAttribute('aria-expanded', 'false');
-    toggle.title = name + ' · click to list the ' + count + ' files';
+    toggle.title = ja() ? name + '：選ぶと ' + count + '件のファイルを表示' : name + ' · click to list the ' + count + ' files';
     var title = document.createElement('span');
     title.className = 'lp-graph-stack-title';
     title.textContent = name;
@@ -335,7 +338,7 @@
     }
     function set(expanded) {
       toggle.setAttribute('aria-expanded', String(expanded));
-      toggle.setAttribute('aria-label', name + (expanded ? ', expanded' : ', stacked'));
+      toggle.setAttribute('aria-label', name + (ja() ? (expanded ? '、開いています' : '、まとめています') : (expanded ? ', expanded' : ', stacked')));
       list.hidden = !expanded;
       list.style.display = expanded ? 'flex' : 'none';
       mark.textContent = expanded ? '−' : '+' + count;

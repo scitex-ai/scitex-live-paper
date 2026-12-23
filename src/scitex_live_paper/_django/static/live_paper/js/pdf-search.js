@@ -12,6 +12,8 @@
 // and are repainted when a page is rendered again. Text from the PDF is
 // never inserted into the page; only the query the reader typed is shown.
 
+import { t } from "./i18n.js";
+
 /** Text of one page and where each of its text items sits. */
 export function pageIndex(items) {
   let text = "";
@@ -68,12 +70,12 @@ export function createPdfSearch({ host, scope, goTo }) {
   const surfaces = new Map();
 
   const box = el("div", { class: "lp-pdf-search", role: "search", hidden: "" });
-  const input = el("input", { type: "search", "aria-label": "Search in the PDF",
-    placeholder: "Search in the PDF", autocomplete: "off" });
+  const input = el("input", { type: "search", "aria-label": t("Search in the PDF"),
+    placeholder: t("Search in the PDF"), autocomplete: "off" });
   const count = el("span", { class: "lp-pdf-search-count", "aria-live": "polite" });
-  const prev = el("button", { type: "button", "aria-label": "Previous match", title: "Previous (Shift+Enter)" }, "↑");
-  const next = el("button", { type: "button", "aria-label": "Next match", title: "Next (Enter)" }, "↓");
-  const close = el("button", { type: "button", "aria-label": "Close search", title: "Close (Esc)" }, "×");
+  const prev = el("button", { type: "button", "aria-label": t("Previous match"), title: t("Previous match") + " (Shift+Enter)" }, "↑");
+  const next = el("button", { type: "button", "aria-label": t("Next match"), title: t("Next match") + " (Enter)" }, "↓");
+  const close = el("button", { type: "button", "aria-label": t("Close search"), title: t("Close search") + " (Esc)" }, "×");
   box.append(input, count, prev, next, close);
   host.append(box);
 
@@ -115,7 +117,7 @@ export function createPdfSearch({ host, scope, goTo }) {
   function show(i) {
     if (!matches.length) {
       current = -1;
-      count.textContent = input.value.trim() ? "No matches" : "";
+      count.textContent = input.value.trim() ? t("No matches") : "";
       paintAll();
       return;
     }

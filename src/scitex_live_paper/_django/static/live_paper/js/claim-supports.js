@@ -8,13 +8,15 @@
  * from it to each support on view, and lights the support in its state's
  * colour; a support on a page out of view is a "p. N" marker at the edge of
  * the paper that jumps there. Citations and files have no mark on the page:
- * the tooltip names them.
+ * a hint names them, and what fails, while a mouse is over the sentence. A
+ * selected sentence and a tap get no hint: the evidence pane says all of it.
  *
  * One fixed layer over the paper's pane, in viewport coordinates: nothing in
  * the page moves, and it is redrawn as the paper scrolls or resizes.
  */
 import { withBundleContext } from "./_utils.js";
 import { anchorIn } from "./claim-overlays.js";
+import { t } from "./i18n.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const STATE_WORD = {
@@ -40,7 +42,6 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
   svg.setAttribute("aria-hidden", "true");
   const tip = document.createElement("p");
   tip.className = "lp-support-tip";
-  tip.setAttribute("role", "status");
   layer.append(svg, tip);
   rootEl.append(layer);
 
@@ -51,6 +52,7 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
     .finally(() => { window.__lpSupportsReady = true; });
 
   pdf.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "touch") return; // a tap selects (below)
     const id = event.target.closest?.(".lp-rich-overlay")?.dataset.overlayId;
     if (id && supports[id]) {
       clearTimeout(leaving);
@@ -73,6 +75,8 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
   });
   pane.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
+  // The PDF gives way to the HTML view, or comes back: the spines go with it.
+  new ResizeObserver(redraw).observe(pane);
 
   function schedule() {
     clearTimeout(leaving);
@@ -127,8 +131,10 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
       }
     }
     chips(away, start, view);
+    tip.hidden = pinned === id;
+    if (tip.hidden) return;
     tip.textContent = describe(supports[id], unmarked);
-    placeTip(from, view);
+    placeTip(onView(id, view), view);
   }
 
   function onView(id, view) {
@@ -166,7 +172,7 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
       const failed = list.some((s) => s.state === "not_supported");
       chip.dataset.state = failed ? "not_supported" : list[0].state || "unknown";
       chip.textContent = list.length > 1 ? `p. ${page} ×${list.length}` : `p. ${page}`;
-      chip.title = list.map((s) => `${s.id} ${STATE_WORD[s.state] || ""}`.trim()).join(", ");
+      chip.title = list.map((s) => `${s.id} ${STATE_WORD[s.state] ? t(STATE_WORD[s.state]) : ""}`.trim()).join(", ");
       const x = Math.min(view.width - 64, Math.max(8, start.x - 24 + lanes[side] * 68));
       chip.style.left = x + "px";
       lanes[side] += 1;
@@ -185,16 +191,22 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
   }
   function describe(list, unmarked) {
     const failed = list.filter((s) => s.state === "not_supported").map((s) => s.id);
-    let text = `Rests on ${list.length} ${list.length === 1 ? "claim" : "claims"}`;
-    if (failed.length) text += ` · fails: ${failed.join(", ")}`;
-    if (unmarked.length) text += ` · also ${unmarked.map((s) => s.id).join(", ")}`;
-    return text;
+    const claims = list.filter((s) => s.kind === "claim").length;
+    return [
+      claims && t(claims === 1 ? "Rests on {n} claim" : "Rests on {n} claims", { n: claims }),
+      failed.length && t("fails: {names}", { names: failed.join(", ") }),
+      unmarked.length && t("not marked in the paper: {names}", { names: unmarked.map((s) => s.id).join(", ") }),
+    ].filter(Boolean).join(" · ");
   }
-  function placeTip(from, view) {
-    const box = from.getBoundingClientRect();
-    tip.style.left = Math.max(4, Math.min(view.width - 260, box.left - view.left)) + "px";
-    const above = box.top - view.top > 36;
-    tip.style.top = (above ? box.top - view.top - 30 : box.bottom - view.top + 6) + "px";
+  /** Whole, inside the pane, and clear of every line of the sentence. */
+  function placeTip(marks, view) {
+    const boxes = marks.map((mark) => mark.getBoundingClientRect());
+    const top = Math.min(...boxes.map((box) => box.top)) - view.top;
+    const bottom = Math.max(...boxes.map((box) => box.bottom)) - view.top;
+    tip.style.left = "0px"; // measured at its full width
+    const left = Math.min(view.width - tip.offsetWidth - 4, boxes[0].left - view.left);
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = (top > tip.offsetHeight + 12 ? top - tip.offsetHeight - 8 : bottom + 8) + "px";
   }
 }
 

@@ -7,6 +7,7 @@
 
 import { isNarrowReader } from "./reader-layout.js";
 import { bindClaimsPaneResize } from "./claims-pane-resize.js";
+import { t } from "./i18n.js";
 
 const FOLDED = "data-pane-folded";
 const STORAGE_KEY = "livePaper.claimsPane";
@@ -22,16 +23,16 @@ export function bindClaimsPane(rootEl) {
   tab.type = "button";
   tab.className = "lp-claims-fold";
   tab.setAttribute("aria-controls", pane.id);
-  tab.title = "Claims pane (C)";
+  tab.title = t("Claims pane") + " (C)";
   pane.prepend(tab);
 
   const isFolded = () => pane.hasAttribute(FOLDED);
   function show(folded, remember) {
     pane.toggleAttribute(FOLDED, folded);
     tab.setAttribute("aria-expanded", String(!folded));
-    tab.setAttribute("aria-label", folded ? "Show claims pane" : "Hide claims pane");
+    tab.setAttribute("aria-label", t(folded ? "Show claims pane" : "Hide claims pane"));
     const label = document.createElement("span");
-    label.textContent = "Claims";
+    label.textContent = t("Claims");
     tab.replaceChildren(...(folded ? [label] : []));
     if (remember) store(folded ? "folded" : "open");
   }

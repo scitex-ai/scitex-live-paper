@@ -108,3 +108,18 @@ def test_the_map_names_only_claims_that_rest_on_others():
     supports = claim_supports(claims)
     # Assert
     assert list(supports) == ["conclusion"]
+
+
+def test_a_number_read_from_its_own_file_rests_on_no_other_claim():
+    # Arrange: scitex-clew joins a value to the file it was read from.
+    graph = {
+        "nodes": [
+            {"id": "f4", "kind": "output", "label": "results/summary.json"},
+            {"id": "c", "kind": "claim", "label": "lowest"},
+        ],
+        "edges": [{"source": "f4", "target": "c", "kind": "supports"}],
+    }
+    # Act
+    supports = claim_supports([{"claim_id": "lowest", "graph": graph}])
+    # Assert
+    assert supports == {}

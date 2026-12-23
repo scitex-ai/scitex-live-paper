@@ -10,6 +10,8 @@
 // replaces "calculating…". The menu stays usable meanwhile.
 // Vanilla ES module.
 
+import { t } from "./i18n.js";
+
 const UNITS = ["B", "KB", "MB", "GB"];
 
 /** 2_147_483 -> "2.1 MB" (powers of 1000; one decimal from KB up). */
@@ -63,8 +65,8 @@ export function bindDownloadSizes(rootEl, url) {
       if (!link?.href || link.hidden) continue;
       const labels = box.querySelectorAll(`[data-size-for="${key}"]`);
       for (const label of labels) {
-        label.textContent = "calculating…";
-        label.title = "Working out the size";
+        label.textContent = t("calculating…");
+        label.title = t("Working out the size");
         label.hidden = false;
       }
       ask(link.href, true)

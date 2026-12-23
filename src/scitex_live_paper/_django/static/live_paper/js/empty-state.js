@@ -9,6 +9,8 @@
 //
 // Vanilla ES module — no build step.
 
+import { t } from "./i18n.js";
+
 const DEFAULT_TITLE = "No paper yet";
 const DEFAULT_HELP = "Open a paper from your project to read it here.";
 
@@ -42,13 +44,13 @@ export function renderEmptyState(rootEl, reason) {
   const panel = document.createElement("section");
   panel.className = "lp-empty-state";
   const title = document.createElement("h2");
-  title.textContent = guidance.title || DEFAULT_TITLE;
+  title.textContent = guidance.title || t(DEFAULT_TITLE);
   panel.appendChild(title);
   const detail = document.createElement("p");
   detail.className = "lp-empty-reason";
   detail.textContent = guidance.title
     ? String(reason || "")
-    : DEFAULT_HELP;
+    : t(DEFAULT_HELP);
   if (detail.textContent) panel.appendChild(detail);
   if (guidance.actionUrl) {
     const action = document.createElement("a");

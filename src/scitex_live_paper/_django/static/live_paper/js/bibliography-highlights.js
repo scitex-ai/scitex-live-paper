@@ -1,4 +1,6 @@
 // Writer's citation destinations identify the start of each bibliography entry.
+
+import { t } from "./i18n.js";
 export function createBibliographyHighlights(citations = {}, onSelect) {
   const pages = new Map();
   let references = new Map();
@@ -9,7 +11,7 @@ export function createBibliographyHighlights(citations = {}, onSelect) {
   function mark(node, key) {
     node.dataset.citationKey = key;
     node.dataset.status = Object.hasOwn(citations, key) ? citations[key].status : "unknown";
-    node.title = key + " · " + node.dataset.status;
+    node.title = key + " · " + t(node.dataset.status);
   }
 
   return {
@@ -68,7 +70,7 @@ function markReferences(surface, references, mark, select) {
         mark(span, reference.key);
         if (span === start.span) {
           span.setAttribute("role", "button");
-          span.setAttribute("aria-label", "Inspect reference " + reference.key + " (" + span.dataset.status + ")");
+          span.setAttribute("aria-label", t("Inspect reference {key} ({state})", { key: reference.key, state: t(span.dataset.status) }));
           span.tabIndex = 0;
           span.onkeydown = (event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
@@ -98,7 +100,7 @@ function markCitationLinks(surface, annotations, mark, select) {
     if (!link) continue;
     const key = annotation.dest.slice(5);
     mark(link, key);
-    link.setAttribute("aria-label", "Inspect citation " + key + " (" + link.dataset.status + ")");
+    link.setAttribute("aria-label", t("Inspect citation {key} ({state})", { key, state: t(link.dataset.status) }));
     function inspect(event) {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();

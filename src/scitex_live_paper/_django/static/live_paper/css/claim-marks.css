@@ -107,11 +107,15 @@
   box-shadow: inset 0 calc(-1 * var(--lp-mark-underline)) var(--lp-rich-mark);
   mix-blend-mode: var(--lp-mark-blend);
 }
+/* Hovered or selected: a frame around the number, clear of its digits. A
+   stronger tint and a bar over it hid the very number that was chosen. */
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"]:hover,
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][aria-expanded="true"],
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][aria-current="true"] {
-  background: color-mix(in srgb, var(--lp-rich-mark) calc(var(--lp-mark-tint) + 16%), transparent);
+  background: color-mix(in srgb, var(--lp-rich-mark) var(--lp-mark-tint), transparent);
+  box-shadow: inset 0 calc(-1 * var(--lp-mark-underline)) var(--lp-rich-mark);
   outline: 2px solid var(--lp-rich-mark);
+  outline-offset: 1px;
 }
 
 /* A sentence covers whole lines: a faint tint and no frame, so its text stays

@@ -55,8 +55,9 @@ function navigation(entry, ctx) {
   const choices = [
     [t("← Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
     [t("Next claim →"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
-    [FAILURE_MARK + " " + t("Next needing inspection"), "lp-next-inspection",
-      nextInspection(ctx.inspectionOrder, entry.claim_id)],
+    // Where nothing needs a look, a warning sign would read as a warning.
+    ...(ctx.inspectionOrder?.length ? [[FAILURE_MARK + " " + t("Next needing inspection"), "lp-next-inspection",
+      nextInspection(ctx.inspectionOrder, entry.claim_id)]] : []),
   ];
   for (const [label, className, target] of choices) {
     const button = el("button", "stx-button " + className, label);
@@ -144,7 +145,7 @@ function nodeList(graph) {
       item.append(el("code", null, script || node.label));
       if (script && script !== node.label) item.append(" · " + node.label);
       if (node.hash) item.append(" ", displayHash(node.hash));
-      if (node.external) item.append(" (external)");
+      if (node.external) item.append(" (" + t("external") + ")");
       if (node.failure) item.append(el("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
       list.append(item);
     }
@@ -211,7 +212,7 @@ export function renderEvidenceSummary(pane, entry, ctx) {
     more.append(el("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el("ul", "lp-claim-checks");
-      checks.setAttribute("aria-label", "Provider checks");
+      checks.setAttribute("aria-label", t("Checks"));
       for (const detail of entry.details) checks.append(el("li", null, plainText(format(detail))));
       more.append(el("h4", null, t("Checks")), checks);
     }
@@ -226,7 +227,7 @@ export function renderGraphNodes(container, entry) {
   box.setAttribute("aria-label", t("Evidence graph nodes"));
   box.append(el("h4", null, t("Runs and files in the minimal graph")));
   if (nodes) box.append(nodes);
-  else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
+  else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;
   container.append(box);
   return box;

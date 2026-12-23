@@ -282,7 +282,8 @@ function markRows(rootEl, scope) {
     chip.dataset.status = claim.status;
     chip.dataset.checked = claim.checked ?? "";
     chip.textContent = stateWords(claim, t);
-    chip.title = claim.reason ?? "";
+    // The check gives its reason in English only; the chip says the state.
+    chip.title = t === MESSAGES.en ? claim.reason ?? "" : "";
   }
 }
 

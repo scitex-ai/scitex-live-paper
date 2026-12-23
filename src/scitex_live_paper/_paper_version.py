@@ -31,8 +31,8 @@ The one line every surface shows (:meth:`PaperVersion.label`) is
 ``<tag or short commit> · <YYYY-MM-DD>``: ``v1.2.0 · 2026-12-01`` on a tag,
 ``draft a1b2c3d · 2026-12-14`` on an untagged commit, with ``(uncommitted
 edits)`` for a dirty tree. A record without a commit (``/1``) keeps the
-words it can say without one. Without any record, :data:`UNKNOWN_LABEL`;
-nothing is invented.
+words it can say without one. Without any record no line is shown,
+and the page's ``<meta>`` says :data:`UNKNOWN_LABEL`; nothing is invented.
 """
 
 from __future__ import annotations
@@ -50,7 +50,8 @@ SCHEMAS = frozenset({"paper-version/1", SCHEMA})
 MAX_TAGS = 50
 #: The most characters of a ``name``.
 MAX_NAME = 80
-#: What every surface shows when nothing records the paper's version.
+#: What a program reads when nothing records the paper's version. A reader is
+#: shown no version line then (:func:`version_context`).
 UNKNOWN_LABEL = "version unknown"
 #: Notes beside a version that the paper itself states.
 STATED = "Stated by the author."
@@ -321,8 +322,8 @@ def resolve_paper_version(
     3. the bundle's ``state.yaml`` ``version`` (+ ``built_at`` date);
     4. the commit in the ``source-version.json`` of the bundle at *root*.
 
-    ``None`` when none of them states it; the surface then says
-    :data:`UNKNOWN_LABEL` rather than guess.
+    ``None`` when none of them states it; the surface then shows no version, and
+    its ``<meta>`` says :data:`UNKNOWN_LABEL` rather than guess.
     """
     found = coerce(host)
     recorded = coerce(getattr(paper_state, "paper_version", None))
@@ -364,6 +365,12 @@ def version_context(version: PaperVersion | None) -> dict[str, Any]:
         if version is not None
         else ("nothing recorded which version of the paper this is"),
         "paper_version_known": version is not None,
+        # After a page's title. A paper without a version says nothing there: a
+        # reader would take "version unknown" for a fault. Programs still find
+        # it in <meta name="scitex-paper-version">.
+        "paper_version_suffix": (
+            f" · {version_label(version)}" if version is not None else ""
+        ),
         "paper_version_latest": (
             version.latest if version is not None and version.is_older else None
         ),

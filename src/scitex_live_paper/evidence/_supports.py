@@ -2,7 +2,7 @@
 
 A claim that rests on others (a conclusion sentence, say) has, in its graph,
 one ``claim`` node per upstream claim or citation (label: the claim id, or
-``cite:<key>``) and an ``input`` node per pinned code or config file, each with
+``cite:<key>``) and a file node (``input``, ``output``) per file, each with
 its own ``state``, joined to the claim by ``supports`` edges (supporter ->
 supported). The reader draws a line from the sentence to each claim it names
 directly; supports of supports stay in the graph page.
@@ -30,7 +30,7 @@ def _root(graph: Mapping[str, Any], nodes: Mapping[str, Mapping]) -> str | None:
 
 
 def _kind(node: Mapping[str, Any], label: str) -> str:
-    if node.get("kind") == "input":
+    if node.get("kind") != "claim":
         return "file"
     return "citation" if label.startswith("cite:") else "claim"
 
@@ -61,10 +61,14 @@ def direct_supports(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 def claim_supports(
     claims: Iterable[Mapping[str, Any]],
 ) -> dict[str, list[dict[str, Any]]]:
-    """``{claim_id: direct_supports}`` for every claim that rests on others."""
+    """``{claim_id: direct_supports}`` for every claim that rests on others.
+
+    A number read from its own source file rests on no other claim: the
+    evidence pane names that file, and there is no line to draw.
+    """
     out = {}
     for claim in claims:
         supports = direct_supports(claim.get("graph"))
-        if supports:
+        if any(support["kind"] != "file" for support in supports):
             out[claim["claim_id"]] = supports
     return out

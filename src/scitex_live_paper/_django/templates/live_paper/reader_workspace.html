@@ -7,18 +7,18 @@
     {% include "live_paper/reader_toolbar.html" %}
     <div class="lp-format-panel" id="lp-format-panel-pdf"
          {% if manuscript_url %}role="tabpanel" aria-labelledby="lp-format-pdf"{% endif %}>
-      <section aria-label="Manuscript" tabindex="0" class="lp-reader-document">
+      <section aria-label="Manuscript" data-lp-t-label tabindex="0" class="lp-reader-document">
         <div id="live-paper-pdf" class="live-paper-pdf"></div>
       </section>
     </div>
     {% if manuscript_url %}
     <div class="lp-format-panel" role="tabpanel" id="lp-format-panel-html" aria-labelledby="lp-format-html" hidden>
-      <iframe title="Manuscript in HTML" data-src="{{ manuscript_url }}"></iframe>
+      <iframe title="Manuscript in HTML" data-lp-t-title data-src="{{ manuscript_url }}"></iframe>
     </div>
     {% endif %}
   </div>
   <aside aria-label="Claim evidence" data-lp-t-label id="live-paper-claims" class="live-paper-claims" hidden>
-    <div class="stx-content-tabs lp-claims-tabs" role="tablist" aria-label="Evidence">
+    <div class="stx-content-tabs lp-claims-tabs" role="tablist" aria-label="Evidence" data-lp-t-label>
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-selection-tab"
               aria-selected="false" aria-controls="lp-selection-panel" tabindex="-1" data-lp-t>Selected claim</button>
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-all-claims-tab"
@@ -26,7 +26,7 @@
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-comments-tab"
               aria-selected="false" aria-controls="lp-comments-panel" tabindex="-1" data-lp-t>Comments</button>
     </div>
-    <p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}><span data-lp-t>Paper version:</span> {{ paper_version_label }}</p>
+    {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}><span data-lp-t>Paper version:</span> {{ paper_version_label }}</p>{% endif %}
     <div id="lp-selection-panel" role="tabpanel" aria-labelledby="lp-selection-tab" hidden>
       <p class="lp-selection-empty" data-lp-t>Select a highlight or a claim to see its evidence.</p>
     </div>

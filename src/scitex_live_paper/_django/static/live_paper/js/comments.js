@@ -1,5 +1,7 @@
 import { withBundleContext } from "./_utils.js";
 import { renderPdfDiscussion } from "./pdf-provider.js";
+import { t } from "./i18n.js";
+import { followWords } from "./shared-words.js";
 
 // Anchored comments — client half of `api/comments` (prompt-10 item 4).
 //
@@ -139,14 +141,14 @@ function toggleMarkerPopup(marker, commentsForPage) {
 
 /** Adapt bundle comments to the shared Rich PDF discussion. */
 export function showComments(panel, { apiBase, page, note, claimId, onComments, document: shown }) {
-  const targetControl = el("label", null, "Attach to");
+  const targetControl = el("label", null, t("Attach to"));
   const select = el("select", "stx-select");
   // A page note written on the supplement names it (target.document).
   const onSupplement = shown === "supplementary";
-  const pdfName = onSupplement ? "Supplementary page" : "PDF page";
-  if (note) select.add(new Option(`${pdfName} ${page} · note location`, "note"));
-  if (page) select.add(new Option(`${pdfName} ${page}`, "page"));
-  if (claimId) select.add(new Option(`Claim · ${claimId}`, "claim"));
+  const pageName = (n, supplement) => t(supplement ? "Supplementary page {n}" : "PDF page {n}", { n });
+  if (note) select.add(new Option(`${pageName(page, onSupplement)} · ${t("note location")}`, "note"));
+  if (page) select.add(new Option(pageName(page, onSupplement), "page"));
+  if (claimId) select.add(new Option(`${t("Claim")} · ${claimId}`, "claim"));
   targetControl.append(select);
   let comments = [];
 
@@ -159,6 +161,7 @@ export function showComments(panel, { apiBase, page, note, claimId, onComments, 
     };
   }
   panel.replaceChildren();
+  followWords(panel);
   return renderPdfDiscussion(panel, {
     load: async () => {
       comments = await fetchComments(apiBase);
@@ -175,10 +178,11 @@ export function showComments(panel, { apiBase, page, note, claimId, onComments, 
     } : undefined,
     targetControl,
     labelTarget: (target) => {
-      if (target.overlayId) return `Claim · ${target.overlayId}`;
-      const name = target.document === "supplementary" ? "Supplementary page" : "PDF page";
-      if (target.page) return `${name} ${target.page}` + (target.bbox ? " · note location" : "");
-      return "Quoted passage";
+      if (target.overlayId) return `${t("Claim")} · ${target.overlayId}`;
+      if (target.page) {
+        return pageName(target.page, target.document === "supplementary") + (target.bbox ? " · " + t("note location") : "");
+      }
+      return t("Quoted passage");
     },
   });
 }

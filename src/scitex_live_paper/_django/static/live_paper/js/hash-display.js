@@ -1,3 +1,5 @@
+import { t } from "./i18n.js";
+
 /** Render a recorded hash without changing the original string or copied value. */
 export function displayHash(value) {
   const hash = String(value ?? "");
@@ -13,7 +15,7 @@ export function displayHash(value) {
   button.className = "lp-hash-display-copy";
   button.textContent = digest.slice(0, 7) + "..." + digest.slice(-6);
   button.title = hash;
-  button.setAttribute("aria-label", "Copy full hash: " + hash);
+  button.setAttribute("aria-label", t("Copy full hash: {hash}", { hash }));
   exact.className = "lp-hash-display-exact";
   button.addEventListener("click", async () => {
     try {

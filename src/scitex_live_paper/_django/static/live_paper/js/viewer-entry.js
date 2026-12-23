@@ -55,15 +55,15 @@ function bindScopedZoom(surface, zoom, signal) {
     }
   }, { once: true });
 }
-function graphControls(viewport, signal) {
+function graphControls(viewport, signal, say = (text2) => text2) {
   const status = document.createElement("p");
   status.className = "lp-graph-status";
   status.setAttribute("role", "status");
   Object.assign(status.style, { margin: "0", fontSize: "0.8rem" });
   viewport.tabIndex = 0;
   viewport.setAttribute("role", "region");
-  viewport.setAttribute("aria-label", "Evidence graph viewport");
-  viewport.title = "Ctrl + / \u2212 / 0 to zoom \xB7 right-click for more";
+  viewport.setAttribute("aria-label", say("Evidence graph viewport"));
+  viewport.title = say("Ctrl + / \u2212 / 0 to zoom \xB7 right-click for more");
   let zoom = 1;
   const factor = 1.25;
   const minimum = 0.25;
@@ -176,17 +176,17 @@ function graphControls(viewport, signal) {
   }, { signal });
   const stacks = viewport.querySelector(".lp-graph-stack") ? [
     { divider: true },
-    { label: "Expand all stacks", run: () => setStacks(viewport, true) },
-    { label: "Collapse all", run: () => setStacks(viewport, false) }
+    { label: say("Expand all stacks"), run: () => setStacks(viewport, true) },
+    { label: say("Collapse all"), run: () => setStacks(viewport, false) }
   ] : [];
   bindGraphMenu(viewport, [
-    { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
-    { label: "Zoom out", shortcut: "Ctrl + \u2212", run: () => shortcut("out") },
-    { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    { label: say("Zoom in"), shortcut: "Ctrl + +", run: () => shortcut("in") },
+    { label: say("Zoom out"), shortcut: "Ctrl + \u2212", run: () => shortcut("out") },
+    { label: say("Fit"), shortcut: "Ctrl + 0", run: () => shortcut("reset") },
     ...stacks,
     { divider: true },
-    { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
-    { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) }
+    { label: say("Download SVG"), run: () => downloadGraph(viewport, "svg", status) },
+    { label: say("Download PNG"), run: () => downloadGraph(viewport, "png", status) }
   ], signal);
   let paneWidth = viewport.parentElement?.clientWidth ?? 0;
   const observer = new ResizeObserver(() => {
@@ -573,6 +573,393 @@ function cssEscape(value) {
   return String(value).replace(/(["\\])/g, "\\$1");
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/i18n.js
+var JA = {
+  // Panes and tabs
+  "Selected claim": "\u9078\u3093\u3060\u6570\u5024",
+  "All claims": "\u3059\u3079\u3066\u306E\u6570\u5024",
+  "All claims ({n})": "\u3059\u3079\u3066\u306E\u6570\u5024\uFF08{n}\uFF09",
+  "Comments": "\u30B3\u30E1\u30F3\u30C8",
+  "Claim evidence": "\u6570\u5024\u306E\u6839\u62E0",
+  "Evidence": "\u6839\u62E0",
+  "Paper version:": "\u8A18\u4E8B\u306E\u7248\uFF1A",
+  "Select a highlight or a claim to see its evidence.": "\u8272\u306E\u4ED8\u3044\u305F\u6570\u5024\u304B\u4E00\u89A7\u306E\u884C\u3092\u9078\u3076\u3068\u3001\u305D\u306E\u6839\u62E0\u304C\u51FA\u307E\u3059\u3002",
+  "Search claims": "\u6570\u5024\u3092\u691C\u7D22",
+  "Claim type": "\u6570\u5024\u306E\u7A2E\u985E",
+  "Claim key": "\u8272\u306E\u898B\u65B9",
+  "What the marks on the PDF mean": "PDF \u306E\u8272\u306E\u610F\u5473",
+  // The Key (four states) and kinds
+  "Verified: matches its source": "\u78BA\u8A8D\u6E08\u307F\uFF1A\u5143\u8CC7\u6599\u3068\u4E00\u81F4",
+  "Suspect: not confirmed yet (registered, or no registered source)": "\u672A\u78BA\u8A8D\uFF1A\u307E\u3060\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u306A\u3044",
+  "Failed: mismatch with, or missing, its source": "\u4E0D\u4E00\u81F4\uFF1A\u5143\u8CC7\u6599\u3068\u9055\u3046\u3001\u307E\u305F\u306F\u5143\u8CC7\u6599\u304C\u306A\u3044",
+  "Exception: declared outside the auto-verification chain": "\u5BFE\u8C61\u5916\uFF1A\u81EA\u52D5\u78BA\u8A8D\u306E\u5916\u3068\u5BA3\u8A00\u3055\u308C\u305F\u3082\u306E",
+  "Value or sentence": "\u6570\u5024\u30FB\u6587",
+  "Sentence: its evidence was checked; what it concludes is up to the authors": "\u6587\uFF1A\u6839\u62E0\u3092\u78BA\u8A8D\u6E08\u307F\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E",
+  "Figure or table": "\u56F3\u30FB\u8868",
+  "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
+  "Verified": "\u78BA\u8A8D\u6E08\u307F",
+  "Suspect": "\u672A\u78BA\u8A8D",
+  "Source changed": "\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u305F",
+  "Rests on a changed number": "\u6839\u62E0\u306E\u6570\u5024\u304C\u5909\u308F\u3063\u305F",
+  "Failed": "\u4E0D\u4E00\u81F4",
+  "Exception": "\u5BFE\u8C61\u5916",
+  "All": "\u3059\u3079\u3066",
+  "Sentences": "\u6587",
+  "Values": "\u6570\u5024",
+  "Statistics": "\u7D71\u8A08",
+  "Tables": "\u8868",
+  "Figures": "\u56F3",
+  "Citations": "\u5F15\u7528",
+  "Other": "\u305D\u306E\u4ED6",
+  "Claims by status": "\u72B6\u614B\u3054\u3068\u306E\u6570",
+  "Claims by kind": "\u7A2E\u985E\u3054\u3068\u306E\u6570",
+  "{n} claims": "{n}\u4EF6",
+  "{n} claim": "{n}\u4EF6",
+  "{n} citations": "\u5F15\u7528 {n}\u4EF6",
+  "{n} citation": "\u5F15\u7528 {n}\u4EF6",
+  "No claims match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u6570\u5024\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "No citations match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "No citations.": "\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "{shown} of {total} citations": "\u5F15\u7528 {total}\u4EF6\u4E2D {shown}\u4EF6",
+  // Registry statuses (the claim's own status when no provider assessed it)
+  "status:verified": "\u78BA\u8A8D\u6E08\u307F",
+  "status:frozen": "\u78BA\u8A8D\u6E08\u307F",
+  "status:suspect": "\u672A\u78BA\u8A8D",
+  "status:registered": "\u767B\u9332\u6E08\u307F",
+  "status:unsourced": "\u5143\u8CC7\u6599\u304C\u672A\u767B\u9332",
+  "status:stale": "\u53E4\u3044\u78BA\u8A8D",
+  "status:mismatch": "\u4E0D\u4E00\u81F4",
+  "status:missing": "\u5143\u8CC7\u6599\u304C\u306A\u3044",
+  "status:failed": "\u4E0D\u4E00\u81F4",
+  "status:exception": "\u5BFE\u8C61\u5916",
+  "status:verifying": "\u78BA\u8A8D\u4E2D",
+  "status:error": "\u30A8\u30E9\u30FC",
+  // The provider's verification verdicts (verification.js)
+  "Record match": "\u8A18\u9332\u4E00\u81F4",
+  "Source match": "\u5143\u8CC7\u6599\u4E00\u81F4",
+  "Re-run match": "\u518D\u8A08\u7B97\u4E00\u81F4",
+  "Clean-room match": "\u9694\u96E2\u74B0\u5883\u4E00\u81F4",
+  "Link not provable": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093",
+  "Does not match": "\u98DF\u3044\u9055\u3044\u3042\u308A",
+  "The result does not match{reason}": "\u98DF\u3044\u9055\u3044\u3042\u308A{reason}",
+  "The link cannot be proven{reason}; the result may still be right": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093{reason}\u3002\u7D50\u679C\u304C\u8AA4\u308A\u3068\u306F\u9650\u308A\u307E\u305B\u3093",
+  // Source version (source-version.js)
+  "History": "\u5C65\u6B74",
+  "Commit": "\u30B3\u30DF\u30C3\u30C8",
+  "This article was built from the sources at commit {short}": "\u3053\u306E\u8A18\u4E8B\u306F\u30B3\u30DF\u30C3\u30C8 {short} \u306E\u8CC7\u6599\u304B\u3089\u4F5C\u6210",
+  // Re-check level (live-triggers.js)
+  "Level": "\u78BA\u8A8D\u306E\u6DF1\u3055",
+  "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
+  // Evidence states (the provider's verdict per claim)
+  "Supported": "\u6839\u62E0\u3042\u308A",
+  "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
+  "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  // How far a passed check reaches (check-scope.js)
+  "Checked up to this value. What the sentence concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6570\u5024\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
+  "Checked up to this figure. What the text concludes from it is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u56F3\u307E\u3067\u3067\u3059\u3002\u56F3\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
+  "The evidence behind this sentence was checked. What it concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6587\u306E\u6839\u62E0\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
+  // Banner, traces, re-verify
+  "Calculation traces": "\u8A08\u7B97\u306E\u8A18\u9332",
+  "{provider} calculation traces": "{provider} \u306E\u8A08\u7B97\u306E\u8A18\u9332",
+  "Re-verify": "\u518D\u78BA\u8A8D",
+  "Verifying\u2026": "\u78BA\u8A8D\u4E2D\u2026",
+  // Coverage check
+  "Checking for unregistered claims\u2026": "\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u6570\u5024\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026",
+  "Coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D",
+  "Partial coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\uFF08\u4E00\u90E8\uFF09",
+  "{scope} \xB7 No unregistered items detected": "{scope}\uFF1A\u3082\u308C\u306F\u3042\u308A\u307E\u305B\u3093",
+  "{scope} \xB7 {n} unregistered items to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
+  "{scope} \xB7 {n} unregistered item to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
+  "Coverage check unavailable": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\u306F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
+  "Number": "\u6570\u5024",
+  "Figure": "\u56F3",
+  "Table": "\u8868",
+  "Citation": "\u5F15\u7528",
+  "Item": "\u9805\u76EE",
+  "Main": "\u672C\u6587",
+  "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
+  "p. ": "p. ",
+  "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
+  "{shown} of {total} claims": "{total}\u4EF6\u4E2D {shown}\u4EF6",
+  // Toolbar, downloads
+  "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Download PDF": "PDF \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "Download the paper (PDF)": "\u8A18\u4E8B\u3092 PDF \u3067\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "HTML with claims (offline, one file)": "\u6570\u5024\u3064\u304D HTML\uFF08\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u30D5\u30A1\u30A4\u30EB\uFF09",
+  "Evidence bundle (.zip)": "\u6839\u62E0\u4E00\u5F0F\uFF08.zip\uFF09",
+  "PDF with highlights": "\u8272\u4ED8\u304D\u306E PDF",
+  "PDF with highlights and selected graph": "\u8272\u4ED8\u304D\u306E PDF\uFF08\u9078\u3093\u3060\u7D4C\u8DEF\u56F3\u3064\u304D\uFF09",
+  // The selected claim's pane
+  "Author interpretation": "\u8457\u8005\u306E\u89E3\u91C8",
+  "Claim provenance": "\u6570\u5024\u306E\u51FA\u3069\u3053\u308D",
+  "Loading figure\u2026": "\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Go to bibliography entry": "\u6587\u732E\u4E00\u89A7\u3078\u79FB\u52D5",
+  "Open source": "\u5143\u8CC7\u6599\u3092\u958B\u304F",
+  "Loading evidence graph\u2026": "\u6839\u62E0\u306E\u7D4C\u8DEF\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Loading evidence\u2026": "\u6839\u62E0\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
+  "Matches recorded hash \xB7 excerpt": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4\u30FB\u629C\u7C8B",
+  "Matches recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4",
+  "Text encoding: {name}": "\u6587\u5B57\u30B3\u30FC\u30C9\uFF1A{name}",
+  "Page": "\u30DA\u30FC\u30B8",
+  "Enlarge page": "\u30DA\u30FC\u30B8\u3092\u62E1\u5927",
+  "Fit page to width": "\u5E45\u306B\u5408\u308F\u305B\u308B",
+  "This page is an image. The file is unchanged; compare the number yourself.": "\u3053\u306E\u30DA\u30FC\u30B8\u306F\u753B\u50CF\u3067\u3059\u3002\u30D5\u30A1\u30A4\u30EB\u306F\u8A18\u9332\u6642\u3068\u540C\u3058\u3067\u3059\u3002\u6570\u5024\u306F\u898B\u6BD4\u3079\u3066\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002",
+  "File preview unavailable.": "\u30D5\u30A1\u30A4\u30EB\u306E\u4E2D\u8EAB\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
+  "Open current file": "\u4ECA\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
+  "Open file": "\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
+  "Open containing folder": "\u5165\u3063\u3066\u3044\u308B\u30D5\u30A9\u30EB\u30C0\u3092\u958B\u304F",
+  "First archive entries": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u6700\u521D\u306E\u9805\u76EE",
+  "Recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B",
+  "Input files": "\u5165\u529B\u30D5\u30A1\u30A4\u30EB",
+  "Output files": "\u51FA\u529B\u30D5\u30A1\u30A4\u30EB",
+  "Verification details": "\u78BA\u8A8D\u306E\u8A73\u7D30",
+  "Stated value": "\u8A18\u4E8B\u306E\u6570\u5024",
+  "Source value": "\u5143\u8CC7\u6599\u306E\u6570\u5024",
+  "not reported by the evidence provider": "\u63D0\u4F9B\u5143\u304B\u3089\u306E\u5831\u544A\u306A\u3057",
+  "In the text": "\u672C\u6587\u306E\u5834\u6240",
+  "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
+  "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
+  "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  // The selected claim's pane
+  "Supported by evidence": "\u6839\u62E0\u3042\u308A",
+  "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
+  "Registered, not checkable": "\u767B\u9332\u6E08\u307F\u30FB\u78BA\u8A8D\u3067\u304D\u306A\u3044",
+  "No evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057",
+  "Details": "\u8A73\u7D30",
+  "Printed in: {places}": "\u63B2\u8F09\u5834\u6240\uFF1A{places}",
+  "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
+  "Main text": "\u672C\u6587",
+  "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
+  "; ": "\u3001",
+  "Source: ": "\u5143\u8CC7\u6599\uFF1A",
+  "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
+  "Next claim \u2192": "\u6B21\u306E\u6570\u5024 \u2192",
+  "Next needing inspection": "\u6B21\u306E\u8981\u78BA\u8A8D",
+  "Evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF",
+  "Bundle graph": "\u5168\u4F53\u306E\u7D4C\u8DEF",
+  "Open full evidence graph": "\u7D4C\u8DEF\u3092\u5927\u304D\u304F\u8868\u793A",
+  "Claim navigation": "\u6570\u5024\u306E\u79FB\u52D5",
+  "Source": "\u5143\u8CC7\u6599",
+  "Locator": "\u8CC7\u6599\u306E\u4E2D\u306E\u5834\u6240",
+  "none linked": "\u767B\u9332\u306A\u3057",
+  "none": "\u306A\u3057",
+  "not stated": "\u8A18\u8F09\u306A\u3057",
+  "differs from the stated value": "\u8A18\u4E8B\u306E\u6570\u5024\u3068\u9055\u3044\u307E\u3059",
+  "Where the evidence broke": "\u6839\u62E0\u304C\u9014\u5207\u308C\u305F\u5834\u6240",
+  "Runs": "\u51E6\u7406",
+  "Checks": "\u78BA\u8A8D\u3057\u305F\u9805\u76EE",
+  "Evidence assessment": "\u6839\u62E0\u306E\u5224\u5B9A",
+  "Evidence graph nodes": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306B\u3042\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  "Not in the claim list": "\u4E00\u89A7\u306B\u306A\u3044\u6570\u5024",
+  "Claim {n} of {total} in reading order": "\u672C\u6587\u306E\u9806\u3067 {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
+  "{n} of {total} needing inspection": "\u8981\u78BA\u8A8D {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
+  "{n} need inspection": "\u8981\u78BA\u8A8D {n}\u4EF6",
+  // The evidence graph and its chain (evidence-chain.js)
+  "Expand all stacks": "\u307E\u3068\u307E\u308A\u3092\u3059\u3079\u3066\u958B\u304F",
+  "Collapse all": "\u3059\u3079\u3066\u9589\u3058\u308B",
+  "No drawing of this graph is available; its sources are listed below.": "\u7D4C\u8DEF\u306E\u56F3\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u5143\u8CC7\u6599\u3092\u4E0B\u306B\u4E26\u3079\u307E\u3059\u3002",
+  "Evidence chain": "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A",
+  "claim": "\u6570\u5024\u30FB\u6587",
+  "output": "\u51FA\u529B",
+  "run": "\u51E6\u7406",
+  "input": "\u5165\u529B",
+  "inputs": "\u5165\u529B",
+  "Claim": "\u6570\u5024",
+  "Output": "\u51FA\u529B",
+  "Run": "\u51E6\u7406",
+  "Input": "\u5165\u529B",
+  "verified": "\u78BA\u8A8D\u6E08\u307F",
+  "failed": "\u4E0D\u4E00\u81F4",
+  "missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
+  "not checked": "\u672A\u78BA\u8A8D",
+  "Mismatched": "\u4E0D\u4E00\u81F4",
+  "Missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
+  "Changed": "\u5909\u308F\u3063\u3066\u3044\u307E\u3059",
+  "shown above": "\u4E0A\u306B\u8868\u793A",
+  "{n} more": "\u307B\u304B {n}\u4EF6",
+  // Pages pane
+  "Pages & bookmarks": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A",
+  "Pages": "\u30DA\u30FC\u30B8",
+  "Bookmarks": "\u3057\u304A\u308A",
+  // The page list (shared-words.js)
+  "Page {n}": "{n} \u30DA\u30FC\u30B8",
+  "PDF navigation": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A\u306E\u4E00\u89A7",
+  "Evidence graph viewport": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306E\u56F3",
+  "Ctrl + / \u2212 / 0 to zoom \xB7 right-click for more": "Ctrl \u3068 +\u30FB\u2212\u30FB0 \u3067\u62E1\u5927\u3068\u7E2E\u5C0F\u3002\u53F3\u30AF\u30EA\u30C3\u30AF\u3067\u307B\u304B\u306E\u64CD\u4F5C",
+  "Fit": "\u5168\u4F53\u3092\u8868\u793A",
+  "Download SVG": "SVG \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "Download PNG": "PNG \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "Minimize PDF navigation": "\u30DA\u30FC\u30B8\u4E00\u89A7\u3092\u305F\u305F\u3080",
+  "Expand PDF navigation": "\u30DA\u30FC\u30B8\u4E00\u89A7\u3092\u958B\u304F",
+  "Loading pages\u2026": "\u30DA\u30FC\u30B8\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "Loading bookmarks\u2026": "\u3057\u304A\u308A\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "This PDF has no bookmarks.": "\u3053\u306E PDF \u306B\u3057\u304A\u308A\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Pages unavailable.": "\u30DA\u30FC\u30B8\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
+  "Bookmarks unavailable.": "\u3057\u304A\u308A\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
+  "No PDF available.": "PDF \u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  // The marks on the paper, and what a sentence rests on
+  "Trace evidence for {claim} ({state})": "\u6839\u62E0\u3092\u898B\u308B\uFF1A{claim}\uFF08{state}\uFF09",
+  "evidence verified": "\u6839\u62E0\u3092\u78BA\u8A8D\u6E08\u307F",
+  "suspect": "\u672A\u78BA\u8A8D",
+  "exception": "\u5BFE\u8C61\u5916",
+  "registered": "\u767B\u9332\u6E08\u307F",
+  "unknown": "\u4E0D\u660E",
+  "verifying": "\u78BA\u8A8D\u4E2D",
+  "error": "\u30A8\u30E9\u30FC",
+  "Rests on {n} claims": "\u6839\u62E0\u306E\u6570\u5024 {n}\u4EF6",
+  "Rests on {n} claim": "\u6839\u62E0\u306E\u6570\u5024 {n}\u4EF6",
+  "fails: {names}": "\u4E0D\u4E00\u81F4\uFF1A{names}",
+  "not marked in the paper: {names}": "\u672C\u6587\u306B\u5370\u306E\u306A\u3044\u6839\u62E0\uFF1A{names}",
+  "holds": "\u6839\u62E0\u3042\u308A",
+  "fails": "\u4E0D\u4E00\u81F4",
+  "cannot be checked": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
+  "has no evidence": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  "Inspect reference {key} ({state})": "\u6587\u732E {key} \u3092\u898B\u308B\uFF08{state}\uFF09",
+  "Inspect citation {key} ({state})": "\u5F15\u7528 {key} \u3092\u898B\u308B\uFF08{state}\uFF09",
+  "Copy full hash: {hash}": "\u6307\u7D0B\uFF08\u30CF\u30C3\u30B7\u30E5\uFF09\u5168\u4F53\u3092\u30B3\u30D4\u30FC\uFF1A{hash}",
+  // The claims pane and the toolbar
+  "Claims": "\u6570\u5024",
+  "Claims pane": "\u6570\u5024\u306E\u6B04",
+  "Claims pane width": "\u6570\u5024\u306E\u6B04\u306E\u5E45",
+  "Show claims pane": "\u6570\u5024\u306E\u6B04\u3092\u958B\u304F",
+  "Hide claims pane": "\u6570\u5024\u306E\u6B04\u3092\u305F\u305F\u3080",
+  "Drag to resize the claims pane (double-click: default width)": "\u5F15\u3044\u3066\u6570\u5024\u306E\u6B04\u306E\u5E45\u3092\u5909\u3048\u308B\uFF08\u30C0\u30D6\u30EB\u30AF\u30EA\u30C3\u30AF\u3067\u5143\u306E\u5E45\uFF09",
+  "{name}: {verified} of {total} verified": "{name}\uFF1A{total}\u4EF6\u4E2D {verified}\u4EF6\u3092\u78BA\u8A8D\u6E08\u307F",
+  "Provenance marks provided by {tool}": "\u6765\u6B74\u306E\u5370\uFF1A{tool}",
+  "Manuscript": "\u8A18\u4E8B",
+  "Manuscript information": "\u8A18\u4E8B\u306E\u60C5\u5831",
+  "Manuscript format": "\u8A18\u4E8B\u306E\u8868\u793A\u5F62\u5F0F",
+  "Manuscript in HTML": "HTML \u3067\u8868\u793A\u3057\u305F\u8A18\u4E8B",
+  "Document": "\u6587\u66F8",
+  "PDF theme": "PDF \u306E\u914D\u8272",
+  "More downloads": "\u307B\u304B\u306E\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "This reader with the PDF (and its supplement) and every claim, as one HTML file that opens offline": "\u3053\u306E\u753B\u9762\u3092\u3001PDF\uFF08\u88DC\u8DB3\u8CC7\u6599\u3082\uFF09\u3068\u3059\u3079\u3066\u306E\u6570\u5024\u3054\u3068\u3001\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u3064\u306E HTML \u30D5\u30A1\u30A4\u30EB\u306B",
+  "The paper's evidence bundle, for verifiers: the PDFs and their sidecars, claims.json, the evidence report and the figures": "\u78BA\u304B\u3081\u308B\u4EBA\u306E\u305F\u3081\u306E\u6839\u62E0\u4E00\u5F0F\uFF1APDF \u3068\u4ED8\u5C5E\u30D5\u30A1\u30A4\u30EB\u3001claims.json\u3001\u6839\u62E0\u306E\u8A18\u9332\u3001\u56F3",
+  "calculating\u2026": "\u8A08\u7B97\u4E2D\u2026",
+  "Working out the size": "\u5927\u304D\u3055\u3092\u8A08\u7B97\u3057\u3066\u3044\u307E\u3059",
+  "Preparing PDF\u2026": "PDF \u3092\u6E96\u5099\u3057\u3066\u3044\u307E\u3059\u2026",
+  "Original PDF could not be downloaded.": "\u5143\u306E PDF \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "PDF export failed.": "PDF \u3092\u66F8\u304D\u51FA\u305B\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "Share": "\u5171\u6709",
+  "Share link": "\u5171\u6709\u30EA\u30F3\u30AF",
+  "Claim link copied.": "\u6570\u5024\u3078\u306E\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F\u3002",
+  "Paper link copied.": "\u8A18\u4E8B\u3078\u306E\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC\u3057\u307E\u3057\u305F\u3002",
+  "Copy the selected link.": "\u9078\u3070\u308C\u305F\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "This claim is unavailable in the current paper.": "\u3053\u306E\u6570\u5024\u306F\u3001\u4ECA\u306E\u8A18\u4E8B\u306B\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Open Repository": "\u30EA\u30DD\u30B8\u30C8\u30EA\u3092\u958B\u304F",
+  "Older version; latest is": "\u53E4\u3044\u7248\u3067\u3059\u3002\u6700\u65B0\uFF1A",
+  "Full screen": "\u5168\u753B\u9762",
+  "Leave full screen": "\u5168\u753B\u9762\u3092\u7D42\u3048\u308B",
+  "Search in the PDF": "PDF \u306E\u4E2D\u3092\u691C\u7D22",
+  "Previous match": "\u524D\u3078",
+  "Next match": "\u6B21\u3078",
+  "Close search": "\u691C\u7D22\u3092\u9589\u3058\u308B",
+  "No matches": "\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
+  // The right-click menu
+  "View claim evidence": "\u6570\u5024\u306E\u6839\u62E0\u3092\u898B\u308B",
+  "Add note here": "\u3053\u3053\u306B\u30E1\u30E2\u3092\u4ED8\u3051\u308B",
+  "Comment on this page": "\u3053\u306E\u30DA\u30FC\u30B8\u306B\u30B3\u30E1\u30F3\u30C8",
+  "Exit full screen": "\u5168\u753B\u9762\u3092\u7D42\u3048\u308B",
+  "Open in new window": "\u65B0\u3057\u3044\u30A6\u30A3\u30F3\u30C9\u30A6\u3067\u958B\u304F",
+  "Zoom in": "\u62E1\u5927",
+  "Zoom out": "\u7E2E\u5C0F",
+  "Fit page": "\u30DA\u30FC\u30B8\u5168\u4F53",
+  "Fit width": "\u5E45\u306B\u5408\u308F\u305B\u308B",
+  "Download {name}": "{name}\u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "PDF page actions": "PDF \u306E\u30DA\u30FC\u30B8\u306E\u64CD\u4F5C",
+  "Copy text": "\u6587\u5B57\u3092\u30B3\u30D4\u30FC",
+  "Hand tool": "\u3064\u304B\u3093\u3067\u52D5\u304B\u3059",
+  "Select text": "\u6587\u5B57\u3092\u9078\u3076",
+  "PDF colours: match app": "PDF \u306E\u914D\u8272\uFF1A\u753B\u9762\u306B\u5408\u308F\u305B\u308B",
+  "PDF colours: light": "PDF \u306E\u914D\u8272\uFF1A\u660E\u308B\u3044",
+  "PDF colours: dark": "PDF \u306E\u914D\u8272\uFF1A\u6697\u3044",
+  "Copy link": "\u30EA\u30F3\u30AF\u3092\u30B3\u30D4\u30FC",
+  // Comments
+  "Loading comments\u2026": "\u30B3\u30E1\u30F3\u30C8\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
+  "No comments yet.": "\u30B3\u30E1\u30F3\u30C8\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Comments are unavailable. Reopen the discussion to try again.": "\u30B3\u30E1\u30F3\u30C8\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002\u958B\u304D\u76F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Attach to": "\u4ED8\u3051\u308B\u5834\u6240",
+  "Comment": "\u30B3\u30E1\u30F3\u30C8",
+  "Post comment": "\u30B3\u30E1\u30F3\u30C8\u3092\u9001\u308B",
+  "Posting comment\u2026": "\u9001\u3063\u3066\u3044\u307E\u3059\u2026",
+  "Comment posted.": "\u30B3\u30E1\u30F3\u30C8\u3092\u9001\u308A\u307E\u3057\u305F\u3002",
+  "Could not post your comment. Your draft is still here.": "\u9001\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u66F8\u3044\u305F\u6587\u306F\u6B8B\u3063\u3066\u3044\u307E\u3059\u3002",
+  "PDF page {n}": "PDF {n} \u30DA\u30FC\u30B8",
+  "Supplementary page {n}": "\u88DC\u8DB3\u8CC7\u6599 {n} \u30DA\u30FC\u30B8",
+  "note location": "\u30E1\u30E2\u306E\u5834\u6240",
+  "Quoted passage": "\u5F15\u7528\u3057\u305F\u6587",
+  // The selected claim, its figure and its citation
+  "Claim detail": "\u6570\u5024\u306E\u8A73\u3057\u3044\u5185\u5BB9",
+  "{file}, line {n}": "{file} {n}\u884C\u76EE",
+  "Status: {status}": "\u72B6\u614B\uFF1A{status}",
+  "source: ": "\u5143\u8CC7\u6599\uFF1A",
+  "script: ": "\u30B9\u30AF\u30EA\u30D7\u30C8\uFF1A",
+  "hash: ": "\u6307\u7D0B\uFF08\u30CF\u30C3\u30B7\u30E5\uFF09\uFF1A",
+  "session: ": "\u5B9F\u884C\uFF1A",
+  "location: ": "\u672C\u6587\u306E\u5834\u6240\uFF1A",
+  "figure: ": "\u56F3\uFF1A",
+  "external": "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u5916",
+  "No evidence graph: {reason}": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057\uFF1A{reason}",
+  "Drawn by the evidence provider {name}": "{name} \u304C\u63CF\u3044\u305F\u56F3",
+  "Processing": "\u51E6\u7406",
+  "Open {name} with its provenance": "{name} \u3068\u6765\u6B74\u3092\u958B\u304F",
+  "the figure": "\u56F3",
+  "Figure unavailable: {reason}": "\u56F3\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF1A{reason}",
+  "the figure port did not answer": "\u56F3\u306E\u63D0\u4F9B\u5143\u304B\u3089\u5FDC\u7B54\u304C\u3042\u308A\u307E\u305B\u3093",
+  "Close": "\u9589\u3058\u308B",
+  "No provenance links.": "\u6765\u6B74\u306E\u30EA\u30F3\u30AF\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Evidence unavailable.": "\u6839\u62E0\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
+  "Source recipe": "\u56F3\u306E\u5143\u306E\u8A2D\u5B9A",
+  "Open recipe in {app}": "{app} \u3067\u56F3\u306E\u8A2D\u5B9A\u3092\u958B\u304F",
+  "Source recipe unavailable.": "\u56F3\u306E\u5143\u306E\u8A2D\u5B9A\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Citation evidence": "\u5F15\u7528\u306E\u6839\u62E0",
+  "Provider status": "\u63D0\u4F9B\u5143\u306E\u72B6\u614B",
+  "No retrieval graph is recorded for this citation.": "\u3053\u306E\u5F15\u7528\u306B\u306F\u3001\u8ABF\u3079\u305F\u7D4C\u8DEF\u306E\u8A18\u9332\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "Entry compared with the resolved record": "\u6587\u732E\u4E00\u89A7\u3068\u3001\u8ABF\u3079\u305F\u8A18\u9332\u306E\u6BD4\u8F03",
+  "Field": "\u9805\u76EE",
+  "In the bibliography": "\u6587\u732E\u4E00\u89A7",
+  "In the resolved record": "\u8ABF\u3079\u305F\u8A18\u9332",
+  "Title": "\u984C\u540D",
+  "First author": "\u7B2C\u4E00\u8457\u8005",
+  "Year": "\u5E74",
+  "match": "\u4E00\u81F4",
+  "differs": "\u9055\u3046",
+  "not compared": "\u6BD4\u3079\u3066\u3044\u307E\u305B\u3093",
+  "Looked up in {name}": "{name} \u3067\u78BA\u8A8D",
+  "checked {when}": "\u78BA\u8A8D\u65E5\u6642 {when}",
+  "Entry in {file}": "\u6587\u732E\u4E00\u89A7 {file}",
+  "cited in {file}": "\u5F15\u7528\u3057\u305F\u5834\u6240 {file}",
+  // Without a paper, bulk re-check, reproduction receipt
+  "No paper yet": "\u8A18\u4E8B\u306F\u307E\u3060\u3042\u308A\u307E\u305B\u3093",
+  "Open a paper from your project to read it here.": "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306E\u8A18\u4E8B\u3092\u958B\u304F\u3068\u3001\u3053\u3053\u3067\u8AAD\u3081\u307E\u3059\u3002",
+  "Re-verify all": "\u3059\u3079\u3066\u518D\u78BA\u8A8D",
+  "self-proof FAILED on {date}: {first}": "\u518D\u73FE\u306E\u78BA\u8A8D\u306B\u5931\u6557\uFF08{date}\uFF09\uFF1A{first}",
+  "self-proof: {ok}/{committed} claims re-derived from a fresh checkout on {date}": "\u518D\u73FE\u306E\u78BA\u8A8D\uFF1A\u65B0\u3057\u304F\u53D6\u308A\u51FA\u3057\u305F\u8CC7\u6599\u304B\u3089 {committed}\u4EF6\u4E2D {ok}\u4EF6\u3092\u518D\u8A08\u7B97\uFF08{date}\uFF09"
+};
+function readerLanguage(node) {
+  const doc = typeof document === "undefined" ? null : document;
+  const root2 = doc?.getElementById("live-paper-root");
+  const lang = (node?.closest?.("[lang]") ?? root2?.closest?.("[lang]"))?.getAttribute("lang") || doc?.documentElement?.lang || doc && globalThis.navigator?.language || "en";
+  return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+function t(text2, vars = {}, node) {
+  const source = readerLanguage(node) === "ja" ? JA[text2] ?? text2 : text2;
+  return source.replace(/\{(\w+)\}/g, (match, name) => name in vars ? String(vars[name]) : match);
+}
+function localizeStatic(root2 = document) {
+  for (const node of root2.querySelectorAll("[data-lp-t]")) {
+    if (readerLanguage(node) !== "ja") continue;
+    node.textContent = t(node.dataset.lpT || node.textContent.trim(), {}, node);
+  }
+  for (const [attribute, key] of [["placeholder", "lpTPlaceholder"], ["aria-label", "lpTLabel"], ["title", "lpTTitle"]]) {
+    for (const node of root2.querySelectorAll(`[data-lp-t-${attribute === "aria-label" ? "label" : attribute}]`)) {
+      if (readerLanguage(node) !== "ja") continue;
+      node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
+    }
+  }
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/share.js
 function bindShare(root2) {
   const share = root2.querySelector(".lp-share");
@@ -593,13 +980,13 @@ function bindShare(root2) {
     input.hidden = true;
     try {
       await navigator.clipboard.writeText(link2.href);
-      status.textContent = claim ? "Claim link copied." : "Paper link copied.";
+      status.textContent = t(claim ? "Claim link copied." : "Paper link copied.");
     } catch {
       input.value = link2.href;
       input.hidden = false;
       input.focus();
       input.select();
-      status.textContent = "Copy the selected link.";
+      status.textContent = t("Copy the selected link.");
     }
   });
   return status;
@@ -609,7 +996,7 @@ function openSharedClaim(root2, claims, status, goTo) {
   const claim = params.get("claim");
   if (params.get("shared") !== "1" || !claim) return;
   if (!claims.some((entry) => entry.claim_id === claim)) {
-    if (status) status.textContent = "This claim is unavailable in the current paper.";
+    if (status) status.textContent = t("This claim is unavailable in the current paper.");
     return;
   }
   const anchor = root2.querySelector('[data-overlay-id="' + CSS.escape(claim) + '"]');
@@ -1939,14 +2326,14 @@ function createPdfSearch({ host, scope, goTo }) {
   const box = el("div", { class: "lp-pdf-search", role: "search", hidden: "" });
   const input = el("input", {
     type: "search",
-    "aria-label": "Search in the PDF",
-    placeholder: "Search in the PDF",
+    "aria-label": t("Search in the PDF"),
+    placeholder: t("Search in the PDF"),
     autocomplete: "off"
   });
   const count = el("span", { class: "lp-pdf-search-count", "aria-live": "polite" });
-  const prev = el("button", { type: "button", "aria-label": "Previous match", title: "Previous (Shift+Enter)" }, "\u2191");
-  const next = el("button", { type: "button", "aria-label": "Next match", title: "Next (Enter)" }, "\u2193");
-  const close = el("button", { type: "button", "aria-label": "Close search", title: "Close (Esc)" }, "\xD7");
+  const prev = el("button", { type: "button", "aria-label": t("Previous match"), title: t("Previous match") + " (Shift+Enter)" }, "\u2191");
+  const next = el("button", { type: "button", "aria-label": t("Next match"), title: t("Next match") + " (Enter)" }, "\u2193");
+  const close = el("button", { type: "button", "aria-label": t("Close search"), title: t("Close search") + " (Esc)" }, "\xD7");
   box.append(input, count, prev, next, close);
   host.append(box);
   async function ensureIndex() {
@@ -1988,7 +2375,7 @@ function createPdfSearch({ host, scope, goTo }) {
   function show2(i) {
     if (!matches.length) {
       current = -1;
-      count.textContent = input.value.trim() ? "No matches" : "";
+      count.textContent = input.value.trim() ? t("No matches") : "";
       paintAll();
       return;
     }
@@ -2243,239 +2630,6 @@ function withoutTags(text2) {
   return text2.replace(/^\s*(?:\[[^\]\n]*\]\s*)+/, "").trim() || null;
 }
 
-// src/scitex_live_paper/_django/static/live_paper/js/i18n.js
-var JA = {
-  // Panes and tabs
-  "Selected claim": "\u9078\u3093\u3060\u6570\u5024",
-  "All claims": "\u3059\u3079\u3066\u306E\u6570\u5024",
-  "All claims ({n})": "\u3059\u3079\u3066\u306E\u6570\u5024\uFF08{n}\uFF09",
-  "Comments": "\u30B3\u30E1\u30F3\u30C8",
-  "Claim evidence": "\u6570\u5024\u306E\u6839\u62E0",
-  "Evidence": "\u6839\u62E0",
-  "Paper version:": "\u8A18\u4E8B\u306E\u7248\uFF1A",
-  "Select a highlight or a claim to see its evidence.": "\u8272\u306E\u4ED8\u3044\u305F\u6570\u5024\u304B\u4E00\u89A7\u306E\u884C\u3092\u9078\u3076\u3068\u3001\u305D\u306E\u6839\u62E0\u304C\u51FA\u307E\u3059\u3002",
-  "Search claims": "\u6570\u5024\u3092\u691C\u7D22",
-  "Claim type": "\u6570\u5024\u306E\u7A2E\u985E",
-  "Claim key": "\u8272\u306E\u898B\u65B9",
-  "What the marks on the PDF mean": "PDF \u306E\u8272\u306E\u610F\u5473",
-  // The Key (four states) and kinds
-  "Verified: matches its source": "\u78BA\u8A8D\u6E08\u307F\uFF1A\u5143\u8CC7\u6599\u3068\u4E00\u81F4",
-  "Suspect: not confirmed yet (registered, or no registered source)": "\u672A\u78BA\u8A8D\uFF1A\u307E\u3060\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u306A\u3044",
-  "Failed: mismatch with, or missing, its source": "\u4E0D\u4E00\u81F4\uFF1A\u5143\u8CC7\u6599\u3068\u9055\u3046\u3001\u307E\u305F\u306F\u5143\u8CC7\u6599\u304C\u306A\u3044",
-  "Exception: declared outside the auto-verification chain": "\u5BFE\u8C61\u5916\uFF1A\u81EA\u52D5\u78BA\u8A8D\u306E\u5916\u3068\u5BA3\u8A00\u3055\u308C\u305F\u3082\u306E",
-  "Value or sentence": "\u6570\u5024\u30FB\u6587",
-  "Sentence: its evidence was checked; what it concludes is up to the authors": "\u6587\uFF1A\u6839\u62E0\u3092\u78BA\u8A8D\u6E08\u307F\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E",
-  "Figure or table": "\u56F3\u30FB\u8868",
-  "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
-  "Verified": "\u78BA\u8A8D\u6E08\u307F",
-  "Suspect": "\u672A\u78BA\u8A8D",
-  "Source changed": "\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u305F",
-  "Rests on a changed number": "\u6839\u62E0\u306E\u6570\u5024\u304C\u5909\u308F\u3063\u305F",
-  "Failed": "\u4E0D\u4E00\u81F4",
-  "Exception": "\u5BFE\u8C61\u5916",
-  "All": "\u3059\u3079\u3066",
-  "Sentences": "\u6587",
-  "Values": "\u6570\u5024",
-  "Statistics": "\u7D71\u8A08",
-  "Tables": "\u8868",
-  "Figures": "\u56F3",
-  "Citations": "\u5F15\u7528",
-  "Other": "\u305D\u306E\u4ED6",
-  "Claims by status": "\u72B6\u614B\u3054\u3068\u306E\u6570",
-  "Claims by kind": "\u7A2E\u985E\u3054\u3068\u306E\u6570",
-  "{n} claims": "{n}\u4EF6",
-  "{n} claim": "{n}\u4EF6",
-  "{n} citations": "\u5F15\u7528 {n}\u4EF6",
-  "{n} citation": "\u5F15\u7528 {n}\u4EF6",
-  "No claims match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u6570\u5024\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
-  "No citations match these filters.": "\u6761\u4EF6\u306B\u5408\u3046\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
-  "No citations.": "\u5F15\u7528\u306F\u3042\u308A\u307E\u305B\u3093\u3002",
-  "{shown} of {total} citations": "\u5F15\u7528 {total}\u4EF6\u4E2D {shown}\u4EF6",
-  // Registry statuses (the claim's own status when no provider assessed it)
-  "status:verified": "\u78BA\u8A8D\u6E08\u307F",
-  "status:frozen": "\u78BA\u8A8D\u6E08\u307F",
-  "status:suspect": "\u672A\u78BA\u8A8D",
-  "status:registered": "\u767B\u9332\u6E08\u307F",
-  "status:unsourced": "\u5143\u8CC7\u6599\u304C\u672A\u767B\u9332",
-  "status:stale": "\u53E4\u3044\u78BA\u8A8D",
-  "status:mismatch": "\u4E0D\u4E00\u81F4",
-  "status:missing": "\u5143\u8CC7\u6599\u304C\u306A\u3044",
-  "status:failed": "\u4E0D\u4E00\u81F4",
-  "status:exception": "\u5BFE\u8C61\u5916",
-  "status:verifying": "\u78BA\u8A8D\u4E2D",
-  "status:error": "\u30A8\u30E9\u30FC",
-  // The provider's verification verdicts (verification.js)
-  "Record match": "\u8A18\u9332\u4E00\u81F4",
-  "Source match": "\u5143\u8CC7\u6599\u4E00\u81F4",
-  "Re-run match": "\u518D\u8A08\u7B97\u4E00\u81F4",
-  "Clean-room match": "\u9694\u96E2\u74B0\u5883\u4E00\u81F4",
-  "Link not provable": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093",
-  "Does not match": "\u98DF\u3044\u9055\u3044\u3042\u308A",
-  "The result does not match{reason}": "\u98DF\u3044\u9055\u3044\u3042\u308A{reason}",
-  "The link cannot be proven{reason}; the result may still be right": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093{reason}\u3002\u7D50\u679C\u304C\u8AA4\u308A\u3068\u306F\u9650\u308A\u307E\u305B\u3093",
-  // Source version (source-version.js)
-  "History": "\u5C65\u6B74",
-  "Commit": "\u30B3\u30DF\u30C3\u30C8",
-  "This article was built from the sources at commit {short}": "\u3053\u306E\u8A18\u4E8B\u306F\u30B3\u30DF\u30C3\u30C8 {short} \u306E\u8CC7\u6599\u304B\u3089\u4F5C\u6210",
-  // Re-check level (live-triggers.js)
-  "Level": "\u78BA\u8A8D\u306E\u6DF1\u3055",
-  "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
-  // Evidence states (the provider's verdict per claim)
-  "Supported": "\u6839\u62E0\u3042\u308A",
-  "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
-  "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
-  // How far a passed check reaches (check-scope.js)
-  "Checked up to this value. What the sentence concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6570\u5024\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
-  "Checked up to this figure. What the text concludes from it is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u56F3\u307E\u3067\u3067\u3059\u3002\u56F3\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
-  "The evidence behind this sentence was checked. What it concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6587\u306E\u6839\u62E0\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
-  // Banner, traces, re-verify
-  "Calculation traces": "\u8A08\u7B97\u306E\u8A18\u9332",
-  "{provider} calculation traces": "{provider} \u306E\u8A08\u7B97\u306E\u8A18\u9332",
-  "Re-verify": "\u518D\u78BA\u8A8D",
-  "Verifying\u2026": "\u78BA\u8A8D\u4E2D\u2026",
-  // Coverage check
-  "Checking for unregistered claims\u2026": "\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u6570\u5024\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026",
-  "Coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D",
-  "Partial coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\uFF08\u4E00\u90E8\uFF09",
-  "{scope} \xB7 No unregistered items detected": "{scope}\uFF1A\u3082\u308C\u306F\u3042\u308A\u307E\u305B\u3093",
-  "{scope} \xB7 {n} unregistered items to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
-  "{scope} \xB7 {n} unregistered item to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
-  "Coverage check unavailable": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\u306F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
-  "Number": "\u6570\u5024",
-  "Figure": "\u56F3",
-  "Table": "\u8868",
-  "Citation": "\u5F15\u7528",
-  "Item": "\u9805\u76EE",
-  "Main": "\u672C\u6587",
-  "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
-  "p. ": "p. ",
-  "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
-  "{shown} of {total} claims": "{total}\u4EF6\u4E2D {shown}\u4EF6",
-  // Toolbar, downloads
-  "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
-  "Download PDF": "PDF \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
-  "Download the paper (PDF)": "\u8A18\u4E8B\u3092 PDF \u3067\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
-  "HTML with claims (offline, one file)": "\u6570\u5024\u3064\u304D HTML\uFF08\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u30D5\u30A1\u30A4\u30EB\uFF09",
-  "Evidence bundle (.zip)": "\u6839\u62E0\u4E00\u5F0F\uFF08.zip\uFF09",
-  "PDF with highlights": "\u8272\u4ED8\u304D\u306E PDF",
-  "PDF with highlights and selected graph": "\u8272\u4ED8\u304D\u306E PDF\uFF08\u9078\u3093\u3060\u7D4C\u8DEF\u56F3\u3064\u304D\uFF09",
-  // The selected claim's pane
-  "Author interpretation": "\u8457\u8005\u306E\u89E3\u91C8",
-  "Claim provenance": "\u6570\u5024\u306E\u51FA\u3069\u3053\u308D",
-  "Loading figure\u2026": "\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
-  "Go to bibliography entry": "\u6587\u732E\u4E00\u89A7\u3078\u79FB\u52D5",
-  "Open source": "\u5143\u8CC7\u6599\u3092\u958B\u304F",
-  "Loading evidence graph\u2026": "\u6839\u62E0\u306E\u7D4C\u8DEF\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
-  "Loading evidence\u2026": "\u6839\u62E0\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
-  "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
-  "Matches recorded hash \xB7 excerpt": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4\u30FB\u629C\u7C8B",
-  "Matches recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B\u3068\u4E00\u81F4",
-  "Text encoding: {name}": "\u6587\u5B57\u30B3\u30FC\u30C9\uFF1A{name}",
-  "Page": "\u30DA\u30FC\u30B8",
-  "Enlarge page": "\u30DA\u30FC\u30B8\u3092\u62E1\u5927",
-  "Fit page to width": "\u5E45\u306B\u5408\u308F\u305B\u308B",
-  "This page is an image. The file is unchanged; compare the number yourself.": "\u3053\u306E\u30DA\u30FC\u30B8\u306F\u753B\u50CF\u3067\u3059\u3002\u30D5\u30A1\u30A4\u30EB\u306F\u8A18\u9332\u6642\u3068\u540C\u3058\u3067\u3059\u3002\u6570\u5024\u306F\u898B\u6BD4\u3079\u3066\u3054\u78BA\u8A8D\u304F\u3060\u3055\u3044\u3002",
-  "File preview unavailable.": "\u30D5\u30A1\u30A4\u30EB\u306E\u4E2D\u8EAB\u3092\u8868\u793A\u3067\u304D\u307E\u305B\u3093\u3002",
-  "Open current file": "\u4ECA\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
-  "Open file": "\u30D5\u30A1\u30A4\u30EB\u3092\u958B\u304F",
-  "Open containing folder": "\u5165\u3063\u3066\u3044\u308B\u30D5\u30A9\u30EB\u30C0\u3092\u958B\u304F",
-  "First archive entries": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u6700\u521D\u306E\u9805\u76EE",
-  "Recorded hash": "\u8A18\u9332\u3057\u305F\u6307\u7D0B",
-  "Input files": "\u5165\u529B\u30D5\u30A1\u30A4\u30EB",
-  "Output files": "\u51FA\u529B\u30D5\u30A1\u30A4\u30EB",
-  "Verification details": "\u78BA\u8A8D\u306E\u8A73\u7D30",
-  "Stated value": "\u8A18\u4E8B\u306E\u6570\u5024",
-  "Source value": "\u5143\u8CC7\u6599\u306E\u6570\u5024",
-  "not reported by the evidence provider": "\u63D0\u4F9B\u5143\u304B\u3089\u306E\u5831\u544A\u306A\u3057",
-  "In the text": "\u672C\u6587\u306E\u5834\u6240",
-  "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
-  "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
-  "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
-  // The selected claim's pane
-  "Supported by evidence": "\u6839\u62E0\u3042\u308A",
-  "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
-  "Registered, not checkable": "\u767B\u9332\u6E08\u307F\u30FB\u78BA\u8A8D\u3067\u304D\u306A\u3044",
-  "No evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057",
-  "Details": "\u8A73\u7D30",
-  "Printed in: {places}": "\u63B2\u8F09\u5834\u6240\uFF1A{places}",
-  "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
-  "Main text": "\u672C\u6587",
-  "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
-  "; ": "\u3001",
-  "Source: ": "\u5143\u8CC7\u6599\uFF1A",
-  "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
-  "Next claim \u2192": "\u6B21\u306E\u6570\u5024 \u2192",
-  "Next needing inspection": "\u6B21\u306E\u8981\u78BA\u8A8D",
-  "Evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF",
-  "Bundle graph": "\u5168\u4F53\u306E\u7D4C\u8DEF",
-  "Open full evidence graph": "\u7D4C\u8DEF\u3092\u5927\u304D\u304F\u8868\u793A",
-  "Claim navigation": "\u6570\u5024\u306E\u79FB\u52D5",
-  "Source": "\u5143\u8CC7\u6599",
-  "Locator": "\u8CC7\u6599\u306E\u4E2D\u306E\u5834\u6240",
-  "none linked": "\u767B\u9332\u306A\u3057",
-  "none": "\u306A\u3057",
-  "not stated": "\u8A18\u8F09\u306A\u3057",
-  "differs from the stated value": "\u8A18\u4E8B\u306E\u6570\u5024\u3068\u9055\u3044\u307E\u3059",
-  "Where the evidence broke": "\u6839\u62E0\u304C\u9014\u5207\u308C\u305F\u5834\u6240",
-  "Runs": "\u51E6\u7406",
-  "Checks": "\u78BA\u8A8D\u3057\u305F\u9805\u76EE",
-  "Evidence assessment": "\u6839\u62E0\u306E\u5224\u5B9A",
-  "Evidence graph nodes": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306B\u3042\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
-  "Not in the claim list": "\u4E00\u89A7\u306B\u306A\u3044\u6570\u5024",
-  "Claim {n} of {total} in reading order": "\u672C\u6587\u306E\u9806\u3067 {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
-  "{n} of {total} needing inspection": "\u8981\u78BA\u8A8D {total}\u4EF6\u4E2D {n}\u4EF6\u76EE",
-  "{n} need inspection": "\u8981\u78BA\u8A8D {n}\u4EF6",
-  // The evidence graph and its chain (evidence-chain.js)
-  "Expand all stacks": "\u307E\u3068\u307E\u308A\u3092\u3059\u3079\u3066\u958B\u304F",
-  "Collapse all": "\u3059\u3079\u3066\u9589\u3058\u308B",
-  "No drawing of this graph is available; its sources are listed below.": "\u7D4C\u8DEF\u306E\u56F3\u306F\u3042\u308A\u307E\u305B\u3093\u3002\u5143\u8CC7\u6599\u3092\u4E0B\u306B\u4E26\u3079\u307E\u3059\u3002",
-  "Evidence chain": "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A",
-  "claim": "\u6570\u5024\u30FB\u6587",
-  "output": "\u51FA\u529B",
-  "run": "\u51E6\u7406",
-  "input": "\u5165\u529B",
-  "inputs": "\u5165\u529B",
-  "Claim": "\u6570\u5024",
-  "Output": "\u51FA\u529B",
-  "Run": "\u51E6\u7406",
-  "Input": "\u5165\u529B",
-  "verified": "\u78BA\u8A8D\u6E08\u307F",
-  "failed": "\u4E0D\u4E00\u81F4",
-  "missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
-  "not checked": "\u672A\u78BA\u8A8D",
-  "Mismatched": "\u4E0D\u4E00\u81F4",
-  "Missing": "\u898B\u3064\u304B\u3089\u306A\u3044",
-  "Changed": "\u5909\u308F\u3063\u3066\u3044\u307E\u3059",
-  "shown above": "\u4E0A\u306B\u8868\u793A",
-  "{n} more": "\u307B\u304B {n}\u4EF6",
-  // Pages pane
-  "Pages & bookmarks": "\u30DA\u30FC\u30B8\u3068\u3057\u304A\u308A",
-  "Pages": "\u30DA\u30FC\u30B8",
-  "Bookmarks": "\u3057\u304A\u308A"
-};
-function readerLanguage(node) {
-  const doc = typeof document === "undefined" ? null : document;
-  const root2 = doc?.getElementById("live-paper-root");
-  const lang = (node?.closest?.("[lang]") ?? root2?.closest?.("[lang]"))?.getAttribute("lang") || doc?.documentElement?.lang || doc && globalThis.navigator?.language || "en";
-  return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
-}
-function t(text2, vars = {}, node) {
-  const source = readerLanguage(node) === "ja" ? JA[text2] ?? text2 : text2;
-  return source.replace(/\{(\w+)\}/g, (match, name) => name in vars ? String(vars[name]) : match);
-}
-function localizeStatic(root2 = document) {
-  for (const node of root2.querySelectorAll("[data-lp-t]")) {
-    if (readerLanguage(node) !== "ja") continue;
-    node.textContent = t(node.dataset.lpT || node.textContent.trim(), {}, node);
-  }
-  for (const [attribute, key] of [["placeholder", "lpTPlaceholder"], ["aria-label", "lpTLabel"], ["title", "lpTTitle"]]) {
-    for (const node of root2.querySelectorAll(`[data-lp-t-${attribute === "aria-label" ? "label" : attribute}]`)) {
-      if (readerLanguage(node) !== "ja") continue;
-      node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
-    }
-  }
-}
-
 // src/scitex_live_paper/_django/static/live_paper/js/claim-overlays.js
 function pickAnchor(claim) {
   return claim?.anchor ?? claim?.extras?.anchor ?? null;
@@ -2611,14 +2765,20 @@ function citationStats(citations) {
     total: items.length
   };
 }
-function plural(count, word) {
-  return t(count === 1 ? `{n} ${word}` : `{n} ${word}s`, { n: count });
+function plural(count, word2) {
+  return t(count === 1 ? `{n} ${word2}` : `{n} ${word2}s`, { n: count });
 }
 function totalsText(claimCount, citationCount) {
   const parts = [plural(claimCount, "claim")];
   if (citationCount) parts.push(plural(citationCount, "citation"));
   return parts.join(" \xB7 ");
 }
+var KEY = {
+  verified: "Verified: matches its source",
+  suspect: "Suspect: not confirmed yet (registered, or no registered source)",
+  failed: "Failed: mismatch with, or missing, its source",
+  exception: "Exception: declared outside the auto-verification chain"
+};
 function claimSummaryElement(claims, legend, citations) {
   const summary = summarizeClaims(claims, legend);
   const citationCount = citationStats(citations).total;
@@ -2641,7 +2801,7 @@ function claimSummaryElement(claims, legend, citations) {
     const chip = el2("span", "lp-claim-summary-state");
     chip.dataset.group = group;
     chip.dataset.count = String(count);
-    const meaning = statuses.find((entry) => entry?.status === group)?.meaning;
+    const meaning = readerLanguage() === "ja" ? KEY[group] && t(KEY[group]) : statuses.find((entry) => entry?.status === group)?.meaning;
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el2("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
@@ -2676,7 +2836,10 @@ function toOverlay(claim, document2 = "manuscript") {
     page: anchor.page,
     bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
-    label: "Trace evidence for " + (claimText(claim) ?? claim.claim_id) + (sentence ? " (evidence verified)" : " (" + group + ")"),
+    label: t("Trace evidence for {claim} ({state})", {
+      claim: claimText(claim) ?? claim.claim_id,
+      state: t(sentence ? "evidence verified" : group)
+    }),
     status: sentence ? "sentence" : group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null }
@@ -2730,7 +2893,7 @@ function createBibliographyHighlights(citations = {}, onSelect) {
   function mark(node, key) {
     node.dataset.citationKey = key;
     node.dataset.status = Object.hasOwn(citations, key) ? citations[key].status : "unknown";
-    node.title = key + " \xB7 " + node.dataset.status;
+    node.title = key + " \xB7 " + t(node.dataset.status);
   }
   return {
     documentLoaded(pdf) {
@@ -2783,7 +2946,7 @@ function markReferences(surface, references, mark, select) {
         mark(span, reference.key);
         if (span === start.span) {
           span.setAttribute("role", "button");
-          span.setAttribute("aria-label", "Inspect reference " + reference.key + " (" + span.dataset.status + ")");
+          span.setAttribute("aria-label", t("Inspect reference {key} ({state})", { key: reference.key, state: t(span.dataset.status) }));
           span.tabIndex = 0;
           span.onkeydown = (event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
@@ -2818,7 +2981,7 @@ function markCitationLinks(surface, annotations, mark, select) {
     if (!link2) continue;
     const key = annotation.dest.slice(5);
     mark(link2, key);
-    link2.setAttribute("aria-label", "Inspect citation " + key + " (" + link2.dataset.status + ")");
+    link2.setAttribute("aria-label", t("Inspect citation {key} ({state})", { key, state: t(link2.dataset.status) }));
     link2.addEventListener("click", inspect, true);
   }
 }
@@ -2906,6 +3069,50 @@ function paintClaimCoverage(surface, findings = []) {
   surface.element.append(layer);
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/shared-words.js
+var LABELS = [
+  ".rpdf-nav-titlebar > *",
+  ".rpdf-nav-controls > button",
+  ".rpdf-nav-content > div",
+  ".rpdf-nav-pages button",
+  ".rpdf-discussion > h3",
+  ".rpdf-discussion > p",
+  ".rpdf-discussion form > label",
+  ".rpdf-discussion form > button",
+  ".rpdf-discussion form > p"
+].join(", ");
+var PAGE = /^Page (\d+)$/;
+var ATTRIBUTES = ["title", "aria-label"];
+function word(text2) {
+  const page = PAGE.exec(text2.trim());
+  return page ? t("Page {n}", { n: page[1] }) : t(text2);
+}
+function translate(scope) {
+  for (const node of [scope, ...scope.querySelectorAll(LABELS + ", .rpdf-discussion")]) {
+    for (const name of ATTRIBUTES) {
+      const text2 = node.getAttribute(name);
+      if (text2 && word(text2) !== text2) node.setAttribute(name, word(text2));
+    }
+    if (!node.matches(LABELS)) continue;
+    for (const child of node.childNodes) {
+      if (child.nodeType !== Node.TEXT_NODE) continue;
+      if (word(child.data) !== child.data) child.data = word(child.data);
+    }
+  }
+}
+function followWords(scope) {
+  if (!scope || scope.dataset.lpWords || readerLanguage(scope) !== "ja") return;
+  scope.dataset.lpWords = "ja";
+  translate(scope);
+  new MutationObserver(() => translate(scope)).observe(scope, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ATTRIBUTES
+  });
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/comments.js
 function el3(tag, className, text2) {
   const node = document.createElement(tag);
@@ -2940,13 +3147,13 @@ async function postComment(apiBase, { body, target, author, kind }) {
   return payload.comment;
 }
 function showComments(panel, { apiBase, page, note: note2, claimId, onComments, document: shown }) {
-  const targetControl = el3("label", null, "Attach to");
+  const targetControl = el3("label", null, t("Attach to"));
   const select = el3("select", "stx-select");
   const onSupplement = shown === "supplementary";
-  const pdfName = onSupplement ? "Supplementary page" : "PDF page";
-  if (note2) select.add(new Option(`${pdfName} ${page} \xB7 note location`, "note"));
-  if (page) select.add(new Option(`${pdfName} ${page}`, "page"));
-  if (claimId) select.add(new Option(`Claim \xB7 ${claimId}`, "claim"));
+  const pageName = (n, supplement) => t(supplement ? "Supplementary page {n}" : "PDF page {n}", { n });
+  if (note2) select.add(new Option(`${pageName(page, onSupplement)} \xB7 ${t("note location")}`, "note"));
+  if (page) select.add(new Option(pageName(page, onSupplement), "page"));
+  if (claimId) select.add(new Option(`${t("Claim")} \xB7 ${claimId}`, "claim"));
   targetControl.append(select);
   let comments = [];
   function toDiscussion(comment) {
@@ -2958,6 +3165,7 @@ function showComments(panel, { apiBase, page, note: note2, claimId, onComments, 
     };
   }
   panel.replaceChildren();
+  followWords(panel);
   return renderPdfDiscussion(panel, {
     load: async () => {
       comments = await fetchComments(apiBase);
@@ -2973,10 +3181,11 @@ function showComments(panel, { apiBase, page, note: note2, claimId, onComments, 
     } : void 0,
     targetControl,
     labelTarget: (target) => {
-      if (target.overlayId) return `Claim \xB7 ${target.overlayId}`;
-      const name = target.document === "supplementary" ? "Supplementary page" : "PDF page";
-      if (target.page) return `${name} ${target.page}` + (target.bbox ? " \xB7 note location" : "");
-      return "Quoted passage";
+      if (target.overlayId) return `${t("Claim")} \xB7 ${target.overlayId}`;
+      if (target.page) {
+        return pageName(target.page, target.document === "supplementary") + (target.bbox ? " \xB7 " + t("note location") : "");
+      }
+      return t("Quoted passage");
     }
   });
 }
@@ -3144,7 +3353,7 @@ function bindPortEvents(rootEl, apiBase) {
     }).catch((err) => {
       renderEvidencePopup(rootEl, {
         title: port + ":" + target,
-        html: '<p class="lp-evidence-error">' + escapeHtml(err?.message || "Evidence unavailable.") + "</p>",
+        html: '<p class="lp-evidence-error">' + escapeHtml(err?.message || t("Evidence unavailable.")) + "</p>",
         provenance: [],
         _error: String(err)
       });
@@ -3167,7 +3376,7 @@ function renderEvidencePopup(rootEl, fragment) {
   popup.setAttribute("role", "dialog");
   const title = document.createElement("div");
   title.className = "lp-evidence-title";
-  title.textContent = fragment.title || "evidence";
+  title.textContent = fragment.title || t("Evidence");
   popup.appendChild(title);
   appendFragment(popup, fragment);
   if (fragment.recipe_path && rootEl.dataset.openWithUrl && rootEl.dataset.viewProject) {
@@ -3176,7 +3385,7 @@ function renderEvidencePopup(rootEl, fragment) {
   const close = document.createElement("button");
   close.className = "lp-evidence-close";
   close.type = "button";
-  close.textContent = "Close";
+  close.textContent = t("Close");
   close.addEventListener("click", () => closeEvidencePopup(rootEl));
   popup.appendChild(close);
   rootEl.appendChild(popup);
@@ -3208,7 +3417,7 @@ function appendFragment(container, fragment) {
   } else {
     const note2 = document.createElement("p");
     note2.className = "lp-evidence-no-provenance";
-    note2.textContent = fragment._error || "No provenance links.";
+    note2.textContent = fragment._error || t("No provenance links.");
     container.appendChild(note2);
   }
   return body;
@@ -3220,7 +3429,7 @@ async function addRecipeLinks(rootEl, popup, path) {
   url.searchParams.set("path", path);
   const actions = document.createElement("ul");
   actions.className = "lp-evidence-provenance";
-  actions.setAttribute("aria-label", "Source recipe");
+  actions.setAttribute("aria-label", t("Source recipe"));
   actions.hidden = true;
   popup.appendChild(actions);
   try {
@@ -3233,7 +3442,7 @@ async function addRecipeLinks(rootEl, popup, path) {
       const item = document.createElement("li");
       const link2 = document.createElement("a");
       link2.href = destination.href;
-      link2.textContent = `Open recipe in ${entry.label}`;
+      link2.textContent = t("Open recipe in {app}", { app: entry.label });
       item.appendChild(link2);
       actions.appendChild(item);
     }
@@ -3241,7 +3450,7 @@ async function addRecipeLinks(rootEl, popup, path) {
   }
   if (!actions.childElementCount) {
     const item = document.createElement("li");
-    item.textContent = "Source recipe unavailable.";
+    item.textContent = t("Source recipe unavailable.");
     actions.appendChild(item);
   }
   actions.hidden = false;
@@ -3437,7 +3646,7 @@ function displayHash(value) {
   button.className = "lp-hash-display-copy";
   button.textContent = digest.slice(0, 7) + "..." + digest.slice(-6);
   button.title = hash;
-  button.setAttribute("aria-label", "Copy full hash: " + hash);
+  button.setAttribute("aria-label", t("Copy full hash: {hash}", { hash }));
   exact.className = "lp-hash-display-exact";
   button.addEventListener("click", async () => {
     try {
@@ -3541,11 +3750,12 @@ function navigation(entry, ctx) {
   const choices = [
     [t("\u2190 Previous claim"), "lp-prev-claim", step(ctx.readingOrder, entry.claim_id, -1)],
     [t("Next claim \u2192"), "lp-next-claim", step(ctx.readingOrder, entry.claim_id, 1)],
-    [
+    // Where nothing needs a look, a warning sign would read as a warning.
+    ...ctx.inspectionOrder?.length ? [[
       FAILURE_MARK + " " + t("Next needing inspection"),
       "lp-next-inspection",
       nextInspection(ctx.inspectionOrder, entry.claim_id)
-    ]
+    ]] : []
   ];
   for (const [label, className, target] of choices) {
     const button = el4("button", "stx-button " + className, label);
@@ -3635,7 +3845,7 @@ function nodeList(graph) {
       item.append(el4("code", null, script || node.label));
       if (script && script !== node.label) item.append(" \xB7 " + node.label);
       if (node.hash) item.append(" ", displayHash(node.hash));
-      if (node.external) item.append(" (external)");
+      if (node.external) item.append(" (" + t("external") + ")");
       if (node.failure) item.append(el4("span", "lp-failure-badge", " " + FAILURE_MARK + " " + node.failure.kind));
       list.append(item);
     }
@@ -3685,7 +3895,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
     more.append(el4("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el4("ul", "lp-claim-checks");
-      checks.setAttribute("aria-label", "Provider checks");
+      checks.setAttribute("aria-label", t("Checks"));
       for (const detail of entry.details) checks.append(el4("li", null, plainText(format(detail))));
       more.append(el4("h4", null, t("Checks")), checks);
     }
@@ -3698,7 +3908,7 @@ function renderGraphNodes(container, entry) {
   box.setAttribute("aria-label", t("Evidence graph nodes"));
   box.append(el4("h4", null, t("Runs and files in the minimal graph")));
   if (nodes) box.append(nodes);
-  else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", "No evidence graph: " + plainText(entry.graph_error)));
+  else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;
   container.append(box);
   return box;
@@ -3902,6 +4112,9 @@ function pattern(path) {
 // src/scitex_live_paper/_renderer/assets/graph-figure.js
 (function() {
   "use strict";
+  function ja() {
+    return /^ja/i.test(document.documentElement.lang);
+  }
   var PRESSED = "3px solid #1769aa";
   var HOVER = "2px solid rgba(23, 105, 170, 0.55)";
   function pct(value, total) {
@@ -4132,7 +4345,7 @@ function pattern(path) {
     toggle.type = "button";
     toggle.className = "lp-graph-stack-toggle";
     toggle.setAttribute("aria-expanded", "false");
-    toggle.title = name + " \xB7 click to list the " + count + " files";
+    toggle.title = ja() ? name + "\uFF1A\u9078\u3076\u3068 " + count + "\u4EF6\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u8868\u793A" : name + " \xB7 click to list the " + count + " files";
     var title = document.createElement("span");
     title.className = "lp-graph-stack-title";
     title.textContent = name;
@@ -4212,7 +4425,7 @@ function pattern(path) {
     }
     function set(expanded) {
       toggle.setAttribute("aria-expanded", String(expanded));
-      toggle.setAttribute("aria-label", name + (expanded ? ", expanded" : ", stacked"));
+      toggle.setAttribute("aria-label", name + (ja() ? expanded ? "\u3001\u958B\u3044\u3066\u3044\u307E\u3059" : "\u3001\u307E\u3068\u3081\u3066\u3044\u307E\u3059" : expanded ? ", expanded" : ", stacked"));
       list.hidden = !expanded;
       list.style.display = expanded ? "flex" : "none";
       mark.textContent = expanded ? "\u2212" : "+" + count;
@@ -4283,8 +4496,9 @@ function pattern(path) {
 // src/scitex_live_paper/_renderer/assets/graph-layout.js
 (function() {
   "use strict";
-  var KIND_WORD = { process: "Run", input: "Input", output: "Output", claim: "Claim" };
-  var KIND_LINE = { process: "Processing", input: "Input", output: "Output", claim: "Claim" };
+  var JA2 = typeof document !== "undefined" && /^ja/i.test(document.documentElement?.lang || "");
+  var KIND_WORD = JA2 ? { process: "\u51E6\u7406", input: "\u5165\u529B", output: "\u51FA\u529B", claim: "\u6570\u5024" } : { process: "Run", input: "Input", output: "Output", claim: "Claim" };
+  var KIND_LINE = JA2 ? KIND_WORD : { process: "Processing", input: "Input", output: "Output", claim: "Claim" };
   var FILL = { input: "#f6f8fa", output: "#f6f8fa", process: "#e8f1fb", claim: "#e6f4ea", other: "#f6f8fa" };
   var STROKE = { input: "#57606a", output: "#57606a", process: "#1769aa", claim: "#1a7f37", other: "#57606a" };
   var TITLE_PX = 12;
@@ -4467,7 +4681,7 @@ function pattern(path) {
       var shown = texts.slice(0, SHOWN2).map(function(t2) {
         return t2.slice(t2.lastIndexOf("/") + 1);
       });
-      if (texts.length > SHOWN2) shown.push("+" + (texts.length - SHOWN2) + " more");
+      if (texts.length > SHOWN2) shown.push(JA2 ? "\u307B\u304B " + (texts.length - SHOWN2) + "\u4EF6" : "+" + (texts.length - SHOWN2) + " more");
       return {
         title: shorten(lastParts(unit.label || window.LivePaperGraphFigure.stackName(texts)) + " (" + texts.length + ")"),
         kind: KIND_LINE[first.kind] || "Node",
@@ -4475,7 +4689,7 @@ function pattern(path) {
       };
     }
     var hash = nodeHash(first);
-    var kind = (KIND_LINE[first.kind] || "Node") + (first.script ? " \xB7 Script" : "") + (hash && first.kind !== "claim" ? " \xB7 " + hash.slice(hash.indexOf(":") + 1).slice(0, 6) : "");
+    var kind = (KIND_LINE[first.kind] || "Node") + (first.script ? JA2 ? " \xB7 \u30B9\u30AF\u30EA\u30D7\u30C8" : " \xB7 Script" : "") + (hash && first.kind !== "claim" ? " \xB7 " + hash.slice(hash.indexOf(":") + 1).slice(0, 6) : "");
     return { title: shorten(nodeText(first)), kind, rest: [] };
   }
   function place(columns, byId) {
@@ -4675,7 +4889,7 @@ var nodeKinds = {
 function labelNode(node, kind, label) {
   if (!Object.hasOwn(nodeKinds, kind)) return;
   node.dataset.graphKind = kind;
-  node.setAttribute("aria-label", label ? nodeKinds[kind] + ": " + label : nodeKinds[kind]);
+  node.setAttribute("aria-label", t(nodeKinds[kind]) + (label ? ": " + label : ""));
 }
 function navigateClaim(node, claimId) {
   node.dispatchEvent(new CustomEvent("live-paper:claim", {
@@ -4793,10 +5007,10 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     }
     if (signal?.aborted) return;
     const heading = el6("h3", "lp-claim-graph-title", t(claimScope ? "Evidence graph" : "Bundle graph"));
-    if (body.provider) heading.title = "Drawn by the evidence provider " + body.provider;
+    if (body.provider) heading.title = t("Drawn by the evidence provider {name}", { name: body.provider });
     wrap.dataset.evidenceState = body.state || "";
     dagBox.replaceChildren(heading, wrap);
-    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal));
+    if (wrap.classList.contains("lp-claim-dag-svg")) dagBox.append(graphControls(wrap, signal, t));
     if (claimScope) {
       let updateGraphLink = function() {
         const theme = document.documentElement.dataset.theme;
@@ -4923,7 +5137,7 @@ function citationSourceElement(item, meanings = {}) {
   const box = el7("div", "lp-citation-source");
   const badge = el7("p", "lp-citation-status");
   badge.dataset.status = item.status;
-  badge.append(el7("strong", "", item.status));
+  badge.append(el7("strong", "", t(item.status)));
   const meaning = meanings[item.status];
   if (meaning) badge.append(" \u2014 " + meaning);
   box.append(badge);
@@ -4936,9 +5150,9 @@ function citationSourceElement(item, meanings = {}) {
   if (item.reason) box.append(el7("p", "lp-citation-reason", item.reason));
   if (item.fields?.length) {
     const table = el7("table", "lp-citation-fields");
-    table.setAttribute("aria-label", "Entry compared with the resolved record");
+    table.setAttribute("aria-label", t("Entry compared with the resolved record"));
     const head = el7("tr");
-    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el7("th", "", name));
+    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el7("th", "", name && t(name)));
     table.append(el7("thead"));
     table.tHead.append(head);
     const body = el7("tbody");
@@ -4946,11 +5160,11 @@ function citationSourceElement(item, meanings = {}) {
       const row = el7("tr");
       row.dataset.match = String(field.match);
       row.append(
-        el7("th", "", FIELD_NAMES[field.field] ?? field.field),
+        el7("th", "", t(FIELD_NAMES[field.field] ?? field.field)),
         el7("td", "", field.entry ?? "\u2014"),
         el7("td", "", field.source ?? "\u2014")
       );
-      const verdict = el7("td", "lp-citation-match", MATCH_TEXT[field.match] ?? "not compared");
+      const verdict = el7("td", "lp-citation-match", t(MATCH_TEXT[field.match] ?? "not compared"));
       if (field.note) verdict.title = field.note;
       row.append(verdict);
       body.append(row);
@@ -4959,12 +5173,12 @@ function citationSourceElement(item, meanings = {}) {
     box.append(table);
   }
   const facts = [];
-  if (item.resolver) facts.push("Looked up in " + item.resolver);
-  if (item.checked_at) facts.push("checked " + item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC"));
+  if (item.resolver) facts.push(t("Looked up in {name}", { name: item.resolver }));
+  if (item.checked_at) facts.push(t("checked {when}", { when: item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC") }));
   if (facts.length) box.append(el7("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
-  if (item.bib_file) entry.push("Entry in " + item.bib_file);
-  if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
+  if (item.bib_file) entry.push(t("Entry in {file}", { file: item.bib_file }));
+  if (item.file_path) entry.push(t("cited in {file}", { file: item.file_path + (item.line_number ? ":" + item.line_number : "") }));
   if (entry.length) box.append(el7("p", "lp-citation-facts", entry.join(" \xB7 ")));
   if (item.bib_entry_sha256) {
     const hash = el7("p", "lp-citation-facts", "SHA-256 ");
@@ -4989,7 +5203,7 @@ function whereText(claim, entry) {
   const line = location2?.file ? location2.line : claim.line_number;
   if (!file) return null;
   const name = String(file).split("/").filter(Boolean).pop();
-  return line != null ? name + ", line " + line : name;
+  return line != null ? t("{file}, line {n}", { file: name, n: line }) : name;
 }
 function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidence, documents = false } = {}) {
   const selection = sidebarEl.querySelector("#lp-selection-panel");
@@ -5000,7 +5214,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   const pane = el8("div", "lp-claim-detail");
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
-  pane.setAttribute("aria-label", "Claim detail");
+  pane.setAttribute("aria-label", t("Claim detail"));
   const entry = evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   const figureClaim = Boolean(claim.figure?.label);
@@ -5037,7 +5251,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, scope: scopeText(claim, entry), more });
   } else {
-    const status = el8("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
+    const status = el8("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
@@ -5061,13 +5275,13 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   for (const [label, value2, fileLinks] of rows) {
     if (!value2) continue;
     const item = el8("li");
-    item.appendChild(el8("span", "lp-claim-detail-prov-label", label + ": "));
+    item.appendChild(el8("span", "lp-claim-detail-prov-label", t(label + ": ")));
     item.appendChild(label === "hash" ? displayHash(value2) : fileNameElement(document, value2, fileLinks));
     prov.appendChild(item);
   }
   if (figureId) {
     const item = el8("li");
-    item.appendChild(el8("span", "lp-claim-detail-prov-label", "figure: "));
+    item.appendChild(el8("span", "lp-claim-detail-prov-label", t("figure: ")));
     const show2 = el8("button", "lp-claim-figure-link", String(figureId));
     show2.type = "button";
     show2.addEventListener("click", () => show2.dispatchEvent(new CustomEvent(
@@ -5101,7 +5315,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
     const image = appendFragment(box, fragment);
     image.tabIndex = 0;
     image.setAttribute("role", "button");
-    image.setAttribute("aria-label", "Open " + (name || "the figure") + " with its provenance");
+    image.setAttribute("aria-label", t("Open {name} with its provenance", { name: name || t("the figure") }));
     const open = () => image.dispatchEvent(new CustomEvent(
       "live-paper:evidence-request",
       { bubbles: true, detail: { port: "figure", target: figureId } }
@@ -5117,7 +5331,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
     box.replaceChildren(el8(
       "p",
       "lp-claim-figure-error",
-      "Figure unavailable: " + (error.message || "the figure port did not answer")
+      t("Figure unavailable: {reason}", { reason: error.message || t("the figure port did not answer") })
     ));
   }).finally(() => box.removeAttribute("aria-busy"));
   return box;
@@ -5128,7 +5342,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
   sidebar.querySelector("#lp-selection-tab").click();
   const pane = el8("div", "lp-claim-detail");
   pane.setAttribute("role", "region");
-  pane.setAttribute("aria-label", "Citation evidence");
+  pane.setAttribute("aria-label", t("Citation evidence"));
   pane.dataset.citationKey = key;
   pane.append(el8("h3", "lp-evidence-preview-title", key));
   if (citation.citation_claim) {
@@ -5139,7 +5353,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
       jump.addEventListener("click", goToReference);
       pane.append(jump);
     }
-    const close2 = el8("button", "stx-button", "Close");
+    const close2 = el8("button", "stx-button", t("Close"));
     close2.type = "button";
     close2.addEventListener("click", () => closeClaimDetail(sidebar));
     pane.append(close2);
@@ -5147,7 +5361,7 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     sidebar.scrollTop = 0;
     return pane;
   }
-  const badge = el8("p", "lp-citation-status", "Provider status \xB7 " + citation.status);
+  const badge = el8("p", "lp-citation-status", t("Provider status") + " \xB7 " + t(citation.status));
   badge.dataset.status = citation.status;
   pane.append(badge);
   if (citation.reason) pane.append(el8("p", "", citation.reason));
@@ -5178,9 +5392,9 @@ function renderCitationDetail(sidebar, key, citation, apiBase, goToReference, me
     detailRequests.set(pane, controller);
     renderEvidenceDetails(pane, { claim_id: citation.claim_id }, apiBase, controller.signal, true);
   } else {
-    pane.append(el8("p", "lp-claim-dag-empty", "No retrieval graph is recorded for this citation."));
+    pane.append(el8("p", "lp-claim-dag-empty", t("No retrieval graph is recorded for this citation.")));
   }
-  const close = el8("button", "stx-button", "Close");
+  const close = el8("button", "stx-button", t("Close"));
   close.type = "button";
   close.addEventListener("click", () => closeClaimDetail(sidebar));
   pane.append(close);
@@ -5398,7 +5612,7 @@ function renderReverifyAllButton(apiBase, pinnedCommit) {
   const btn = document.createElement("button");
   btn.className = "lp-claims-reverify-all";
   btn.type = "button";
-  btn.textContent = "Re-verify all";
+  btn.textContent = t("Re-verify all");
   btn.addEventListener("click", function() {
     void reverifyAllClaims(btn, pinnedCommit, apiBase);
   });
@@ -5408,7 +5622,7 @@ function renderReverifyAllButton(apiBase, pinnedCommit) {
 async function reverifyAllClaims(btn, pinnedCommit, apiBase) {
   btn.disabled = true;
   const originalLabel = btn.textContent;
-  btn.textContent = "Verifying\u2026";
+  btn.textContent = t("Verifying\u2026");
   document.querySelectorAll(".lp-claim").forEach(function(row) {
     row.dataset.status = "verifying";
     const badge = row.querySelector(".lp-claim-status");
@@ -5445,7 +5659,7 @@ async function reverifyAllClaims(btn, pinnedCommit, apiBase) {
     btn.textContent = originalLabel;
     document.querySelectorAll(".lp-claim-reverify").forEach(function(b) {
       b.disabled = false;
-      b.textContent = "Re-verify";
+      b.textContent = t("Re-verify");
     });
   }
 }
@@ -5540,7 +5754,7 @@ function labelClaimTabs(tabList, claims, legend, citations) {
     count.textContent = `(${counts.verified}/${counts.total})`;
     count.setAttribute("aria-hidden", "true");
     tab.replaceChildren(name, " ", count);
-    tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
+    tab.title = t("{name}: {verified} of {total} verified", { name, ...counts });
   }
 }
 function bindClaimFilters(panel, claims, setFilter, legend, citations) {
@@ -5752,7 +5966,7 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   }
   if (statusBadge) {
     statusBadge.dataset.status = "verifying";
-    statusBadge.textContent = "verifying";
+    statusBadge.textContent = t("verifying");
   }
   try {
     const body = { claim_id: claimId };
@@ -5788,7 +6002,7 @@ async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
     console.error("[live-paper] re-verify network error", err);
     if (statusBadge) {
       statusBadge.dataset.status = "error";
-      statusBadge.textContent = "error";
+      statusBadge.textContent = t("error");
       statusBadge.title = String(err && err.message || err).slice(0, 240);
     }
   } finally {
@@ -6009,14 +6223,7 @@ function movePickerIntoHeaderSlot(rootEl) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-viewer.js
-function localizeNavigation(container) {
-  if (!container) return;
-  for (const label of container.querySelectorAll(".rpdf-nav-titlebar > span, .rpdf-nav-controls > button")) {
-    label.dataset.lpT = label.textContent;
-  }
-  localizeStatic(container);
-}
-var PAGE = ".lp-pdf-page-slot";
+var PAGE2 = ".lp-pdf-page-slot";
 var PDFViewer = class {
   constructor(options) {
     this.container = options.container;
@@ -6044,7 +6251,7 @@ var PDFViewer = class {
         search.documentLoaded(doc);
       }
     });
-    localizeNavigation(options.navigation?.container);
+    followWords(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
@@ -6209,7 +6416,7 @@ var PDFViewer = class {
       return true;
     } catch (error) {
       console.warn("[pdf-viewer] load failed:", error);
-      this.renderPlaceholder("No PDF available.");
+      this.renderPlaceholder();
       return false;
     }
   }
@@ -6258,7 +6465,7 @@ var PDFViewer = class {
   }
   currentPage() {
     const viewport = readerScroller(this.container).getBoundingClientRect();
-    const pages = [...this.container.querySelectorAll(PAGE)];
+    const pages = [...this.container.querySelectorAll(PAGE2)];
     const visible = pages.findIndex((page) => page.getBoundingClientRect().bottom > viewport.top);
     return visible >= 0 ? visible + 1 : pages.length ? 1 : null;
   }
@@ -6301,13 +6508,13 @@ var PDFViewer = class {
     const scroller = readerScroller(this.container);
     const bounds = scroller.getBoundingClientRect();
     const y = point?.y ?? Math.max(0, bounds.top);
-    const pages = [...this.container.querySelectorAll(PAGE)];
+    const pages = [...this.container.querySelectorAll(PAGE2)];
     const index = pages.findIndex((page) => page.getBoundingClientRect().bottom > y);
     const before = pages[index]?.getBoundingClientRect();
     const fractionY = before && Math.max(0, Math.min(1, (y - before.top) / before.height));
     const fractionX = before && point && point.x >= before.left && point.x <= before.right ? (point.x - before.left) / before.width : null;
     const restore = () => {
-      const after = this.container.querySelectorAll(PAGE)[index]?.getBoundingClientRect();
+      const after = this.container.querySelectorAll(PAGE2)[index]?.getBoundingClientRect();
       if (!before || !after) return;
       scroller.scrollBy({
         top: after.top - before.top + fractionY * (after.height - before.height),
@@ -6328,7 +6535,7 @@ var PDFViewer = class {
   clear() {
     this.container.replaceChildren();
   }
-  renderPlaceholder(message = "No PDF available.") {
+  renderPlaceholder(message = t("No PDF available.")) {
     this.clear();
     const placeholder = document.createElement("p");
     placeholder.className = "pdf-placeholder";
@@ -6422,11 +6629,11 @@ function bindPdfDownloads(root2, claims, original) {
       buttons.forEach((control) => {
         control.disabled = true;
       });
-      status.textContent = "Preparing PDF\u2026";
+      status.textContent = t("Preparing PDF\u2026");
       try {
         const module = await import(options.dataset.exportSrc || new URL("./pdf-export-entry.js", import.meta.url).href);
         const response = await fetch(original);
-        if (!response.ok) throw new Error("Original PDF could not be downloaded.");
+        if (!response.ok) throw new Error(t("Original PDF could not be downloaded."));
         const bytes = await module.exportReaderPdf(await response.arrayBuffer(), marks, graphCopy);
         const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         const link2 = document.createElement("a");
@@ -6437,7 +6644,7 @@ function bindPdfDownloads(root2, claims, original) {
         setTimeout(() => URL.revokeObjectURL(url), 3e4);
         status.textContent = "";
       } catch (error) {
-        status.textContent = error.message || "PDF export failed.";
+        status.textContent = error.message || t("PDF export failed.");
       } finally {
         busy = false;
         buttons.forEach((control) => {
@@ -6539,8 +6746,8 @@ function bindDownloadSizes(rootEl, url) {
       if (!link2?.href || link2.hidden) continue;
       const labels2 = box.querySelectorAll(`[data-size-for="${key}"]`);
       for (const label of labels2) {
-        label.textContent = "calculating\u2026";
-        label.title = "Working out the size";
+        label.textContent = t("calculating\u2026");
+        label.title = t("Working out the size");
         label.hidden = false;
       }
       ask(link2.href, true).then((size) => show(box, key, size)).catch(() => show(box, key, null)).finally(() => labels2.forEach((label) => label.removeAttribute("title")));
@@ -6549,20 +6756,20 @@ function bindDownloadSizes(rootEl, url) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/document-switch.js
-var LABELS = { manuscript: "Main", supplementary: "Supplementary" };
+var LABELS2 = { manuscript: "Main", supplementary: "Supplementary" };
 function bindDocumentSwitch(rootEl, pdfContainer, viewer, documents) {
-  const types = (documents || []).map((doc) => doc?.doc_type ?? doc).filter((type) => LABELS[type]);
+  const types = (documents || []).map((doc) => doc?.doc_type ?? doc).filter((type) => LABELS2[type]);
   if (types.length < 2) return null;
   const bar = document.createElement("div");
   bar.className = "lp-document-switch";
   bar.setAttribute("role", "group");
-  bar.setAttribute("aria-label", "Document");
+  bar.setAttribute("aria-label", t("Document"));
   const buttons = /* @__PURE__ */ new Map();
   for (const type of types) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.document = type;
-    button.textContent = t(LABELS[type]);
+    button.textContent = t(LABELS2[type]);
     button.setAttribute("aria-pressed", String(type === (viewer.docType ?? "manuscript")));
     button.addEventListener("click", () => void viewer.showDocument(type));
     buttons.set(type, button);
@@ -6782,10 +6989,22 @@ function bindOpenInNewWindow(rootEl, viewer) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-context-menu.js
+function inReadersWords(ContextMenu) {
+  return function WordedMenu(options) {
+    return new ContextMenu({
+      ...options,
+      items: () => options.items()?.map((entry) => entry.label ? { ...entry, label: t(entry.label) } : entry),
+      onOpen() {
+        options.onOpen?.();
+        document.querySelector(".rpdf-context-menu")?.setAttribute("aria-label", t("PDF page actions"));
+      }
+    });
+  };
+}
 function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
   const pdf = viewer.container;
   const stop = bindPdfContextMenu({
-    ContextMenu,
+    ContextMenu: inReadersWords(ContextMenu),
     container: pdf,
     scrollContainer: pdf.closest(".lp-reader-document") || pdf,
     canOpen: () => viewer.loaded,
@@ -6793,7 +7012,7 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
     // "Fit width" names what is here "Fit page" (pdf-provider.js is a copy of
     // Rich PDF's and stays byte-identical, scripts/sync-rich-pdf.py).
     items(target, point) {
-      const index = [...pdf.querySelectorAll(PAGE)].indexOf(target.closest(PAGE));
+      const index = [...pdf.querySelectorAll(PAGE2)].indexOf(target.closest(PAGE2));
       const page = index >= 0 ? index + 1 : viewer.currentPage();
       if (!page) return [];
       const note2 = index >= 0 && viewer.noteTarget(page, point);
@@ -6851,7 +7070,7 @@ function bindPdfContextMenu2(ContextMenu, viewer, { commentOnPage, revealSidebar
   };
 }
 var THEMES = ["auto", "light", "dark"];
-var THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
+var THEME_WORD = { auto: "PDF colours: match app", light: "PDF colours: light", dark: "PDF colours: dark" };
 function lowerFirst(text2) {
   return /^[A-Z][a-z]/.test(text2) ? text2[0].toLowerCase() + text2.slice(1) : text2;
 }
@@ -6863,7 +7082,7 @@ function readerActions(root2) {
     entries.push({ label: "Download PDF", onSelect: () => download.querySelector("#live-paper-download-pdf")?.click() });
     for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()),
+        label: t("Download {name}", { name: lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()) }),
         disabled: control.disabled === true,
         onSelect: () => control.click()
       });
@@ -6873,7 +7092,7 @@ function readerActions(root2) {
   if (theme) {
     const next = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length];
     entries.push({
-      label: `PDF colours: ${THEME_WORD[next]}`,
+      label: THEME_WORD[next],
       onSelect: () => {
         theme.value = next;
         theme.dispatchEvent(new Event("change", { bubbles: true }));
@@ -7033,11 +7252,11 @@ function renderEmptyState(rootEl, reason) {
   const panel = document.createElement("section");
   panel.className = "lp-empty-state";
   const title = document.createElement("h2");
-  title.textContent = guidance.title || DEFAULT_TITLE;
+  title.textContent = guidance.title || t(DEFAULT_TITLE);
   panel.appendChild(title);
   const detail = document.createElement("p");
   detail.className = "lp-empty-reason";
-  detail.textContent = guidance.title ? String(reason || "") : DEFAULT_HELP;
+  detail.textContent = guidance.title ? String(reason || "") : t(DEFAULT_HELP);
   if (detail.textContent) panel.appendChild(detail);
   if (guidance.actionUrl) {
     const action = document.createElement("a");
@@ -7106,10 +7325,10 @@ function selfProofElement(receipt) {
   line.dataset.verdict = receipt.verdict;
   if (receipt.verdict === "FAIL") {
     const first = receipt.failures?.[0] ?? "no failure detail recorded";
-    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
+    line.textContent = t("self-proof FAILED on {date}: {first}", { date: receipt.date, first });
   } else {
     const { ok, committed } = receipt.claims;
-    line.textContent = `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
+    line.textContent = t("self-proof: {ok}/{committed} claims re-derived from a fresh checkout on {date}", { ok, committed, date: receipt.date });
   }
   const commit = receipt.source?.commit;
   if (commit) {
@@ -7188,7 +7407,8 @@ function applyAttribution(listEl, attribution) {
     mark.style.setProperty("--lp-attribution-icon", `url("${icon}")`);
     label.append(mark);
   }
-  label.append(text2);
+  const credit = /^Provenance marks provided by (.+)$/.exec(text2);
+  label.append(credit ? t("Provenance marks provided by {tool}", { tool: credit[1] }) : text2);
   if (url) {
     label.href = url;
     label.target = "_blank";
@@ -7223,7 +7443,6 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
   svg.setAttribute("aria-hidden", "true");
   const tip = document.createElement("p");
   tip.className = "lp-support-tip";
-  tip.setAttribute("role", "status");
   layer.append(svg, tip);
   rootEl.append(layer);
   fetch(withBundleContext(apiBase + "claim-supports"), { credentials: "same-origin" }).then((response) => response.ok ? response.json() : { supports: {} }).then((data) => {
@@ -7234,6 +7453,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
     window.__lpSupportsReady = true;
   });
   pdf.addEventListener("pointerover", (event) => {
+    if (event.pointerType === "touch") return;
     const id = event.target.closest?.(".lp-rich-overlay")?.dataset.overlayId;
     if (id && supports[id]) {
       clearTimeout(leaving);
@@ -7256,6 +7476,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
   });
   pane.addEventListener("scroll", redraw, { passive: true });
   window.addEventListener("resize", redraw);
+  new ResizeObserver(redraw).observe(pane);
   function schedule() {
     clearTimeout(leaving);
     leaving = setTimeout(() => {
@@ -7318,8 +7539,10 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
       }
     }
     chips(away, start, view);
+    tip.hidden = pinned === id;
+    if (tip.hidden) return;
     tip.textContent = describe(supports[id], unmarked);
-    placeTip(from, view);
+    placeTip(onView(id, view), view);
   }
   function onView(id, view) {
     return [...pdf.querySelectorAll(`.lp-rich-overlay[data-overlay-id="${CSS.escape(id)}"]`)].filter((mark) => {
@@ -7355,7 +7578,7 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
       const failed = list.some((s) => s.state === "not_supported");
       chip.dataset.state = failed ? "not_supported" : list[0].state || "unknown";
       chip.textContent = list.length > 1 ? `p. ${page} \xD7${list.length}` : `p. ${page}`;
-      chip.title = list.map((s) => `${s.id} ${STATE_WORD[s.state] || ""}`.trim()).join(", ");
+      chip.title = list.map((s) => `${s.id} ${STATE_WORD[s.state] ? t(STATE_WORD[s.state]) : ""}`.trim()).join(", ");
       const x = Math.min(view.width - 64, Math.max(8, start.x - 24 + lanes[side] * 68));
       chip.style.left = x + "px";
       lanes[side] += 1;
@@ -7374,16 +7597,21 @@ function bindClaimSupports(rootEl, viewer, apiBase) {
   }
   function describe(list, unmarked) {
     const failed = list.filter((s) => s.state === "not_supported").map((s) => s.id);
-    let text2 = `Rests on ${list.length} ${list.length === 1 ? "claim" : "claims"}`;
-    if (failed.length) text2 += ` \xB7 fails: ${failed.join(", ")}`;
-    if (unmarked.length) text2 += ` \xB7 also ${unmarked.map((s) => s.id).join(", ")}`;
-    return text2;
+    const claims = list.filter((s) => s.kind === "claim").length;
+    return [
+      claims && t(claims === 1 ? "Rests on {n} claim" : "Rests on {n} claims", { n: claims }),
+      failed.length && t("fails: {names}", { names: failed.join(", ") }),
+      unmarked.length && t("not marked in the paper: {names}", { names: unmarked.map((s) => s.id).join(", ") })
+    ].filter(Boolean).join(" \xB7 ");
   }
-  function placeTip(from, view) {
-    const box = from.getBoundingClientRect();
-    tip.style.left = Math.max(4, Math.min(view.width - 260, box.left - view.left)) + "px";
-    const above = box.top - view.top > 36;
-    tip.style.top = (above ? box.top - view.top - 30 : box.bottom - view.top + 6) + "px";
+  function placeTip(marks, view) {
+    const boxes = marks.map((mark) => mark.getBoundingClientRect());
+    const top = Math.min(...boxes.map((box) => box.top)) - view.top;
+    const bottom = Math.max(...boxes.map((box) => box.bottom)) - view.top;
+    tip.style.left = "0px";
+    const left = Math.min(view.width - tip.offsetWidth - 4, boxes[0].left - view.left);
+    tip.style.left = Math.max(4, left) + "px";
+    tip.style.top = (top > tip.offsetHeight + 12 ? top - tip.offsetHeight - 8 : bottom + 8) + "px";
   }
 }
 function centre(element2, view) {
@@ -7412,15 +7640,15 @@ function bindClaimsPaneResize(rootEl, fold) {
   edge.setAttribute("role", "separator");
   edge.setAttribute("aria-orientation", "vertical");
   edge.setAttribute("aria-controls", pane.id);
-  edge.setAttribute("aria-label", "Claims pane width");
+  edge.setAttribute("aria-label", t("Claims pane width"));
   edge.tabIndex = 0;
-  edge.title = "Drag to resize the claims pane (double-click: default width)";
+  edge.title = t("Drag to resize the claims pane (double-click: default width)");
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lp-claims-edge-fold";
   button.setAttribute("aria-controls", pane.id);
-  button.setAttribute("aria-label", "Hide claims pane");
-  button.title = "Hide claims pane (C)";
+  button.setAttribute("aria-label", t("Hide claims pane"));
+  button.title = t("Hide claims pane") + " (C)";
   button.addEventListener("click", () => fold());
   edge.append(button);
   pane.after(edge);
@@ -7516,15 +7744,15 @@ function bindClaimsPane(rootEl) {
   tab.type = "button";
   tab.className = "lp-claims-fold";
   tab.setAttribute("aria-controls", pane.id);
-  tab.title = "Claims pane (C)";
+  tab.title = t("Claims pane") + " (C)";
   pane.prepend(tab);
   const isFolded = () => pane.hasAttribute(FOLDED);
   function show2(folded, remember) {
     pane.toggleAttribute(FOLDED, folded);
     tab.setAttribute("aria-expanded", String(!folded));
-    tab.setAttribute("aria-label", folded ? "Show claims pane" : "Hide claims pane");
+    tab.setAttribute("aria-label", t(folded ? "Show claims pane" : "Hide claims pane"));
     const label = document.createElement("span");
-    label.textContent = "Claims";
+    label.textContent = t("Claims");
     tab.replaceChildren(...folded ? [label] : []);
     if (remember) store2(folded ? "folded" : "open");
   }
@@ -7572,7 +7800,7 @@ function bindFullScreenButton(rootEl, viewer) {
   paper.parentElement.append(button);
   const sync = () => {
     const open = fullScreen.isOpen();
-    button.setAttribute("aria-label", open ? "Leave full screen" : "Full screen");
+    button.setAttribute("aria-label", t(open ? "Leave full screen" : "Full screen"));
     button.toggleAttribute("data-open", open);
     if (!open && document.fullscreenElement) document.exitFullscreen().catch(() => {
     });
@@ -7596,13 +7824,13 @@ function bindFullScreenButton(rootEl, viewer) {
 
 // src/scitex_live_paper/_django/static/live_paper/js/live-triggers.js
 var DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
-var LABELS2 = {
+var LABELS3 = {
   en: { recheck: "Re-check", checking: "Checking\u2026", checked: (time) => `Checked ${time}` },
   ja: { recheck: "\u518D\u78BA\u8A8D", checking: "\u78BA\u8A8D\u4E2D\u2026", checked: (time) => `\u6700\u7D42\u78BA\u8A8D ${time}` }
 };
 function labels(node) {
   const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
-  return LABELS2[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+  return LABELS3[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
 }
 function parseTriggers(list) {
   const names = Array.isArray(list) ? list : DEFAULT_TRIGGERS;
@@ -7943,7 +8171,7 @@ function markRows(rootEl, scope) {
     chip.dataset.status = claim.status;
     chip.dataset.checked = claim.checked ?? "";
     chip.textContent = stateWords(claim, t2);
-    chip.title = claim.reason ?? "";
+    chip.title = t2 === MESSAGES2.en ? claim.reason ?? "" : "";
   }
 }
 function watchRows(rootEl) {

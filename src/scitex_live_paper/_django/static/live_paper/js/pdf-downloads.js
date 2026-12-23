@@ -1,4 +1,5 @@
 import { markMeaning, toOverlays } from "./pdf-viewer.js";
+import { t } from "./i18n.js";
 
 export function bindPdfDownloads(root, claims, original) {
   const options = root.querySelector(".lp-pdf-download");
@@ -34,11 +35,11 @@ export function bindPdfDownloads(root, claims, original) {
       const graphCopy = graph && { ...graph, svg: graph.svg.cloneNode(true) };
       busy = true;
       buttons.forEach(control => { control.disabled = true; });
-      status.textContent = "Preparing PDF…";
+      status.textContent = t("Preparing PDF…");
       try {
         const module = await import(options.dataset.exportSrc || new URL("./pdf-export-entry.js", import.meta.url).href);
         const response = await fetch(original);
-        if (!response.ok) throw new Error("Original PDF could not be downloaded.");
+        if (!response.ok) throw new Error(t("Original PDF could not be downloaded."));
         const bytes = await module.exportReaderPdf(await response.arrayBuffer(), marks, graphCopy);
         const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         const link = document.createElement("a");
@@ -49,7 +50,7 @@ export function bindPdfDownloads(root, claims, original) {
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         status.textContent = "";
       } catch (error) {
-        status.textContent = error.message || "PDF export failed.";
+        status.textContent = error.message || t("PDF export failed.");
       } finally {
         busy = false;
         buttons.forEach(control => { control.disabled = false; });

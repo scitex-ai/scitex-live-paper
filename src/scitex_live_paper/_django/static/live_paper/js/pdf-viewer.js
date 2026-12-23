@@ -13,18 +13,10 @@ import { postComment } from "./comments.js";
 import { renderEvidencePreview } from "./claim-details.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
 import { isNarrowReader } from "./reader-layout.js";
-import { localizeStatic } from "./i18n.js";
+import { t } from "./i18n.js";
+import { followWords } from "./shared-words.js";
 
 export { BAR_GAP_PT, barBox, markMeaning, toComment, toOverlay, toOverlays } from "./pdf-marks.js";
-
-/** The page list's own words, in the reader's language (Rich PDF writes them in English). */
-function localizeNavigation(container) {
-  if (!container) return;
-  for (const label of container.querySelectorAll(".rpdf-nav-titlebar > span, .rpdf-nav-controls > button")) {
-    label.dataset.lpT = label.textContent;
-  }
-  localizeStatic(container);
-}
 
 /** One element per page, rendered or not (see pdf-pages.js). */
 export const PAGE = ".lp-pdf-page-slot";
@@ -57,7 +49,7 @@ export class PDFViewer {
         search.documentLoaded(doc);
       },
     });
-    localizeNavigation(options.navigation?.container);
+    followWords(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
     this.provider = createRichPdfViewer({
       container: this.container,
@@ -214,7 +206,7 @@ export class PDFViewer {
       return true;
     } catch (error) {
       console.warn("[pdf-viewer] load failed:", error);
-      this.renderPlaceholder("No PDF available.");
+      this.renderPlaceholder();
       return false;
     }
   }
@@ -347,7 +339,7 @@ export class PDFViewer {
   }
 
   clear() { this.container.replaceChildren(); }
-  renderPlaceholder(message = "No PDF available.") {
+  renderPlaceholder(message = t("No PDF available.")) {
     this.clear(); const placeholder = document.createElement("p");
     placeholder.className = "pdf-placeholder"; placeholder.textContent = message; this.container.append(placeholder);
   }

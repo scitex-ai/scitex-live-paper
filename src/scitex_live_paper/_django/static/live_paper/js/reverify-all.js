@@ -8,6 +8,7 @@ import { withBundleContext } from "./_utils.js";
 // sweep — they're shown row-by-row.
 
 import { cssEscape } from "./_utils.js";
+import { t } from "./i18n.js";
 
 export function renderReverifyAllButton(apiBase, pinnedCommit) {
   const wrap = document.createElement("div");
@@ -16,7 +17,7 @@ export function renderReverifyAllButton(apiBase, pinnedCommit) {
   const btn = document.createElement("button");
   btn.className = "lp-claims-reverify-all";
   btn.type = "button";
-  btn.textContent = "Re-verify all";
+  btn.textContent = t("Re-verify all");
   btn.addEventListener("click", function () {
     void reverifyAllClaims(btn, pinnedCommit, apiBase);
   });
@@ -28,7 +29,7 @@ export function renderReverifyAllButton(apiBase, pinnedCommit) {
 export async function reverifyAllClaims(btn, pinnedCommit, apiBase) {
   btn.disabled = true;
   const originalLabel = btn.textContent;
-  btn.textContent = "Verifying…";
+  btn.textContent = t("Verifying…");
 
   // Flip every row to "verifying" up front for immediate feedback.
   document.querySelectorAll(".lp-claim").forEach(function (row) {
@@ -71,7 +72,7 @@ export async function reverifyAllClaims(btn, pinnedCommit, apiBase) {
     btn.textContent = originalLabel;
     document.querySelectorAll(".lp-claim-reverify").forEach(function (b) {
       b.disabled = false;
-      b.textContent = "Re-verify";
+      b.textContent = t("Re-verify");
     });
   }
 }
