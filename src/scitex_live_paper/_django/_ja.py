@@ -74,7 +74,9 @@ def localize_page_context(page: Mapping[str, Any]) -> dict[str, Any]:
     result.setdefault("shell_lang", language)
     if language != "ja":
         return result
-    for key in ("stage_notice", "paper_version_label", "paper_version_detail"):
+    # A name is shown as written: a phrase of ours inside it is not ours to translate.
+    named = bool(result.get("paper_version_tag"))
+    for key in ("paper_version_detail", *(() if named else ("stage_notice", "paper_version_label"))):
         value = result.get(key)
         if isinstance(value, str):
             result[key] = version_text(value)

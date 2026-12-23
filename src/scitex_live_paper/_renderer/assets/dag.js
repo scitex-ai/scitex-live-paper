@@ -258,7 +258,15 @@ async function bootstrap() {
   }
 
   if (typeof mermaid !== 'undefined' && mermaid?.initialize) {
-    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', htmlLabels: false });
+    // Labels are SVG text, as in the reader: an HTML label could load a picture
+    // from elsewhere. `secure`: the graph's own text cannot switch that back on.
+    mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'strict',
+      htmlLabels: false,
+      flowchart: { htmlLabels: false },
+      secure: ['secure', 'securityLevel', 'startOnLoad', 'maxTextSize', 'htmlLabels', 'flowchart', 'themeCSS'],
+    });
     try {
       await mermaid.run({ querySelector: 'pre.mermaid' });
     } catch (err) {

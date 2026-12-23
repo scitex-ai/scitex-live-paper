@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ title|default('Live Paper — Viewer') }} · {{ paper_version_label }}</title>
 <meta name="generator" content="scitex-live-paper">
-<meta name="scitex-paper-version" content="{{ paper_version_label }}">
+<meta name="scitex-paper-version" content="{{ paper_version_exact }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
 <link rel="stylesheet" href="{{ css_url }}">
 {% if evidence %}<link rel="stylesheet" href="{{ support_css_url }}">
@@ -55,7 +55,7 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
-  <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
+  <p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>
   <div class="lp-claim-panel-body"></div>
 </aside>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
@@ -72,7 +72,7 @@
     <h2 id="lp-viewer-claim-panel-title" class="lp-viewer-claim-panel-title">Claim</h2>
     <button type="button" class="lp-viewer-claim-panel-close" aria-label="Close the claim panel">×</button>
   </div>
-  <p class="lp-panel-paper-version">Paper version: {{ paper_version_label }}</p>
+  <p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>
   <div class="lp-viewer-claim-panel-body"></div>
 </aside>
 {% endif %}
