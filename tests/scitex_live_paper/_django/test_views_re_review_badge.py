@@ -603,3 +603,18 @@ def test_viewer_css_styles_re_review_badge_label_and_log_link__assert_lp_re_revi
     assert ".lp-re-review-badge-log" in text
 
 
+
+
+@pytest.mark.parametrize("script", ["re-review-badge.js", "viewer-entry.js"])
+def test_badge_link_takes_only_a_checked_address(script):
+    # Arrange
+    import scitex_live_paper
+
+    scripts = Path(scitex_live_paper.__file__).parent / "_django/static/live_paper/js"
+    # Act
+    text = (scripts / script).read_text(encoding="utf-8")
+    # Assert
+    assert (
+        "provenanceUrl(badge.log_url)" in text,
+        "href = badge.log_url" in text,
+    ) == (True, False)

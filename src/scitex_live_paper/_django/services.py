@@ -119,7 +119,7 @@ def get_request_bundle_state(
     """
     context = getattr(request, "live_paper_context", None)
     if context is not None:
-        bundle = context.source.load()
+        bundle = context.load_bundle()
         # The BundleContext owns the cache lever — we don't cache here.
         # The bundle's resolved root path stands in as ``bundle_path``
         # so the existing ``BundleState`` surface stays uniform

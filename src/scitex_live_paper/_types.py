@@ -310,12 +310,11 @@ class BundleSource:
 
     # ── Resolution ────────────────────────────────────────────────
 
-    def load(self) -> Bundle:
-        """Materialise the :class:`Bundle` this source points at.
+    def load(self, *, inside: Path | None = None) -> Bundle:
+        """The :class:`Bundle` this source points at.
 
-        Lazy in the directory case (calls :func:`bundle.load`), eager
-        in the bundle case (returns the instance), explicit in the
-        resolver case (invokes the callable).
+        A directory is loaded (:func:`bundle.load`; *inside* is its project,
+        which a host must name), a bundle returned, a resolver called.
 
         Raises
         ------
@@ -328,7 +327,7 @@ class BundleSource:
         from . import bundle as bundle_module
 
         if self.directory is not None:
-            return bundle_module.load(self.directory)
+            return bundle_module.load(self.directory, inside=inside)
         if self.bundle is not None:
             return self.bundle
         if self.resolver is not None:
@@ -383,7 +382,8 @@ class BundleContext:
     renderers: Registry | None = None
     #: Optional provider-neutral evidence snapshot supplied by the authorized host.
     evidence_report: Mapping[str, Any] | None = None
-    #: Authorized root for manuscript resources; defaults to the bundle root.
+    #: Authorized root for manuscript resources: the project. A host must name
+    #: it for a directory source; a local server's default is the bundle root.
     #: Report metadata never supplies filesystem authority.
     resource_root: Path | None = None
     #: Where the paper stands against its repository's tags, as the host
@@ -414,8 +414,8 @@ class BundleContext:
             object.__setattr__(self, "options", RendererOptions())
 
     def load_bundle(self) -> Bundle:
-        """Materialise the underlying :class:`Bundle` (calls :meth:`source.load`)."""
-        return self.source.load()
+        """Materialise the underlying :class:`Bundle`, read inside ``resource_root``."""
+        return self.source.load(inside=self.resource_root)
 
 
 # ──────────────────────────────────────────────────────────────────

@@ -46,9 +46,9 @@ def _cache_dir() -> Path:
 
 
 def bundle_signature(root: Path) -> list:
-    """(relative path, size, mtime) of every regular file under *root*, sorted."""
+    """*root* and (relative path, size, mtime) of every file under it, sorted."""
     root = Path(root)
-    rows = []
+    rows = [[str(root), 0, 0]]
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if not d.startswith(".")]
         for name in filenames:

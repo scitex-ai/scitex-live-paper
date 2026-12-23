@@ -15,7 +15,7 @@ Response: ``{"pdf": {"bytes": n, "exact": true}, "supplementary": {...} | null,
 
 from __future__ import annotations
 
-from pathlib import Path
+import os
 
 try:
     from django.http import HttpResponse, JsonResponse
@@ -25,6 +25,8 @@ except ImportError as exc:
         "install with: pip install 'scitex-live-paper[all]'"
     ) from exc
 
+from .._bundle_files import open_bundle_file
+from .._evidence_files import ResourceError
 from ..services import get_request_bundle_state
 
 __all__ = ["DOWNLOAD_SIZES_ENDPOINT", "handle_download_sizes"]
@@ -33,9 +35,13 @@ DOWNLOAD_SIZES_ENDPOINT = "api/download-sizes"
 
 
 def _file(path) -> dict | None:
-    if path is None or not Path(path).is_file():
+    if path is None:
         return None
-    return {"bytes": Path(path).stat().st_size, "exact": True}
+    try:
+        with open_bundle_file(path) as stream:
+            return {"bytes": os.fstat(stream.fileno()).st_size, "exact": True}
+    except ResourceError:
+        return None
 
 
 def handle_download_sizes(request) -> HttpResponse:

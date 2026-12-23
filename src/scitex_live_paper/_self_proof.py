@@ -28,6 +28,8 @@ from typing import Any
 
 import scitex_logging as slogging
 
+from ._files._members import LOCAL_FILES, MemberFiles
+
 __all__ = [
     "SELF_PROOF_FILENAME",
     "SELF_PROOF_SCHEMA_SUFFIX",
@@ -146,14 +148,16 @@ def parse_self_proof(
         return None
 
 
-def load_self_proof(path: str | Path) -> SelfProof | None:
+def load_self_proof(
+    path: str | Path, files: MemberFiles = LOCAL_FILES
+) -> SelfProof | None:
     """Read a receipt file; absent → ``None``, malformed → ``None`` + warning."""
     path = Path(path)
-    if not path.exists():
-        return None
     try:
-        text = path.read_bytes()
+        text = files.read(path)
     except OSError as exc:
         log.warning("ignoring %s: %s", path, exc)
+        return None
+    if text is None:
         return None
     return parse_self_proof(text, origin=str(path))

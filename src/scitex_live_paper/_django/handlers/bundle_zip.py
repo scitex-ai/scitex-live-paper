@@ -14,6 +14,9 @@ exactly for the download menu, ``api/download-sizes``).
 from __future__ import annotations
 
 import io
+import os
+import shutil
+import time
 import zipfile
 from pathlib import Path
 
@@ -27,6 +30,7 @@ except ImportError as exc:
 
 from scitex_live_paper._rest._handlers import _archive_members
 
+from .._bundle_files import open_bundle_file
 from ..services import get_request_bundle_state
 from ._snapshot_cache import bundle_signature, cached_bytes, wants_measure
 from ._snapshot_name import snapshot_name
@@ -48,7 +52,16 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
         body = io.BytesIO()
         with zipfile.ZipFile(body, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for member in members:
-                archive.write(root / member, f"{folder}/{member}")
+                with open_bundle_file(root / member) as stream:
+                    modified = time.localtime(os.fstat(stream.fileno()).st_mtime)
+                    # A zip's dates begin in 1980.
+                    entry = zipfile.ZipInfo(
+                        f"{folder}/{member}", max(modified[:6], (1980, 1, 1, 0, 0, 0))
+                    )
+                    entry.compress_type = zipfile.ZIP_DEFLATED
+                    entry.external_attr = 0o644 << 16
+                    with archive.open(entry, "w") as out:
+                        shutil.copyfileobj(stream, out)
         return body.getvalue()
 
     return cached_bytes(
