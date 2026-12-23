@@ -67,7 +67,7 @@ export function bindScopedZoom(surface, zoom, signal) {
  * opens fitted to the viewport's width and height (`max-block-size` in CSS);
  * zoom is relative to that fit. Returns a status line for download errors.
  */
-export function graphControls(viewport, signal) {
+export function graphControls(viewport, signal, say = (text) => text) {
   const status = document.createElement("p");
   status.className = "lp-graph-status";
   status.setAttribute("role", "status");
@@ -75,8 +75,8 @@ export function graphControls(viewport, signal) {
   Object.assign(status.style, { margin: "0", fontSize: "0.8rem" });
   viewport.tabIndex = 0;
   viewport.setAttribute("role", "region");
-  viewport.setAttribute("aria-label", "Evidence graph viewport");
-  viewport.title = "Ctrl + / − / 0 to zoom · right-click for more";
+  viewport.setAttribute("aria-label", say("Evidence graph viewport"));
+  viewport.title = say("Ctrl + / − / 0 to zoom · right-click for more");
 
   let zoom = 1;
   const factor = 1.25;
@@ -214,17 +214,17 @@ export function graphControls(viewport, signal) {
   // A drawing with stacked boxes (graph-figure.js) can open or close them all.
   const stacks = viewport.querySelector(".lp-graph-stack") ? [
     { divider: true },
-    { label: "Expand all stacks", run: () => setStacks(viewport, true) },
-    { label: "Collapse all", run: () => setStacks(viewport, false) },
+    { label: say("Expand all stacks"), run: () => setStacks(viewport, true) },
+    { label: say("Collapse all"), run: () => setStacks(viewport, false) },
   ] : [];
   bindGraphMenu(viewport, [
-    { label: "Zoom in", shortcut: "Ctrl + +", run: () => shortcut("in") },
-    { label: "Zoom out", shortcut: "Ctrl + −", run: () => shortcut("out") },
-    { label: "Fit", shortcut: "Ctrl + 0", run: () => shortcut("reset") },
+    { label: say("Zoom in"), shortcut: "Ctrl + +", run: () => shortcut("in") },
+    { label: say("Zoom out"), shortcut: "Ctrl + −", run: () => shortcut("out") },
+    { label: say("Fit"), shortcut: "Ctrl + 0", run: () => shortcut("reset") },
     ...stacks,
     { divider: true },
-    { label: "Download SVG", run: () => downloadGraph(viewport, "svg", status) },
-    { label: "Download PNG", run: () => downloadGraph(viewport, "png", status) },
+    { label: say("Download SVG"), run: () => downloadGraph(viewport, "svg", status) },
+    { label: say("Download PNG"), run: () => downloadGraph(viewport, "png", status) },
   ], signal);
 
   // Refit when the pane's width changes -- not on the graph's own resizes

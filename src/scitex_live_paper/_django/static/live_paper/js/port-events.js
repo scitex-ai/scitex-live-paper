@@ -1,6 +1,7 @@
 import { withBundleContext } from "./_utils.js";
 import { requestError } from "./request-errors.js";
 import { provenanceUrl } from "./host-links.js";
+import { t } from "./i18n.js";
 
 // Port-events bus — DOM side of the contract §3 envelope.
 // Vanilla ES module.
@@ -45,7 +46,7 @@ export function bindPortEvents(rootEl, apiBase) {
       .catch((err) => {
         renderEvidencePopup(rootEl, {
           title: port + ":" + target,
-          html: "<p class=\"lp-evidence-error\">" + escapeHtml(err?.message || "Evidence unavailable.") + "</p>",
+          html: "<p class=\"lp-evidence-error\">" + escapeHtml(err?.message || t("Evidence unavailable.")) + "</p>",
           provenance: [],
           _error: String(err),
         });
@@ -74,7 +75,7 @@ export function renderEvidencePopup(rootEl, fragment) {
 
   const title = document.createElement("div");
   title.className = "lp-evidence-title";
-  title.textContent = fragment.title || "evidence";
+  title.textContent = fragment.title || t("Evidence");
   popup.appendChild(title);
 
   appendFragment(popup, fragment);
@@ -85,7 +86,7 @@ export function renderEvidencePopup(rootEl, fragment) {
   const close = document.createElement("button");
   close.className = "lp-evidence-close";
   close.type = "button";
-  close.textContent = "Close";
+  close.textContent = t("Close");
   close.addEventListener("click", () => closeEvidencePopup(rootEl));
   popup.appendChild(close);
 
@@ -126,7 +127,7 @@ export function appendFragment(container, fragment) {
   } else {
     const note = document.createElement("p");
     note.className = "lp-evidence-no-provenance";
-    note.textContent = fragment._error || "No provenance links.";
+    note.textContent = fragment._error || t("No provenance links.");
     container.appendChild(note);
   }
   return body;
@@ -140,7 +141,7 @@ async function addRecipeLinks(rootEl, popup, path) {
 
   const actions = document.createElement("ul");
   actions.className = "lp-evidence-provenance";
-  actions.setAttribute("aria-label", "Source recipe");
+  actions.setAttribute("aria-label", t("Source recipe"));
   actions.hidden = true;
   popup.appendChild(actions);
   try {
@@ -153,7 +154,7 @@ async function addRecipeLinks(rootEl, popup, path) {
       const item = document.createElement("li");
       const link = document.createElement("a");
       link.href = destination.href;
-      link.textContent = `Open recipe in ${entry.label}`;
+      link.textContent = t("Open recipe in {app}", { app: entry.label });
       item.appendChild(link);
       actions.appendChild(item);
     }
@@ -162,7 +163,7 @@ async function addRecipeLinks(rootEl, popup, path) {
   }
   if (!actions.childElementCount) {
     const item = document.createElement("li");
-    item.textContent = "Source recipe unavailable.";
+    item.textContent = t("Source recipe unavailable.");
     actions.appendChild(item);
   }
   actions.hidden = false;

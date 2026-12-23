@@ -61,9 +61,7 @@
 [data-stx-app-header] [data-lp-paper-version] { display: none; }
 .stx-app-header__slot--project-selector [data-lp-paper-version] { display: inline; }
 
-/* Without a version tag the line above the paper and the evidence pane say so
- * already; on a phone the header has no room beside its buttons. */
-.lp-paper-version[data-unknown] { display: none; }
+/* On a phone the header has no room beside its buttons. */
 @media (max-width: 640px) {
   .stx-app-header__slot--project-selector [data-lp-paper-version] { display: none; }
 }

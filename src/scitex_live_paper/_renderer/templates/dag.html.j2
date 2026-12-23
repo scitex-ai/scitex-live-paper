@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ language|default('en') }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{ title|default('Live Paper — DAG') }} · {{ paper_version_label }}</title>
+<title>{{ title|default('Live Paper — DAG') }}{{ paper_version_suffix }}</title>
 <meta name="generator" content="scitex-live-paper">
 <meta name="scitex-paper-version" content="{{ paper_version_exact }}">
 <link rel="stylesheet" href="{{ sdk_header_css_url }}">
@@ -20,7 +20,7 @@
   {# file:// fallback: module scripts (SDK component) only run over
      http(s); this line keeps a title row where they don't. Hidden the
      moment the component mounts (see CSS). #}
-  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %} · {{ paper_version_label }}</p>
+  <p class="lp-static-header-fallback">SciTeX Live Paper{% if project_label %} · {{ project_label }}{% endif %}{{ paper_version_suffix }}</p>
   {% if project_label %}<span data-lp-static-project>{{ project_label }}</span>{% endif %}
   {% include "_paper_version.html.j2" %}
 </div>
@@ -32,26 +32,26 @@
       data-host-cover-url="{{ host_cover_url|default('') }}">
   {% if claim %}
   {# One headline, one verdict sentence, the source file; the rest in Details. #}
-  <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="Evidence state">
-    <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (claim.stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {{ claim.location.file.split('/')|last }}{% if claim.location.line %}, line {{ claim.location.line }}{% endif %}</span>{% endif %}</p>
+  <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="{{ tr("Evidence state") }}">
+    <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (claim.stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {% if claim.location.line %}{{ tr("{file}, line {n}", file=claim.location.file.split('/')|last, n=claim.location.line) }}{% else %}{{ claim.location.file.split('/')|last }}{% endif %}</span>{% endif %}</p>
     <p class="lp-claim-evidence-state lp-claim-verdict" data-support="{{ claim.state }}">{{ verdict }}</p>
-    {% if claim.source.file %}<p class="lp-claim-evidence-source">Source: <code title="{{ claim.source.file }}">{{ claim.source.file.split('/')|last }}</code></p>{% endif %}
+    {% if claim.source.file %}<p class="lp-claim-evidence-source">{{ tr("Source:") }} <code title="{{ claim.source.file }}">{{ claim.source.file.split('/')|last }}</code></p>{% endif %}
     {% if claim.failing_nodes %}
-    <div class="lp-claim-evidence-broke" aria-label="Where the evidence broke">
-      <p class="lp-claim-evidence-broke-title">Where the evidence broke:</p>
+    <div class="lp-claim-evidence-broke" aria-label="{{ tr("Where the evidence broke:") }}">
+      <p class="lp-claim-evidence-broke-title">{{ tr("Where the evidence broke:") }}</p>
       <ul class="lp-failing-nodes">
         {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ f.failure_label }}</span> <code title="{{ f.label }}">{{ f.label.split('/')|last }}</code>{% if f.detail %} — {{ f.detail|plain }}{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% endif %}
-    <p class="lp-claim-evidence-links"><a href="{{ claims_url }}">All claims</a>{% if paper_url %} · <a href="{{ paper_url }}#claim-{{ claim.claim_id }}">Show in paper</a>{% endif %}</p>
+    <p class="lp-claim-evidence-links"><a href="{{ claims_url }}">{{ tr("All claims") }}</a>{% if paper_url %} · <a href="{{ paper_url }}#claim-{{ claim.claim_id }}">{{ tr("Show in paper") }}</a>{% endif %}</p>
     <details class="lp-claim-evidence-more">
-      <summary>Details</summary>
-      <p>Claim <code>{{ claim.claim_id }}</code>{% if claim.stated_text %}: <q>{{ claim.stated_text|plain }}</q>{% endif %}</p>
-      {% if subtitle %}<p class="live-paper-subtitle">{{ subtitle }}</p>{% endif %}
-      <p class="lp-claim-evidence-value">Reason: {{ claim.reason|plain }}</p>
-      <p class="lp-claim-evidence-value">Source <code>{{ claim.source.file or '(none)' }}</code>{% if claim.source.locator %} · locator <code>{{ claim.source.locator|tojson }}</code>{% else %} · no locator{% endif %}{% if claim.provider_status %} · provider verdict <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
-      {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">Stated value <code>{{ value.stated_display if value.stated_display is not none else 'not stated' }}</code> · source value <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ value.value_check.text }}</strong>{% endif %}</p>{% endif %}
+      <summary>{{ tr("Details") }}</summary>
+      <p>{{ tr("Claim") }} <code>{{ claim.claim_id }}</code>{% if claim.stated_text %}: <q>{{ claim.stated_text|plain }}</q>{% endif %}</p>
+      {% if subtitle and language == "en" %}<p class="live-paper-subtitle">{{ subtitle }}</p>{% endif %}
+      <p class="lp-claim-evidence-value">{{ tr("Reason:") }} {{ reason }}</p>
+      <p class="lp-claim-evidence-value">{{ tr("Source") }} <code>{{ claim.source.file or tr("(none)") }}</code>{% if claim.source.locator %} · {{ tr("locator") }} <code>{{ claim.source.locator|tojson }}</code>{% else %} · {{ tr("no locator") }}{% endif %}{% if claim.provider_status %} · {{ tr("provider verdict") }} <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
+      {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">{{ tr("Stated value") }} <code>{{ value.stated_display if value.stated_display is not none else tr("not stated") }}</code> · {{ tr("source value") }} <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ tr(value.value_check.text) }}</strong>{% endif %}</p>{% endif %}
       {% if claim.details %}
       <ul class="lp-claim-evidence-details">
         {% for d in claim.details %}<li>{{ d|plain }}</li>{% endfor %}
@@ -70,18 +70,18 @@
      (graph-layout.js); dag.js lays a button over each node box. #}
   <div class="lp-dag-figure" id="lp-dag-source"></div>
   {% elif claim and graph_nodes %}
-  <p class="lp-dag-empty">No drawing of this graph is available. Its nodes:</p>
+  <p class="lp-dag-empty">{{ tr("No drawing of this graph is available. Its nodes:") }}</p>
   <ul class="lp-graph-node-list">
     {% for n in graph_nodes %}<li><span class="lp-node-kind">{{ n.kind }}</span> <code>{{ n.text }}</code>{% if n.failure %} <span class="lp-failure-badge">⚠ {{ n.failure }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% elif claim %}
-  <p class="lp-dag-empty">No evidence graph for this claim{% if claim.graph_error %}: <code>{{ claim.graph_error }}</code>{% endif %}.</p>
+  <p class="lp-dag-empty">{{ tr("No evidence graph for this claim") }}{% if claim.graph_error %}: <code>{{ claim.graph_error }}</code>{% endif %}.</p>
   {% else %}
   <p class="lp-dag-empty">No <code>dag.mmd</code> in this bundle.</p>
   {% endif %}
 
   <aside id="lp-dag-overlay" class="lp-dag-overlay" hidden aria-live="polite">
-    <button class="lp-dag-overlay-close" type="button" aria-label="Close overlay">×</button>
+    <button class="lp-dag-overlay-close" type="button" aria-label="{{ tr("Close overlay") }}">×</button>
     <h2 class="lp-dag-overlay-title">Node</h2>
     <dl class="lp-dag-overlay-detail"></dl>
   </aside>

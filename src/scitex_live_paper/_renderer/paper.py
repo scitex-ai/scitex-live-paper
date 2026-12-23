@@ -49,6 +49,7 @@ from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
 from ._sdk_header import copy_sdk_header_assets, header_context
 from ._values import value_presentation
+from ._words import translator
 from ._writer_figures import (
     body_rank,
     caption_dir,
@@ -171,6 +172,7 @@ def render_paper(
     compiled_html: str | None = None,
     figures: Mapping[str, Mapping[str, str]] | None = None,
     list_names: Callable[[str], Iterable[str]] | None = None,
+    language: str = "en",
 ) -> PaperArtifacts | None:
     """Render ``paper.html`` from *review*; ``None`` when no source text is readable.
 
@@ -188,6 +190,7 @@ def render_paper(
     in a Figures section after the text, and ``\\ref`` to its label reads
     "Figure N". ``list_names(directory)`` (file names in a manuscript
     directory) lets figures no claim is located in appear too.
+    ``language`` ("ja" or "en") is that of the words around the text.
     """
     base = text_root or review.get("project_root")
     if base is None and read_text is None and compiled_html is None:
@@ -219,7 +222,7 @@ def render_paper(
     labels = collect_labels(
         t for rel, t in texts.items() if Path(rel).suffix.lower() in _LATEX_SUFFIXES
     )
-    writer = _writer_figures(texts, labels, figures or {})
+    writer = _writer_figures(texts, labels, figures or {}, by_file)
     anchors = {key: f["anchor"] for f in writer.values() if (key := f["label"])}
     figure_claims = figure_texts(iter_entries(review), labels, texts)
 
@@ -283,6 +286,8 @@ def render_paper(
     asset = asset_url if asset_url is not None else str
     html = env.get_template("paper.html.j2").render(
         title=title or "Live Paper — Paper",
+        language=language,
+        tr=translator(language),
         inline=inline,
         compiled=compiled,
         headings=headings,
@@ -324,12 +329,14 @@ def _writer_figures(
     texts: Mapping[str, str],
     labels: dict[str, str | None],
     figures: Mapping[str, Mapping[str, str]],
+    by_file: Mapping[str, list[Mapping[str, Any]]],
 ) -> dict[str, dict[str, Any]]:
     """``{caption path: figure}`` for the writer captions in *texts*.
 
     Each figure is ``{"number", "name", "anchor", "label", "thumbnail"}``;
     the thumbnail is the shipped figure named like the caption file or its
-    label (``fig:<name>``), else None. Names each caption's label in *labels*
+    label (``fig:<name>``), or like the source file of the figure claim made
+    in that caption (*by_file*; a bundle may ship it under that name), else None. Names each caption's label in *labels*
     "Figure N" (a caption file holds no figure environment to count).
     """
     captions = [rel for rel in texts if is_figure_caption(rel)]
@@ -347,6 +354,11 @@ def _writer_figures(
         thumbnail = figures.get(stem)
         if thumbnail is None and label:
             thumbnail = figures.get(label.rpartition(":")[2])
+        for entry in by_file.get(rel, []):
+            source = (entry.get("source") or {}).get("file")
+            if thumbnail is None and source:
+                if entry.get("claim_type") == "figure":
+                    thumbnail = figures.get(PurePosixPath(source).stem)
         out[rel] = {
             "number": numbers[rel],
             "name": name,

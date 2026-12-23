@@ -2,11 +2,26 @@ import { bindPdfContextMenu as attachContextMenu } from "./pdf-provider.js";
 import { PAGE } from "./pdf-viewer.js";
 import { fullWindowUrl } from "./pdf-enlarge.js";
 import { bindLongPress } from "../../../../_renderer/assets/graph-controls.js";
+import { t } from "./i18n.js";
+
+/** *ContextMenu* with every entry in the reader's language, Rich PDF's own ("Hand tool") too. */
+function inReadersWords(ContextMenu) {
+  return function WordedMenu(options) {
+    return new ContextMenu({
+      ...options,
+      items: () => options.items()?.map((entry) => (entry.label ? { ...entry, label: t(entry.label) } : entry)),
+      onOpen() {
+        options.onOpen?.();
+        document.querySelector(".rpdf-context-menu")?.setAttribute("aria-label", t("PDF page actions"));
+      },
+    });
+  };
+}
 
 export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealSidebar }) {
   const pdf = viewer.container;
   const stop = attachContextMenu({
-    ContextMenu,
+    ContextMenu: inReadersWords(ContextMenu),
     container: pdf,
     scrollContainer: pdf.closest(".lp-reader-document") || pdf,
     canOpen: () => viewer.loaded,
@@ -77,7 +92,7 @@ export function bindPdfContextMenu(ContextMenu, viewer, { commentOnPage, revealS
 }
 
 const THEMES = ["auto", "light", "dark"];
-const THEME_WORD = { auto: "match app", light: "light", dark: "dark" };
+const THEME_WORD = { auto: "PDF colours: match app", light: "PDF colours: light", dark: "PDF colours: dark" };
 
 /**
  * The reader's own actions, in the menu rather than as toolbar buttons: the
@@ -99,7 +114,7 @@ function readerActions(root) {
     // then its marked-up PDF exports.
     for (const control of download.querySelectorAll("a[data-single-file-download]:not([hidden]), a[data-bundle-download]:not([hidden]), button[data-pdf-export]")) {
       entries.push({
-        label: "Download " + lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()),
+        label: t("Download {name}", { name: lowerFirst((control.querySelector(".lp-download-label") ?? control).textContent.trim()) }),
         disabled: control.disabled === true,
         onSelect: () => control.click(),
       });
@@ -109,7 +124,7 @@ function readerActions(root) {
   if (theme) {
     const next = THEMES[(THEMES.indexOf(theme.value) + 1) % THEMES.length];
     entries.push({
-      label: `PDF colours: ${THEME_WORD[next]}`,
+      label: THEME_WORD[next],
       onSelect: () => {
         theme.value = next;
         theme.dispatchEvent(new Event("change", { bubbles: true }));

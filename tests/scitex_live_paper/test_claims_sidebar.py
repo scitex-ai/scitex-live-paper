@@ -299,7 +299,7 @@ def test_html_honours_custom_title(tmp_path: Path):
     artifacts = render_claims_sidebar(loaded, out, title="My Claims")
     html = artifacts.claims_html.read_text(encoding="utf-8")
     # Assert
-    assert "<title>My Claims · version unknown</title>" in html
+    assert "<title>My Claims</title>" in html
 
 
 # ---------------------------------------------------------------------------
@@ -346,7 +346,7 @@ def test_render_claims_sidebar_is_idempotent(tmp_path: Path):
     artifacts = render_claims_sidebar(loaded, out, title="Second")
     html = artifacts.claims_html.read_text(encoding="utf-8")
     # Assert: second render wins
-    assert "<title>Second · version unknown</title>" in html
+    assert "<title>Second</title>" in html
 
 
 def test_sidebar_js_subscribes_to_live_paper_claim_event(tmp_path: Path):

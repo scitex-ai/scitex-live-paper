@@ -74,7 +74,7 @@ function labelClaimTabs(tabList, claims, legend, citations) {
     // The tab's name stays the kind; the count is read from its description.
     count.setAttribute("aria-hidden", "true");
     tab.replaceChildren(name, " ", count);
-    tab.title = `${name}: ${counts.verified} of ${counts.total} verified`;
+    tab.title = t("{name}: {verified} of {total} verified", { name, ...counts });
   }
 }
 
@@ -320,7 +320,7 @@ export async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   }
   if (statusBadge) {
     statusBadge.dataset.status = "verifying";
-    statusBadge.textContent = "verifying";
+    statusBadge.textContent = t("verifying");
   }
 
   try {
@@ -361,7 +361,7 @@ export async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
     console.error("[live-paper] re-verify network error", err);
     if (statusBadge) {
       statusBadge.dataset.status = "error";
-      statusBadge.textContent = "error";
+      statusBadge.textContent = t("error");
       statusBadge.title = String((err && err.message) || err).slice(0, 240);
     }
   } finally {

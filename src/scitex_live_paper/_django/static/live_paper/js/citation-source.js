@@ -2,6 +2,7 @@
 // which re-exports citationSourceElement). Vanilla ES module.
 
 import { displayHash } from "./hash-display.js";
+import { t } from "./i18n.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -38,7 +39,7 @@ export function citationSourceElement(item, meanings = {}) {
   const box = el("div", "lp-citation-source");
   const badge = el("p", "lp-citation-status");
   badge.dataset.status = item.status;
-  badge.append(el("strong", "", item.status));
+  badge.append(el("strong", "", t(item.status)));
   const meaning = meanings[item.status];
   if (meaning) badge.append(" — " + meaning);
   box.append(badge);
@@ -52,9 +53,9 @@ export function citationSourceElement(item, meanings = {}) {
   if (item.reason) box.append(el("p", "lp-citation-reason", item.reason));
   if (item.fields?.length) {
     const table = el("table", "lp-citation-fields");
-    table.setAttribute("aria-label", "Entry compared with the resolved record");
+    table.setAttribute("aria-label", t("Entry compared with the resolved record"));
     const head = el("tr");
-    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el("th", "", name));
+    for (const name of ["Field", "In the bibliography", "In the resolved record", ""]) head.append(el("th", "", name && t(name)));
     table.append(el("thead"));
     table.tHead.append(head);
     const body = el("tbody");
@@ -62,11 +63,11 @@ export function citationSourceElement(item, meanings = {}) {
       const row = el("tr");
       row.dataset.match = String(field.match);
       row.append(
-        el("th", "", FIELD_NAMES[field.field] ?? field.field),
+        el("th", "", t(FIELD_NAMES[field.field] ?? field.field)),
         el("td", "", field.entry ?? "—"),
         el("td", "", field.source ?? "—"),
       );
-      const verdict = el("td", "lp-citation-match", MATCH_TEXT[field.match] ?? "not compared");
+      const verdict = el("td", "lp-citation-match", t(MATCH_TEXT[field.match] ?? "not compared"));
       if (field.note) verdict.title = field.note;
       row.append(verdict);
       body.append(row);
@@ -75,12 +76,12 @@ export function citationSourceElement(item, meanings = {}) {
     box.append(table);
   }
   const facts = [];
-  if (item.resolver) facts.push("Looked up in " + item.resolver);
-  if (item.checked_at) facts.push("checked " + item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC"));
+  if (item.resolver) facts.push(t("Looked up in {name}", { name: item.resolver }));
+  if (item.checked_at) facts.push(t("checked {when}", { when: item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC") }));
   if (facts.length) box.append(el("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
-  if (item.bib_file) entry.push("Entry in " + item.bib_file);
-  if (item.file_path) entry.push("cited in " + item.file_path + (item.line_number ? ":" + item.line_number : ""));
+  if (item.bib_file) entry.push(t("Entry in {file}", { file: item.bib_file }));
+  if (item.file_path) entry.push(t("cited in {file}", { file: item.file_path + (item.line_number ? ":" + item.line_number : "") }));
   if (entry.length) box.append(el("p", "lp-citation-facts", entry.join(" · ")));
   if (item.bib_entry_sha256) {
     const hash = el("p", "lp-citation-facts", "SHA-256 ");

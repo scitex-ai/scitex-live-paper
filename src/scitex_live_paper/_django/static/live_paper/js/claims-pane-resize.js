@@ -7,6 +7,7 @@
 // drawer), there is no edge. Vanilla ES module.
 
 import { isNarrowReader } from "./reader-layout.js";
+import { t } from "./i18n.js";
 
 const STORAGE_KEY = "livePaper.claimsWidth";
 const MIN = 240;
@@ -24,15 +25,15 @@ export function bindClaimsPaneResize(rootEl, fold) {
   edge.setAttribute("role", "separator");
   edge.setAttribute("aria-orientation", "vertical");
   edge.setAttribute("aria-controls", pane.id);
-  edge.setAttribute("aria-label", "Claims pane width");
+  edge.setAttribute("aria-label", t("Claims pane width"));
   edge.tabIndex = 0;
-  edge.title = "Drag to resize the claims pane (double-click: default width)";
+  edge.title = t("Drag to resize the claims pane (double-click: default width)");
   const button = document.createElement("button");
   button.type = "button";
   button.className = "lp-claims-edge-fold";
   button.setAttribute("aria-controls", pane.id);
-  button.setAttribute("aria-label", "Hide claims pane");
-  button.title = "Hide claims pane (C)";
+  button.setAttribute("aria-label", t("Hide claims pane"));
+  button.title = t("Hide claims pane") + " (C)";
   button.addEventListener("click", () => fold());
   edge.append(button);
   pane.after(edge);

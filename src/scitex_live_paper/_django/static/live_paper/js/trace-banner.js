@@ -87,11 +87,11 @@ export function selfProofElement(receipt) {
   line.dataset.verdict = receipt.verdict;
   if (receipt.verdict === "FAIL") {
     const first = receipt.failures?.[0] ?? "no failure detail recorded";
-    line.textContent = `self-proof FAILED on ${receipt.date}: ${first}`;
+    line.textContent = t("self-proof FAILED on {date}: {first}", { date: receipt.date, first });
   } else {
     const { ok, committed } = receipt.claims;
     line.textContent =
-      `self-proof: ${ok}/${committed} claims re-derived from a fresh checkout on ${receipt.date}`;
+      t("self-proof: {ok}/{committed} claims re-derived from a fresh checkout on {date}", { ok, committed, date: receipt.date });
   }
   const commit = receipt.source?.commit;
   if (commit) {

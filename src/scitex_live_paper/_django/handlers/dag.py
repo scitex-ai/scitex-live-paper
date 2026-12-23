@@ -114,8 +114,9 @@ def handle_dag(request) -> JsonResponse:
 def _chain(entry: Mapping[str, Any], graph: Mapping[str, Any]) -> dict[str, Any]:
     """The claim's graph as text for the pane's evidence chain (evidence-chain.js).
 
-    Every node as ``{"id", "index", "kind", "label", "file", "failure",
-    "failure_label", "detail"}`` (``file`` is a run's script) and every edge as
+    Every node as ``{"id", "index", "kind", "label", "state", "file", "failure",
+    "failure_label", "detail"}`` (``state`` is a supporting claim's own, contract
+    1.6.0; ``file`` is a run's script) and every edge as
     ``{"source", "target"}``; the pane reads the chain from the claim back
     through what each node rests on.
     """
@@ -136,6 +137,7 @@ def _chain(entry: Mapping[str, Any], graph: Mapping[str, Any]) -> dict[str, Any]
                 "index": index,
                 "kind": node["kind"],
                 "label": node.get("label"),
+                "state": node.get("state"),
                 "file": script.get("file"),
                 "failure": failure.get("kind") if failure else None,
                 "failure_label": labels.get(node["id"])

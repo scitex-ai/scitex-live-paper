@@ -46,6 +46,20 @@ const KIND_PREFIXES = [
 
 const FAILURE_MARK = '⚠';
 
+// This page's words in its own language (<html lang>); English is the source.
+const JA = {
+  'Node': '経路の項目', 'Claim': '数値', 'Source script': '元のスクリプト', 'Processing script': '処理のスクリプト',
+  'Processing run': '処理', 'Input file': '入力ファイル', 'Output file': '出力ファイル',
+  'Script': 'スクリプト', 'Script or run': 'スクリプトか処理', 'File': 'ファイル', 'Label': '名前', 'Hash': '指紋（ハッシュ）',
+  'Evidence broke here': '根拠が途切れた場所', 'Minimal evidence graph': '根拠の経路',
+  '(unknown)': '（不明）', '(no hash recorded)': '（指紋の記録なし）', '(unlabeled)': '（名前なし）',
+  'Evidence graph viewport': '根拠の経路の図', 'Zoom in': '拡大', 'Zoom out': '縮小', 'Fit': '全体を表示',
+  'Ctrl + / − / 0 to zoom · right-click for more': 'Ctrl と +・−・0 で拡大と縮小。右クリックでほかの操作',
+  'Expand all stacks': 'まとまりをすべて開く', 'Collapse all': 'すべて閉じる',
+  'Download SVG': 'SVG をダウンロード', 'Download PNG': 'PNG をダウンロード',
+};
+const word = (text) => (/^ja/i.test(document.documentElement?.lang || '') ? JA[text] ?? text : text);
+
 function kindFromLabel(label) {
   if (!label) return null;
   const head = label.split(/<br\/?>|\n| · /, 1)[0].trim().toLowerCase();
@@ -100,15 +114,15 @@ function openOverlay({ title, items }) {
   if (!overlay) return;
   const titleEl = overlay.querySelector('.lp-dag-overlay-title');
   const dl = overlay.querySelector('.lp-dag-overlay-detail');
-  if (titleEl) titleEl.textContent = title || 'Node';
+  if (titleEl) titleEl.textContent = word(title || 'Node');
   if (dl) {
     dl.innerHTML = '';
     for (const [key, value] of items) {
       const dt = document.createElement('dt');
-      dt.textContent = key;
+      dt.textContent = word(key);
       const dd = document.createElement('dd');
       const code = document.createElement('code');
-      code.textContent = value;
+      code.textContent = word(value);
       dd.appendChild(code);
       dl.appendChild(dt);
       dl.appendChild(dd);
@@ -196,7 +210,7 @@ const NODE_TITLES = {
 function mountDrawing(holder, drawing, nodes) {
   const byId = new Map((nodes || []).map((n) => [n.id, n]));
   const figure = window.LivePaperGraphFigure.build(drawing, {
-    alt: 'Minimal evidence graph',
+    alt: word('Minimal evidence graph'),
     onSelect(node, button) {
       window.LivePaperGraphFigure.press(figure.buttons, button);
       const info = byId.get(node.id) || {};
@@ -286,7 +300,7 @@ async function bootstrap() {
         keepClearOfHost(shell);
       }
       graph.setAttribute("data-graph-interactive", "");
-      graph.before(graphControls(graph));
+      graph.before(graphControls(graph, undefined, word));
       fadeEdges(graph);
       requestAnimationFrame(() => graph.dispatchEvent(new Event("lp-graph-focus")));
     } catch (error) {

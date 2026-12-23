@@ -208,3 +208,24 @@ def test_many_supports_draw_without_moving_the_page(evidence_host, mounted_brows
         _shot(page, "supports-many-desktop")
     # Assert: 22 spines on page 1, and nothing moved.
     assert (len(drawn["lines"]), after == before) == (22, True)
+
+
+def test_the_path_shows_each_support_once_with_its_own_state(evidence_host, mounted_browser):
+    # Arrange: the sentence fails because of fig2; auc and far hold.
+    _sentence_paper(evidence_host)
+    with _reader(mounted_browser, 1_440, 900) as page:
+        # Act
+        _sentence(page).click()
+        page.locator(".lp-claim-dag .lp-chain-row").nth(3).wait_for()
+        rows = page.evaluate(
+            """() => [...document.querySelectorAll('.lp-claim-dag .lp-chain-row')].map(
+              (row) => [row.querySelector('.lp-chain-name').textContent, row.dataset.state])"""
+        )
+        _shot(page, "supports-path")
+    # Assert
+    assert rows == [
+        ["conclusion", "failed"],
+        ["auc", "verified"],
+        ["far", "verified"],
+        ["fig2", "failed"],
+    ]

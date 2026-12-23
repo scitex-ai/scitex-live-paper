@@ -8,6 +8,8 @@
  * claim and citation status onto those groups) and the wording of the
  * toolbar key, so the PDF marks, the claim pane and the writer's PDF agree.
  */
+
+import { t } from "./i18n.js";
 const GROUPS = ["verified", "suspect", "failed", "exception"];
 const HEX = /^#?([0-9a-f]{6})$/i;
 const ICON = /^data:image\/svg\+xml;base64,[A-Za-z0-9+/]+={0,2}$/;
@@ -51,7 +53,8 @@ function applyAttribution(listEl, attribution) {
     mark.style.setProperty("--lp-attribution-icon", `url("${icon}")`);
     label.append(mark);
   }
-  label.append(text);
+  const credit = /^Provenance marks provided by (.+)$/.exec(text);
+  label.append(credit ? t("Provenance marks provided by {tool}", { tool: credit[1] }) : text);
   if (url) {
     label.href = url;
     label.target = "_blank";
