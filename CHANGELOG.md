@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.65] - 2026-12-24
+
 ### Added
 
 - `scitex_live_paper.bundle.load(path, inside=project)`: a host that serves
