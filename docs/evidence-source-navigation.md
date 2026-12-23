@@ -15,6 +15,13 @@ external programs. `preview.json?claim_id=…&node_id=…` selects a recorded no
 within that claim. The server checks its file hash and previews small text,
 PNG, and JPEG files from the authorized resource root.
 
+A PDF source is shown as one whole page: the page the claim's locator names
+(`{"page": n}`, 1-based, alone or per field), else page 1. The answer adds
+`page`, `page_count` and `text_layer`. `text_layer: false` means the page is an
+image: the hash shows the file is unchanged, not that its number was read
+correctly, and the viewer says so. No region is marked, because a page is the
+only location such a citation carries.
+
 Clew publishes an optional `script` record on its process nodes with the
 recorded relative file name and hash. The process ID and relationships stay
 stable. Older exports can still show their graph. Live Paper renders the

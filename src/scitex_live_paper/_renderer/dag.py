@@ -157,7 +157,7 @@ def render_dag(
         drawing=None,
         graph_nodes=[],
         **header_context(
-            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state, bundle.root),
             project_label=project_label),
     )
     dag_html = out_dir / "dag.html"

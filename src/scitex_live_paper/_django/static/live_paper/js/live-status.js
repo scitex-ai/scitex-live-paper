@@ -14,12 +14,21 @@ import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
 const MESSAGES = {
   en: {
     verified: "Verified",
+    unchanged: "Source unchanged",
     source_changed: "Source changed",
     source_missing: "Source missing",
     value_mismatch: "Value differs",
     unchecked: "Not checkable",
-    broken: "The evidence chain is broken:",
-    intact: (n, time) => `All ${n} numbers checked against their sources (${time}).`,
+    unavailable: "Not re-checked here",
+    no_file: "No file to re-check",
+    broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
+    intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
+      ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
+        source && `${source}: the source is unchanged, the number itself was not compared`,
+        unchecked && `${unchecked} not checkable`,
+        unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
+        noFile && `${noFile} cite no file of their own (they rest on other claims)`].filter(Boolean).join("; ") + ` (${time}).`
+      : `All ${value} numbers checked against their sources (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
     removed: "removed from the project",
@@ -31,12 +40,21 @@ const MESSAGES = {
   },
   ja: {
     verified: "確認済み",
+    unchanged: "元資料は同じ",
     source_changed: "元資料が変わった",
     source_missing: "元資料がない",
     value_mismatch: "数値が一致しない",
     unchecked: "確認できない",
-    broken: "根拠のつながりが切れています：",
-    intact: (n, time) => `${n}件の数値をすべて元資料で確認済み（${time}）`,
+    unavailable: "ここでは再確認なし",
+    no_file: "再確認の対象外",
+    broken: (n) => `根拠のつながりが切れています（${n}件）：`,
+    intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
+      ? [value && `${value}件の数値を元資料で確認済み`,
+        source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
+        unchecked && `${unchecked}件は確認できません`,
+        unavailable && `${unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`,
+        noFile && `${noFile}件は、ほかの数値などを根拠とし、直接のファイルがないため対象外です`].filter(Boolean).join("、") + `（${time}）`
+      : `${value}件の数値をすべて元資料で確認済み（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
     removed: "プロジェクトから削除されました",
@@ -54,6 +72,19 @@ function words(node) {
   const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
     document.documentElement.lang || navigator.language || "en";
   return MESSAGES[lang.toLowerCase().startsWith("ja") ? "ja" : "en"];
+}
+
+/** The source is out of reach here: nothing was looked at again, so nothing is in doubt either. */
+const isUnavailable = (claim) => claim.status === "unchecked" && claim.checked === "unavailable";
+/** Supported through other claims: it cites no file that could be read again. */
+const hasNoFile = (claim) => claim.status === "unchecked" && claim.checked === "no_file";
+
+/** "Verified" only where the number was compared; an unchanged file alone says less. */
+function stateWords(claim, t) {
+  if (isUnavailable(claim)) return t.unavailable;
+  if (hasNoFile(claim)) return t.no_file;
+  if (claim.status === "verified" && claim.checked === "source") return t.unchanged;
+  return t[claim.status] ?? claim.status;
 }
 
 const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
@@ -103,10 +134,11 @@ function brokenSection(status, t) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  lead.textContent = t.broken;
+  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  lead.textContent = t.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
-  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+  for (const claim of claims) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
     let text = `${claim.claim_id}: ${t[claim.status]}`;
@@ -209,12 +241,19 @@ export function renderLiveStatus(rootEl, status) {
   banner.hidden = parts.length === 0;
   // All well: one quiet line in the claims pane, never over the paper.
   const line = intactLine(rootEl);
-  const checked = status.counts?.verified ?? 0;
+  const verified = status.claims.filter((c) => c.status === "verified");
+  const source = verified.filter((c) => c.checked === "source").length;
+  const unavailable = status.claims.filter(isUnavailable).length;
+  const noFile = status.claims.filter(hasNoFile).length;
+  const counts = { value: verified.length - source, source, unavailable, noFile,
+    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile };
   line.dataset.state = banner.dataset.state;
-  line.hidden = broken || updates || !checked;
+  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable"
+    : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
     const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t.intact(checked, time);
+    line.textContent = t.intact(counts, time);
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -241,7 +280,8 @@ function markRows(rootEl, scope) {
       row.append(chip);
     }
     chip.dataset.status = claim.status;
-    chip.textContent = t[claim.status] ?? claim.status;
+    chip.dataset.checked = claim.checked ?? "";
+    chip.textContent = stateWords(claim, t);
     chip.title = claim.reason ?? "";
   }
 }
@@ -259,6 +299,13 @@ function watchRows(rootEl) {
   observer.observe(rootEl.querySelector("#live-paper-claims") || rootEl,
     { childList: true, subtree: true });
   rootEl._livePaperRowObserver = observer;
+}
+
+/** *url* with `level=N` in its query (the host's own parameters kept). */
+export function withLevel(url, level) {
+  const target = new URL(url, location.href);
+  target.searchParams.set("level", String(level));
+  return target.origin === location.origin ? target.pathname + target.search : target.href;
 }
 
 /** Ask the provider to re-read the values now (it rewrites its live report). */
@@ -279,15 +326,20 @@ async function refreshLiveReport(url) {
  * is a trigger (null otherwise, or when the server has no live-status
  * endpoint); `rootEl._livePaperStopLiveStatus()` stops every trigger.
  */
-export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
+export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   const chosen = parseTriggers(triggers);
+  // The levels the host allows (bundle-info live_check_levels; default 1, 2);
+  // a check asks for the chosen one (the 再確認 row's selector), else the
+  // deepest allowed of 1 and 2.
+  chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
+  let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
 
   async function fetchStatus() {
-    const response = await fetch(withBundleContext(apiBase + "live-status"),
+    const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
       { headers: { Accept: "application/json" }, cache: "no-store" });
     if (response.status === 404) {
       stop(); // an older server without live verification
@@ -296,18 +348,20 @@ export function bindLiveStatus(rootEl, apiBase, { triggers } = {}) {
     return response.ok ? response.json() : null;
   }
 
-  async function check() {
+  async function check(options = {}) {
     if (stopped) return null;
+    if (Number.isInteger(options.level) && chosen.levels.includes(options.level)) level = options.level;
     if (inFlight) return inFlight;
     inFlight = (async () => {
       try {
         // The provider re-reads the values from the current sources first
-        // (its live report), so this check sees them; then the paper's own.
-        if (liveUrl) await refreshLiveReport(liveUrl);
+        // (its live report, at the asked level), so this check sees them;
+        // then the paper's own.
+        if (liveUrl) await refreshLiveReport(withLevel(liveUrl, level));
         let status = await fetchStatus();
         if (status && status.live_url && status.live_url !== liveUrl) {
           liveUrl = status.live_url; // learnt on the first check: read again
-          await refreshLiveReport(liveUrl);
+          await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
         if (!status) return null;

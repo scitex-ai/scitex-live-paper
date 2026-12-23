@@ -8,6 +8,8 @@ import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
 import { citationStats, claimKind, kindStats } from "./claim-summary.js";
+import { t } from "./i18n.js";
+import { verificationChip } from "./verification.js";
 
 // `evidence` maps claim_id to the provider's review-packet entry; claims it
 // assessed show that state (supported / not supported / ...) instead of the
@@ -20,12 +22,12 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   bindClaimTabs(sidebar);
   const allClaims = sidebar.querySelector("#lp-all-claims-panel");
   const count = claimsPayload.claims.length;
-  sidebar.querySelector("#lp-all-claims-tab").textContent = `All claims (${count})`;
+  sidebar.querySelector("#lp-all-claims-tab").textContent = t("All claims ({n})", { n: count });
   if (!count) {
     const message = document.createElement("p");
     message.className = "lp-no-claims";
     message.textContent =
-      "No claims yet. Register a claim to link a number to its data and code.";
+      t("No claims yet. Register a claim to link a number to its data and code.");
     allClaims.append(message);
   }
 
@@ -111,8 +113,8 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
         if (!row.hidden) shown += 1;
       }
       status.textContent = terms.length
-        ? (shown ? `${shown} of ${citationItems.length} citations` : "No citations match these filters.")
-        : citations?.summary ?? (citationItems.length ? "" : "No citations.");
+        ? (shown ? t("{shown} of {total} citations", { shown, total: citationItems.length }) : t("No citations match these filters."))
+        : citations?.summary ?? (citationItems.length ? "" : t("No citations."));
       return;
     }
     if (type === "all" && !terms.length) {
@@ -125,8 +127,8 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     ).map((entry) => entry.id));
     setFilter((entry) => matched.has(entry.id));
     status.textContent = matched.size
-      ? `${matched.size} of ${claims.length} claims`
-      : "No claims match these filters.";
+      ? t("{shown} of {total} claims", { shown: matched.size, total: claims.length })
+      : t("No claims match these filters.");
   }
 
   search.addEventListener("input", update);
@@ -216,6 +218,12 @@ export function bindTabs(tabList, onSelect) {
   });
 }
 
+/** A registry status ("verified", "registered", ...) in the reader's language. */
+function statusLabel(status) {
+  const label = t(`status:${status}`);
+  return label.startsWith("status:") ? status : label;
+}
+
 export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
   const li = document.createElement("div");
   li.className = "lp-claim";
@@ -238,16 +246,27 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
 
   const statusBadge = document.createElement("span");
   statusBadge.className = "lp-claim-status";
-  if (entry) {
+  const verified = verificationChip(entry, li);
+  if (verified) {
+    // The provider's honest verdict (verified at level N / link not provable /
+    // does not match) wins over the contract state when it gives one.
+    li.dataset.evidenceState = entry.state;
+    li.dataset.verification = entry.verification.verdict;
+    statusBadge.dataset.status = verified.status;
+    statusBadge.textContent = verified.text;
+    statusBadge.title = verified.title;
+  } else if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
     // The list is narrow: a short state name, the full label on hover.
-    statusBadge.textContent = shortStateLabel(entry);
+    // "✓ Supported" -> "✓ 根拠あり" in a Japanese reader (claim-order.js stays DOM-free).
+    statusBadge.textContent = shortStateLabel(entry)
+      .replace(/(Not supported|Not checkable|No graph|Supported)$/, (name) => t(name));
     const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
     statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {
     statusBadge.dataset.status = claim.status || "registered";
-    statusBadge.textContent = claim.status || "registered";
+    statusBadge.textContent = statusLabel(claim.status || "registered");
   }
   li.appendChild(statusBadge);
 
@@ -258,7 +277,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
     const btn = document.createElement("button");
     btn.className = "lp-claim-reverify";
     btn.type = "button";
-    btn.textContent = "Re-verify";
+    btn.textContent = t("Re-verify");
     btn.dataset.claimId = claim.claim_id;
     btn.addEventListener("click", function () {
       void reverifyClaim(li, claim.claim_id, pinnedCommit, apiBase);
@@ -274,7 +293,7 @@ export async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   const btn = rowEl.querySelector(".lp-claim-reverify");
   if (btn) {
     btn.disabled = true;
-    btn.textContent = "Verifying…";
+    btn.textContent = t("Verifying…");
   }
   if (statusBadge) {
     statusBadge.dataset.status = "verifying";
@@ -325,7 +344,7 @@ export async function reverifyClaim(rowEl, claimId, pinnedCommit, apiBase) {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "Re-verify";
+      btn.textContent = t("Re-verify");
     }
   }
 }

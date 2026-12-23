@@ -391,13 +391,14 @@ class BundleContext:
     #: :class:`PaperVersion` or the plain record. ``None`` → the host keeps no
     #: version history; the reader falls back to the bundle's ``state.yaml``.
     paper_version: Any = None
-    #: Live verification (``api/live-status``): ``live_url`` (GET) has the
-    #: provider rewrite ``evidence-report.live.json`` before each check;
-    #: ``rebuild_url`` (POST) builds a NEW version, never overwriting this one.
+    #: Live verification (``api/live-status``, ``evidence.live_check``):
+    #: ``live_url`` (GET) has the provider rewrite its live report; ``rebuild_url``
+    #: (POST) builds a NEW version; ``live_check_triggers``: when to re-check;
+    #: ``live_check_levels``: levels 1-4 the 再確認 button may ask for (default 1, 2).
     rebuild_url: str | None = None
     live_url: str | None = None
-    #: When the reader re-checks (``evidence.live_check.normalize_triggers``).
     live_check_triggers: tuple[str, ...] | None = None
+    live_check_levels: tuple[int, ...] | None = None
 
     def __post_init__(self) -> None:
         if self.paper_version is not None and not isinstance(

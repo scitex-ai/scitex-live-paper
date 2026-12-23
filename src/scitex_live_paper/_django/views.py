@@ -50,6 +50,7 @@ from .._paper_version import resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
 from ._evidence_request import manuscript_url
+from ._ja import localize_page_context
 from ._reader_style import hosted_theme, standalone_theme
 from .handlers import HANDLERS
 from .handlers.ports import handle_port
@@ -163,9 +164,10 @@ def viewer_page(request) -> HttpResponse:
         )
     # Host guidance for the empty state (BundleNotFound title / action).
     guidance = getattr(request, "live_paper_empty_guidance", None) or {}
+    # The lines the server composes (version, stage) in the shell's language.
     html = render_to_string(
         template,
-        {
+        localize_page_context({
             "api_base": api_base,
             "scoped_zoom_available": bool(
                 finders.find("scitex_sdk/ui/js/utils/scoped-zoom.js")
@@ -204,7 +206,7 @@ def viewer_page(request) -> HttpResponse:
             "stage_notice": _stage_notice(context),
             "stage_tags": _stage_tags(context),
             **_paper_version(context),
-        },
+        }),
         request=request,
     )
     return HttpResponse(html)
@@ -244,12 +246,14 @@ def _loaded_bundle(context):
 
     A resolver-backed source is not loaded twice for the page's version
     lines; a bundle error is the API's to report, so the page stays up.
+    Without a context (``scitex-live-paper serve``) it is the pinned bundle,
+    as for the API.
     """
     source = getattr(context, "source", None)
-    if source is None or source.resolver is not None:
+    if context is not None and (source is None or source.resolver is not None):
         return None
     try:
-        return source.load()
+        return source.load() if source is not None else services.get_bundle_state().bundle
     except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
         return None
 
@@ -257,15 +261,16 @@ def _loaded_bundle(context):
 def _paper_version(context) -> dict:
     """The paper's own version for the header, the evidence pane and ``<meta>``.
 
-    The host's record first, else the bundle's ``state.yaml``; "version
-    unknown" when neither states it (see :mod:`.._paper_version`).
+    The host's record first, else the bundle's ``state.yaml``, else the commit
+    its sources were at; "version unknown" when none states it (see :mod:`.._paper_version`).
     """
     record = getattr(context, "paper_version", None)
-    state = None
-    if record is None:
-        bundle = _loaded_bundle(context)
-        state = bundle.paper_state if bundle is not None else None
-    return version_context(resolve_paper_version(record, state))
+    bundle = _loaded_bundle(context) if record is None else None
+    return version_context(
+        resolve_paper_version(
+            record, getattr(bundle, "paper_state", None), getattr(bundle, "root", None)
+        )
+    )
 
 
 @csrf_exempt

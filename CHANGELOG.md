@@ -16,6 +16,42 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.59] - 2026-12-23
+
+### Changed
+
+- **The depth of a check has a name, not a number.** Levels 1 to 4 read 記録一致 / Record match, 元資料一致 / Source match, 再計算一致 / Re-run match and 隔離環境一致 / Clean-room match on the chip, in the selected claim's verdict line and in the re-check menu. The API keeps the numbers.
+- **Calmer marks.** A value, sentence or citation whose check passed is a light tint without an underline, so the text reads as printed. States that need a look (suspect, failed, exception) keep the underline.
+
+### Added
+
+- **Japanese tables in the source preview.** `.csv`, `.tsv` and `.txt` files in Shift_JIS (cp932) or EUC-JP, as Japanese authorities publish them, are shown instead of refused, with the encoding named (`encoding` in the preview). Every attempt is strict: a file that cannot be read for sure is still refused, and nothing is replaced.
+- **A paper read without its source files says so.** When the sources are neither shipped nor reachable, the re-check line and the claim chips say "Not re-checked here" in grey instead of "Not checkable", which stood beside "Verified" and read as a doubt. A sentence or table that rests on other claims says "No file to re-check". `api/live-status` adds `"checked": "unavailable"` or `"no_file"` to those claims; `status` stays `unchecked`.
+- **One Japanese text per word.** "Not supported" had two; a claim in the evidence chain is 数値・文, because a claim may be a sentence.
+- **The whole pane of a selected claim in Japanese.** On a Japanese page the kinds in the evidence chain, the rows under the details, the position in the list and the failure words follow the reader's language too. The provider's own sentences stay as it writes them.
+- **A passed check says how far it reaches.** Under the verdict of a supported claim the selected claim's pane adds: "Checked up to this value. What the sentence concludes is up to the authors." (figures and sentences have their own wording; Japanese too). Not shown for a claim that did not pass, for a citation, or where the pane already says "Author interpretation".
+- **A cited PDF page opens beside the claim.** The evidence preview renders the whole page named by the claim's locator (`{"page": n}`, 1-based; `scitex_live_paper.evidence.preview.preview_file(..., page=n)`) and states "Page n / N". For a page that is an image, the viewer says that the file is unchanged and that the number must be compared by eye. No region is marked. PDFs up to 16 MiB.
+- **Honest verdicts on the claim chips.** When the evidence provider gives a claim a `verification` block (scitex-clew's verification levels: `verdict` verified / unverifiable / contradicted, `achieved_level` 1 link, 2 value re-read, 3 re-run, 4 container rebuild, `reason` / `label` in en and ja), the review packet carries it (packet schema 1.5.0, `evidence._packet.verification_block`) and the chip reads it: 確認済み（レベル N） / Verified (level N), つながりを確認できません / Link not provable -- shown neutral (dashed amber outline), never as a pass and never as wrong, its title saying 結果が誤りとは限りません -- and 食い違いあり / Does not match. The selected claim's pane adds the verdict sentence. Without a block the contract `state` is shown as before.
+- **The paper's source version in its header.** A bundle's `source-version.json` (scitex-clew: the commit the sources were at) is read by `bundle-info` (`source_version`, `evidence.source_version.read_source_version`; http(s) links only) and shown above the paper: 「この記事は 2026-12-17 版（コミット abc1234、…）の資料から作成」 with links to the commit and its history.
+- **The 再確認 button asks for a level.** A level selector beside it: levels 1 and 2 by default; 3 (re-run) and 4 (rebuild) are shown as premium and disabled unless the host enables them (`BundleContext.live_check_levels`, `bundle-info.live_check_levels`). The check sends `level=N` to `api/live-status` (which answers the granted `level`, never above the host's levels) and to the provider's `live_url`.
+
+### Fixed
+
+- **A long list of changed sources no longer pushes the paper off the screen.** The red list names how many claims it holds and scrolls in its own box above the paper.
+- **Marked numbers are readable.** The green tint over a number the PDF already prints in green hid the digits; the tint is now faint, without a frame, and the underline carries the state.
+- **The PDF's size is no longer cut off** at the lower edge of the download button: it stands beside the icon.
+- **Sentences are no longer marked as verified.** A sentence whose evidence is verified is marked grey on the page, as in the writer's PDF; green is for what was compared with its source. The Key says so.
+- **The PDF with highlights has its highlights.** The download dropped every mark; it now carries them in the reader's colours.
+- **The header names the commit a bundle records.** Without a host record or a `state.yaml` version, the version comes from the bundle's `source-version.json` instead of reading "version unknown".
+- **The selected claim's verdict is readable again.** The provider's verification sentence used the class of the list's status chip, whose grid place pushed the other lines into a column one letter wide and stretched a coloured block over the pane. It is now a line of text in the verdict's colour.
+- **The selected claim's pane, the document switch and the page list follow the reader's language.** These still showed English words to a Japanese reader.
+
+### Changed
+
+- **"Checked against its source" only where the number was compared.** `api/live-status` gives each verified claim `checked`: `"value"` when the provider's report compared the number with its source, `"source"` when only the file is known to be unchanged. The line in the claims pane and the claim chips say which: 「2件は元資料が変わっていないことだけを確認（数値は照合していません）」 instead of 「2件の数値をすべて元資料で確認済み」. A claim the report calls `not_checkable` is now `unchecked`; it was `verified` whenever its file was unchanged. Claims that could not be checked are counted in the line. A live report without an evidence graph for the claim (`no_evidence_graph`), or with an unknown state, no longer counts as compared either: `"source"` when it says the file is the same, else `unchecked`.
+- **The reader speaks the shell's language (Japanese in plain words).** The page passes Django's active language to the SDK shell (`shell_lang`; it was always `en`) and puts it on `#live-paper-root` (`lang`), so the reader follows the language the visitor chose even inside a host page. With Japanese active, the pane tabs (選んだ数値 / すべての数値 / コメント), the claim summary (`14件`, 確認済み・未確認・不一致・対象外), the Key, the claim kinds, the search box, the evidence verdicts (根拠あり・根拠と食い違い・確かめられない), the registry statuses, the coverage line (登録もれの確認), the toolbar's downloads and the selected claim's pane read in Japanese (`static/live_paper/js/i18n.js`, templates mark their words with `data-lp-t*`). The server-composed version and stage lines are worded there too (`_django/_ja.py`): "Work in progress (no version tag)" reads 作成中の版（版番号はまだありません）. English is unchanged.
+- **Coverage marks stay off the paper until asked for.** The dashed amber boxes of unregistered items are drawn only while the coverage list is open (or after a finding is chosen): a paper whose numbers are all claims still has table headers, units and dates the scan lists, and boxing them all at first sight read as an error. The coverage line still counts them.
+
 ## [0.5.58] - 2026-12-17
 
 ### Added

@@ -30,7 +30,7 @@ except ImportError as exc:  # pragma: no cover - the [server] extra
 
 import scitex_logging as slogging
 
-from ...evidence.live_check import check_claims
+from ...evidence.live_check import check_claims, normalize_levels
 from .._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader
 from .._evidence_request import read_report
 from ..services import get_request_bundle_state
@@ -83,9 +83,19 @@ def handle_live_status(request) -> Mapping[str, Any]:
     """Return :func:`~scitex_live_paper.evidence.live_check.check_claims` for this paper.
 
     Response: the ``scitex-live-paper.live-status/v1`` record plus the host's
-    ``rebuild_url`` and ``live_url`` (each null when not given).
+    ``rebuild_url`` and ``live_url`` (each null when not given) and ``level``:
+    the verification level asked for (``?level=1..4``), the highest one the
+    host allows (``BundleContext.live_check_levels``) at most. This endpoint
+    re-hashes (level 1) and reads the provider's live report (level 2 values);
+    deeper levels are the provider's, asked for through ``live_url?level=``.
     """
     context = getattr(request, "live_paper_context", None)
+    allowed = normalize_levels(getattr(context, "live_check_levels", None))
+    try:
+        asked = int(request.GET.get("level") or 1)
+    except ValueError:
+        asked = 1
+    level = max([lv for lv in allowed if lv <= asked] or [1])
     bundle = get_request_bundle_state(request).bundle
     status = check_claims(
         bundle,
@@ -95,4 +105,6 @@ def handle_live_status(request) -> Mapping[str, Any]:
     )
     status["rebuild_url"] = getattr(context, "rebuild_url", None)
     status["live_url"] = getattr(context, "live_url", None)
+    status["level"] = level
+    status["levels"] = allowed
     return status

@@ -2,6 +2,7 @@
 
 import base64
 import io
+import re
 import stat
 import struct
 import tarfile
@@ -28,6 +29,10 @@ _TEXT = frozenset({
     ".csv", ".ini", ".ipynb", ".json", ".jsonl", ".md", ".py", ".r", ".sh",
     ".tex", ".toml", ".tsv", ".txt", ".yaml", ".yml",
 })
+#: Tables and texts as others publish them; the code and settings of a project are UTF-8.
+_PUBLISHED_TEXT = frozenset({".csv", ".tsv", ".txt"})
+#: Two or more Japanese characters in a row (kana, kanji, full-width signs and letters).
+_JAPANESE_WORD = re.compile(r"[\u3000-\u30ff\u3400-\u9fff\uff01-\uff9f]{2,}")
 _CODE_LANGUAGE = {
     ".ini": "ini", ".ipynb": "json", ".json": "json", ".jsonl": "json",
     ".md": "markdown", ".py": "python", ".r": "r", ".sh": "bash",
@@ -35,6 +40,9 @@ _CODE_LANGUAGE = {
 }
 _IMAGES = {".png": "image/png", ".jpeg": "image/jpeg", ".jpg": "image/jpeg"}
 _CONTAINERS = {".tar", ".tgz", ".gz", ".zip"}
+_PDF = {".pdf"}
+#: Longest side of a rendered PDF page, whatever page size the file declares.
+_PAGE_PIXELS = 1600
 
 
 def _has(path, suffixes):
@@ -43,7 +51,7 @@ def _has(path, suffixes):
 
 def preview_byte_limit(name: str) -> int:
     """Maximum stored bytes the preview API accepts for this filename."""
-    return MAX_CONTAINER_BYTES if _has(name, _CONTAINERS) else MAX_INLINE_BYTES
+    return MAX_CONTAINER_BYTES if _has(name, _CONTAINERS | _PDF) else MAX_INLINE_BYTES
 
 
 def _statistics(text):
@@ -52,6 +60,40 @@ def _statistics(text):
     except ImportError:
         return None
     return preview_result(text)
+
+
+def _is_japanese(text):
+    """Whether what is not ASCII reads as Japanese: words, not one odd character here and there.
+
+    A Western file (``r\u00e9sum\u00e9`` in Latin-1) can pass as cp932, with single kanji between its letters.
+    """
+    other = sum(not char.isascii() for char in text)
+    return other > 0 and 2 * sum(map(len, _JAPANESE_WORD.findall(text))) > other
+
+
+def _decoded(content, *, japanese):
+    """``(text, encoding)``; the encoding is ``None`` for UTF-8. Every attempt is strict: nothing is replaced or left out.
+
+    Japanese authorities publish many tables in cp932 (Shift_JIS). EUC-JP comes first, because cp932 accepts much
+    EUC-JP text as half-width katakana, while ordinary cp932 text fails as EUC-JP. Bytes that read as nothing but
+    half-width katakana in cp932 and as EUC-JP too are refused: evidence is not guessed.
+    """
+    try:
+        return content.decode("utf-8"), None
+    except UnicodeDecodeError:
+        pass
+    read = {}
+    for encoding in ("euc_jp", "cp932") if japanese else ():
+        try:
+            read[encoding] = content.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    # Half-width katakana in cp932 (names, bank data) is also valid EUC-JP, as other words: nobody can tell which.
+    unclear = len(read) == 2 and all(char.isascii() or "\uff61" <= char <= "\uff9f" for char in read["cp932"])
+    for encoding, text in read.items():
+        if _is_japanese(text) and not unclear:
+            return text, encoding
+    raise PreviewError("The text encoding of this evidence file is not known.", "cannot_decode")
 
 
 def _regular(name, content):
@@ -64,17 +106,50 @@ def _regular(name, content):
             "data": base64.b64encode(content).decode("ascii"),
         }
     if suffix in _TEXT:
-        try:
-            text = content.decode("utf-8")
-        except UnicodeDecodeError:
-            raise PreviewError("This evidence file is not UTF-8 text.", "cannot_decode") from None
+        text, encoding = _decoded(content, japanese=suffix in _PUBLISHED_TEXT)
         if suffix == ".json" and (statistics := _statistics(text)) is not None:
             return {"kind": "statistics", "statistics": statistics}
         result = {"kind": "text", "text": text[:_MAX_TEXT], "truncated": len(text) > _MAX_TEXT}
+        if encoding:
+            result["encoding"] = encoding
         if language := _CODE_LANGUAGE.get(suffix):
             result["language"] = language
         return result
     return {"kind": "metadata", "description": "Inline preview is unavailable for this format."}
+
+
+def _pdf_page(content, page):
+    """One whole page as an image. ``page`` is 1-based, as printed in a citation.
+
+    No region is marked: a page is the only location a PDF citation carries.
+    ``text_layer`` is false for a scanned page, whose numbers were read by
+    someone or something and cannot be re-read from the file.
+    """
+    import pymupdf
+
+    try:
+        with pymupdf.open(stream=content, filetype="pdf") as document:
+            if document.needs_pass:
+                raise PreviewError("This PDF is password-protected.", "cannot_decode")
+            count = document.page_count
+            if not 1 <= page <= count:
+                raise PreviewError(f"This PDF has no page {page}.", "outside_window")
+            sheet = document[page - 1]
+            longest = max(sheet.rect.width, sheet.rect.height)
+            if not longest > 0:
+                raise PreviewError("This PDF page has no size.", "cannot_decode")
+            zoom = _PAGE_PIXELS / longest
+            image = sheet.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
+            return {
+                "kind": "image", "media_type": "image/png",
+                "data": base64.b64encode(image.tobytes("png")).decode("ascii"),
+                "page": page, "page_count": count,
+                "text_layer": bool(sheet.get_text().strip()),
+            }
+    except (pymupdf.FileDataError, pymupdf.EmptyFileError, RuntimeError, ValueError) as error:
+        if isinstance(error, PreviewError):
+            raise
+        raise PreviewError("The recorded file could not be decoded for preview.", "cannot_decode") from None
 
 
 class _BoundedArchive:
@@ -163,15 +238,16 @@ def _tar(stream, selected):
 
 
 def preview_file(
-    name: str, content: bytes, *, start: int = 0, member: int | None = None,
+    name: str, content: bytes, *, start: int = 0, member: int | None = None, page: int = 1,
 ) -> dict:
     """Preview a known file format or report its metadata as JSON-safe data.
 
     ``member`` selects an ID from a ZIP or uncompressed TAR listing. Gzip files
-    are shown as files. Callers provide the original filename and verify access
+    are shown as files. ``page`` selects a 1-based PDF page and is ignored for
+    other formats. Callers provide the original filename and verify access
     and provenance before supplying bytes.
     """
-    if type(start) is not int or start < 0 or (
+    if type(start) is not int or start < 0 or type(page) is not int or page < 1 or (
         member is not None and (type(member) is not int or member < 0)
     ):
         raise PreviewError("Invalid preview window or member.", "invalid_selector")
@@ -185,6 +261,8 @@ def preview_file(
         if _has(name, {".zip", ".tar"}):
             with io.BytesIO(content) as stream:
                 return _zip(stream, member) if _has(name, {".zip"}) else _tar(stream, member)
+        if _has(name, _PDF):
+            return _pdf_page(content, page)
         return _regular(name, content)
     except (OSError, EOFError, RuntimeError, struct.error, tarfile.TarError, zipfile.BadZipFile, zlib.error):
         raise PreviewError("The recorded file could not be decoded for preview.", "cannot_decode") from None

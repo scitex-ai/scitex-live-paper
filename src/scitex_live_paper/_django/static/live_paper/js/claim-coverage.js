@@ -1,4 +1,5 @@
 import { withBundleContext } from "./_utils.js";
+import { t } from "./i18n.js";
 
 const KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
 const DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
@@ -7,11 +8,21 @@ const DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
  * The coverage check, shown in the claims pane (not above the paper): one
  * line, and with findings a collapsed list of them; each finding, chosen,
  * brings its dashed amber mark into view (*locate*({page, bbox})).
+ *
+ * The dashed marks are drawn only while the list is open (or once a finding
+ * was chosen): a paper whose every number is a claim still has table chrome
+ * (headers, units, dates) the scan lists, and boxing it all at first sight
+ * reads as an error. `data-coverage-shown` on the reader root gates them
+ * (css/claim-marks.css).
  */
 export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
   if (!status) return;
   status.hidden = false;
-  status.textContent = "Checking for unregistered claims…";
+  status.textContent = t("Checking for unregistered claims…");
+  const root = status.closest("#live-paper-root");
+  const showMarks = (shown) => {
+    if (root) root.toggleAttribute("data-coverage-shown", shown);
+  };
   try {
     const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
       credentials: "same-origin",
@@ -22,35 +33,44 @@ export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}
       throw new Error("Coverage scan unavailable");
     }
     viewer.setCoverage(findings);
-    const scope = state === "partial" ? "Partial coverage check" : "Coverage check";
+    const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = `${scope} · No unregistered items detected`;
+      status.textContent = t("{scope} · No unregistered items detected", { scope });
       return;
     }
     const details = document.createElement("details");
     details.className = "lp-coverage-findings";
+    details.addEventListener("toggle", () => showMarks(details.open));
     const summary = document.createElement("summary");
-    summary.textContent = `${scope} · ${findings.length} unregistered ` +
-      `${findings.length === 1 ? "item" : "items"} to review (dashed amber marks)`;
+    summary.textContent = t(
+      findings.length === 1
+        ? "{scope} · {n} unregistered item to review (dashed amber marks)"
+        : "{scope} · {n} unregistered items to review (dashed amber marks)",
+      { scope, n: findings.length },
+    );
     const list = document.createElement("ol");
     for (const finding of findings) {
       const item = document.createElement("li");
       const button = document.createElement("button");
       button.type = "button";
       // With a supplement each finding names its document ("Supplementary p. 3").
-      const where = DOCUMENT[finding.document] ? `${DOCUMENT[finding.document]} p. ` : "p. ";
-      button.textContent = `${where}${finding.page} · ${KIND[finding.kind] ?? "Item"} ${finding.label ?? ""}`.trim();
+      const where = DOCUMENT[finding.document] ? `${t(DOCUMENT[finding.document])} p. ` : "p. ";
+      const kind = t(KIND[finding.kind] ?? "Item");
+      button.textContent = `${where}${finding.page} · ${kind} ${finding.label ?? ""}`.trim();
       if (finding.document) button.dataset.document = finding.document;
       const target = { page: finding.page, bbox: finding.bbox,
         ...(finding.document ? { document: finding.document } : {}) };
-      button.addEventListener("click", () => (locate ?? ((f) => viewer.goTo?.(f) ?? viewer.navigation?.goTo(f)))(target));
+      button.addEventListener("click", () => {
+        showMarks(true);
+        (locate ?? ((f) => viewer.goTo?.(f) ?? viewer.navigation?.goTo(f)))(target);
+      });
       item.append(button);
       list.append(item);
     }
     details.append(summary, list);
     status.replaceChildren(details);
   } catch {
-    status.textContent = "Coverage check unavailable";
+    status.textContent = t("Coverage check unavailable");
   }
 }
 

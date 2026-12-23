@@ -124,7 +124,7 @@ def test_the_evidence_pane_names_the_paper_version(tmp_path):
     body = _page(tmp_path, version)
     # Assert
     assert (
-        '<p class="lp-panel-paper-version">Paper version: '
+        '<p class="lp-panel-paper-version"><span data-lp-t>Paper version:</span> '
         "draft a1b2c3d (uncommitted edits) · 2026-12-14</p>"
     ) in body
 

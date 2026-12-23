@@ -9,6 +9,9 @@
 // interval. The server only re-hashes files whose size or mtime changed, so
 // these checks are cheap. Vanilla ES module.
 
+import { t as tr } from "./i18n.js";
+import { levelName } from "./verification.js";
+
 export const DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
 
 const LABELS = {
@@ -38,14 +41,36 @@ export function parseTriggers(list) {
   return parsed;
 }
 
-/** The pane's 再確認 row: a button and when the sources were last checked. */
-function recheckRow(rootEl, check) {
+/**
+ * How deep a 再確認 goes: levels 1-4, those the host allows (*allowed*) to
+ * choose, the others shown as premium and disabled. Default: the deepest
+ * allowed of 1 and 2.
+ */
+function levelSelect(rootEl, allowed) {
+  const select = document.createElement("select");
+  select.className = "lp-live-recheck-level";
+  select.setAttribute("aria-label", tr("Level", {}, rootEl));
+  for (let level = 1; level <= 4; level += 1) {
+    const option = document.createElement("option");
+    option.value = String(level);
+    const open = allowed.includes(level);
+    option.disabled = !open;
+    option.textContent = levelName(level, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
+    select.append(option);
+  }
+  select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));
+  return select;
+}
+
+/** The pane's 再確認 row: a level, a button and when the sources were last checked. */
+function recheckRow(rootEl, check, allowed) {
   let row = rootEl.querySelector("#live-paper-live-recheck");
   if (row) return row;
   const t = labels(rootEl);
   row = document.createElement("div");
   row.id = "live-paper-live-recheck";
   row.className = "lp-live-recheck";
+  const select = levelSelect(rootEl, allowed);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stx-button lp-live-recheck-button";
@@ -56,13 +81,13 @@ function recheckRow(rootEl, check) {
     button.disabled = true;
     button.textContent = labels(rootEl).checking;
     try {
-      await check({ force: true });
+      await check({ force: true, level: Number(select.value) });
     } finally {
       button.disabled = false;
       button.textContent = labels(rootEl).recheck;
     }
   });
-  row.append(button, when);
+  row.append(select, button, when);
   const panel = rootEl.querySelector("#lp-all-claims-panel");
   if (panel) panel.insertBefore(row, panel.firstChild);
   else rootEl.append(row);
@@ -99,7 +124,7 @@ export function bindTriggers(rootEl, check, triggers) {
     stops.push(() => clearInterval(timer));
   }
   if (triggers.button) {
-    const row = recheckRow(rootEl, check);
+    const row = recheckRow(rootEl, check, triggers.levels ?? [1, 2]);
     stops.push(() => row.remove());
   }
   return () => stops.forEach((stop) => stop());

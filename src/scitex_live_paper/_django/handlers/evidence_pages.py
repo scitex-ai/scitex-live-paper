@@ -64,7 +64,7 @@ def _paper_version(request):
         bundle = services.get_request_bundle_state(request).bundle
     except (BundleMissingError, RuntimeError):
         return None
-    return resolve_paper_version(None, bundle.paper_state)
+    return resolve_paper_version(None, bundle.paper_state, bundle.root)
 
 
 def _response(body, *, status=200, content_type="text/html; charset=utf-8"):

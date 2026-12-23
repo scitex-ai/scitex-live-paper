@@ -66,6 +66,8 @@ import { bindClaimsPane } from "./claims-pane.js";
 import { bindFullScreenButton } from "./pdf-full-screen-button.js";
 import { bindScrollImmersive } from "./immersive.js";
 import { bindLiveStatus } from "./live-status.js";
+import { localizeStatic } from "./i18n.js";
+import { renderSourceVersion } from "./source-version.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
 // (live_paper/pdfjs/). Resolve it from `import.meta.url` — never from
@@ -89,6 +91,8 @@ if (!root) {
 async function boot(rootEl) {
   // Every drop-down menu closes on an outside press or Escape (menus.js).
   bindMenus(rootEl.ownerDocument);
+  // The page's fixed words in the shell's language (i18n.js; <html lang>).
+  localizeStatic(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom } = await import(rootEl.dataset.scopedZoomUrl);
@@ -180,10 +184,15 @@ async function boot(rootEl) {
 
     setStatus(bundleInfo);
     applyClaimLegend(rootEl, claimsPayload?.legend);
+    // The bundle's legend wording is English: a Japanese reader keeps its own.
+    const key = rootEl.querySelector(".lp-claim-legend");
+    if (key) localizeStatic(key);
     // Only a stage the bundle states (state.yaml) marks the pages: an unstated
     // one is a default the reader is never told.
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
+    // Which version of the sources the paper shows (source-version.json).
+    renderSourceVersion(rootEl, bundleInfo.source_version);
     // Stash for the Archive action (archive.js reads it lazily at
     // click time, so the button renders even when boot RPCs fail).
     rootEl._livePaperBundle = bundleInfo;
@@ -225,7 +234,12 @@ async function boot(rootEl) {
 
   // Live verification: re-check every claim's source now and while open
   // (live-status.js); the banner and row chips change as the sources do.
-  if (bundleInfo) void bindLiveStatus(rootEl, apiBase, { triggers: bundleInfo.live_check_triggers });
+  if (bundleInfo) {
+    void bindLiveStatus(rootEl, apiBase, {
+      triggers: bundleInfo.live_check_triggers,
+      levels: bundleInfo.live_check_levels,
+    });
+  }
 
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();

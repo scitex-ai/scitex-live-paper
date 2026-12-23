@@ -1,9 +1,11 @@
+import base64
 import gzip
 import io
 import struct
 import tarfile
 import zipfile
 
+import pymupdf
 import pytest
 
 from scitex_live_paper.evidence.preview import PreviewError, preview_byte_limit, preview_file
@@ -86,3 +88,128 @@ def test_library_rejects_negative_windows():
     # Assert
     with pytest.raises(PreviewError, match="Invalid preview window or member"):
         preview()
+
+
+@pytest.fixture
+def two_page_pdf():
+    with pymupdf.open() as document:
+        document.new_page(width=612, height=792)
+        document.new_page(width=612, height=792).insert_text((72, 72), "ratio 1.20")
+        content = document.tobytes()
+    yield content
+
+
+def test_pdf_page_is_one_based_and_counted(two_page_pdf):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    view = preview_file(name, two_page_pdf, page=2)
+    # Assert
+    assert (view["kind"], view["page"], view["page_count"]) == ("image", 2, 2)
+
+
+@pytest.mark.parametrize(("page", "has_text"), [(1, False), (2, True)])
+def test_pdf_page_reports_whether_it_holds_text(two_page_pdf, page, has_text):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    view = preview_file(name, two_page_pdf, page=page)
+    # Assert
+    assert view["text_layer"] is has_text
+
+
+@pytest.mark.parametrize("size", [(72, 72), (14400, 14400), (612, 792)])
+def test_pdf_page_image_is_bounded_for_any_declared_size(size):
+    # Arrange
+    with pymupdf.open() as document:
+        document.new_page(width=size[0], height=size[1])
+        content = document.tobytes()
+    # Act
+    image = pymupdf.Pixmap(base64.b64decode(preview_file("sheet.pdf", content)["data"]))
+    # Assert
+    assert max(image.width, image.height) in range(1599, 1602)
+
+
+def test_pdf_page_outside_the_document_is_refused(two_page_pdf):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    preview = lambda: preview_file(name, two_page_pdf, page=3)
+    # Assert
+    with pytest.raises(PreviewError, match="no page 3"):
+        preview()
+
+
+@pytest.mark.parametrize("content", [b"", b"not a pdf", b"%PDF-1.7\ntruncated"])
+def test_unreadable_pdf_is_a_preview_error(content):
+    # Arrange
+    name = "release.pdf"
+    # Act
+    preview = lambda: preview_file(name, content)
+    # Assert
+    with pytest.raises(PreviewError):
+        preview()
+
+
+def test_password_protected_pdf_is_refused(two_page_pdf):
+    # Arrange
+    with pymupdf.open(stream=two_page_pdf, filetype="pdf") as document:
+        locked = document.tobytes(
+            encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="reader", owner_pw="owner"
+        )
+    # Act
+    preview = lambda: preview_file("release.pdf", locked)
+    # Assert
+    with pytest.raises(PreviewError, match="password-protected"):
+        preview()
+
+
+TABLE = "市町別年齢別人口,総数\r\n静岡県計,\"3,435,186\"\r\n熱海市,32.0 \r\n"
+
+
+@pytest.mark.parametrize("encoding", ["cp932", "euc_jp"])
+def test_a_japanese_table_reads_as_published_and_says_its_encoding(encoding):
+    # Arrange
+    published = TABLE.encode(encoding)
+    # Act
+    shown = preview_file("14nenreisan_8.csv", published)
+    # Assert
+    assert (shown["text"], shown["encoding"]) == (TABLE, encoding)
+
+
+def test_utf8_stays_as_it_was():
+    # Arrange
+    published = TABLE.encode()
+    # Act
+    shown = preview_file("table.csv", published)
+    # Assert
+    assert shown == {"kind": "text", "text": TABLE, "truncated": False}
+
+
+@pytest.mark.parametrize(
+    ("name", "content"),
+    [
+        ("letter.txt", "Le r\u00e9sum\u00e9 du caf\u00e9, d\u00e9j\u00e0 vu".encode("latin-1")),
+        ("noise.csv", bytes(range(128, 256))),
+        ("half.csv", TABLE.encode("cp932")[:3] + b"\xff" + TABLE.encode("cp932")[3:]),
+        ("script.py", "# 静岡県の人口を読む".encode("cp932")),
+        ("names.csv", "ｱｲｳｴ,1\nｶｷｸｹ,2\n".encode("cp932")),  # as EUC-JP: 渦慨,1 / 況弦,2
+    ],
+)
+def test_text_that_cannot_be_read_for_sure_is_refused(name, content):
+    # Arrange
+    said = "text encoding of this evidence file is not known"
+    # Act
+    # Assert
+    with pytest.raises(PreviewError, match=said):
+        preview_file(name, content)
+
+
+@pytest.mark.parametrize("words", ["ﾔﾏﾀﾞ ﾀﾛｳ", "ﾎｯｶｲﾄﾞｳ,ｻｯﾎﾟﾛｼ", "氏名,ｱｲｳｴ"])
+def test_half_width_katakana_that_can_only_be_cp932_is_shown(words):
+    # Arrange
+    published = words.encode("cp932")
+    # Act
+    shown = preview_file("names.csv", published)
+    # Assert
+    assert (shown["text"], shown["encoding"]) == (words, "cp932")

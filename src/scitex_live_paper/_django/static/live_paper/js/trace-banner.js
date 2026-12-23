@@ -1,6 +1,7 @@
 import { withBundleContext } from "./_utils.js";
 import { claimSummaryElement } from "./claim-summary.js";
 import { requestError, showRequestError } from "./request-errors.js";
+import { t } from "./i18n.js";
 
 // The summary in All claims: the counts per Key state and per
 // kind, the provider's review packet, and the bundle's optional reproduction
@@ -44,8 +45,8 @@ function providerLink(apiBase, packet) {
   link.href = withBundleContext(reviewPacketUrl(apiBase));
   const provider = packet.provider?.name;
   link.textContent = typeof provider === "string" && provider
-    ? `${provider[0].toUpperCase()}${provider.slice(1)} calculation traces`
-    : "Calculation traces";
+    ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` })
+    : t("Calculation traces");
   return link;
 }
 

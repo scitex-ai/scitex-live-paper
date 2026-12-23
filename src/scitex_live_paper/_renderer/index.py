@@ -133,7 +133,7 @@ def render_index(
         show_verification_badge=paper_state.show_verification_badge,
         re_verify_enabled=paper_state.re_verify_enabled,
         **header_context(
-            paper_version=resolve_paper_version(paper_version, bundle.paper_state),
+            paper_version=resolve_paper_version(paper_version, bundle.paper_state, bundle.root),
             project_label=project_label),
     )
     index_html = out_dir / "index.html"

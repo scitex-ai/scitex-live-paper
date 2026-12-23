@@ -1,0 +1,248 @@
+// The reader's words in the shell's language. The SDK shell (and the Hub page
+// that stands in for it) sets <html lang> from Django's active language, so
+// the reader follows the language the visitor chose there. English is the
+// source; Japanese uses plain words. Vanilla ES module.
+//
+//   t("All claims")                    -> "すべての数値"  (ja)
+//   t("{n} claims", { n: 14 })         -> "14件"          (ja)
+//   localizeStatic(root)               -> every [data-lp-t] in the page
+//
+// Templates mark their fixed text with data-lp-t (the element's text), and
+// data-lp-t-placeholder / data-lp-t-label / data-lp-t-title (that attribute).
+
+const JA = {
+  // Panes and tabs
+  "Selected claim": "選んだ数値",
+  "All claims": "すべての数値",
+  "All claims ({n})": "すべての数値（{n}）",
+  "Comments": "コメント",
+  "Claim evidence": "数値の根拠",
+  "Evidence": "根拠",
+  "Paper version:": "記事の版：",
+  "Select a highlight or a claim to see its evidence.": "色の付いた数値か一覧の行を選ぶと、その根拠が出ます。",
+  "Search claims": "数値を検索",
+  "Claim type": "数値の種類",
+  "Claim key": "色の見方",
+  "What the marks on the PDF mean": "PDF の色の意味",
+  // The Key (four states) and kinds
+  "Verified: matches its source": "確認済み：元資料と一致",
+  "Suspect: not confirmed yet (registered, or no registered source)": "未確認：まだ確かめられていない",
+  "Failed: mismatch with, or missing, its source": "不一致：元資料と違う、または元資料がない",
+  "Exception: declared outside the auto-verification chain": "対象外：自動確認の外と宣言されたもの",
+  "Value or sentence": "数値・文",
+  "Sentence: its evidence was checked; what it concludes is up to the authors":
+    "文：根拠を確認済み。文の解釈は著者によるもの",
+  "Figure or table": "図・表",
+  "Citation: its link in the text, and its reference entry": "引用：本文のリンクと文献一覧",
+  "Verified": "確認済み",
+  "Suspect": "未確認",
+  "Failed": "不一致",
+  "Exception": "対象外",
+  "All": "すべて",
+  "Sentences": "文",
+  "Values": "数値",
+  "Statistics": "統計",
+  "Tables": "表",
+  "Figures": "図",
+  "Citations": "引用",
+  "Other": "その他",
+  "Claims by status": "状態ごとの数",
+  "Claims by kind": "種類ごとの数",
+  "{n} claims": "{n}件",
+  "{n} claim": "{n}件",
+  "{n} citations": "引用 {n}件",
+  "{n} citation": "引用 {n}件",
+  "No claims match these filters.": "条件に合う数値はありません。",
+  "No citations match these filters.": "条件に合う引用はありません。",
+  "No citations.": "引用はありません。",
+  "{shown} of {total} citations": "引用 {total}件中 {shown}件",
+  // Registry statuses (the claim's own status when no provider assessed it)
+  "status:verified": "確認済み",
+  "status:frozen": "確認済み",
+  "status:suspect": "未確認",
+  "status:registered": "登録済み",
+  "status:unsourced": "元資料が未登録",
+  "status:stale": "古い確認",
+  "status:mismatch": "不一致",
+  "status:missing": "元資料がない",
+  "status:failed": "不一致",
+  "status:exception": "対象外",
+  "status:verifying": "確認中",
+  "status:error": "エラー",
+  // The provider's verification verdicts (verification.js)
+  "Record match": "記録一致",
+  "Source match": "元資料一致",
+  "Re-run match": "再計算一致",
+  "Clean-room match": "隔離環境一致",
+  "Link not provable": "つながりを確認できません",
+  "Does not match": "食い違いあり",
+  "The result does not match{reason}": "食い違いあり{reason}",
+  "The link cannot be proven{reason}; the result may still be right":
+    "つながりを確認できません{reason}。結果が誤りとは限りません",
+  // Source version (source-version.js)
+  "History": "履歴",
+  "Commit": "コミット",
+  "This article was built from the sources at commit {short}": "この記事はコミット {short} の資料から作成",
+  // Re-check level (live-triggers.js)
+  "Level": "確認の深さ",
+  "(premium)": "（有料プラン）",
+  // Evidence states (the provider's verdict per claim)
+  "Supported": "根拠あり",
+  "Not checkable": "確かめられない",
+  "No graph": "経路の記録なし",
+  // How far a passed check reaches (check-scope.js)
+  "Checked up to this value. What the sentence concludes is up to the authors.":
+    "確認したのは、この数値までです。文の解釈は著者によるものです。",
+  "Checked up to this figure. What the text concludes from it is up to the authors.":
+    "確認したのは、この図までです。図の解釈は著者によるものです。",
+  "The evidence behind this sentence was checked. What it concludes is up to the authors.":
+    "確認したのは、この文の根拠までです。文の解釈は著者によるものです。",
+  // Banner, traces, re-verify
+  "Calculation traces": "計算の記録",
+  "{provider} calculation traces": "{provider} の計算の記録",
+  "Re-verify": "再確認",
+  "Verifying…": "確認中…",
+  // Coverage check
+  "Checking for unregistered claims…": "登録されていない数値を探しています…",
+  "Coverage check": "登録もれの確認",
+  "Partial coverage check": "登録もれの確認（一部）",
+  "{scope} · No unregistered items detected": "{scope}：もれはありません",
+  "{scope} · {n} unregistered items to review (dashed amber marks)":
+    "{scope}：登録されていない箇所 {n}件（開くと点線の枠で表示）",
+  "{scope} · {n} unregistered item to review (dashed amber marks)":
+    "{scope}：登録されていない箇所 {n}件（開くと点線の枠で表示）",
+  "Coverage check unavailable": "登録もれの確認はできませんでした",
+  "Number": "数値",
+  "Figure": "図",
+  "Table": "表",
+  "Citation": "引用",
+  "Item": "項目",
+  "Main": "本文",
+  "Supplementary": "補足資料",
+  "p. ": "p. ",
+  "No claims yet. Register a claim to link a number to its data and code.":
+    "まだ数値が登録されていません。数値を登録すると、その元データとコードにつながります。",
+  "{shown} of {total} claims": "{total}件中 {shown}件",
+  // Toolbar, downloads
+  "Loading manuscript…": "記事を読み込んでいます…",
+  "Download PDF": "PDF をダウンロード",
+  "Download the paper (PDF)": "記事を PDF でダウンロード",
+  "HTML with claims (offline, one file)": "数値つき HTML（オフラインで開ける 1 ファイル）",
+  "Evidence bundle (.zip)": "根拠一式（.zip）",
+  "PDF with highlights": "色付きの PDF",
+  "PDF with highlights and selected graph": "色付きの PDF（選んだ経路図つき）",
+  // The selected claim's pane
+  "Author interpretation": "著者の解釈",
+  "Claim provenance": "数値の出どころ",
+  "Loading figure…": "図を読み込んでいます…",
+  "Go to bibliography entry": "文献一覧へ移動",
+  "Open source": "元資料を開く",
+  "Loading evidence graph…": "根拠の経路図を読み込んでいます…",
+  "Loading evidence…": "根拠を読み込んでいます…",
+  "Archive contents": "アーカイブの中身",
+  "Matches recorded hash · excerpt": "記録した指紋と一致・抜粋",
+  "Matches recorded hash": "記録した指紋と一致",
+  "Text encoding: {name}": "文字コード：{name}",
+  "Page": "ページ",
+  "Enlarge page": "ページを拡大",
+  "Fit page to width": "幅に合わせる",
+  "This page is an image. The file is unchanged; compare the number yourself.":
+    "このページは画像です。ファイルは記録時と同じです。数値は見比べてご確認ください。",
+  "File preview unavailable.": "ファイルの中身を表示できません。",
+  "Open current file": "今のファイルを開く",
+  "Open file": "ファイルを開く",
+  "Open containing folder": "入っているフォルダを開く",
+  "First archive entries": "アーカイブの最初の項目",
+  "Recorded hash": "記録した指紋",
+  "Input files": "入力ファイル",
+  "Output files": "出力ファイル",
+  "Verification details": "確認の詳細",
+  "Stated value": "記事の数値",
+  "Source value": "元資料の数値",
+  "not reported by the evidence provider": "提供元からの報告なし",
+  "In the text": "本文の場所",
+  "Provider verdict": "提供元の判定",
+  "Stated vs source": "記事と元資料の比較",
+  "Runs and files in the minimal graph": "経路に含まれる処理とファイル",
+  // The selected claim's pane
+  "Supported by evidence": "根拠あり",
+  "Not supported": "根拠と一致しない",
+  "Registered, not checkable": "登録済み・確認できない",
+  "No evidence graph": "根拠の経路なし",
+  "Details": "詳細",
+  "Printed in: {places}": "掲載場所：{places}",
+  "Not marked in the PDFs": "PDF 上に印なし",
+  "Main text": "本文",
+  "{document}, page {n}": "{document} {n}ページ",
+  "; ": "、",
+  "Source: ": "元資料：",
+  "← Previous claim": "← 前の数値",
+  "Next claim →": "次の数値 →",
+  "Next needing inspection": "次の要確認",
+  "Evidence graph": "根拠の経路",
+  "Bundle graph": "全体の経路",
+  "Open full evidence graph": "経路を大きく表示",
+  "Claim navigation": "数値の移動",
+  "Source": "元資料",
+  "Locator": "資料の中の場所",
+  "none linked": "登録なし",
+  "none": "なし",
+  "not stated": "記載なし",
+  "differs from the stated value": "記事の数値と違います",
+  "Where the evidence broke": "根拠が途切れた場所",
+  "Runs": "処理",
+  "Checks": "確認した項目",
+  "Evidence assessment": "根拠の判定",
+  "Evidence graph nodes": "根拠の経路にある処理とファイル",
+  "Not in the claim list": "一覧にない数値",
+  "Claim {n} of {total} in reading order": "本文の順で {total}件中 {n}件目",
+  "{n} of {total} needing inspection": "要確認 {total}件中 {n}件目",
+  "{n} need inspection": "要確認 {n}件",
+  // The evidence graph and its chain (evidence-chain.js)
+  "Expand all stacks": "まとまりをすべて開く",
+  "Collapse all": "すべて閉じる",
+  "No drawing of this graph is available; its sources are listed below.": "経路の図はありません。元資料を下に並べます。",
+  "Evidence chain": "根拠のつながり",
+  "claim": "数値・文", "output": "出力", "run": "処理", "input": "入力", "inputs": "入力",
+  "Claim": "数値", "Output": "出力", "Run": "処理", "Input": "入力",
+  "verified": "確認済み", "failed": "不一致", "missing": "見つからない", "not checked": "未確認",
+  "Mismatched": "不一致", "Missing": "見つからない", "Changed": "変わっています",
+  "shown above": "上に表示",
+  "{n} more": "ほか {n}件",
+  // Pages pane
+  "Pages & bookmarks": "ページとしおり",
+  "Pages": "ページ",
+  "Bookmarks": "しおり",
+};
+
+/** "ja" or "en": the nearest [lang] (the shell sets it on <html>). */
+export function readerLanguage(node) {
+  const doc = typeof document === "undefined" ? null : document; // Node (unit tests): English
+  // Without a node: the reader root, which carries the reader's language.
+  node ??= doc?.getElementById("live-paper-root");
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
+    doc?.documentElement?.lang || (doc && globalThis.navigator?.language) || "en";
+  return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+
+/** *text* in the reader's language, with {name} placeholders filled from *vars*. */
+export function t(text, vars = {}, node) {
+  const source = readerLanguage(node) === "ja" ? (JA[text] ?? text) : text;
+  return source.replace(/\{(\w+)\}/g, (match, name) => (name in vars ? String(vars[name]) : match));
+}
+
+/** Translate the fixed text the templates marked with data-lp-t*. */
+export function localizeStatic(root = document) {
+  // Each element by its own nearest [lang]: the reader root carries the
+  // reader's language even inside a host page in another one.
+  for (const node of root.querySelectorAll("[data-lp-t]")) {
+    if (readerLanguage(node) !== "ja") continue;
+    node.textContent = t(node.dataset.lpT || node.textContent.trim(), {}, node);
+  }
+  for (const [attribute, key] of [["placeholder", "lpTPlaceholder"], ["aria-label", "lpTLabel"], ["title", "lpTTitle"]]) {
+    for (const node of root.querySelectorAll(`[data-lp-t-${attribute === "aria-label" ? "label" : attribute}]`)) {
+      if (readerLanguage(node) !== "ja") continue;
+      node.setAttribute(attribute, t(node.dataset[key] || node.getAttribute(attribute) || "", {}, node));
+    }
+  }
+}

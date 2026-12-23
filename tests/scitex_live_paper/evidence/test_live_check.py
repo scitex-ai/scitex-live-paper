@@ -115,6 +115,17 @@ def test_an_unshipped_source_out_of_reach_is_unchecked_not_missing(project):
     assert (status["chain"], by_id(status)["F02"]["status"]) == ("intact", "unchecked")
 
 
+def test_an_unshipped_source_out_of_reach_says_it_was_not_looked_at_again(project):
+    # Arrange
+    _root, bundle = project
+    (bundle / "provenance.yaml").unlink()
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle))
+    # Assert
+    assert by_id(status)["F02"].get("checked") == "unavailable"
+
+
 def test_a_contradicting_evidence_report_is_a_value_mismatch(project):
     # Arrange
     root, bundle = project
@@ -196,6 +207,21 @@ def test_a_claim_citing_no_source_is_unchecked_not_broken(tmp_path):
     assert (status["chain"], status["claims"][0]["status"]) == ("intact", "unchecked")
 
 
+@pytest.mark.parametrize("state, checked", [("supported", "no_file"), ("not_checkable", None)])
+def test_a_claim_resting_on_other_claims_has_no_file_to_recheck(tmp_path, state, checked):
+    # Arrange
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    shutil.copyfile(FIXTURE_PDF, bundle / "manuscript.pdf")
+    (bundle / "claims.json").write_text(json.dumps(
+        [{"claim_id": "s1", "file_path": "manuscript.pdf", "claim_type": "text"}]))
+    report = {"claims": [{"claim_id": "s1", "state": state}]}
+    # Act
+    status = check_claims(bundle_module.load(bundle), report=report)
+    # Assert
+    assert status["claims"][0].get("checked") == checked
+
+
 def test_a_source_outside_the_roots_is_never_read(tmp_path):
     # Arrange
     root, bundle = make_project(tmp_path)
@@ -207,6 +233,50 @@ def test_a_source_outside_the_roots_is_never_read(tmp_path):
     claim = by_id(check_claims(bundle_module.load(bundle), project_root=root))["F01"]
     # Assert
     assert (claim["status"], "current_hash" in claim) == ("unchecked", False)
+
+
+@pytest.mark.parametrize("report, expected", [
+    (None, ("verified", "source")),  # only the file was compared
+    ({"claims": [{"claim_id": "F01", "state": "supported", "reason": "Read again at B2."}]}, ("verified", "value")),
+    ({"claims": [{"claim_id": "F01", "state": "no_evidence_graph"}]}, ("verified", "source")),
+    ({"claims": [{"claim_id": "F01", "state": "not_checkable", "reason": "The place cannot be read."}]}, ("unchecked", None)),
+])
+def test_an_unchanged_file_is_not_a_compared_number(project, report, expected):
+    # Arrange
+    root, bundle = project
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root, report=report)
+    claim = by_id(status)["F01"]
+    # Assert
+    assert ((claim["status"], claim.get("checked")), status["chain"]) == (expected, "intact")
+
+
+def test_a_live_report_that_could_not_check_a_number_does_not_verify_it(project):
+    # Arrange
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    live["claims"][0].update(state="not_checkable", reason="The place cannot be read.")
+    # Act
+    claims = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))
+    # Assert
+    assert (claims["F01"]["status"], claims["F01"]["reason"], claims["F02"]["status"], claims["F02"]["checked"]) == (
+        "unchecked", "The place cannot be read.", "verified", "value")
+
+
+@pytest.mark.parametrize("state", ["no_evidence_graph", "a_state_of_a_later_version"])
+@pytest.mark.parametrize(
+    ("update", "expected"),
+    [({"state": "same"}, ("verified", "source")), (None, ("unchecked", None))],
+)
+def test_a_live_report_verifies_a_number_only_where_it_compared_it(project, state, update, expected):
+    # Arrange
+    root, bundle = project
+    live = write_live_report(root, bundle)
+    live["claims"][0].update(state=state, update=update)
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, live=live))["F01"]
+    # Assert
+    assert (claim["status"], claim.get("checked")) == expected
 
 
 # ── The provider's live report (values re-read from the current sources) ──
@@ -333,3 +403,16 @@ def test_an_unchanged_file_is_not_hashed_again(project):
     os.utime(copy, None)
     after_touch = by_id(check_claims(loaded, project_root=root))["F01"]["status"]
     assert (claim["status"], after_touch) == ("verified", "source_changed")
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [(None, [1, 2]), ([3], [1, 3]), ("1,2,3", [1, 2, 3]), (["L4", "2"], [1, 2, 4]), ([0, 5, "x"], [1])],
+)
+def test_the_hosts_levels_are_read_as_1_to_4(given, expected):
+    # Arrange
+    from scitex_live_paper.evidence.live_check import normalize_levels
+    # Act
+    found = normalize_levels(given)
+    # Assert
+    assert found == expected

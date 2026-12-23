@@ -10,6 +10,7 @@ import { withBundleContext } from "./_utils.js";
 import { claimText, displayValue, figureName, withoutTags } from "./claim-order.js";
 import { appendFragment, fetchPortFragment } from "./port-events.js";
 import { renderStatistics } from "./statistics-preview.js";
+import { isAuthorInterpretation, scopeText } from "./check-scope.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { displayHash } from "./hash-display.js";
 import { fileNameElement, hostUrl } from "./host-links.js";
@@ -17,6 +18,7 @@ import { previewButton, renderDagPane } from "./evidence-graph.js";
 import { failure, retryLabel } from "./request-errors.js";
 import { claimDocuments, placementText } from "./claim-overlays.js";
 import { citationSourceElement } from "./citation-source.js";
+import { t } from "./i18n.js";
 
 export { citationSourceElement };
 
@@ -75,7 +77,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   // With a supplement: which document (and page) the claim is printed in.
   const placement = documents ? placementText(claim) : null;
   if (documents) {
-    const line = el("p", "lp-claim-detail-document", placement ? "Printed in: " + placement : "Not marked in the PDFs");
+    const line = el("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
   }
@@ -87,9 +89,9 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   }
 
   const more = el("details", "lp-claim-more");
-  more.append(el("summary", null, "Details"));
+  more.append(el("summary", null, t("Details")));
   const header = el("p", "lp-claim-detail-header");
-  header.append("Claim ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
+  header.append(t("Claim") + " ", el("code", "lp-claim-detail-id", claim.claim_id || "(no id)"));
   more.append(header);
   if (typeof claim.label === "string" && claim.label.trim() && claim.label.trim() !== description) {
     more.append(el("p", "lp-claim-detail-label", claim.label.trim()));
@@ -97,15 +99,14 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
 
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, more });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: scopeText(claim, entry), more });
   } else {
     const status = el("p", "lp-claim-detail-status", "Status: " + (claim.status || "registered"));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
-  const relation = claim.extras?.evidence_relation ?? claim.extras?.metadata?.evidence_relation;
-  if (relation === "author_interpretation") {
-    pane.append(el("p", "lp-claim-detail-status", "Author interpretation"));
+  if (isAuthorInterpretation(claim, entry)) {
+    pane.append(el("p", "lp-claim-detail-status", t("Author interpretation")));
   }
 
   const controller = new AbortController();
@@ -113,7 +114,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);
   if (figureId) pane.append(claimFigure(claim, String(figureId), apiBase, controller.signal));
 
-  more.append(el("h4", null, "Claim provenance"));
+  more.append(el("h4", null, t("Claim provenance")));
   const prov = el("ul", "lp-claim-detail-provenance");
   // Project files link to the host's file page when the host supplies
   // `links` (api/claims); otherwise they stay plain text.
@@ -167,7 +168,7 @@ function claimFigure(claim, figureId, apiBase, signal) {
   const box = el("figure", "lp-claim-figure");
   box.dataset.figureId = figureId;
   box.setAttribute("aria-busy", "true");
-  box.append(el("p", "lp-claim-figure-loading", "Loading figure…"));
+  box.append(el("p", "lp-claim-figure-loading", t("Loading figure…")));
   fetchPortFragment(apiBase, "figure", figureId, { signal }).then((fragment) => {
     if (signal.aborted) return;
     box.replaceChildren();
@@ -205,7 +206,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
   if (citation.citation_claim) {
     pane.append(citationSourceElement(citation.citation_claim, meanings));
     if (goToReference) {
-      const jump = el("button", "stx-button", "Go to bibliography entry");
+      const jump = el("button", "stx-button", t("Go to bibliography entry"));
       jump.type = "button";
       jump.addEventListener("click", goToReference);
       pane.append(jump);
@@ -229,7 +230,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
     try {
       const url = new URL(citation.link);
       if (url.protocol === "https:" || url.protocol === "http:") {
-        const source = el("a", "stx-button", "Open source");
+        const source = el("a", "stx-button", t("Open source"));
         source.href = url.href;
         source.target = "_blank";
         source.rel = "noopener noreferrer";
@@ -238,7 +239,7 @@ export function renderCitationDetail(sidebar, key, citation, apiBase, goToRefere
     } catch { /* The provider did not supply an absolute web URL. */ }
   }
   if (goToReference) {
-    const jump = el("button", "stx-button", "Go to bibliography entry");
+    const jump = el("button", "stx-button", t("Go to bibliography entry"));
     jump.type = "button";
     jump.addEventListener("click", goToReference);
     pane.append(jump);
@@ -279,7 +280,7 @@ export function renderEvidencePreview(panel, claim, apiBase, signal) {
 
 function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = false) {
   const graph = el("div", "lp-claim-dag");
-  graph.append(el("p", "lp-claim-dag-loading", "Loading evidence graph…"));
+  graph.append(el("p", "lp-claim-dag-loading", t("Loading evidence graph…")));
   panel.append(graph);
   const preview = el("div", "lp-source-preview");
   preview.setAttribute("aria-live", "polite");
@@ -332,7 +333,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
     requests.set(destination, current);
     const requestSignal = AbortSignal.any([signal, current.signal]);
     destination.hidden = false;
-    destination.replaceChildren(el("p", null, "Loading evidence…"));
+    destination.replaceChildren(el("p", null, t("Loading evidence…")));
     fetch(previewUrl(reference, member), {
       signal: requestSignal,
       headers: { Accept: "application/json" },
@@ -364,18 +365,23 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
           });
         appendSourceLinks(destination, result.links);
         if (result.member) {
-          destination.append(previewButton("Archive contents", () => load(reference)));
+          destination.append(previewButton(t("Archive contents"), () => load(reference)));
         }
         return;
       }
       destination.replaceChildren(
         el("code", null, result.file),
         el("span", "lp-source-preview-status", result.truncated
-          ? "Matches recorded hash · excerpt" : "Matches recorded hash"),
+          ? t("Matches recorded hash · excerpt") : t("Matches recorded hash")),
       );
+      // Not UTF-8: say how the bytes were read (evidence/preview.py).
+      if (result.encoding) {
+        const name = { cp932: "Shift_JIS (cp932)", euc_jp: "EUC-JP" }[result.encoding] ?? result.encoding;
+        destination.append(el("span", "lp-source-preview-status", t("Text encoding: {name}", { name })));
+      }
       appendSourceLinks(destination, result.links);
       if (result.member) {
-        const back = previewButton("Archive contents", () => load(reference));
+        const back = previewButton(t("Archive contents"), () => load(reference));
         destination.append(el("p", null, result.member), back);
       }
       renderSourceContent(destination, result, (options) => load(reference, { ...options, destination }));
@@ -383,7 +389,7 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
       if (!current.signal.aborted && !signal.aborted) {
         destination.replaceChildren(
           el("code", null, reference.script_file || reference.label),
-          el("p", null, error.message || "File preview unavailable."),
+          el("p", null, error.message || t("File preview unavailable.")),
         );
       }
     });
@@ -393,8 +399,8 @@ function renderEvidenceDetails(panel, claim, apiBase, signal, requireClaim = fal
 function appendSourceLinks(preview, links, { current = false } = {}) {
   const actions = el("div", "lp-source-actions");
   const choices = [
-    [links?.file, current ? "Open current file" : "Open file"],
-    [links?.folder, "Open containing folder"],
+    [links?.file, current ? t("Open current file") : t("Open file")],
+    [links?.folder, t("Open containing folder")],
   ];
   for (const [link, label] of choices) {
     const url = hostUrl(link);
@@ -413,6 +419,29 @@ function renderSourceContent(panel, result, load) {
     const image = el("img");
     image.src = `data:${result.media_type};base64,${result.data}`;
     image.alt = result.file;
+    if (result.page) {
+      const place = `${t("Page")} ${result.page} / ${result.page_count}`;
+      image.alt = `${result.file}, ${place}`;
+      panel.append(el("p", "lp-source-page", place));
+      if (result.text_layer === false) {
+        panel.append(el("p", "lp-source-page-note",
+          t("This page is an image. The file is unchanged; compare the number yourself.")));
+      }
+      // A dense page is unreadable at pane width: the page is its own zoom button.
+      const button = el("button", "lp-source-page-image");
+      button.type = "button";
+      const zoom = (on) => {
+        button.setAttribute("aria-pressed", String(on));
+        button.title = on ? t("Fit page to width") : t("Enlarge page");
+      };
+      button.addEventListener("click", () => zoom(button.getAttribute("aria-pressed") !== "true"));
+      zoom(false);
+      button.append(image);
+      const frame = el("div", "lp-source-page-frame");
+      frame.append(button);
+      panel.append(frame);
+      return;
+    }
     panel.append(image);
   } else if (result.kind === "text") {
     const code = el("code", result.language ? "language-" + result.language : "nohighlight", result.text);
@@ -427,11 +456,11 @@ function renderSourceContent(panel, result, load) {
       row.append(previewButton(item.name, () => load({ member: item.id })));
       list.append(row);
     }
-    panel.append(el("p", null, "First archive entries"), list);
+    panel.append(el("p", null, t("First archive entries")), list);
   } else if (result.kind === "metadata") {
     const size = result.size.toLocaleString();
     const identity = el("details");
-    identity.append(el("summary", null, "Recorded hash"), displayHash(result.hash));
+    identity.append(el("summary", null, t("Recorded hash")), displayHash(result.hash));
     panel.append(el("p", null, `${result.description} · ${size} bytes`), identity);
   }
 }

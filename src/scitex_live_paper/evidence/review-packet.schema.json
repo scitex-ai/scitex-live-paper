@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://scitex.ai/schemas/scitex-live-paper/review-packet/1.4.0",
+  "$id": "https://scitex.ai/schemas/scitex-live-paper/review-packet/1.5.0",
   "title": "scitex-live-paper review packet",
   "description": "What scitex-live-paper hands a human or AI reviewer (review.json, export-review, MCP live_paper_evidence_review): the evidence report re-ordered for review, needs_inspection first (not_supported, not_checkable, no_evidence_graph; then by file, line, claim_id), then supported (by file, line, claim_id). Only registered claims appear. Versioned by schema_version (semver): a MINOR bump only adds fields; a MAJOR bump changes or removes fields. Self-contained (no external $ref). See docs/evidence-provider-contract.md.",
   "type": "object",
@@ -168,6 +168,18 @@
         },
         "claim_type": {"type": ["string", "null"]},
         "evidence_relation": {"type": "string"},
+        "verification": {
+          "type": "object",
+          "description": "Added in 1.5.0. The provider's honest verdict for this claim when its report gives one: verified (proven at achieved_level 1 link, 2 value re-read, 3 re-run, 4 container rebuild), unverifiable (the link cannot be proven; the result may still be right; achieved_level 0) or contradicted (the result does not match). reason and label are {en, ja}.",
+          "required": ["verdict", "achieved_level"],
+          "properties": {
+            "verdict": {"enum": ["verified", "unverifiable", "contradicted"]},
+            "achieved_level": {"type": "integer", "minimum": 0, "maximum": 4},
+            "reason": {"type": "object"},
+            "label": {"type": "object"},
+            "checked_at": {"type": "string"}
+          }
+        },
         "stated_text": {"type": ["string", "null"]},
         "stated_value": {"description": "The value the claim states, any JSON type (null when the report gave none)."},
         "state": {"$ref": "#/$defs/state"},
