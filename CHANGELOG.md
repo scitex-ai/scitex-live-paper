@@ -16,6 +16,14 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A selected sentence stays readable.** Its tint and frame added up to a dark
+  block where its lines overlap; both are lighter now.
+- **On a phone the paper's version no longer runs under the header's button.**
+  The reader's header leaves it out there, and also where the paper has no
+  version tag: the line above the paper and the evidence pane say so already.
+
 ## [0.5.64] - 2026-12-23
 
 ### Fixed
