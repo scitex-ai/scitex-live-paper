@@ -67,13 +67,13 @@
   {% if stage_notice and not empty_reason %}
   {% if stage_tags %}
   <details class="lp-stage-notice lp-stage-versions" id="live-paper-stage-notice" data-lp-menu>
-    <summary>{{ stage_notice }}</summary>
+    <summary{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>{{ stage_notice }}</summary>
     <ul aria-label="Snapshots">
       {% for tag in stage_tags %}<li><span class="lp-stage-tag">{{ tag.name }}</span>{% if tag.date %} <time datetime="{{ tag.date }}">{{ tag.date|slice:":10" }}</time>{% endif %}</li>{% endfor %}
     </ul>
   </details>
   {% else %}
-  <p class="lp-stage-notice" id="live-paper-stage-notice" role="note">{{ stage_notice }}</p>
+  <p class="lp-stage-notice" id="live-paper-stage-notice" role="note"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>{{ stage_notice }}</p>
   {% endif %}
   {% endif %}
   {% if paper_version_latest and not empty_reason %}

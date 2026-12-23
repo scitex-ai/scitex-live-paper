@@ -18,7 +18,14 @@ bundle's ``state.yaml`` carries it under ``paper_version:``::
      "commit": "a1b2c3d4...",         # the commit shown (hex, 4-64 characters)
      "date": "2026-12-14T09:00:00+00:00",  # that commit's date (ISO 8601)
      "dirty": false,                  # the working tree had uncommitted edits
-     "latest": {"label": "v1.3.0", "url": "https://..." | null}}  # a newer version exists
+     "latest": {"label": "v1.3.0", "url": "https://..." | null},  # a newer version exists
+     "name": "Spring issue, 2nd edition"}  # how people should read the tag
+
+``name`` is only another way to say ``tag``: it is shown in its place while the
+paper is exactly on that tag, and never with changes or uncommitted edits. The
+tag stays the identity (file names, comparisons) and stands in the tooltip. A
+name is one line of at most :data:`MAX_NAME` characters; one that is not is
+ignored, and the tag is shown.
 
 The one line every surface shows (:meth:`PaperVersion.label`) is
 ``<tag or short commit> · <YYYY-MM-DD>``: ``v1.2.0 · 2026-12-01`` on a tag,
@@ -31,6 +38,7 @@ nothing is invented.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -40,6 +48,8 @@ SCHEMA = "paper-version/2"
 SCHEMAS = frozenset({"paper-version/1", SCHEMA})
 #: The most tags kept for the list under the label.
 MAX_TAGS = 50
+#: The most characters of a ``name``.
+MAX_NAME = 80
 #: What every surface shows when nothing records the paper's version.
 UNKNOWN_LABEL = "version unknown"
 #: Notes beside a version that the paper itself states.
@@ -80,6 +90,8 @@ class PaperVersion:
     latest: LatestRef | None = None
     #: Who says so, when the paper itself states its version beside a host's record.
     note: str = ""
+    #: How people should read ``tag``; shown only while :attr:`on_tag`.
+    name: str = ""
 
     @property
     def short_commit(self) -> str | None:
@@ -102,7 +114,7 @@ class PaperVersion:
 
     def _head(self) -> str:
         if self.on_tag:
-            return str(self.tag)
+            return self.name or str(self.tag)
         edits = " (uncommitted edits)" if self.dirty else ""
         if self.short_commit:
             return f"draft {self.short_commit}{edits}"
@@ -119,10 +131,21 @@ class PaperVersion:
         day = self.day()
         return f"{self._head()} · {day}" if day else self._head()
 
+    @property
+    def named_tag(self) -> str:
+        """The tag behind a name that is shown in its place; empty when the label says the tag itself."""
+        return str(self.tag) if self.on_tag and self.name else ""
+
+    def exact(self) -> str:
+        """The label with the tag itself, for whatever a program reads or a reader copies."""
+        return replace(self, name="").label()
+
     def detail(self) -> str:
-        """What the label leaves out: how a draft relates to the last tag."""
-        if self.on_tag or not self.tag:
-            return self.note if self.on_tag else "no version tag yet"
+        """What the label leaves out: the tag behind a name, how a draft relates to the last tag."""
+        if self.on_tag:
+            return "; ".join(part for part in (self.named_tag, self.note) if part)
+        if not self.tag:
+            return "no version tag yet"
         parts = []
         if self.changes > 0:
             noun = "change" if self.changes == 1 else "changes"
@@ -135,7 +158,7 @@ class PaperVersion:
     def is_older(self) -> bool:
         """The host says a newer version than this one exists."""
         return self.latest is not None and self.latest.label not in {
-            self._head(),
+            replace(self, name="")._head(),
             self.tag,
         }
 
@@ -144,6 +167,7 @@ class PaperVersion:
             "schema": SCHEMA,
             "label": self.label(),
             "tag": self.tag,
+            "name": self.name or None,
             "changes": self.changes,
             "tags": [{"name": t.name, "date": t.date} for t in self.tags],
             "commit": self.commit,
@@ -189,6 +213,7 @@ class PaperVersion:
             date=_text(record.get("date"), "'date'"),
             dirty=dirty,
             latest=_latest(record.get("latest")),
+            name=_name(record.get("name")),
         )
 
     @classmethod
@@ -207,6 +232,19 @@ def _text(value: Any, what: str) -> str:
     if not isinstance(value, str):
         raise ValueError(f"paper version: {what} must be a string")
     return value
+
+
+def _name(value: Any) -> str:
+    """A record's ``name`` on one line, or empty when it is not one: it must never break a page."""
+    if not isinstance(value, str):
+        return ""
+    name = value.strip()
+    # Control and format characters (line breaks, text direction), line and paragraph separators.
+    if len(name) > MAX_NAME or any(
+        unicodedata.category(c) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for c in name
+    ):
+        return ""
+    return name
 
 
 def _latest(value: Any) -> LatestRef | None:
@@ -320,6 +358,8 @@ def version_context(version: PaperVersion | None) -> dict[str, Any]:
     """Template variables every rendered surface shares for the version."""
     return {
         "paper_version_label": version_label(version),
+        "paper_version_exact": version.exact() if version is not None else UNKNOWN_LABEL,
+        "paper_version_tag": version.named_tag if version is not None else "",
         "paper_version_detail": version.detail()
         if version is not None
         else ("nothing recorded which version of the paper this is"),
