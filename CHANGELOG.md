@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **One theme in the claims pane.** In a page that has none of the shared colour tokens, such as a reader embedded in another app, the tabs, the search field and the rows fell back to light colours inside a dark pane, and the PDF / HTML tabs could hardly be read. They follow the reader's theme now. The time of the last check and the source version are grey, not the amber of a warning, and all three tabs stay in view in a narrow pane.
+
 ## [0.5.60] - 2026-12-23
 
 ### Added

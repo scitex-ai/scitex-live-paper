@@ -8,6 +8,19 @@
   --lp-muted: var(--text-secondary, light-dark(#526070, #aab5c2));
   --lp-border: var(--workspace-border-default, var(--border-default, light-dark(#d6dce1, #30363d)));
   --lp-accent: var(--text-link, light-dark(#285876, #79b6ef));
+  /* The shared tabs, inputs and buttons read the host's tokens. Where a host has
+     none (an embedded page), they must follow the reader, not their own light
+     defaults: read here, handed down in "#live-paper-root > *" below. */
+  --lp-shared-bg-page: var(--bg-page, var(--lp-surface));
+  --lp-shared-bg-surface: var(--bg-surface, var(--lp-raised));
+  --lp-shared-text-primary: var(--text-primary, var(--lp-fg));
+  --lp-shared-text-secondary: var(--text-secondary, var(--lp-muted));
+  --lp-shared-text-muted: var(--text-muted, var(--lp-muted));
+  --lp-shared-border: var(--border-default, var(--lp-border));
+  --lp-shared-border-muted: var(--border-muted, var(--lp-border));
+  --lp-shared-accent: var(--accent, var(--lp-accent));
+  --lp-shared-focus: var(--focus-ring-color, var(--lp-accent));
+  --lp-shared-info: var(--status-info, var(--lp-accent));
   --color-btn-bg: var(--lp-raised);
   --color-btn-text: var(--lp-fg);
   --color-btn-border: color-mix(in srgb, var(--lp-muted) 50%, var(--lp-raised));
@@ -23,6 +36,19 @@
   padding: clamp(12px, 2vw, 28px);
   color: var(--lp-fg);
   line-height: 1.5;
+}
+
+#live-paper-root > * {
+  --bg-page: var(--lp-shared-bg-page);
+  --bg-surface: var(--lp-shared-bg-surface);
+  --text-primary: var(--lp-shared-text-primary);
+  --text-secondary: var(--lp-shared-text-secondary);
+  --text-muted: var(--lp-shared-text-muted);
+  --border-default: var(--lp-shared-border);
+  --border-muted: var(--lp-shared-border-muted);
+  --accent: var(--lp-shared-accent);
+  --focus-ring-color: var(--lp-shared-focus);
+  --status-info: var(--lp-shared-info);
 }
 
 [data-theme="light"] #live-paper-root:not([data-theme]),
@@ -1400,6 +1426,16 @@
   z-index: 2;
   margin: -16px -16px 12px;
   border-radius: 8px 8px 0 0;
+}
+
+/* All three tabs stay in view in a narrow pane; a second line before a scroll bar. */
+.lp-claims-tabs {
+  flex-wrap: wrap;
+}
+
+.lp-claims-tabs > .stx-content-tabs__tab {
+  padding-inline: 6px;
+  font-size: 0.85rem;
 }
 
 #lp-selection-panel:has(.lp-claim-detail) > .lp-selection-empty {
