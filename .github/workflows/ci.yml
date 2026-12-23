@@ -83,7 +83,8 @@ jobs:
       required: true
       fail_on_warning: true
       python_version: '3.11'
-      bundle_dir: src/scitex_live_paper/_sphinx_html
+      # No bundle_dir: the release builds the documentation into the wheel
+      # (.github/ci/build-docs-bundle.sh), so no bot PR after every push.
 
   publish-documentation:
     needs: rtd-sphinx-build
