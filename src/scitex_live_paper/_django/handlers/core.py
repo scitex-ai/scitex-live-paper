@@ -15,6 +15,7 @@ from typing import Any
 
 from ...evidence.live_check import normalize_levels, normalize_triggers
 from ...evidence.source_version import read_source_version
+from ..._paper_version import recorded_paper_version
 from ..services import get_request_bundle_state
 
 
@@ -58,9 +59,11 @@ def bundle_info(request) -> Mapping[str, Any]:
     # to the SPA. Absent → field is null + SPA hides the badge entirely.
     context = getattr(request, "live_paper_context", None)
     re_review_badge = getattr(context, "re_review_badge", None) if context else None
-    # The paper's version from its repository's tags (paper-version/1), when
-    # the host describes it: the same label the reader's notice shows.
-    paper_version = getattr(context, "paper_version", None) if context else None
+    # The paper's version, when the bundle or the host states it in full: the
+    # same record, and so the same label, as on the page.
+    paper_version = recorded_paper_version(
+        getattr(context, "paper_version", None), ps, bundle.root
+    )
 
     return {
         # When the reader re-checks its sources (live-status.js); the host's
