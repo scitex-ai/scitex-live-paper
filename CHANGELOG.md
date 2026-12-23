@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **A version can have a readable name.** A `paper-version/2` record takes an optional `name`, for example "2027年1月号 伊東市 v1" for the tag `2027-01-city-222089-v1`. It is shown in the tag's place while the paper is exactly on that tag, never with changes or uncommitted edits. The tag stays the identity: it is in the tooltip of the version line, in `<meta name="scitex-paper-version">` and in the names of downloaded files, and the bundle-info JSON gives `label`, `tag` and `name`. A name that is not one line of at most 80 characters is ignored.
+
 ## [0.5.62] - 2026-12-23
 
 ### Fixed

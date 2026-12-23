@@ -109,6 +109,7 @@ def test_the_record_round_trips_with_its_label():
         **record,
         "schema": "paper-version/2",
         "label": "v1.2.0 + 2 changes (work in progress)",
+        "name": None,
         "commit": None,
         "date": "",
         "dirty": False,

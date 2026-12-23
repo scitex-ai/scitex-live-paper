@@ -67,6 +67,7 @@ def _load_paper_state(path: Path) -> PaperState:
        paper_version:              # optional, contract paper-version/2
          schema: paper-version/2
          tag: v1.2.0               # or null
+         name: Spring issue, v1.2  # optional, shown instead of the tag
          commit: a1b2c3d4e5f6      # optional
          date: 2026-12-14          # optional
          dirty: false              # optional
