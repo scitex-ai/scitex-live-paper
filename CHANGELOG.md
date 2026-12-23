@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.64] - 2026-12-23
+
 ### Fixed
 
 - **A number whose source has changed is no longer counted as verified.** The
