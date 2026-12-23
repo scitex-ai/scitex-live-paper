@@ -13,7 +13,7 @@
 .lp-live-status[data-state="broken"] { border-left-color: var(--lp-status-mismatch); }
 .lp-live-status[data-state="update"] { border-left-color: var(--lp-status-suspect); }
 /* Some numbers were not compared with their source: not the green of a full check. */
-.lp-live-checked[data-checked="partly"] { border-left-color: var(--lp-status-registered); }
+.lp-live-checked[data-checked="partly"] { border-left-color: #6e7781; }
 .lp-live-checked[data-checked="unavailable"] { border-left-color: #6e7781; }
 .lp-live-status ul { margin: 2px 0 4px; padding-left: 1.2em; }
 .lp-live-status-claim {
@@ -35,10 +35,10 @@
   border-radius: 3px;
   font-size: 0.7rem;
   color: #fff;
-  background: var(--lp-status-registered);
+  background: #6e7781;
 }
 .lp-claim-live[data-status="verified"] { background: var(--lp-status-verified); }
-.lp-claim-live[data-status="verified"][data-checked="source"] { background: var(--lp-status-registered); }
+.lp-claim-live[data-status="verified"][data-checked="source"] { background: #6e7781; }
 /* Not looked at again here (its source is not in this copy): neutral, not a warning. */
 .lp-claim-live[data-checked="unavailable"],
 .lp-claim-live[data-checked="no_file"] { background: #6e7781; }
@@ -48,9 +48,18 @@
 
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }
-.lp-live-recheck-when { color: var(--lp-status-registered); }
+.lp-live-recheck-when { color: var(--lp-muted); }
 .lp-live-recheck { flex-wrap: wrap; }
-.lp-live-recheck-level { font-size: 0.8rem; max-width: 13rem; }
+.lp-live-recheck-level {
+  max-width: 13rem;
+  min-block-size: 36px;
+  padding: 0 6px;
+  border: 1px solid var(--color-btn-border);
+  border-radius: 4px;
+  color: var(--color-btn-text);
+  background: var(--color-btn-bg);
+  font: inherit;
+}
 .lp-live-recheck-button { white-space: nowrap; }
 
 /* The provider's verification verdict on a claim chip (verification.js):
@@ -72,5 +81,5 @@
 }
 
 /* The paper's source version in its header (source-version.js). */
-.lp-source-version { margin: 2px 0; font-size: 0.8rem; color: var(--lp-status-registered); }
+.lp-source-version { margin: 2px 0; font-size: 0.8rem; color: var(--lp-muted); }
 .lp-source-version a { margin-left: 4px; }

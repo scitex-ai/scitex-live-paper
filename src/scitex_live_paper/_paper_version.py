@@ -259,6 +259,19 @@ def _stated_beside(stated: PaperVersion, host: PaperVersion | None) -> PaperVers
     )
 
 
+def recorded_paper_version(
+    host: Any = None, paper_state: Any = None, root: Any = None
+) -> PaperVersion | None:
+    """:func:`resolve_paper_version`, but only when the host or the bundle states a full record.
+
+    For the surfaces that say nothing rather than fall back to the short ``version``
+    or a commit.
+    """
+    if host is None and getattr(paper_state, "paper_version", None) is None:
+        return None
+    return resolve_paper_version(host, paper_state, root)
+
+
 def resolve_paper_version(
     host: Any = None, paper_state: Any = None, root: Any = None
 ) -> PaperVersion | None:
