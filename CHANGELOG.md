@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.62] - 2026-12-23
+
+### Fixed
+
+- **The static claims page prints a claim's words as text.** They went into the page unescaped, so markup in a claim's value, file or session was run by the browser, and a plain "p<0.05" could swallow what followed. The other pages were not affected.
+- **The badge of a claim speaks the reader's language.** In a Japanese reader inside an English page the list said "Source match"; a row that was not in the page yet took the language of the page around it.
+
 ## [0.5.61] - 2026-12-23
 
 ### Fixed

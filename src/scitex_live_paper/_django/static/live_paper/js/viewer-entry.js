@@ -2453,8 +2453,8 @@ var JA = {
 };
 function readerLanguage(node) {
   const doc = typeof document === "undefined" ? null : document;
-  node ??= doc?.getElementById("live-paper-root");
-  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || doc?.documentElement?.lang || doc && globalThis.navigator?.language || "en";
+  const root2 = doc?.getElementById("live-paper-root");
+  const lang = (node?.closest?.("[lang]") ?? root2?.closest?.("[lang]"))?.getAttribute("lang") || doc?.documentElement?.lang || doc && globalThis.navigator?.language || "en";
   return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 function t(text2, vars = {}, node) {

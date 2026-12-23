@@ -102,3 +102,21 @@ def test_a_japanese_visitor_reads_the_selected_claim_in_japanese(evidence_host, 
     english = [word for word in ENGLISH if word in shown]
     assert (english, "前の数値" in shown, "しおり" in shown, "数値・文" in kinds, kinds & {"claim", "run", "input", "output"}, errors) == (
         [], True, True, True, set(), []), shown
+
+
+#: A Japanese reader inside an English page translates for a row that is not in the page yet.
+DETACHED_ROW = """async () => {
+  const { t } = await import('/static/live_paper/js/i18n.js');
+  document.documentElement.lang = 'en';
+  document.getElementById('live-paper-root').lang = 'ja';
+  return t('Source match', {}, document.createElement('li'));
+}"""
+
+
+def test_a_row_under_construction_speaks_the_language_of_the_reader(evidence_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_440, 900, locale="ja-JP") as page:
+        # Act
+        badge = page.evaluate(DETACHED_ROW)
+    # Assert
+    assert badge == "元資料一致"

@@ -102,8 +102,11 @@ jobs:
       - run: |
           set -euo pipefail
           python -m pip install --upgrade pip build
+          python -m pip install '.[docs]'
+          bash .github/ci/build-docs-bundle.sh src/scitex_live_paper/_sphinx_html
           python -m build
           test -n "$(ls -A dist 2>/dev/null)" || { echo "::error::dist/ empty"; exit 1; }
+          python -m zipfile -l dist/*.whl | grep '_sphinx_html/index.html' || { echo "::error::wheel without documentation"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
