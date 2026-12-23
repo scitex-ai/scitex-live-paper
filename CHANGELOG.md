@@ -16,6 +16,10 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **A bundle can state its own version.** A full `paper_version:` record in `state.yaml` now names the version on every page, also when the host hands over a record of the whole project: the line stands beside this bundle's PDF. What only the host knows stays: a newer version is still announced (also when only the host's tag list shows it) as long as the host's tags include the stated one, and the detail line says when the project has changed since, or that the version is the author's own statement. The short `version` field stays behind the host's record, as before.
+
 ## [0.5.59] - 2026-12-23
 
 ### Changed

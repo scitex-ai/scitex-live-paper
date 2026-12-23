@@ -261,11 +261,12 @@ def _loaded_bundle(context):
 def _paper_version(context) -> dict:
     """The paper's own version for the header, the evidence pane and ``<meta>``.
 
-    The host's record first, else the bundle's ``state.yaml``, else the commit
-    its sources were at; "version unknown" when none states it (see :mod:`.._paper_version`).
+    What the bundle states in full first, beside the host's record; else that
+    record, the bundle's short ``version``, the commit its sources were at;
+    "version unknown" when none states it (see :mod:`.._paper_version`).
     """
     record = getattr(context, "paper_version", None)
-    bundle = _loaded_bundle(context) if record is None else None
+    bundle = _loaded_bundle(context)
     return version_context(
         resolve_paper_version(
             record, getattr(bundle, "paper_state", None), getattr(bundle, "root", None)
