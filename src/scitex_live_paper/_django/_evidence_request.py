@@ -256,7 +256,10 @@ def manuscript_url(request, *, inline=False):
     the host's report snapshot), which name the same manuscript files. The
     report itself is read when a claim's evidence or the HTML is opened.
     """
-    from scitex_live_paper.bundle import BundleMissingError
+    from scitex_live_paper.bundle import (
+        BundleMissingError,
+        BundleOutsideProjectError,
+    )
 
     context = getattr(request, "live_paper_context", None)
     if getattr(request, "live_paper_empty_reason", None):
@@ -269,7 +272,7 @@ def manuscript_url(request, *, inline=False):
     parameters = {"inline": "1"} if inline else {}
     try:
         root, files = _claim_files(request)
-    except BundleMissingError:
+    except (BundleMissingError, BundleOutsideProjectError):
         return None
     except ResourceError as error:
         if error.status == 404:

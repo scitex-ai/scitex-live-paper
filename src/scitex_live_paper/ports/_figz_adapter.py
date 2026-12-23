@@ -21,9 +21,9 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from scitex_sdk.files_below import open_file_below
 from scitex_sdk.host import AccessError
 
+from .._files._members import open_figure
 from .._renderer._figures import FIGURE_MEDIA_TYPES
 from ..bundle import Bundle
 from . import _fragments as fragments
@@ -51,11 +51,11 @@ def _figure_blob(bundle: Bundle, figure_id: str) -> tuple[Path, bytes]:
     for suffix in FIGURE_MEDIA_TYPES:
         blob = figz / f"{figure_id}{suffix}"
         try:
-            with open_file_below(figz, blob.name) as stream:
+            with open_figure(bundle, blob.name) as stream:
                 return blob, stream.read()
         except (OSError, AccessError):
             continue
-    raise PortNotFound(f"no blob for figure_id {figure_id!r} in {figz}")
+    raise PortNotFound(f"no blob for figure_id {figure_id!r} in figz/")
 
 
 def _provenance(claim, blob: Path) -> list[Mapping[str, str]]:

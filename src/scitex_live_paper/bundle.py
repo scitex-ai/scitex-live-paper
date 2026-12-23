@@ -65,7 +65,7 @@ from ._documents import (
     _load_dag_navigation,
     _resolve_supplementary,
 )
-from ._files._members import LOCAL_FILES, MemberFiles, ProjectMemberFiles
+from ._files._members import LOCAL_FILES, MemberFiles, member_files
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
@@ -79,6 +79,7 @@ __all__ = [
     "Bundle",
     "BundleError",
     "BundleMissingError",
+    "BundleOutsideProjectError",
     "Claim",
     "SelfProof",
     "load",
@@ -105,6 +106,10 @@ class BundleMissingError(BundleError):
     Remains a BundleError for existing library callers. Hosts can classify
     expected absence separately from malformed data without parsing messages.
     """
+
+
+class BundleOutsideProjectError(BundleError):
+    """In a host: the bundle, or a file of it, is not a file of the project."""
 
 
 # Fields we deserialise into typed slots. Anything else in the
@@ -416,7 +421,9 @@ def load(path: str | Path, *, inside: str | Path | None = None) -> Bundle:
     inside
         The project the bundle belongs to, from a host that serves its users'
         projects: the files are read inside it, and a member that is not a
-        regular file of the project is a :class:`BundleError`.
+        regular file of the project is a :class:`BundleOutsideProjectError`.
+        In a host it is required; the local server, the command line and
+        plain Python programs leave it out.
 
     Returns
     -------
@@ -429,7 +436,7 @@ def load(path: str | Path, *, inside: str | Path | None = None) -> Bundle:
         If the directory does not exist, or any required member is missing
         / malformed.
     """
-    files = LOCAL_FILES if inside is None else ProjectMemberFiles(inside)
+    files = member_files(inside)
     root = files.root(path)
     if not root.is_dir():
         raise BundleMissingError(f"bundle path is not a directory: {root}")

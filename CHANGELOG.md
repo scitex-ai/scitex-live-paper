@@ -20,7 +20,8 @@ may change without a changelog entry.
 
 - `scitex_live_paper.bundle.load(path, inside=project)`: a host that serves
   its users' projects names the project, and the bundle's files are read inside
-  it. A member that is not a regular file of the project is a `BundleError`.
+  it. A member that is not a regular file of the project is a
+  `BundleOutsideProjectError` (a `BundleError`), answered with 403.
 - `render_viewer(..., copy=...)`: how the bundle's own files are copied into
   the rendered page.
 
@@ -30,6 +31,11 @@ may change without a changelog entry.
   a host, and for room in its storage; the event log also asks for the page's
   CSRF token, as comments did. A reader without write access still reads both
   the paper and its comments. Under `scitex-live-paper serve` nothing changes.
+- **A host names the project of a paper.** In a Django host that is not the
+  local server, `BundleContext.resource_root` (for a directory source) or
+  `bundle.load(path, inside=project)` is required; a paper without it is
+  refused. The local server, the command line and plain Python programs need
+  nothing. The project's own folder may be reached through a link.
 - Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
 
 ### Fixed

@@ -13,10 +13,13 @@ every human surface and the machine adapter agree by construction.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from scitex_sdk.host import AccessError
 
 from scitex_live_paper.bundle import Bundle
 from scitex_live_paper.evidence import (
@@ -29,6 +32,7 @@ from scitex_live_paper.evidence import (
     review_text,
 )
 
+from .._files._members import open_figure
 from .._paper_version import resolve_paper_version
 from ._figure_claims import figure_texts
 from ._figures import MAX_FIGURE_BYTES, figure_entries
@@ -88,20 +92,19 @@ def bundle_figures(bundle: Bundle) -> dict[str, dict[str, str]]:
     the bundle ships them. Only regular files directly in ``figz/`` are read
     (no symbolic link is followed), each within ``MAX_FIGURE_BYTES``.
     """
-    figz = Path(bundle.figz_dir)
     try:
-        names = [p.name for p in figz.iterdir() if p.is_file() and not p.is_symlink()]
+        with os.scandir(Path(bundle.figz_dir)) as entries:
+            names = [e.name for e in entries if e.is_file(follow_symlinks=False)]
     except OSError:
         return {}
 
     def read(name: str) -> bytes | None:
-        path = figz / name
         try:
-            if path.stat().st_size > MAX_FIGURE_BYTES:
-                return None
-            return path.read_bytes()
-        except OSError:
+            with open_figure(bundle, name) as stream:
+                content = stream.read(MAX_FIGURE_BYTES + 1)
+        except (OSError, AccessError):
             return None
+        return content if len(content) <= MAX_FIGURE_BYTES else None
 
     return figure_entries(names, read)
 
