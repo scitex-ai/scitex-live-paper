@@ -49,9 +49,11 @@ def _seen(page, wait_for, shot):
 
 
 def test_untouched_sources_leave_every_number_verified(verified_paper, mounted_browser):  # noqa: F811
+    # Arrange
+    last_row = '.lp-claim[data-claim-id="F02"] .lp-claim-live'
     # Act
     with _reader(mounted_browser, 1_280, 800) as page:
-        seen = _seen(page, '.lp-claim[data-claim-id="F02"] .lp-claim-live', "live-counts-intact")
+        seen = _seen(page, last_row, "live-counts-intact")
     # Assert
     assert (seen["counts"], "(2/2)" in seen["tab"], seen["stored"], seen["marks"]) == (
         {"verified": 2, "suspect": 0, "failed": 0, "exception": 0}, True, ["F01", "F02"],
@@ -59,10 +61,11 @@ def test_untouched_sources_leave_every_number_verified(verified_paper, mounted_b
 
 
 def test_a_changed_source_leaves_verified_everywhere_at_once(verified_paper, mounted_browser):  # noqa: F811
+    # Arrange: the reader is open and shows both as verified.
     with _reader(mounted_browser, 1_280, 800) as page:
         _seen(page, '.lp-claim[data-claim-id="F02"] .lp-claim-live', "live-counts-before")
         page.evaluate("() => { document.documentElement.lang = 'ja'; document.getElementById('live-paper-root').lang = 'ja'; }")
-        # Act: the source of one number changes while the reader is open.
+        # Act
         (verified_paper / "sources" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
         page.evaluate(RECHECK)
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
