@@ -235,25 +235,28 @@ def _stated_beside(stated: PaperVersion, host: PaperVersion | None) -> PaperVers
     """The version a bundle states in full, beside what its host knows of the project.
 
     The version stands beside this bundle's PDF, so the bundle names it; the host
-    describes the project as it is now. What only the host can know stays: that a
-    newer version exists.
+    describes the project as it is now. What only the host can know stays, that a
+    newer version exists, but only when its tags include the stated one: else they
+    are about something else, for example another paper of the same project.
+
+    Tags are compared by name. A host with several papers in one project has to
+    pass the tags of this paper alone, or tags that name the paper
+    (``city-report-v2``): a paper's "v2" and a project's "v2" look the same here.
     """
     if host is None:
         return stated
     order = [ref.name for ref in host.tags]
     known = {*order, *([host.tag] if host.tag else [])}
+    if stated.tag not in known:
+        return replace(stated, note=STATED_UNKNOWN if known else STATED)
     latest = host.latest or stated.latest
-    if not known:
-        note = STATED
-    elif stated.tag and stated.tag not in known:
-        note = STATED_UNKNOWN
-    else:
-        moved = host.tag != stated.tag or host.changes > 0 or host.dirty
-        note = PROJECT_MOVED if moved else ""
-        # Tags come newest first: the host's own tag before the stated one is a newer version.
-        if latest is None and stated.tag in order and host.tag in order[: order.index(stated.tag)]:
-            latest = LatestRef(str(host.tag))
-    return replace(stated, tags=stated.tags or host.tags, latest=latest, note=note)
+    # Tags come newest first: the host's own tag before the stated one is a newer version.
+    if latest is None and stated.tag in order and host.tag in order[: order.index(stated.tag)]:
+        latest = LatestRef(str(host.tag))
+    moved = host.tag != stated.tag or host.changes > 0 or host.dirty
+    return replace(
+        stated, tags=stated.tags or host.tags, latest=latest, note=PROJECT_MOVED if moved else ""
+    )
 
 
 def resolve_paper_version(
