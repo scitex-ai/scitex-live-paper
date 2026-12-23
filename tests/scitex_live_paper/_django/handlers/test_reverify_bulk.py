@@ -268,7 +268,9 @@ def test_bulk_only_unknown_ids_never_asks_the_provider(
 # ──────────────────────────────────────────────────────────────────
 
 
-def test_bulk_without_provider_returns_200(client, evidence_bundle):
+def test_bulk_without_provider_returns_200(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     response = _verify_all(client)
@@ -276,7 +278,9 @@ def test_bulk_without_provider_returns_200(client, evidence_bundle):
     assert response.status_code == 200
 
 
-def test_bulk_without_provider_sweep_is_not_ok(client, evidence_bundle):
+def test_bulk_without_provider_sweep_is_not_ok(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify_all(client).content)
@@ -285,7 +289,7 @@ def test_bulk_without_provider_sweep_is_not_ok(client, evidence_bundle):
 
 
 def test_bulk_without_provider_every_result_is_unassessed_fallback(
-    client, evidence_bundle
+    client, evidence_bundle, no_provider_installed
 ):
     # Arrange
     # Act
