@@ -218,9 +218,10 @@ const JA = {
 /** "ja" or "en": the nearest [lang] (the shell sets it on <html>). */
 export function readerLanguage(node) {
   const doc = typeof document === "undefined" ? null : document; // Node (unit tests): English
-  // Without a node: the reader root, which carries the reader's language.
-  node ??= doc?.getElementById("live-paper-root");
-  const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
+  // Without a node, or with one that is not in the page yet (a row under
+  // construction): the reader root, which carries the reader's language.
+  const root = doc?.getElementById("live-paper-root");
+  const lang = (node?.closest?.("[lang]") ?? root?.closest?.("[lang]"))?.getAttribute("lang") ||
     doc?.documentElement?.lang || (doc && globalThis.navigator?.language) || "en";
   return String(lang).toLowerCase().startsWith("ja") ? "ja" : "en";
 }
