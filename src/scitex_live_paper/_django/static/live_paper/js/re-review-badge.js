@@ -6,6 +6,8 @@
 // see no badge at all (the M2 per-claim chips are the only feedback
 // at that stage).
 
+import { provenanceUrl } from "./host-links.js";
+
 export function renderReReviewBadge(rootEl, bundleInfoPayload) {
   if (!bundleInfoPayload || !bundleInfoPayload.re_review_badge) return;
   const badge = bundleInfoPayload.re_review_badge;
@@ -44,10 +46,12 @@ export function renderReReviewBadge(rootEl, bundleInfoPayload) {
     chip.appendChild(notes);
   }
 
-  if (badge.log_url) {
+  // A page of this site or an http(s) address; anything else is not a log.
+  const logUrl = provenanceUrl(badge.log_url);
+  if (logUrl) {
     const link = document.createElement("a");
     link.className = "lp-re-review-badge-log";
-    link.href = badge.log_url;
+    link.href = logUrl;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "view re-review log →";

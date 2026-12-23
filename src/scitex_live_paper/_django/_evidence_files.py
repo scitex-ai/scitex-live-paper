@@ -150,13 +150,19 @@ class ResourceReader:
         finally:
             os.close(descriptor)
 
+    def open_stream(self, name: str | Path):
+        """The regular file *name*, open for reading; the caller closes it."""
+        stream = os.fdopen(self._open(name), "rb")
+        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
+            stream.close()
+            raise ResourceError("Paper resource must be a regular file", 403)
+        return stream
+
     @contextmanager
     def open_regular_file(self, name: str | Path):
         """Open a regular file beneath the root for a bounded caller operation."""
         try:
-            with os.fdopen(self._open(name), "rb") as stream:
-                if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-                    raise ResourceError("Paper resource must be a regular file", 403)
+            with self.open_stream(name) as stream:
                 yield stream
         except OSError as error:
             raise _filesystem_error(error) from None

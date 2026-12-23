@@ -123,6 +123,13 @@
   outline: 0;
 }
 
+/* A selected or hovered sentence: its lines overlap a little, so a strong tint
+   and thick frames would add up to a dark block over the text. */
+.pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][data-status="sentence"]:is(:hover, [aria-expanded="true"], [aria-current="true"]) {
+  background: color-mix(in srgb, var(--lp-rich-mark) calc(var(--lp-mark-tint) + 5%), transparent);
+  outline: 1px solid var(--lp-rich-mark);
+}
+
 /* A figure or table: a vertical bar on its left, not a frame (a box around a
    figure reads as clumsy). The overlay runs from the bar to the figure's
    right edge (pdf-viewer.js `barBox`): its left edge is where the writer's

@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ._files._members import LOCAL_FILES, MemberFiles
 from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_sidecar
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
@@ -58,7 +59,9 @@ def _apply_pdf_anchors(
     return sidecar, anchors, noclaim
 
 
-def _resolve_supplementary(root: Path) -> Path | None:
+def _resolve_supplementary(
+    root: Path, files: MemberFiles = LOCAL_FILES
+) -> Path | None:
     """``supplementary.pdf`` when it is a regular file inside *root*, else ``None``."""
     path = root / SUPPLEMENTARY_FILENAME
     try:
@@ -68,7 +71,7 @@ def _resolve_supplementary(root: Path) -> Path | None:
             return None
     except OSError:
         return None
-    return path
+    return path if files.has(path) else None
 
 
 def _apply_supplementary_anchors(
