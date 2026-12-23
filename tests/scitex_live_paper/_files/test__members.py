@@ -164,11 +164,8 @@ def test_a_linked_member_tells_nothing_of_another_project(project, outside, memb
 )
 def test_a_linked_folder_tells_nothing_of_another_project(project, outside, folder):
     # Arrange: the same folders below the link's target, so the paths exist.
-    target = outside
-    if folder != PLACE:
-        target = outside.parent / "outside-folder-tree"
-        below = Path(PLACE).relative_to(folder)
-        shutil.copytree(outside, target / below)
+    target = outside.parent / "outside-folder-tree"
+    shutil.copytree(outside, target / Path(PLACE).relative_to(folder))
     put_link(project / folder, target)
     # Act
     told = tells(outside)
