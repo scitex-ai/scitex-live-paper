@@ -59,8 +59,13 @@
   gap: 12px;
 }
 
-/* The icon button widens to carry its size. */
+/* The icon button widens to carry its size, beside the icon: below it, the
+   size was cut off at the button's lower edge. */
 #live-paper-download-pdf:has(.lp-download-size:not([hidden])) {
+  display: inline-flex;
+  flex-flow: row nowrap;
+  align-items: center;
+  gap: 4px;
   inline-size: auto;
   padding-inline: 8px;
 }

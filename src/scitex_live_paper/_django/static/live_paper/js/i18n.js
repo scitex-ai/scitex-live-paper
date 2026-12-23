@@ -70,10 +70,12 @@ const JA = {
   "status:verifying": "確認中",
   "status:error": "エラー",
   // The provider's verification verdicts (verification.js)
-  "Verified (level {n})": "確認済み（レベル {n}）",
+  "Record match": "記録一致",
+  "Source match": "元資料一致",
+  "Re-run match": "再計算一致",
+  "Clean-room match": "隔離環境一致",
   "Link not provable": "つながりを確認できません",
   "Does not match": "食い違いあり",
-  "Verified at level {n}{reason}": "レベル{n}で確認済み{reason}",
   "The result does not match{reason}": "食い違いあり{reason}",
   "The link cannot be proven{reason}; the result may still be right":
     "つながりを確認できません{reason}。結果が誤りとは限りません",
@@ -83,10 +85,6 @@ const JA = {
   "This article was built from the sources at commit {short}": "この記事はコミット {short} の資料から作成",
   // Re-check level (live-triggers.js)
   "Level": "確認の深さ",
-  "Level 1 · link": "レベル1：つながり",
-  "Level 2 · value re-read": "レベル2：数値の読み直し",
-  "Level 3 · re-run": "レベル3：計算の再実行",
-  "Level 4 · rebuild": "レベル4：環境ごと再構築",
   "(premium)": "（有料プラン）",
   // Evidence states (the provider's verdict per claim)
   "Supported": "根拠あり",

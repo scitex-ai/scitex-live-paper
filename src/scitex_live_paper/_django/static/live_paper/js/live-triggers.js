@@ -10,6 +10,7 @@
 // these checks are cheap. Vanilla ES module.
 
 import { t as tr } from "./i18n.js";
+import { levelName } from "./verification.js";
 
 export const DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
 
@@ -40,8 +41,6 @@ export function parseTriggers(list) {
   return parsed;
 }
 
-const LEVEL_NAMES = ["Level 1 · link", "Level 2 · value re-read", "Level 3 · re-run", "Level 4 · rebuild"];
-
 /**
  * How deep a 再確認 goes: levels 1-4, those the host allows (*allowed*) to
  * choose, the others shown as premium and disabled. Default: the deepest
@@ -56,7 +55,7 @@ function levelSelect(rootEl, allowed) {
     option.value = String(level);
     const open = allowed.includes(level);
     option.disabled = !open;
-    option.textContent = tr(LEVEL_NAMES[level - 1], {}, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
+    option.textContent = levelName(level, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
     select.append(option);
   }
   select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));

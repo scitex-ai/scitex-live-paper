@@ -3,7 +3,7 @@
 A bundle whose provider (scitex-clew's verification levels) wrote a
 ``verification`` block per claim -- verified at level 2, unverifiable (the
 source changed), contradicted -- and a ``source-version.json``. A Japanese
-reader sees 確認済み（レベル 2）/ つながりを確認できません / 食い違いあり on the
+reader sees 元資料一致 / つながりを確認できません / 食い違いあり on the
 chips (the unverifiable one never as a pass or as wrong), the source-version
 sentence with its history link in the header, and a 再確認 level selector
 whose level 3 the host enabled and level 4 stays premium; checking at level 3
@@ -113,7 +113,7 @@ def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(ve
         [(v, d) for v, d, _ in levels], "有料" in levels[3][2],
         "level=3" in level_url, errors,
     ) == (
-        ["確認済み（レベル 2）", "verification-verified"],
+        ["元資料一致", "verification-verified"],
         ["つながりを確認できません", "verification-unverifiable"], True,
         ["食い違いあり", "verification-contradicted"],
         True, SOURCE_VERSION["history_url"],

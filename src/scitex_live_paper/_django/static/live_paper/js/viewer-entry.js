@@ -2303,10 +2303,12 @@ var JA = {
   "status:verifying": "\u78BA\u8A8D\u4E2D",
   "status:error": "\u30A8\u30E9\u30FC",
   // The provider's verification verdicts (verification.js)
-  "Verified (level {n})": "\u78BA\u8A8D\u6E08\u307F\uFF08\u30EC\u30D9\u30EB {n}\uFF09",
+  "Record match": "\u8A18\u9332\u4E00\u81F4",
+  "Source match": "\u5143\u8CC7\u6599\u4E00\u81F4",
+  "Re-run match": "\u518D\u8A08\u7B97\u4E00\u81F4",
+  "Clean-room match": "\u9694\u96E2\u74B0\u5883\u4E00\u81F4",
   "Link not provable": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093",
   "Does not match": "\u98DF\u3044\u9055\u3044\u3042\u308A",
-  "Verified at level {n}{reason}": "\u30EC\u30D9\u30EB{n}\u3067\u78BA\u8A8D\u6E08\u307F{reason}",
   "The result does not match{reason}": "\u98DF\u3044\u9055\u3044\u3042\u308A{reason}",
   "The link cannot be proven{reason}; the result may still be right": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093{reason}\u3002\u7D50\u679C\u304C\u8AA4\u308A\u3068\u306F\u9650\u308A\u307E\u305B\u3093",
   // Source version (source-version.js)
@@ -2315,10 +2317,6 @@ var JA = {
   "This article was built from the sources at commit {short}": "\u3053\u306E\u8A18\u4E8B\u306F\u30B3\u30DF\u30C3\u30C8 {short} \u306E\u8CC7\u6599\u304B\u3089\u4F5C\u6210",
   // Re-check level (live-triggers.js)
   "Level": "\u78BA\u8A8D\u306E\u6DF1\u3055",
-  "Level 1 \xB7 link": "\u30EC\u30D9\u30EB1\uFF1A\u3064\u306A\u304C\u308A",
-  "Level 2 \xB7 value re-read": "\u30EC\u30D9\u30EB2\uFF1A\u6570\u5024\u306E\u8AAD\u307F\u76F4\u3057",
-  "Level 3 \xB7 re-run": "\u30EC\u30D9\u30EB3\uFF1A\u8A08\u7B97\u306E\u518D\u5B9F\u884C",
-  "Level 4 \xB7 rebuild": "\u30EC\u30D9\u30EB4\uFF1A\u74B0\u5883\u3054\u3068\u518D\u69CB\u7BC9",
   "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
   // Evidence states (the provider's verdict per claim)
   "Supported": "\u6839\u62E0\u3042\u308A",
@@ -3422,22 +3420,26 @@ function displayHash(value) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/verification.js
+var LEVEL_NAMES = ["Record match", "Source match", "Re-run match", "Clean-room match"];
+function levelName(n, node) {
+  return t(LEVEL_NAMES[n - 1] ?? "Verified", {}, node);
+}
 function verificationChip(entry, node) {
   const block = entry?.verification;
   const verdict = block?.verdict;
   if (!["verified", "unverifiable", "contradicted"].includes(verdict)) return null;
   const level = Number.isInteger(block.achieved_level) ? block.achieved_level : 0;
-  const text2 = verdict === "verified" ? t("Verified (level {n})", { n: level }, node) : verdict === "contradicted" ? t("Does not match", {}, node) : t("Link not provable", {}, node);
+  const text2 = verdict === "verified" ? levelName(level, node) : verdict === "contradicted" ? t("Does not match", {}, node) : t("Link not provable", {}, node);
   return { status: `verification-${verdict}`, text: text2, title: verificationSentence(block, node) };
 }
 function verificationSentence(block, node) {
   const lang = readerLanguage(node);
-  const own = block?.label?.[lang];
-  if (own) return own;
   const reason = block?.reason?.[lang] ?? block?.reason?.en ?? "";
   const level = Number.isInteger(block?.achieved_level) ? block.achieved_level : 0;
+  const own = block?.label?.[lang];
+  if (own && block?.verdict !== "verified") return own;
   if (block?.verdict === "verified") {
-    return t("Verified at level {n}{reason}", { n: level, reason: reason ? `: ${reason}` : "" }, node);
+    return levelName(level, node) + (reason ? `: ${reason}` : "");
   }
   if (block?.verdict === "contradicted") {
     return t("The result does not match{reason}", { reason: reason ? ` (${reason})` : "" }, node);
@@ -7555,7 +7557,6 @@ function parseTriggers(list) {
   }
   return parsed;
 }
-var LEVEL_NAMES = ["Level 1 \xB7 link", "Level 2 \xB7 value re-read", "Level 3 \xB7 re-run", "Level 4 \xB7 rebuild"];
 function levelSelect(rootEl, allowed) {
   const select = document.createElement("select");
   select.className = "lp-live-recheck-level";
@@ -7565,7 +7566,7 @@ function levelSelect(rootEl, allowed) {
     option.value = String(level);
     const open = allowed.includes(level);
     option.disabled = !open;
-    option.textContent = t(LEVEL_NAMES[level - 1], {}, rootEl) + (open ? "" : " " + t("(premium)", {}, rootEl));
+    option.textContent = levelName(level, rootEl) + (open ? "" : " " + t("(premium)", {}, rootEl));
     select.append(option);
   }
   select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));
@@ -7642,7 +7643,7 @@ var MESSAGES2 = {
     unchecked: "Not checkable",
     unavailable: "Not re-checked here",
     no_file: "No file to re-check",
-    broken: "The evidence chain is broken:",
+    broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
       source && `${source}: the source is unchanged, the number itself was not compared`,
@@ -7668,7 +7669,7 @@ var MESSAGES2 = {
     unchecked: "\u78BA\u8A8D\u3067\u304D\u306A\u3044",
     unavailable: "\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u306A\u3057",
     no_file: "\u518D\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916",
-    broken: "\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF1A",
+    broken: (n) => `\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF08${n}\u4EF6\uFF09\uFF1A`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
       value && `${value}\u4EF6\u306E\u6570\u5024\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
       source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
@@ -7742,10 +7743,11 @@ function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  lead.textContent = t2.broken;
+  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  lead.textContent = t2.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
-  for (const claim of status.claims.filter((c) => BROKEN.includes(c.status))) {
+  for (const claim of claims) {
     const item = document.createElement("li");
     item.dataset.status = claim.status;
     let text2 = `${claim.claim_id}: ${t2[claim.status]}`;

@@ -866,9 +866,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         # Marked in the legend's verified green (claim-marks.css; lighter on a dark page).
         check(
             reference.evaluate(
-                "node => { const probe = document.createElement('i'); probe.style.color = 'var(--lp-mark-verified)'; node.append(probe); const green = getComputedStyle(probe).color; probe.remove(); return getComputedStyle(node).boxShadow.includes(green); }"
+                "node => { const probe = document.createElement('i'); probe.style.background = 'color-mix(in srgb, var(--lp-mark-verified) var(--lp-mark-tint), transparent)'; node.append(probe); const green = getComputedStyle(probe).backgroundColor; probe.remove(); return getComputedStyle(node).backgroundColor === green; }"
             ),
-            "reference box-shadow uses --lp-mark-verified",
+            "reference tint uses --lp-mark-verified",
         )
         navigation_toggle.click()
         reference.evaluate("node => node.click()")

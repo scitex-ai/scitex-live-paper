@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.59] - 2026-12-23
+
+### Changed
+
+- **The depth of a check has a name, not a number.** Levels 1 to 4 read 記録一致 / Record match, 元資料一致 / Source match, 再計算一致 / Re-run match and 隔離環境一致 / Clean-room match on the chip, in the selected claim's verdict line and in the re-check menu. The API keeps the numbers.
+- **Calmer marks.** A value, sentence or citation whose check passed is a light tint without an underline, so the text reads as printed. States that need a look (suspect, failed, exception) keep the underline.
+
 ### Added
 
 - **A bundle can state its own version.** A full `paper_version:` record in `state.yaml` now names the version on every page, also when the host hands over a record of the whole project: the line stands beside this bundle's PDF. What only the host knows stays: a newer version is still announced (also when only the host's tag list shows it), and the detail line says when the project has changed since, or that the version is the author's own statement. The short `version` field stays behind the host's record, as before.
@@ -31,6 +38,9 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **A long list of changed sources no longer pushes the paper off the screen.** The red list names how many claims it holds and scrolls in its own box above the paper.
+- **Marked numbers are readable.** The green tint over a number the PDF already prints in green hid the digits; the tint is now faint, without a frame, and the underline carries the state.
+- **The PDF's size is no longer cut off** at the lower edge of the download button: it stands beside the icon.
 - **Sentences are no longer marked as verified.** A sentence whose evidence is verified is marked grey on the page, as in the writer's PDF; green is for what was compared with its source. The Key says so.
 - **The PDF with highlights has its highlights.** The download dropped every mark; it now carries them in the reader's colours.
 - **The header names the commit a bundle records.** Without a host record or a `state.yaml` version, the version comes from the bundle's `source-version.json` instead of reading "version unknown".

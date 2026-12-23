@@ -6,8 +6,9 @@
  * colours into `--lp-group-*`; the defaults below are the writer's.
  *
  * The kind of evidence is told by the mark's SHAPE, its state by the COLOUR:
- * a value or sentence is a tint with a solid underline, a figure a left bar, a
- * citation an underlined link. Loaded after viewer.css and pdf-provider.css,
+ * a value, sentence or citation is a tint, a figure a left bar. A state that
+ * needs a look (suspect, failed, exception) adds an underline; a passed one
+ * does not, so the text reads as printed. Loaded after viewer.css and pdf-provider.css,
  * whose mark rules these replace. Pure CSS on existing elements: nothing runs
  * per scroll.
  *
@@ -26,7 +27,9 @@
   --lp-mark-failed: var(--lp-group-failed);
   --lp-mark-exception: var(--lp-group-exception);
   --lp-mark-sentence: var(--lp-group-sentence);
-  --lp-mark-tint: 22%;
+  /* Light enough that the text under it keeps its own colour, strong enough
+     to be seen without an underline when the text is black. */
+  --lp-mark-tint: 14%;
   --lp-mark-blend: multiply;
   /* The claim pane (badges, card edges) uses the same groups. */
   --lp-status-verified: var(--lp-group-verified);
@@ -90,11 +93,18 @@
   --lp-rich-mark: var(--lp-mark-sentence);
 }
 
-/* A value or sentence: a tint plus a solid underline. */
+/* The underline is for states that need a look; a passed check has none. */
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance="highlight"], [data-citation-key]) {
+  --lp-mark-underline: 2px;
+}
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance="highlight"], [data-citation-key]):is([data-status="verified"], [data-status="frozen"], [data-status="sentence"]) {
+  --lp-mark-underline: 0px;
+}
+
+/* A value or sentence: a tint. */
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"] {
   background: color-mix(in srgb, var(--lp-rich-mark) var(--lp-mark-tint), transparent);
-  box-shadow: inset 0 -2px var(--lp-rich-mark);
-  outline: 1px solid color-mix(in srgb, var(--lp-rich-mark) 55%, transparent);
+  box-shadow: inset 0 calc(-1 * var(--lp-mark-underline)) var(--lp-rich-mark);
   mix-blend-mode: var(--lp-mark-blend);
 }
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"]:hover,
@@ -104,11 +114,10 @@
   outline: 2px solid var(--lp-rich-mark);
 }
 
-/* A sentence covers whole lines: a faint tint and a thin underline, no frame,
-   so its text stays readable. The selected one keeps its frame. */
+/* A sentence covers whole lines: a faint tint and no frame, so its text stays
+   readable. The selected one keeps its frame. */
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][data-status="sentence"] {
   --lp-mark-tint: 7%;
-  box-shadow: inset 0 -1px var(--lp-rich-mark);
 }
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][data-status="sentence"]:not(:hover, [aria-expanded="true"], [aria-current="true"]) {
   outline: 0;
@@ -147,10 +156,10 @@
   box-shadow: none;
 }
 
-/* A citation: its link, underlined in its state's colour. */
+/* A citation: its link, tinted in its state's colour. */
 .pdf-viewer-host [data-stx-pdf-layer="links"] > a[data-citation-key] {
   background: color-mix(in srgb, var(--lp-citation-mark) var(--lp-mark-tint), transparent);
-  box-shadow: inset 0 -2px var(--lp-citation-mark);
+  box-shadow: inset 0 calc(-1 * var(--lp-mark-underline)) var(--lp-citation-mark);
   mix-blend-mode: var(--lp-mark-blend);
 }
 
@@ -187,6 +196,11 @@
   border-radius: 2px;
   background: color-mix(in srgb, var(--swatch) 35%, transparent);
   box-shadow: inset 0 -2px var(--swatch);
+}
+/* As on the page: a passed state has no underline. */
+.lp-claim-legend-swatch:is([data-group="verified"], [data-group="sentence"]),
+:is([data-group="verified"], [data-group="sentence"]) > .lp-claim-legend-swatch {
+  box-shadow: none;
 }
 .lp-claim-legend-swatch[data-shape="figure"] {
   inline-size: 3px;
