@@ -37,12 +37,15 @@ may change without a changelog entry.
   "version unknown" for programs that cite or compare.
 - **The HTML view shows a figure shipped under its source file's name.** It said that the
   image is not shipped when the caption file had another name.
+- **What a sentence rests on is shown once, each with its own state.** In the evidence
+  pane every supporting number took the sentence's state: one that holds was marked ✗
+  under a failed sentence, and one that fails ✓ under a supported one.
 - "Next needing inspection" and its warning sign are left out where nothing needs it.
 - **A selected sentence stays readable.** Its tint and frame added up to a dark
   block where its lines overlap; both are lighter now.
 - **On a phone the paper's version no longer runs under the header's button.**
-  The reader's header leaves it out there, and also where the paper has no
-  version tag: the line above the paper and the evidence pane say so already.
+  The reader's header leaves it out there: the line above the paper and the
+  evidence pane say it already.
 
 ## [0.5.64] - 2026-12-23
 

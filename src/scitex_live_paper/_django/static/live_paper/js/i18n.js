@@ -310,6 +310,7 @@ const JA = {
   "Quoted passage": "引用した文",
   // The selected claim, its figure and its citation
   "Claim detail": "数値の詳しい内容",
+  "Provider checks": "提供元が確認した項目",
   "{file}, line {n}": "{file} {n}行目",
   "Status: {status}": "状態：{status}",
   "source: ": "元資料：", "script: ": "スクリプト：", "hash: ": "指紋（ハッシュ）：", "session: ": "実行：",

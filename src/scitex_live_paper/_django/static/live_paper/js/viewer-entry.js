@@ -891,6 +891,7 @@ var JA = {
   "Quoted passage": "\u5F15\u7528\u3057\u305F\u6587",
   // The selected claim, its figure and its citation
   "Claim detail": "\u6570\u5024\u306E\u8A73\u3057\u3044\u5185\u5BB9",
+  "Provider checks": "\u63D0\u4F9B\u5143\u304C\u78BA\u8A8D\u3057\u305F\u9805\u76EE",
   "{file}, line {n}": "{file} {n}\u884C\u76EE",
   "Status: {status}": "\u72B6\u614B\uFF1A{status}",
   "source: ": "\u5143\u8CC7\u6599\uFF1A",
@@ -3895,7 +3896,7 @@ function renderEvidenceSummary(pane, entry, ctx) {
     more.append(el4("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el4("ul", "lp-claim-checks");
-      checks.setAttribute("aria-label", t("Checks"));
+      checks.setAttribute("aria-label", t("Provider checks"));
       for (const detail of entry.details) checks.append(el4("li", null, plainText(format(detail))));
       more.append(el4("h4", null, t("Checks")), checks);
     }
@@ -3931,7 +3932,8 @@ function baseName(path) {
 }
 function nodeState(node, claimState) {
   if (node.kind === "claim") {
-    return claimState === "supported" ? "verified" : claimState === "not_supported" ? "failed" : "pending";
+    const own = node.state ?? claimState;
+    return own === "supported" ? "verified" : own === "not_supported" ? "failed" : "pending";
   }
   if (!node.failure) return "verified";
   return /missing|absent|not.found/i.test(node.failure) ? "missing" : "failed";
@@ -4091,8 +4093,10 @@ function buildChain(body, { stateKey } = {}) {
   const root2 = el5("ul", "lp-chain");
   root2.setAttribute("role", "tree");
   root2.setAttribute("aria-label", t("Evidence chain"));
-  const ends = chain.nodes.filter((node) => node.kind === "claim");
-  const starts = ends.length ? ends : chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
+  const starts = chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
+  if (starts.some((node) => node.kind === "claim")) {
+    starts.splice(0, starts.length, ...starts.filter((node) => node.kind === "claim"));
+  }
   for (const node of starts) root2.append(item(node));
   root2.addEventListener("lp-graph-stacks", (event) => {
     for (const set of toggles) set(Boolean(event.detail?.expanded));

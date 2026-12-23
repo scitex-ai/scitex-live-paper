@@ -212,7 +212,7 @@ export function renderEvidenceSummary(pane, entry, ctx) {
     more.append(el("h4", null, t("Stated vs source")), values(entry, ctx.sourceLinks, ctx.figure));
     if (Array.isArray(entry.details) && entry.details.length) {
       const checks = el("ul", "lp-claim-checks");
-      checks.setAttribute("aria-label", t("Checks"));
+      checks.setAttribute("aria-label", t("Provider checks"));
       for (const detail of entry.details) checks.append(el("li", null, plainText(format(detail))));
       more.append(el("h4", null, t("Checks")), checks);
     }

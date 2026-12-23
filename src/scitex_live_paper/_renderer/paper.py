@@ -336,7 +336,7 @@ def _writer_figures(
     Each figure is ``{"number", "name", "anchor", "label", "thumbnail"}``;
     the thumbnail is the shipped figure named like the caption file or its
     label (``fig:<name>``), or like the source file of the figure claim made
-    in that caption (*by_file*; clew ships a figure under that name), else None. Names each caption's label in *labels*
+    in that caption (*by_file*; a bundle may ship it under that name), else None. Names each caption's label in *labels*
     "Figure N" (a caption file holds no figure environment to count).
     """
     captions = [rel for rel in texts if is_figure_caption(rel)]
