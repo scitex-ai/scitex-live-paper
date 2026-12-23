@@ -107,7 +107,7 @@ def read_comments(bundle_dir: Root) -> list[dict[str, Any]]:
     """The bundle's comments, oldest first; ``[]`` when none or unreadable.
 
     *bundle_dir* is the bundle's folder: its path, or the open folder
-    :func:`~scitex_live_paper._project_folder.open_project_folder` gives. A
+    :func:`~scitex_live_paper._files._project_folder.open_project_folder` gives. A
     sidecar that is a link is never followed (``[]``).
     """
     try:

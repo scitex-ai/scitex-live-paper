@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ._member_files import LOCAL_FILES, MemberFiles
+from ._files._members import LOCAL_FILES, MemberFiles
 from ._pdf_anchors import _read_sidecar, _valid_anchor, read_pdf_sidecar
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard

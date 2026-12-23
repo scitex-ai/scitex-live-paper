@@ -65,7 +65,7 @@ from ._documents import (
     _load_dag_navigation,
     _resolve_supplementary,
 )
-from ._member_files import LOCAL_FILES, MemberFiles, ProjectMemberFiles
+from ._files._members import LOCAL_FILES, MemberFiles, ProjectMemberFiles
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 

@@ -24,7 +24,7 @@ from scitex_sdk.host import (
     require_storage_write,
 )
 
-from .._project_folder import open_project_folder
+from .._files._project_folder import open_project_folder
 from ._evidence_files import ResourceReader
 
 __all__ = ["bundle_folder_to_write", "copy_bundle_file", "open_bundle_file"]

@@ -28,7 +28,7 @@ from typing import Any
 
 import scitex_logging as slogging
 
-from ._member_files import LOCAL_FILES, MemberFiles
+from ._files._members import LOCAL_FILES, MemberFiles
 
 __all__ = [
     "SELF_PROOF_FILENAME",

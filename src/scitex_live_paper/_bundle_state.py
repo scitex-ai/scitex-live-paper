@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from ._member_files import LOCAL_FILES, MemberFiles
+from ._files._members import LOCAL_FILES, MemberFiles
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
     from ._types import PaperState

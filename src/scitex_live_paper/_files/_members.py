@@ -51,7 +51,7 @@ class ProjectMemberFiles(MemberFiles):
         return root
 
     def _name(self, path: Path) -> str:
-        from .bundle import BundleError
+        from ..bundle import BundleError
 
         if ".." in path.parts or not path.is_relative_to(self.project):
             raise BundleError("the bundle is outside the project")
@@ -67,7 +67,7 @@ class ProjectMemberFiles(MemberFiles):
         from scitex_sdk.files_below import open_file_below
         from scitex_sdk.host import AccessError
 
-        from .bundle import BundleError
+        from ..bundle import BundleError
 
         try:
             with open_file_below(self.project, self._name(path)) as stream:

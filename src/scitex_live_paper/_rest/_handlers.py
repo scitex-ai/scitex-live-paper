@@ -28,7 +28,7 @@ from .._comments import (
     validate_comment,
 )
 from .._self_proof import SELF_PROOF_FILENAME
-from .._project_folder import open_project_folder
+from .._files._project_folder import open_project_folder
 from ..bundle import (
     SUPPLEMENTARY_ANCHOR,
     SUPPLEMENTARY_FILENAME,
