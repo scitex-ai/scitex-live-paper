@@ -7,7 +7,7 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
-import { citationStats, claimKind, kindStats } from "./claim-summary.js";
+import { changedGroup, citationStats, claimKind, kindStats } from "./claim-summary.js";
 import { t } from "./i18n.js";
 import { verificationChip } from "./verification.js";
 
@@ -46,7 +46,7 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(
       allClaims, claimsPayload.claims, setFilter, claimsPayload.legend, claimsPayload.citations),
-    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id)),
+    renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id), claimsPayload.legend),
   };
 }
 
@@ -93,7 +93,16 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     type: claimKind(claim),
     text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
-  labelClaimTabs(tabList, claims, legend, citations);
+  const relabel = () => {
+    labelClaimTabs(tabList, claims, legend, citations);
+    const byId = new Map(claims.map((claim) => [claim.claim_id, claim]));
+    for (const row of feed?.querySelectorAll(".lp-claim[data-claim-id]") ?? []) {
+      markChangedRow(row, byId.get(row.dataset.claimId), legend);
+    }
+  };
+  relabel();
+  // The live check may move claims out of "verified" (viewer.js).
+  panel.addEventListener("live-paper:claims-changed", relabel);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;
@@ -224,7 +233,20 @@ function statusLabel(status) {
   return label.startsWith("status:") ? status : label;
 }
 
-export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry) {
+/** On a row whose stored state no longer holds, only the live one is shown (css/live-status.css). */
+function markChangedRow(row, claim, legend) {
+  const group = changedGroup(claim, legend?.display_groups);
+  if (group) row.dataset.liveGroup = group;
+  else delete row.dataset.liveGroup;
+  row.querySelector(":scope > .lp-claim-rests")?.remove();
+  if (!group || !claim.rests_on_broken) return;
+  const note = document.createElement("span");
+  note.className = "lp-claim-rests";
+  note.textContent = t("Rests on a changed number", {}, row);
+  row.append(note);
+}
+
+export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry, legend) {
   const li = document.createElement("div");
   li.className = "lp-claim";
   li.dataset.claimId = claim.claim_id;
@@ -284,6 +306,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
     });
     li.appendChild(btn);
   }
+  markChangedRow(li, claim, legend);
 
   return li;
 }

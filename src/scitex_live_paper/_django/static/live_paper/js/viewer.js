@@ -48,6 +48,7 @@ import { fetchComments, showComments } from "./comments.js";
 import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
+import { applyLiveStatus } from "./claim-summary.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
 import {
@@ -213,7 +214,9 @@ async function boot(rootEl) {
   // navigates. The claims list shows claims needing inspection first.
   const { packet, failure: packetFailure } = bundleInfo
     ? await loadReviewPacket(apiBase) : { packet: null, failure: null };
-  renderTraceSummary(rootEl, apiBase, packet, claimsPayload, packetFailure);
+  let shownPacket = [packet, packetFailure];
+  const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
+  showSummary();
   const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
   if (claimsPayload) claimsPayload.claims = evidence.ordered;
   const links = bindClaimDeepLinks(evidence.reading, (id) => {
@@ -232,6 +235,15 @@ async function boot(rootEl) {
     }
   }
 
+  // What the live check finds goes into the counts, the tabs and the PDF marks alike.
+  let paintMarks = null; // once the PDF viewer is there
+  rootEl.addEventListener("live-paper:live-status", (event) => {
+    applyLiveStatus(claimsPayload?.claims, event.detail);
+    showSummary();
+    rootEl.querySelector("#lp-all-claims-panel")?.dispatchEvent(new CustomEvent("live-paper:claims-changed"));
+    paintMarks?.();
+  });
+
   // Live verification: re-check every claim's source now and while open
   // (live-status.js); the banner and row chips change as the sources do.
   if (bundleInfo) {
@@ -246,7 +258,10 @@ async function boot(rootEl) {
     closeClaimDetail(ensureClaimsSidebar(rootEl));
     const { packet: next, failure } = await loadReviewPacket(apiBase);
     if (next) evidence.update(next);
-    if (next || failure) renderTraceSummary(rootEl, apiBase, next, claimsPayload, failure);
+    if (next || failure) {
+      shownPacket = [next, failure];
+      showSummary();
+    }
   });
 
   // Explicit selections from the list, pane or links request PDF navigation.
@@ -364,7 +379,8 @@ async function boot(rootEl) {
   // Overlay regions paint from the same claims payload as the
   // sidebar, so sidebar rows and PDF regions never disagree.
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
-    viewer.setClaims(claimsPayload.claims);
+    paintMarks = () => viewer.setClaims(claimsPayload.claims);
+    paintMarks();
   }
   bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);
   // Comment badges + region markers (provider item 4):
