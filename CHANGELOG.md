@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The unit tests no longer reach a real evidence store.** On a machine with scitex-clew installed,
+  the re-check tests asked Clew instead of their own provider, and Clew looks for the store of that
+  machine. They select their provider by name now, and all unit tests get a store address that does
+  not exist.
+
 ## [0.5.59] - 2026-12-23
 
 ### Changed
