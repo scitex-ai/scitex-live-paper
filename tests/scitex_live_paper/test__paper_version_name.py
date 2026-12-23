@@ -11,8 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper._django._ja import localize_page_context
-from scitex_live_paper._paper_version import MAX_NAME, PaperVersion, version_context
+from scitex_live_paper._paper_version import MAX_NAME, PaperVersion
 from scitex_live_paper._renderer.viewer import render_viewer
 
 BUNDLE_MIN = Path(__file__).resolve().parent / "fixtures" / "bundle-min"
@@ -90,18 +89,6 @@ def test_a_newer_version_is_told_by_the_tag_alone():
     other = _version(latest={"label": NAME})
     # Assert
     assert (same.is_older, other.is_older) == (False, True)
-
-
-def test_a_name_is_not_translated():
-    # Arrange
-    from django.utils import translation
-
-    page = version_context(_version(name="Published edition"))
-    # Act
-    with translation.override("ja"):
-        shown = localize_page_context({**page, "stage_notice": page["paper_version_label"]})
-    # Assert
-    assert (shown["paper_version_label"], shown["stage_notice"]) == (f"Published edition · {DAY}",) * 2
 
 
 def _page(tmp_path: Path, name: str) -> str:

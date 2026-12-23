@@ -47,3 +47,16 @@ def test_the_page_lines_follow_the_active_language():
          "reader_lang": "ja", "shell_lang": "ja"},
         {**page, "reader_lang": "en", "shell_lang": "en"},
     )
+
+
+def test_a_versions_own_name_is_not_translated():
+    # Arrange
+    from scitex_live_paper._paper_version import PaperVersion, version_context
+
+    record = {"schema": "paper-version/2", "tag": "v1", "date": "2026-12-23", "name": "Published edition"}
+    page = version_context(PaperVersion.from_mapping(record))
+    # Act
+    with translation.override("ja"):
+        shown = localize_page_context({**page, "stage_notice": page["paper_version_label"]})
+    # Assert
+    assert (shown["paper_version_label"], shown["stage_notice"]) == ("Published edition · 2026-12-23",) * 2
