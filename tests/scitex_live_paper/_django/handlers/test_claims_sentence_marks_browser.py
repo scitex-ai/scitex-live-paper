@@ -110,6 +110,18 @@ def test_a_phone_header_leaves_the_version_to_the_page_below(paper, mounted_brow
     assert visible is False
 
 
+def test_the_header_leaves_out_a_version_that_is_not_known(paper, mounted_browser):  # noqa: F811
+    # Arrange
+    (paper / "source-version.json").unlink()
+    with _reader(mounted_browser, 1440, 900) as page:
+        _wait_for_document(page, "manuscript")
+        mark = page.locator("[data-lp-paper-version][data-unknown]")
+        # Act
+        seen = (mark.count(), mark.first.is_visible())
+    # Assert
+    assert seen == (1, False)
+
+
 def test_a_selected_sentence_keeps_a_light_tint(paper, mounted_browser):  # noqa: F811
     # Arrange
     with _reader(mounted_browser, 1440, 900) as page:

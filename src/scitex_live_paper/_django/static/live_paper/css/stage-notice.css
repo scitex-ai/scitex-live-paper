@@ -63,7 +63,7 @@
 
 /* Without a version tag the line above the paper and the evidence pane say so
  * already; on a phone the header has no room beside its buttons. */
-.stx-app-header__slot--project-selector [data-lp-paper-version][data-unknown] { display: none; }
+.lp-paper-version[data-unknown] { display: none; }
 @media (max-width: 640px) {
   .stx-app-header__slot--project-selector [data-lp-paper-version] { display: none; }
 }
