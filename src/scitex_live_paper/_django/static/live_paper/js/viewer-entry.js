@@ -6951,10 +6951,11 @@ function renderReReviewBadge(rootEl, bundleInfoPayload) {
     notes.textContent = badge.notes;
     chip.appendChild(notes);
   }
-  if (badge.log_url) {
+  const logUrl = provenanceUrl(badge.log_url);
+  if (logUrl) {
     const link2 = document.createElement("a");
     link2.className = "lp-re-review-badge-log";
-    link2.href = badge.log_url;
+    link2.href = logUrl;
     link2.target = "_blank";
     link2.rel = "noopener noreferrer";
     link2.textContent = "view re-review log \u2192";
