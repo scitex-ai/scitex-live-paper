@@ -17,12 +17,18 @@ from __future__ import annotations
 
 import datetime
 import json
-import os
-import tempfile
 import uuid
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
+
+from scitex_sdk.files_below import (
+    Root,
+    exists_below,
+    open_file_below,
+    write_below,
+)
+from scitex_sdk.host import AccessError
 
 #: Pinned sidecar schema.
 COMMENTS_SCHEMA = "scitex-live-paper.comments/v1"
@@ -97,19 +103,20 @@ def sidecar_path(bundle_dir: str | Path) -> Path:
     return Path(bundle_dir) / COMMENTS_FILENAME
 
 
-def read_comments(bundle_dir: str | Path) -> list[dict[str, Any]]:
+def read_comments(bundle_dir: Root) -> list[dict[str, Any]]:
     """The bundle's comments, oldest first; ``[]`` when none or unreadable.
 
-    A sidecar that is a link is never followed (``[]``).
+    *bundle_dir* is the bundle's folder: its path, or the open folder
+    :func:`~scitex_live_paper._project_folder.open_project_folder` gives. A
+    sidecar that is a link is never followed (``[]``).
     """
-    path = sidecar_path(bundle_dir)
-    if path.is_symlink() or not path.is_file():
-        return []
     try:
-        if path.stat().st_size > MAX_SIDECAR_BYTES:
+        with open_file_below(bundle_dir, COMMENTS_FILENAME) as stream:
+            data = stream.read(MAX_SIDECAR_BYTES + 1)
+        if len(data) > MAX_SIDECAR_BYTES:
             return []
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        payload = json.loads(data.decode("utf-8"))
+    except (json.JSONDecodeError, OSError, UnicodeDecodeError, AccessError):
         return []
     if not isinstance(payload, Mapping) or payload.get("schema") != COMMENTS_SCHEMA:
         return []
@@ -133,29 +140,24 @@ def encoded_size(comment: Mapping[str, Any]) -> int:
     return len(json.dumps(comment, indent=2).encode("utf-8")) + 4
 
 
-def append_comment(bundle_dir: str | Path, comment: Mapping[str, Any]) -> int:
+def append_comment(bundle_dir: Root, comment: Mapping[str, Any]) -> int:
     """Append ``comment`` to the sidecar; returns the new comment count.
 
     The file is replaced atomically (a reader never sees half a file), and a
     sidecar that is a link is refused with :class:`PermissionError` instead
     of being written through.
     """
-    path = sidecar_path(bundle_dir)
-    if path.is_symlink():
-        raise PermissionError(f"{COMMENTS_FILENAME} is a link")
+    try:
+        exists_below(bundle_dir, COMMENTS_FILENAME)
+    except AccessError:
+        raise PermissionError(f"{COMMENTS_FILENAME} is a link") from None
     comments = read_comments(bundle_dir)
     comments.append(dict(comment))
     text = json.dumps({"schema": COMMENTS_SCHEMA, "comments": comments}, indent=2)
-    handle, temporary = tempfile.mkstemp(
-        prefix=".live-paper-comments.", suffix=".tmp", dir=path.parent
-    )
     try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(text + "\n")
-        os.replace(temporary, path)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+        write_below(bundle_dir, COMMENTS_FILENAME, (text + "\n").encode("utf-8"))
+    except AccessError as exc:
+        raise PermissionError(str(exc)) from None
     return len(comments)
 
 

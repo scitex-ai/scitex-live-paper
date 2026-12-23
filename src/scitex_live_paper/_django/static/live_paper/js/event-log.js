@@ -64,9 +64,11 @@ export function downloadSidecar(log, meta, filename) {
 export async function persistSidecar(log, meta, options) {
   const apiBase = (options && options.apiBase) || "/api/";
   const sidecar = exportSidecar(log, meta);
+  const token = document.querySelector('meta[name="live-paper-csrf-token"]')?.content || "";
   const response = await fetch(withBundleContext(apiBase + "event-log"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": token },
     body: JSON.stringify(sidecar),
   });
   if (!response.ok) {

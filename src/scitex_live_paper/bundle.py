@@ -65,6 +65,7 @@ from ._documents import (
     _load_dag_navigation,
     _resolve_supplementary,
 )
+from ._member_files import LOCAL_FILES, MemberFiles, ProjectMemberFiles
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
@@ -327,30 +328,33 @@ class Bundle:
         return None
 
 
-def _resolve_manuscript(root: Path) -> Path:
+def _resolve_manuscript(root: Path, files: MemberFiles = LOCAL_FILES) -> Path:
     """Locate ``manuscript.pdf`` (preferred) or ``manuscript.tex`` in *root*."""
     pdf = root / "manuscript.pdf"
-    if pdf.exists():
+    if files.has(pdf):
         return pdf
     tex = root / "manuscript.tex"
-    if tex.exists():
+    if files.has(tex):
         return tex
     raise BundleMissingError(
         f"no manuscript found in {root} (expected manuscript.pdf or manuscript.tex)"
     )
 
 
-def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
+def _load_claims(
+    path: Path, files: MemberFiles = LOCAL_FILES
+) -> tuple[list[Claim], str | None]:
     """Parse ``claims.json`` leniently.
 
     Accepts either:
       - a bare list ``[{...}, {...}]`` (the natural collection shape), or
       - a wrapper ``{"schema": "...", "claims": [{...}, ...]}``.
     """
-    if not path.exists():
+    text = files.text(path)
+    if text is None:
         raise BundleMissingError(f"claims.json not found at {path}")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(text)
     except json.JSONDecodeError as exc:
         raise BundleError(f"claims.json is not valid JSON: {exc}") from exc
 
@@ -382,19 +386,17 @@ def _load_claims(path: Path) -> tuple[list[Claim], str | None]:
     return [Claim.from_dict(entry) for entry in entries], schema_version
 
 
-def _load_dag(path: Path) -> str:
+def _load_dag(path: Path, files: MemberFiles = LOCAL_FILES) -> str:
     """Read ``dag.mmd`` as text; missing file → empty string (renderer skips DAG view)."""
-    if not path.exists():
-        return ""
-    return path.read_text(encoding="utf-8")
+    return files.text(path) or ""
 
 
-def _load_provenance(path: Path) -> dict[str, Any]:
+def _load_provenance(
+    path: Path, files: MemberFiles = LOCAL_FILES
+) -> dict[str, Any]:
     """Parse ``provenance.yaml``; missing or empty file → empty dict."""
-    if not path.exists():
-        return {}
-    text = path.read_text(encoding="utf-8")
-    if not text.strip():
+    text = files.text(path)
+    if not text or not text.strip():
         return {}
     parsed = yaml.safe_load(text)
     if parsed is None:
@@ -404,13 +406,17 @@ def _load_provenance(path: Path) -> dict[str, Any]:
     return parsed
 
 
-def load(path: str | Path) -> Bundle:
+def load(path: str | Path, *, inside: str | Path | None = None) -> Bundle:
     """Load a bundle directory into a :class:`Bundle`.
 
     Parameters
     ----------
     path
         Directory containing the bundle layout (see module docstring).
+    inside
+        The project the bundle belongs to, from a host that serves its users'
+        projects: the files are read inside it, and a member that is not a
+        regular file of the project is a :class:`BundleError`.
 
     Returns
     -------
@@ -423,22 +429,23 @@ def load(path: str | Path) -> Bundle:
         If the directory does not exist, or any required member is missing
         / malformed.
     """
-    root = Path(path).expanduser().resolve()
+    files = LOCAL_FILES if inside is None else ProjectMemberFiles(inside)
+    root = files.root(path)
     if not root.is_dir():
         raise BundleMissingError(f"bundle path is not a directory: {root}")
 
-    manuscript_path = _resolve_manuscript(root)
-    claims, schema_version = _load_claims(root / "claims.json")
+    manuscript_path = _resolve_manuscript(root, files)
+    claims, schema_version = _load_claims(root / "claims.json", files)
     pdf_anchors_path, pdf_anchors, pdf_noclaim = _apply_pdf_anchors(
         root, manuscript_path, claims
     )
-    supplementary_path = _resolve_supplementary(root)
+    supplementary_path = _resolve_supplementary(root, files)
     supplement_sidecar, supplement_anchors, supplement_noclaim = (
         _apply_supplementary_anchors(root, supplementary_path, claims)
     )
-    dag = _load_dag(root / "dag.mmd")
-    provenance = _load_provenance(root / "provenance.yaml")
-    paper_state = _load_paper_state(root / "state.yaml")
+    dag = _load_dag(root / "dag.mmd", files)
+    provenance = _load_provenance(root / "provenance.yaml", files)
+    paper_state = _load_paper_state(root / "state.yaml", files)
     figz_dir = root / "figz"
 
     return Bundle(
@@ -450,11 +457,11 @@ def load(path: str | Path) -> Bundle:
         figz_dir=figz_dir,
         schema_version=schema_version,
         paper_state=paper_state,
-        stage_stated=_states_lifecycle(root / "state.yaml"),
+        stage_stated=_states_lifecycle(root / "state.yaml", files),
         pdf_anchors_path=pdf_anchors_path,
         pdf_anchors=pdf_anchors,
         pdf_noclaim=pdf_noclaim,
-        self_proof=load_self_proof(root / SELF_PROOF_FILENAME),
+        self_proof=load_self_proof(root / SELF_PROOF_FILENAME, files),
         dag_navigation=_load_dag_navigation(
             root / DAG_NAVIGATION_FILENAME, _anchored_claim_ids(claims, manuscript_path)
         )

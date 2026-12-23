@@ -16,8 +16,30 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- `scitex_live_paper.bundle.load(path, inside=project)`: a host that serves
+  its users' projects names the project, and the bundle's files are read inside
+  it. A member that is not a regular file of the project is a `BundleError`.
+- `render_viewer(..., copy=...)`: how the bundle's own files are copied into
+  the rendered page.
+
+### Changed
+
+- **Comments and the event log ask for write access to the paper's project** in
+  a host, and for room in its storage; the event log also asks for the page's
+  CSRF token, as comments did. A reader without write access still reads both
+  the paper and its comments. Under `scitex-live-paper serve` nothing changes.
+- Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
+
 ### Fixed
 
+- **The bundle's files are read and written inside the project**: comments, the
+  event log, the registry of bundles (`.scitex/live-paper/bundles.json`), the
+  PDFs, the figures and the downloads. A registered bundle whose path is not
+  inside the project is left out.
+- The link of the re-review badge opens a page of this site or an http(s)
+  address; any other `log_url` shows no link.
 - **A selected sentence stays readable.** Its tint and frame added up to a dark
   block where its lines overlap; both are lighter now.
 - **On a phone the paper's version no longer runs under the header's button.**

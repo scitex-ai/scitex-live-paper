@@ -31,7 +31,8 @@ Comments persist as ``live-paper-comments.json`` in the pinned bundle
 directory (same sidecar convention as the event-log handler): an
 envelope ``{schema: "scitex-live-paper.comments/v1", comments: [...]}``
 written on every POST. The bundle cache invalidates on
-``claims.json`` mtime only, so sidecar writes never thrash it.
+``claims.json`` mtime only, so sidecar writes never thrash it. Posting needs
+write access to the paper's project and the page's CSRF token.
 """
 
 from __future__ import annotations
@@ -53,10 +54,12 @@ from ..._comments import (
     COMMENTS_FILENAME,
     COMMENTS_SCHEMA,
     append_comment,
+    encoded_size,
     new_comment,
     read_comments,
     validate_comment,
 )
+from .._bundle_files import bundle_folder_to_write
 from ..services import get_request_bundle_state
 
 log = slogging.getLogger(__name__)
@@ -103,7 +106,10 @@ def handle_comments(request) -> HttpResponse:
         stored = {**stored, "author": user.get_username()}
     comment = new_comment(stored)
     try:
-        count = append_comment(_bundle_dir(request), comment)
+        with bundle_folder_to_write(
+            request, _bundle_dir(request), encoded_size(comment)
+        ) as folder:
+            count = append_comment(folder, comment)
     except PermissionError as exc:
         return JsonResponse({"error": str(exc)}, status=403)
     log.info("[comments] stored %s (%d total)", comment["id"], count)

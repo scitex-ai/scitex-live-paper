@@ -21,6 +21,9 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from scitex_sdk.files_below import open_file_below
+from scitex_sdk.host import AccessError
+
 from .._renderer._figures import FIGURE_MEDIA_TYPES
 from ..bundle import Bundle
 from . import _fragments as fragments
@@ -36,8 +39,8 @@ def _claim_for_figure(bundle: Bundle, figure_id: str):
     return None
 
 
-def _figure_blob(bundle: Bundle, figure_id: str) -> Path:
-    """The figure's regular, non-link file directly inside ``figz/``."""
+def _figure_blob(bundle: Bundle, figure_id: str) -> tuple[Path, bytes]:
+    """The figure's regular, non-link file directly inside ``figz/``, and its bytes."""
     if (
         not figure_id
         or figure_id in {".", ".."}
@@ -47,8 +50,11 @@ def _figure_blob(bundle: Bundle, figure_id: str) -> Path:
     figz = Path(bundle.figz_dir)
     for suffix in FIGURE_MEDIA_TYPES:
         blob = figz / f"{figure_id}{suffix}"
-        if blob.is_file() and not blob.is_symlink():
-            return blob
+        try:
+            with open_file_below(figz, blob.name) as stream:
+                return blob, stream.read()
+        except (OSError, AccessError):
+            continue
     raise PortNotFound(f"no blob for figure_id {figure_id!r} in {figz}")
 
 
@@ -74,9 +80,9 @@ class FigzFigureAdapter:
         figure_id: str,
         options: Mapping[str, Any],
     ) -> Mapping[str, Any]:
-        blob = _figure_blob(bundle, figure_id)
+        blob, content = _figure_blob(bundle, figure_id)
         media = FIGURE_MEDIA_TYPES[blob.suffix]
-        data = base64.b64encode(blob.read_bytes()).decode("ascii")
+        data = base64.b64encode(content).decode("ascii")
         html = (
             f'<img class="lp-figure-image" src="data:{media};base64,{data}"'
             f' alt="Figure {escape(figure_id)}"/>'

@@ -44,11 +44,14 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
         "Install the optional stack: pip install 'scitex-live-paper[server]'"
     ) from exc
 
+from scitex_sdk.host import AccessError, CapabilityUnavailable
+
 from scitex_live_paper.ports._registry import PortNotFound
 
 from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
 from ..bundle import BundleMissingError
 from . import services
+from ._evidence_files import ResourceError
 from ._evidence_request import manuscript_url
 from ._ja import localize_page_context
 from ._reader_style import hosted_theme, standalone_theme
@@ -288,6 +291,10 @@ def _paper_version(context) -> dict:
     )
 
 
+#: The endpoints whose POST writes into the bundle.
+WRITING_ENDPOINTS = frozenset({"api/comments", "api/event-log"})
+
+
 @csrf_exempt
 def api_dispatch(request, endpoint: str) -> HttpResponse:
     """Dispatch ``GET /<endpoint>`` (and POST) to the matching handler.
@@ -328,9 +335,8 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
             status=404,
         )
 
-    if endpoint == "api/comments" and request.method == "POST":
-        # Browser comment mutation must honor the host/session CSRF policy.
-        # Keep the pure business handler and other legacy RPCs unchanged.
+    if endpoint in WRITING_ENDPOINTS and request.method == "POST":
+        # What writes into the bundle honors the host/session CSRF policy.
         handler = csrf_protect(handler)
 
     try:
@@ -352,6 +358,12 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         return JsonResponse(payload)
     except BundleMissingError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
+    except ResourceError as exc:
+        return JsonResponse(exc.payload(), status=exc.status)
+    except AccessError as exc:
+        return JsonResponse({"error": str(exc)}, status=exc.status)
+    except CapabilityUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
     except Exception as exc:
         log.exception("[live-paper] handler %s raised", endpoint)
         return JsonResponse({"error": str(exc)}, status=500)

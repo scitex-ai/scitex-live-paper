@@ -28,6 +28,7 @@ from .._comments import (
     validate_comment,
 )
 from .._self_proof import SELF_PROOF_FILENAME
+from .._project_folder import open_project_folder
 from ..bundle import (
     SUPPLEMENTARY_ANCHOR,
     SUPPLEMENTARY_FILENAME,
@@ -97,7 +98,7 @@ def _bundle(call) -> Bundle | None:
     if figures.is_dir() and any(p.is_symlink() for p in figures.rglob("*")):
         raise _outside("Bundle figures must not contain links")
     try:
-        return load(directory)
+        return load(directory, inside=root)
     except BundleMissingError:
         return None
     except BundleError as exc:
@@ -416,7 +417,7 @@ def _author(call) -> str | None:
 
 
 def create_comment(call):
-    from scitex_sdk.host import require_storage_write
+    from scitex_sdk.host import AccessError, require_storage_write
 
     bundle = _required(call)
     candidate = {"body": call.params.get("body"), "target": call.params.get("target")}
@@ -432,9 +433,11 @@ def create_comment(call):
     require_storage_write(
         call.request, call.project, incoming_sizes=[encoded_size(comment)]
     )
+    root = Path(call.project.root).resolve()
     try:
-        append_comment(bundle.root, comment)
-    except PermissionError:
+        with open_project_folder(root, Path(bundle.root)) as folder:
+            append_comment(folder, comment)
+    except (PermissionError, AccessError):
         raise _outside(f"{COMMENTS_FILENAME} is a link") from None
     return comment
 
