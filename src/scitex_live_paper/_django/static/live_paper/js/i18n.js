@@ -71,7 +71,7 @@ const JA = {
   "status:error": "エラー",
   // The provider's verification verdicts (verification.js)
   "Record match": "記録一致",
-  "Value match": "値一致",
+  "Source match": "元資料一致",
   "Re-run match": "再計算一致",
   "Clean-room match": "隔離環境一致",
   "Link not provable": "つながりを確認できません",

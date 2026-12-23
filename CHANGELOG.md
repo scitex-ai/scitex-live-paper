@@ -16,9 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.59] - 2026-12-23
+
 ### Changed
 
-- **The depth of a check has a name, not a number.** Levels 1 to 4 read 記録一致 / Record match, 値一致 / Value match, 再計算一致 / Re-run match and 隔離環境一致 / Clean-room match on the chip, in the selected claim's verdict line and in the re-check menu. The API keeps the numbers.
+- **The depth of a check has a name, not a number.** Levels 1 to 4 read 記録一致 / Record match, 元資料一致 / Source match, 再計算一致 / Re-run match and 隔離環境一致 / Clean-room match on the chip, in the selected claim's verdict line and in the re-check menu. The API keeps the numbers.
 - **Calmer marks.** A value, sentence or citation whose check passed is a light tint without an underline, so the text reads as printed. States that need a look (suspect, failed, exception) keep the underline.
 
 ### Added

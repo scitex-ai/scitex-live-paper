@@ -11,7 +11,7 @@ import { readerLanguage, t } from "./i18n.js";
 // Vanilla ES module.
 
 /** What agreed at levels 1-4: the names a reader sees instead of a number. */
-const LEVEL_NAMES = ["Record match", "Value match", "Re-run match", "Clean-room match"];
+const LEVEL_NAMES = ["Record match", "Source match", "Re-run match", "Clean-room match"];
 
 /** Level *n*'s name in the reader's language; "Verified" for a level without one. */
 export function levelName(n, node) {

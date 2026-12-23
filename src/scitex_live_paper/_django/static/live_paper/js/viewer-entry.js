@@ -2304,7 +2304,7 @@ var JA = {
   "status:error": "\u30A8\u30E9\u30FC",
   // The provider's verification verdicts (verification.js)
   "Record match": "\u8A18\u9332\u4E00\u81F4",
-  "Value match": "\u5024\u4E00\u81F4",
+  "Source match": "\u5143\u8CC7\u6599\u4E00\u81F4",
   "Re-run match": "\u518D\u8A08\u7B97\u4E00\u81F4",
   "Clean-room match": "\u9694\u96E2\u74B0\u5883\u4E00\u81F4",
   "Link not provable": "\u3064\u306A\u304C\u308A\u3092\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093",
@@ -3420,7 +3420,7 @@ function displayHash(value) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/verification.js
-var LEVEL_NAMES = ["Record match", "Value match", "Re-run match", "Clean-room match"];
+var LEVEL_NAMES = ["Record match", "Source match", "Re-run match", "Clean-room match"];
 function levelName(n, node) {
   return t(LEVEL_NAMES[n - 1] ?? "Verified", {}, node);
 }
