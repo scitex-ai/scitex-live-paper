@@ -99,7 +99,9 @@ def mounted_reader(reader_workspace):
         request = RequestFactory().get("/?project=paper")
         request.user = SimpleNamespace(is_authenticated=True, username="reader")
         request.live_paper_view_selection = ProjectSelection("project", "paper")
-        request.live_paper_context = BundleContext(BundleSource.from_directory(bundle))
+        request.live_paper_context = BundleContext(
+            BundleSource.from_directory(bundle), resource_root=project
+        )
         yield request, project_file, user_file
 
 
@@ -150,6 +152,7 @@ def test_mounted_explicit_renderer_theme_takes_precedence(mounted_reader):
     project_file.write_text("theme: light\n")
     request.live_paper_context = BundleContext(
         request.live_paper_context.source,
+        resource_root=request.live_paper_context.resource_root,
         options=RendererOptions(theme="dark", embed_mode=True),
     )
     # Act

@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -100,10 +100,12 @@ def _jinja_env() -> Environment:
     )
 
 
-def _copy_into(out_dir: Path, rel_dest: str, source: Path) -> Path:
+def _copy_into(
+    out_dir: Path, rel_dest: str, source: Path, copy=shutil.copyfile
+) -> Path:
     dest = out_dir / rel_dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(source, dest)
+    copy(source, dest)
     return dest
 
 
@@ -125,6 +127,7 @@ def render_viewer(
     paper_version: Any = None,
     review: Mapping[str, Any] | None = None,
     figures: Mapping[str, Mapping[str, Any]] | None = None,
+    copy: Callable[[Path, Path], Any] = shutil.copyfile,
 ) -> ViewerArtifacts:
     """Render the M1 PDF.js viewer page for *bundle* into *out_dir*.
 
@@ -152,6 +155,9 @@ def render_viewer(
         Figure claims as the manuscript text names them
         (``EvidencePages.figures``): a figure claim's panel title reads
         "Figure 1", not its ``\\ref``. Without it, its readable label.
+    copy
+        ``copy(source, target)`` for the bundle's own files; a host passes
+        one that reads them as its other downloads do.
 
     Returns
     -------
@@ -186,8 +192,8 @@ def render_viewer(
             f"viewer expects a PDF manuscript, got {bundle.manuscript_path.suffix!r} "
             f"(.tex bundles need an upstream LaTeX → PDF step)"
         )
-    manuscript_dest = _copy_into(out_dir, "manuscript.pdf", bundle.manuscript_path)
-    claims_dest = _copy_into(out_dir, "claims.json", bundle.root / "claims.json")
+    manuscript_dest = _copy_into(out_dir, "manuscript.pdf", bundle.manuscript_path, copy)
+    claims_dest = _copy_into(out_dir, "claims.json", bundle.root / "claims.json", copy)
     # Anchors the loader read from the bundle's PDF anchors sidecar
     # (scitex_live_paper._pdf_anchors). claims.json itself is copied
     # unchanged, so they travel in a separate {claim_id: anchor} map that
@@ -204,7 +210,7 @@ def render_viewer(
     # switch. The one-file export embeds both (every data-*-url of the host).
     supplementary_pdf_url = supplementary_anchors_url = ""
     if bundle.supplementary_path is not None:
-        _copy_into(out_dir, "supplementary.pdf", bundle.supplementary_path)
+        _copy_into(out_dir, "supplementary.pdf", bundle.supplementary_path, copy)
         supplementary_pdf_url = "supplementary.pdf"
         if bundle.supplementary_anchors:
             (out_dir / "supplementary-anchors.json").write_text(

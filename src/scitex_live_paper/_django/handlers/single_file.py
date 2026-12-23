@@ -27,6 +27,7 @@ from scitex_live_paper._renderer._figure_claims import figure_name
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
+from .._bundle_files import copy_bundle_file
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
 from ..services import get_request_bundle_state
@@ -120,6 +121,7 @@ def single_file_bytes(request, bundle) -> bytes:
                 review=review,
                 figures=figures,
                 paper_version=paper_version,
+                copy=copy_bundle_file,
             )
             packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
             return packed.path.read_bytes()

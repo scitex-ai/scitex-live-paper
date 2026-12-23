@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.66] - 2026-12-24
+
 ### Fixed
 
 - **Nothing covers the text around a chosen number.** The dark hint said "Rests on 1
@@ -41,11 +43,44 @@ may change without a changelog entry.
   pane every supporting number took the sentence's state: one that holds was marked ✗
   under a failed sentence, and one that fails ✓ under a supported one.
 - "Next needing inspection" and its warning sign are left out where nothing needs it.
+
+## [0.5.65] - 2026-12-24
+
+### Added
+
+- `scitex_live_paper.bundle.load(path, inside=project)`: a host that serves
+  its users' projects names the project, and the bundle's files are read inside
+  it. A member that is not a regular file of the project is a
+  `BundleOutsideProjectError` (a `BundleError`), answered with 403.
+- `render_viewer(..., copy=...)`: how the bundle's own files are copied into
+  the rendered page.
+
+### Changed
+
+- **Comments and the event log ask for write access to the paper's project** in
+  a host, and for room in its storage; the event log also asks for the page's
+  CSRF token, as comments did. A reader without write access still reads both
+  the paper and its comments. Under `scitex-live-paper serve` nothing changes.
+- **A host names the project of a paper.** In a Django host that is not the
+  local server, `BundleContext.resource_root` (for a directory source) or
+  `bundle.load(path, inside=project)` is required; a paper without it is
+  refused. The local server, the command line and plain Python programs need
+  nothing. The project's own folder may be reached through a link.
+- Needs scitex-sdk 0.5.34 (`scitex_sdk.files_below`).
+
+### Fixed
+
+- **The bundle's files are read and written inside the project**: comments, the
+  event log, the registry of bundles (`.scitex/live-paper/bundles.json`), the
+  PDFs, the figures and the downloads. A registered bundle whose path is not
+  inside the project is left out.
+- The link of the re-review badge opens a page of this site or an http(s)
+  address; any other `log_url` shows no link.
 - **A selected sentence stays readable.** Its tint and frame added up to a dark
   block where its lines overlap; both are lighter now.
 - **On a phone the paper's version no longer runs under the header's button.**
-  The reader's header leaves it out there: the line above the paper and the
-  evidence pane say it already.
+  The reader's header leaves it out there, and also where the paper has no
+  version tag: the line above the paper and the evidence pane say so already.
 
 ## [0.5.64] - 2026-12-23
 

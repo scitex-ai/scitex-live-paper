@@ -16,12 +16,13 @@ first, the most recent registration first.
 from __future__ import annotations
 
 import json
-import os
-import tempfile
 import warnings
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+from scitex_sdk.files_below import read_below, write_below
+from scitex_sdk.host import AccessError
 
 #: Locations relative to the project root, in precedence order: a bundle the
 #: author placed, the one a host builds from the compiled manuscript, then
@@ -67,10 +68,6 @@ class RegisteredBundle:
         return Path(root) / self.path
 
 
-def _registry_path(root: str | Path) -> Path:
-    return Path(root) / REGISTRY_RELPATH
-
-
 def _inside(root: Path, bundle: Path) -> str:
     """*bundle* as a path relative to *root*; ValueError when it is outside."""
     root_resolved = root.resolve()
@@ -85,16 +82,19 @@ def registered_bundles(root: str | Path) -> list[RegisteredBundle]:
     """The bundles registered for the project at *root*, most recent first.
 
     A missing or unreadable registry is an empty list (nothing registered).
+    An entry whose path is not inside the project is left out.
     """
-    path = _registry_path(root)
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads(read_below(Path(root).resolve(), REGISTRY_RELPATH))
+    except (OSError, ValueError, AccessError):
         return []
     entries = data.get("bundles") if isinstance(data, dict) else None
     found = []
     for entry in entries or ():
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            continue
+        pure = PurePosixPath(entry["path"])
+        if pure.is_absolute() or ".." in pure.parts:
             continue
         fields = {k: entry.get(k) for k in RegisteredBundle.__dataclass_fields__}
         fields["app"] = str(fields.get("app") or "")
@@ -104,14 +104,9 @@ def registered_bundles(root: str | Path) -> list[RegisteredBundle]:
 
 
 def _write_registry(root: Path, bundles: list[RegisteredBundle]) -> None:
-    path = _registry_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"schema": REGISTRY_SCHEMA, "bundles": [asdict(b) for b in bundles]}
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".bundles-", suffix=".json")
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        json.dump(payload, stream, ensure_ascii=False, indent=2)
-        stream.write("\n")
-    os.replace(tmp, path)  # readers never see a half-written registry
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    write_below(root.resolve(), REGISTRY_RELPATH, text.encode("utf-8"), parents=True)
 
 
 def register_bundle(

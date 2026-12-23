@@ -38,6 +38,9 @@ except ImportError as exc:
         "install with: pip install 'scitex-live-paper[server]'"
     ) from exc
 
+from scitex_sdk.files_below import write_below
+
+from .._bundle_files import bundle_folder_to_write
 from ..services import get_request_bundle_state
 
 log = slogging.getLogger(__name__)
@@ -85,6 +88,7 @@ def handle_event_log(request) -> HttpResponse:
     - Missing / non-mapping body → 400
     - Schema mismatch → 400
     - ``events`` missing / not a list / entry not a mapping → 400
+    - No CSRF token, or no write access to the paper's project → 403
     """
     if request.method != "POST":
         return JsonResponse(
@@ -124,17 +128,15 @@ def handle_event_log(request) -> HttpResponse:
             )
 
     state = get_request_bundle_state(request)
-    sidecar_path = state.bundle_path / SIDECAR_FILENAME
     # Verbatim store: the archived sidecar is byte-identical to what
     # the client's downloadSidecar() saves (replay fidelity).
-    sidecar_path.write_text(
-        json.dumps(dict(body), indent=2) + "\n",
-        encoding="utf-8",
-    )
+    data = (json.dumps(dict(body), indent=2) + "\n").encode("utf-8")
+    with bundle_folder_to_write(request, state.bundle_path, len(data)) as folder:
+        write_below(folder, SIDECAR_FILENAME, data)
     log.info(
         "[event-log] stored %d events to %s",
         len(events),
-        sidecar_path,
+        state.bundle_path / SIDECAR_FILENAME,
     )
 
     return JsonResponse(

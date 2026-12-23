@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from ._files._members import LOCAL_FILES, MemberFiles
+
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
     from ._types import PaperState
 
@@ -36,19 +38,20 @@ _STATE_TYPED_FIELDS = frozenset(
 _VALID_STAGES = frozenset({"draft", "preprint", "in_review", "accepted", "published"})
 
 
-def _states_lifecycle(path: Path) -> bool:
+def _states_lifecycle(path: Path, files: MemberFiles = LOCAL_FILES) -> bool:
     """Whether ``state.yaml`` says anything about the paper's stage.
 
     A file that holds only a ``paper_version:`` names a version, no stage: a
     magazine article is not "Not peer-reviewed" because it has a version.
     """
-    if not path.is_file():
+    text = files.text(path)
+    if text is None:
         return False
-    stated = yaml.safe_load(path.read_text(encoding="utf-8"))
+    stated = yaml.safe_load(text)
     return not isinstance(stated, dict) or bool(set(stated) - {"paper_version"})
 
 
-def _load_paper_state(path: Path) -> PaperState:
+def _load_paper_state(path: Path, files: MemberFiles = LOCAL_FILES) -> PaperState:
     """Parse ``state.yaml`` into :class:`PaperState`; absent → preprint default.
 
     The ``state.yaml`` schema is intentionally tiny — a flat mapping of
@@ -79,11 +82,8 @@ def _load_paper_state(path: Path) -> PaperState:
     from ._types import PaperState
     from .bundle import BundleError
 
-    if not path.exists():
-        return PaperState()
-
-    text = path.read_text(encoding="utf-8")
-    if not text.strip():
+    text = files.text(path)
+    if not text or not text.strip():
         return PaperState()
 
     parsed = yaml.safe_load(text)

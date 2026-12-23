@@ -44,11 +44,14 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
         "Install the optional stack: pip install 'scitex-live-paper[server]'"
     ) from exc
 
+from scitex_sdk.host import AccessError, CapabilityUnavailable
+
 from scitex_live_paper.ports._registry import PortNotFound
 
 from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
-from ..bundle import BundleMissingError
+from ..bundle import BundleMissingError, BundleOutsideProjectError
 from . import services
+from ._evidence_files import ResourceError
 from ._evidence_request import manuscript_url
 from ._ja import localize_page_context
 from ._reader_style import hosted_theme, standalone_theme
@@ -267,7 +270,9 @@ def _loaded_bundle(context):
     if context is not None and (source is None or source.resolver is not None):
         return None
     try:
-        return source.load() if source is not None else services.get_bundle_state().bundle
+        if source is not None:
+            return context.load_bundle()
+        return services.get_bundle_state().bundle
     except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
         return None
 
@@ -286,6 +291,10 @@ def _paper_version(context) -> dict:
             record, getattr(bundle, "paper_state", None), getattr(bundle, "root", None)
         )
     )
+
+
+#: The endpoints whose POST writes into the bundle.
+WRITING_ENDPOINTS = frozenset({"api/comments", "api/event-log"})
 
 
 @csrf_exempt
@@ -328,9 +337,8 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
             status=404,
         )
 
-    if endpoint == "api/comments" and request.method == "POST":
-        # Browser comment mutation must honor the host/session CSRF policy.
-        # Keep the pure business handler and other legacy RPCs unchanged.
+    if endpoint in WRITING_ENDPOINTS and request.method == "POST":
+        # What writes into the bundle honors the host/session CSRF policy.
         handler = csrf_protect(handler)
 
     try:
@@ -352,6 +360,14 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         return JsonResponse(payload)
     except BundleMissingError as exc:
         return JsonResponse({"error": str(exc)}, status=404)
+    except BundleOutsideProjectError as exc:
+        return JsonResponse({"error": str(exc)}, status=403)
+    except ResourceError as exc:
+        return JsonResponse(exc.payload(), status=exc.status)
+    except AccessError as exc:
+        return JsonResponse({"error": str(exc)}, status=exc.status)
+    except CapabilityUnavailable as exc:
+        return JsonResponse({"error": str(exc)}, status=503)
     except Exception as exc:
         log.exception("[live-paper] handler %s raised", endpoint)
         return JsonResponse({"error": str(exc)}, status=500)
@@ -392,7 +408,7 @@ def doi_landing(request, doi: str) -> HttpResponse:
     """
     try:
         state = services.get_request_bundle_state(request)
-    except RuntimeError:
+    except (RuntimeError, BundleOutsideProjectError):
         # No env-pinned bundle and no mount context — give the same
         # 404 answer as a DOI mismatch. The operator-facing message
         # is intentionally the same so we don't leak whether ANY
