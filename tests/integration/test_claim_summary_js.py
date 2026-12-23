@@ -159,3 +159,24 @@ def test_citations_never_change_the_claim_counts():
     summary = run("summarizeClaims", claims, {})
     # Assert
     assert summary["total"] == 1
+
+
+@pytest.mark.parametrize(("live", "group"), [
+    ({"status": "verified", "checked": "value"}, "verified"),
+    ({"status": "verified", "checked": "source"}, "verified"),
+    ({"status": "source_changed"}, "changed"),
+    ({"status": "source_missing"}, "changed"),
+    ({"status": "value_mismatch"}, "failed"),
+    ({"status": "unchecked", "cited_hash": "3f81"}, "suspect"),
+    ({"status": "unchecked", "cited_hash": None}, "verified"),
+    ({"status": "unchecked", "cited_hash": "3f81", "checked": "unavailable"}, "verified"),
+    ({"status": "unchecked", "checked": "no_file"}, "verified"),
+    (None, "verified"),
+])
+def test_what_the_live_check_found_goes_before_the_stored_state(live, group):
+    # Arrange
+    claim = {"status": "verified", "live": live}
+    # Act
+    found = run("claimGroup", claim, {})
+    # Assert
+    assert found == group

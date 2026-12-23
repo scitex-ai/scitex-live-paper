@@ -42,9 +42,12 @@
 /* Not looked at again here (its source is not in this copy): neutral, not a warning. */
 .lp-claim-live[data-checked="unavailable"],
 .lp-claim-live[data-checked="no_file"] { background: #6e7781; }
-.lp-claim-live[data-status="source_changed"],
 .lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
-.lp-claim-live[data-status="source_missing"] { background: var(--lp-status-missing); }
+.lp-claim-live[data-status="source_changed"],
+.lp-claim-live[data-status="source_missing"] { background: var(--lp-status-suspect); color: #1f2328; }
+/* The state the paper was made with no longer holds: only the live one is shown. */
+.lp-claim:is([data-live-status="source_changed"], [data-live-status="source_missing"],
+  [data-live-status="value_mismatch"]) > .lp-claim-status { display: none; }
 
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }

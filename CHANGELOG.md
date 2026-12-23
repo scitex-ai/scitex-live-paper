@@ -16,6 +16,18 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A number whose source has changed is no longer counted as verified.** The
+  counts in All claims, the claim-type tabs, the claim rows and the marks in
+  the PDF kept the states the paper was made with, beside a banner saying that
+  the evidence chain is broken. They now follow the live check: a changed or
+  missing source counts under its own state, "Source changed" (元データが変更),
+  shown only while a claim is in it; a number that differs from its source
+  counts as failed; one whose source was looked at and settled nothing counts
+  as suspect. A source out of reach here, or a claim citing no file, keeps its
+  stored state.
+
 ## [0.5.63] - 2026-12-23
 
 ### Added

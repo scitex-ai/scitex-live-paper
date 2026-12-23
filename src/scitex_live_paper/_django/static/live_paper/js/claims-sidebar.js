@@ -93,7 +93,10 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     type: claimKind(claim),
     text: normalize([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" ")),
   }));
-  labelClaimTabs(tabList, claims, legend, citations);
+  const relabel = () => labelClaimTabs(tabList, claims, legend, citations);
+  relabel();
+  // The live check may move claims out of "verified" (viewer.js).
+  panel.addEventListener("live-paper:claims-changed", relabel);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;

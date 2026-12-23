@@ -18,11 +18,36 @@
  * (`display_groups`), else the reader's own map (markMeaning, which css/claim-marks.css mirrors).
  * The PDF marks take the same group (pdf-viewer.js toOverlay), so a count and
  * the colour of the marks it counts always agree.
+ *
+ * What a live check found (live-status.js) goes before the state stored when
+ * the paper was made: a claim whose source has changed or gone since is
+ * counted under "Source changed", never under Verified. That state is listed
+ * only while a claim is in it.
  */
 import { t } from "./i18n.js";
 
 /** The Key's four states, in the order the Key lists them. */
 export const GROUPS = ["verified", "suspect", "failed", "exception"];
+
+/** The state of a claim whose source has changed, or gone, since the paper was made. */
+export const CHANGED = "changed";
+
+/** Keep what the live check says of each claim on the claim itself. */
+export function applyLiveStatus(claims, status) {
+  const live = new Map((status?.claims ?? []).map((entry) => [entry.claim_id, entry]));
+  for (const claim of claims ?? []) claim.live = live.get(claim.claim_id) ?? null;
+}
+
+/** The state the live check puts a claim in, or null where it leaves the stored one. */
+function liveGroup(live, stored) {
+  if (live?.status === "source_changed" || live?.status === "source_missing") return CHANGED;
+  if (live?.status === "value_mismatch") return "failed";
+  // Its cited source was looked at and settled nothing. A source out of reach here, or a claim
+  // citing none, puts nothing in doubt.
+  if (live?.status === "unchecked" && live.cited_hash && !["unavailable", "no_file"].includes(live.checked) &&
+      stored === "verified") return "suspect";
+  return null;
+}
 
 /** The legend group a claim status is coloured as (css/claim-marks.css, the toolbar key). */
 export function markMeaning(status) {
@@ -46,8 +71,14 @@ function normalize(text) {
   return String(text ?? "").normalize("NFKC").toLowerCase().trim();
 }
 
-/** The Key state a claim is shown in. `displayGroups` is the legend's status -> group map. */
+/** The state a claim is shown in: the live check's (applyLiveStatus), else the stored one. */
 export function claimGroup(claim, displayGroups = {}) {
+  const stored = storedGroup(claim, displayGroups);
+  return liveGroup(claim?.live, stored) ?? stored;
+}
+
+/** The Key state the paper was made with. `displayGroups` is the legend's status -> group map. */
+function storedGroup(claim, displayGroups) {
   const own = claim?.extras?.display_group ?? claim?.display_group;
   if (GROUPS.includes(own)) return own;
   const mapped = displayGroups?.[claim?.status];
@@ -68,7 +99,8 @@ export function summarizeClaims(claims, legend) {
   const groups = Object.fromEntries(GROUPS.map((group) => [group, 0]));
   const kinds = new Map();
   for (const claim of list) {
-    groups[claimGroup(claim, legend?.display_groups)] += 1;
+    const group = claimGroup(claim, legend?.display_groups);
+    groups[group] = (groups[group] ?? 0) + 1;
     const kind = claimKind(claim);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
@@ -151,7 +183,7 @@ export function claimSummaryElement(claims, legend, citations) {
   states.setAttribute("role", "group");
   states.setAttribute("aria-label", t("Claims by status"));
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
-  for (const group of GROUPS) {
+  for (const group of summary.groups[CHANGED] ? [...GROUPS, CHANGED] : GROUPS) {
     const count = summary.groups[group];
     const chip = el("span", "lp-claim-summary-state");
     chip.dataset.group = group;
@@ -160,7 +192,7 @@ export function claimSummaryElement(claims, legend, citations) {
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
-    const name = t(group.charAt(0).toUpperCase() + group.slice(1));
+    const name = t(group === CHANGED ? "Source changed" : group.charAt(0).toUpperCase() + group.slice(1));
     chip.append(swatch, el("span", null, `${name} (${count}/${summary.total})`));
     states.append(chip);
   }

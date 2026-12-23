@@ -36,6 +36,7 @@ const JA = {
   "Citation: its link in the text, and its reference entry": "引用：本文のリンクと文献一覧",
   "Verified": "確認済み",
   "Suspect": "未確認",
+  "Source changed": "元データが変更",
   "Failed": "不一致",
   "Exception": "対象外",
   "All": "すべて",

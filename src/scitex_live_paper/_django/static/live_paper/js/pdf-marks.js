@@ -3,7 +3,7 @@
  * pdf-viewer.js, which re-exports these names. */
 import { anchorIn } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
-import { claimGroup, claimKind, markMeaning } from "./claim-summary.js";
+import { CHANGED, claimGroup, claimKind, markMeaning } from "./claim-summary.js";
 
 /** The claim's mark in *document* (the manuscript unless named), or null
  * when it is not printed there. */
@@ -14,7 +14,8 @@ export function toOverlay(claim, document = "manuscript") {
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
   // The group the registry resolved wins (a verified claim whose chain has a
   // hand-declared step is an exception), as in the claim summary's counts.
-  const group = claimGroup(claim);
+  // A changed source is marked in the colour of what needs another look.
+  const group = claimGroup(claim) === CHANGED ? "suspect" : claimGroup(claim);
   // The evidence behind a sentence is checked, not what the sentence concludes:
   // it never wears the verified colour (the writer's PDF does the same).
   const sentence = group === "verified" && claimKind(claim) === "sentence";

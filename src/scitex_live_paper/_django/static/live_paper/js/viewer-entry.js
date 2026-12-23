@@ -2269,6 +2269,7 @@ var JA = {
   "Citation: its link in the text, and its reference entry": "\u5F15\u7528\uFF1A\u672C\u6587\u306E\u30EA\u30F3\u30AF\u3068\u6587\u732E\u4E00\u89A7",
   "Verified": "\u78BA\u8A8D\u6E08\u307F",
   "Suspect": "\u672A\u78BA\u8A8D",
+  "Source changed": "\u5143\u30C7\u30FC\u30BF\u304C\u5909\u66F4",
   "Failed": "\u4E0D\u4E00\u81F4",
   "Exception": "\u5BFE\u8C61\u5916",
   "All": "\u3059\u3079\u3066",
@@ -2500,6 +2501,17 @@ function placementText(claim) {
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-summary.js
 var GROUPS = ["verified", "suspect", "failed", "exception"];
+var CHANGED = "changed";
+function applyLiveStatus(claims, status) {
+  const live = new Map((status?.claims ?? []).map((entry) => [entry.claim_id, entry]));
+  for (const claim of claims ?? []) claim.live = live.get(claim.claim_id) ?? null;
+}
+function liveGroup(live, stored) {
+  if (live?.status === "source_changed" || live?.status === "source_missing") return CHANGED;
+  if (live?.status === "value_mismatch") return "failed";
+  if (live?.status === "unchecked" && live.cited_hash && !["unavailable", "no_file"].includes(live.checked) && stored === "verified") return "suspect";
+  return null;
+}
 function markMeaning(status) {
   if (status === "verified" || status === "frozen") return "verified";
   if (["mismatch", "missing", "failed"].includes(status)) return "failed";
@@ -2518,6 +2530,10 @@ function normalize(text2) {
   return String(text2 ?? "").normalize("NFKC").toLowerCase().trim();
 }
 function claimGroup(claim, displayGroups = {}) {
+  const stored = storedGroup(claim, displayGroups);
+  return liveGroup(claim?.live, stored) ?? stored;
+}
+function storedGroup(claim, displayGroups) {
   const own = claim?.extras?.display_group ?? claim?.display_group;
   if (GROUPS.includes(own)) return own;
   const mapped = displayGroups?.[claim?.status];
@@ -2534,7 +2550,8 @@ function summarizeClaims(claims, legend) {
   const groups = Object.fromEntries(GROUPS.map((group) => [group, 0]));
   const kinds = /* @__PURE__ */ new Map();
   for (const claim of list) {
-    groups[claimGroup(claim, legend?.display_groups)] += 1;
+    const group = claimGroup(claim, legend?.display_groups);
+    groups[group] = (groups[group] ?? 0) + 1;
     const kind = claimKind(claim);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
   }
@@ -2595,7 +2612,7 @@ function claimSummaryElement(claims, legend, citations) {
   states.setAttribute("role", "group");
   states.setAttribute("aria-label", t("Claims by status"));
   const statuses = Array.isArray(legend?.statuses) ? legend.statuses : [];
-  for (const group of GROUPS) {
+  for (const group of summary.groups[CHANGED] ? [...GROUPS, CHANGED] : GROUPS) {
     const count = summary.groups[group];
     const chip = el2("span", "lp-claim-summary-state");
     chip.dataset.group = group;
@@ -2604,7 +2621,7 @@ function claimSummaryElement(claims, legend, citations) {
     if (typeof meaning === "string" && meaning) chip.title = meaning;
     const swatch = el2("span", "lp-claim-legend-swatch");
     swatch.setAttribute("aria-hidden", "true");
-    const name = t(group.charAt(0).toUpperCase() + group.slice(1));
+    const name = t(group === CHANGED ? "Source changed" : group.charAt(0).toUpperCase() + group.slice(1));
     chip.append(swatch, el2("span", null, `${name} (${count}/${summary.total})`));
     states.append(chip);
   }
@@ -2627,7 +2644,7 @@ function toOverlay(claim, document2 = "manuscript") {
   const anchor = anchorIn(claim, document2);
   if (!Number.isInteger(anchor?.page) || anchor.page < 1 || !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
-  const group = claimGroup(claim);
+  const group = claimGroup(claim) === CHANGED ? "suspect" : claimGroup(claim);
   const sentence = group === "verified" && claimKind(claim) === "sentence";
   return {
     id: claim.claim_id,
@@ -5517,7 +5534,9 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     type: claimKind(claim),
     text: normalize2([claim.claim_id, claim.claim_value, claimText(claim), claim.source_file, claim.file_path].join(" "))
   }));
-  labelClaimTabs(tabList, claims, legend, citations);
+  const relabel = () => labelClaimTabs(tabList, claims, legend, citations);
+  relabel();
+  panel.addEventListener("live-paper:claims-changed", relabel);
   let type = "all";
   bindTabs(tabList, (tab) => {
     type = tab.dataset.claimType;
@@ -8108,7 +8127,9 @@ async function boot(rootEl) {
     }
   }
   const { packet, failure: packetFailure } = bundleInfo ? await loadReviewPacket(apiBase) : { packet: null, failure: null };
-  renderTraceSummary(rootEl, apiBase, packet, claimsPayload, packetFailure);
+  let shownPacket = [packet, packetFailure];
+  const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
+  showSummary();
   const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
   if (claimsPayload) claimsPayload.claims = evidence.ordered;
   const links = bindClaimDeepLinks(evidence.reading, (id) => {
@@ -8123,6 +8144,13 @@ async function boot(rootEl) {
       console.warn("[live-paper] claims sidebar render failed", err);
     }
   }
+  let paintMarks = null;
+  rootEl.addEventListener("live-paper:live-status", (event) => {
+    applyLiveStatus(claimsPayload?.claims, event.detail);
+    showSummary();
+    rootEl.querySelector("#lp-all-claims-panel")?.dispatchEvent(new CustomEvent("live-paper:claims-changed"));
+    paintMarks?.();
+  });
   if (bundleInfo) {
     void bindLiveStatus(rootEl, apiBase, {
       triggers: bundleInfo.live_check_triggers,
@@ -8134,7 +8162,10 @@ async function boot(rootEl) {
     closeClaimDetail(ensureClaimsSidebar(rootEl));
     const { packet: next, failure: failure2 } = await loadReviewPacket(apiBase);
     if (next) evidence.update(next);
-    if (next || failure2) renderTraceSummary(rootEl, apiBase, next, claimsPayload, failure2);
+    if (next || failure2) {
+      shownPacket = [next, failure2];
+      showSummary();
+    }
   });
   function navigateToClaim(id) {
     rootEl.dispatchEvent(new CustomEvent("live-paper:claim", { detail: { id, navigate: true } }));
@@ -8229,7 +8260,8 @@ async function boot(rootEl) {
     apiBase
   });
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
-    viewer.setClaims(claimsPayload.claims);
+    paintMarks = () => viewer.setClaims(claimsPayload.claims);
+    paintMarks();
   }
   bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);
   try {
