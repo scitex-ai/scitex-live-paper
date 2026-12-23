@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The line above the manuscript names the same version as the header.** It still took the host's record of the whole project, although the article states its own version.
+- **A version is no stage.** A `state.yaml` that holds only a `paper_version:` no longer makes the page say "Preprint · Not peer-reviewed".
+
 ## [0.5.60] - 2026-12-23
 
 ### Added
