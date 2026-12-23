@@ -55,16 +55,14 @@ def _shown_value(request, claim_id):
 
 
 def _paper_version(request):
-    """The paper's own version for a served page: the host's record, else ``state.yaml``."""
+    """The paper's own version for a served page: the same line as on the paper's page."""
     context = getattr(request, "live_paper_context", None)
     record = getattr(context, "paper_version", None)
-    if record is not None:
-        return resolve_paper_version(record)
     try:
         bundle = services.get_request_bundle_state(request).bundle
     except (BundleMissingError, RuntimeError):
-        return None
-    return resolve_paper_version(None, bundle.paper_state, bundle.root)
+        return resolve_paper_version(record)
+    return resolve_paper_version(record, bundle.paper_state, bundle.root)
 
 
 def _response(body, *, status=200, content_type="text/html; charset=utf-8"):

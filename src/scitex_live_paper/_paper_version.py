@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 SCHEMA = "paper-version/2"
@@ -42,6 +42,10 @@ SCHEMAS = frozenset({"paper-version/1", SCHEMA})
 MAX_TAGS = 50
 #: What every surface shows when nothing records the paper's version.
 UNKNOWN_LABEL = "version unknown"
+#: Notes beside a version that the paper itself states.
+STATED = "Stated by the author."
+STATED_UNKNOWN = "Stated by the author; not found in the project's tags."
+PROJECT_MOVED = "The project has changed since this version."
 #: Characters of a commit shown in the label.
 SHORT_COMMIT = 7
 _HEX = re.compile(r"[0-9a-fA-F]{4,64}")
@@ -74,6 +78,8 @@ class PaperVersion:
     date: str = ""
     dirty: bool = False
     latest: LatestRef | None = None
+    #: Who says so, when the paper itself states its version beside a host's record.
+    note: str = ""
 
     @property
     def short_commit(self) -> str | None:
@@ -116,14 +122,14 @@ class PaperVersion:
     def detail(self) -> str:
         """What the label leaves out: how a draft relates to the last tag."""
         if self.on_tag or not self.tag:
-            return "" if self.on_tag else "no version tag yet"
+            return self.note if self.on_tag else "no version tag yet"
         parts = []
         if self.changes > 0:
             noun = "change" if self.changes == 1 else "changes"
             parts.append(f"{self.changes} {noun} after {self.tag}")
         if self.dirty:
             parts.append(f"uncommitted edits on {self.tag}")
-        return "; ".join(parts)
+        return "; ".join([*parts, *([self.note] if self.note else [])])
 
     @property
     def is_older(self) -> bool:
@@ -225,13 +231,42 @@ def coerce(value: Any) -> PaperVersion | None:
     return PaperVersion.from_mapping(value)
 
 
+def _stated_beside(stated: PaperVersion, host: PaperVersion | None) -> PaperVersion:
+    """The version a bundle states in full, beside what its host knows of the project.
+
+    The version stands beside this bundle's PDF, so the bundle names it; the host
+    describes the project as it is now. What only the host can know stays, that a
+    newer version exists, but only when its tags include the stated one: else they
+    are about something else, for example another paper of the same project.
+
+    Tags are compared by name. A host with several papers in one project has to
+    pass the tags of this paper alone, or tags that name the paper
+    (``city-report-v2``): a paper's "v2" and a project's "v2" look the same here.
+    """
+    if host is None:
+        return stated
+    order = [ref.name for ref in host.tags]
+    known = {*order, *([host.tag] if host.tag else [])}
+    if stated.tag not in known:
+        return replace(stated, note=STATED_UNKNOWN if known else STATED)
+    latest = host.latest or stated.latest
+    # Tags come newest first: the host's own tag before the stated one is a newer version.
+    if latest is None and stated.tag in order and host.tag in order[: order.index(stated.tag)]:
+        latest = LatestRef(str(host.tag))
+    moved = host.tag != stated.tag or host.changes > 0 or host.dirty
+    return replace(
+        stated, tags=stated.tags or host.tags, latest=latest, note=PROJECT_MOVED if moved else ""
+    )
+
+
 def resolve_paper_version(
     host: Any = None, paper_state: Any = None, root: Any = None
 ) -> PaperVersion | None:
     """The version a surface shows, from the most specific source that has one.
 
-    1. the host's record (``BundleContext.paper_version``, from its repository);
-    2. the bundle's ``state.yaml`` ``paper_version:`` record;
+    1. the bundle's ``state.yaml`` ``paper_version:`` record, a full statement of
+       its own version, with what the host knows beside it (:func:`_stated_beside`);
+    2. the host's record (``BundleContext.paper_version``, from its repository);
     3. the bundle's ``state.yaml`` ``version`` (+ ``built_at`` date);
     4. the commit in the ``source-version.json`` of the bundle at *root*.
 
@@ -239,11 +274,11 @@ def resolve_paper_version(
     :data:`UNKNOWN_LABEL` rather than guess.
     """
     found = coerce(host)
+    recorded = coerce(getattr(paper_state, "paper_version", None))
+    if recorded is not None:
+        return _stated_beside(recorded, found)
     if found is not None:
         return found
-    recorded = getattr(paper_state, "paper_version", None)
-    if recorded is not None:
-        return coerce(recorded)
     stated = PaperVersion.from_state(
         getattr(paper_state, "version", None), getattr(paper_state, "built_at", None)
     )

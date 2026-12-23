@@ -39,7 +39,11 @@ def snapshot_name(request, extension: str, part: str = "", bundle=None) -> str:
     date = version.day() if version is not None else ""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         date = datetime.now(UTC).strftime("%Y-%m-%d")
-    commit = (version.short_commit if version is not None else None) or "wip"
+    commit = version.short_commit if version is not None else None
+    stated = getattr(getattr(bundle, "paper_state", None), "paper_version", None)
+    if commit is None and version is not None and stated is not None and version.on_tag:
+        commit = version.tag  # the version the paper states of itself
+    commit = commit or "wip"
     stem = "_".join(
         item
         for item in (_clean(project) or "paper", date, _clean(commit), _clean(part))
