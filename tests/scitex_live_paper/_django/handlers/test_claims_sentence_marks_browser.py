@@ -99,6 +99,31 @@ def test_the_header_names_the_commit_the_bundle_records(paper, mounted_browser):
     assert shown == "draft a1b2c3d · 2026-12-23"
 
 
+def test_a_phone_header_leaves_the_version_to_the_page_below(paper, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 390, 844) as page:
+        _wait_for_document(page, "manuscript")
+        # Act
+        visible = page.locator("[data-lp-paper-version]").first.is_visible()
+        _shot(page, "phone-header-without-version")
+    # Assert
+    assert visible is False
+
+
+def test_a_selected_sentence_keeps_a_light_tint(paper, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1440, 900) as page:
+        _wait_for_document(page, "manuscript")
+        mark = page.locator('.lp-rich-overlay[data-overlay-id="a_sentence"]').first
+        # Act
+        mark.click()
+        page.wait_for_selector('.lp-rich-overlay[data-overlay-id="a_sentence"][aria-current="true"]')
+        fill = mark.evaluate("(m) => getComputedStyle(m).backgroundColor")
+        _shot(page, "sentence-selected-light")
+    # Assert
+    assert 0 < float(fill.rstrip(")").split("/")[-1]) <= 0.12, fill
+
+
 def test_a_page_served_without_a_host_names_the_commit_too(paper):
     # Arrange: `scitex-live-paper serve` pins the bundle; no context on the request
     before = os.environ.get("SCITEX_LIVE_PAPER_BUNDLE")
