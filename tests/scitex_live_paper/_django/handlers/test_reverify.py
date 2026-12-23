@@ -216,7 +216,9 @@ def test_reverify_falls_back_to_bundle_state_pinned_commit(
 # ──────────────────────────────────────────────────────────────────
 
 
-def test_reverify_without_provider_returns_200(client, evidence_bundle):
+def test_reverify_without_provider_returns_200(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     response = _verify(client)
@@ -224,7 +226,9 @@ def test_reverify_without_provider_returns_200(client, evidence_bundle):
     assert response.status_code == 200
 
 
-def test_reverify_without_provider_is_not_ok(client, evidence_bundle):
+def test_reverify_without_provider_is_not_ok(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify(client).content)
@@ -232,7 +236,9 @@ def test_reverify_without_provider_is_not_ok(client, evidence_bundle):
     assert body["ok"] is False
 
 
-def test_reverify_without_provider_status_is_unassessed(client, evidence_bundle):
+def test_reverify_without_provider_status_is_unassessed(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify(client).content)
@@ -240,7 +246,9 @@ def test_reverify_without_provider_status_is_unassessed(client, evidence_bundle)
     assert body["status"] == "unassessed"
 
 
-def test_reverify_without_provider_marks_fallback(client, evidence_bundle):
+def test_reverify_without_provider_marks_fallback(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify(client).content)
@@ -248,7 +256,9 @@ def test_reverify_without_provider_marks_fallback(client, evidence_bundle):
     assert body["fallback"] is True
 
 
-def test_reverify_without_provider_reason_says_none_installed(client, evidence_bundle):
+def test_reverify_without_provider_reason_says_none_installed(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify(client).content)
@@ -256,7 +266,9 @@ def test_reverify_without_provider_reason_says_none_installed(client, evidence_b
     assert body["reason"] == "no evidence provider is installed"
 
 
-def test_reverify_without_provider_echoes_claim_id(client, evidence_bundle):
+def test_reverify_without_provider_echoes_claim_id(
+    client, evidence_bundle, no_provider_installed
+):
     # Arrange
     # Act
     body = json.loads(_verify(client, claim_id="n_rows").content)

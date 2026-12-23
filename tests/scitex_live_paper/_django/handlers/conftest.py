@@ -77,17 +77,29 @@ def pin_bundle(path: Path) -> None:
 
 
 def _discoverable(site: Path, name: str) -> Iterator[str]:
-    """Put *site* (holding a provider's dist-info) on ``sys.path``."""
+    """Put *site* (holding a provider's dist-info) on ``sys.path`` and select it.
+
+    The provider is selected by name because it may not be the only one:
+    scitex-clew registers its own wherever it is installed.
+    """
+    from scitex_live_paper._django.handlers.reverify import ENV_EVIDENCE_PROVIDER
+
+    previous = os.environ.get(ENV_EVIDENCE_PROVIDER)
     sys.path.insert(0, str(site))
+    os.environ[ENV_EVIDENCE_PROVIDER] = name
     try:
         yield name
     finally:
         sys.path.remove(str(site))
+        if previous is None:
+            os.environ.pop(ENV_EVIDENCE_PROVIDER, None)
+        else:
+            os.environ[ENV_EVIDENCE_PROVIDER] = previous
 
 
 @pytest.fixture
 def reference_provider(tmp_path: Path) -> Iterator[str]:
-    """The reference provider, discoverable as the only evidence provider."""
+    """The reference provider, discoverable and selected."""
     site = tmp_path / "site"
     ref.install_entry_point(site)
     yield from _discoverable(site, ref.PROVIDER_NAME)
@@ -95,7 +107,7 @@ def reference_provider(tmp_path: Path) -> Iterator[str]:
 
 @pytest.fixture
 def counting_provider(tmp_path: Path) -> Iterator[str]:
-    """A call-recording real provider, discoverable as the only one."""
+    """A call-recording real provider, discoverable and selected."""
     site = tmp_path / "counting-site"
     dist = site / "counting_evidence_provider-1.0.dist-info"
     dist.mkdir(parents=True)
@@ -108,6 +120,16 @@ def counting_provider(tmp_path: Path) -> Iterator[str]:
         "counting = counting_evidence_provider:CountingEntry\n"
     )
     yield from _discoverable(site, "counting")
+
+
+@pytest.fixture
+def no_provider_installed() -> None:
+    """Skip where a package on this machine registers an evidence provider."""
+    from scitex_live_paper.evidence._provider import available_providers
+
+    names = sorted(available_providers())
+    if names:
+        pytest.skip(f"an evidence provider is installed here: {names}")
 
 
 def _write_state(root: Path) -> None:
