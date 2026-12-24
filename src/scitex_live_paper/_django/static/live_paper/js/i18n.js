@@ -329,6 +329,7 @@ const JA = {
   "Paper link copied.": "記事へのリンクをコピーしました。",
   "Copy the selected link.": "選ばれたリンクをコピーしてください。",
   "This claim is unavailable in the current paper.": "この数値は、今の記事にはありません。",
+  "AI reviews": "AIによるレビュー",
   "Open Repository": "リポジトリを開く",
   "Older version; latest is": "古い版です。最新：",
   "Full screen": "全画面",

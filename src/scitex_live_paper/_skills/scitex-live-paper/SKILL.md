@@ -27,6 +27,7 @@ create another claim schema or establish that a claim is verified.
 - [06_web-api.md](06_web-api.md) — Web API operations a host serves for a project's paper
 - [10_mounted-viewer.md](10_mounted-viewer.md) — host authorization, URL context, overlays and comments
 - [11_architecture.md](11_architecture.md) — package ownership, components, connectors, and the shared paper-workflow architecture
+- [12_ai-reviews.md](12_ai-reviews.md) — show the reviews an AI wrote of a paper: records, settings, what is refused
 - [20_env-vars.md](20_env-vars.md) — runtime settings actually read by the standalone server
 
 The source checkout includes `examples/example-project-mnist`, a labeled
