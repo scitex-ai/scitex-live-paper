@@ -21,7 +21,7 @@
   --lp-support-not_checkable-bg: #fdf0c8;
   --lp-support-no_evidence_graph: #4d4d4d;  /* grey, dotted            ∅ */
   --lp-support-no_evidence_graph-bg: #ececec;
-  --lp-support-declared_exception: #8250df;  /* purple, double          ✎ */
+  --lp-support-declared_exception: #8250df;  /* purple, double          † */
   --lp-support-declared_exception-bg: #f3ecfd;
 }
 

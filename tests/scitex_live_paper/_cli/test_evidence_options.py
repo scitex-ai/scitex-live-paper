@@ -37,6 +37,7 @@ def test_export_review_writes_the_packet(tmp_path, ref_report_file):
             "not_supported": 2,
             "not_checkable": 1,
             "no_evidence_graph": 1,
+            "declared_exception": 0,
             "supported": 1,
         },
     )

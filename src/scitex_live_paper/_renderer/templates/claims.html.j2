@@ -44,7 +44,7 @@
         {% for e in review.needs_inspection %}
         <li class="lp-inspection-item" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}">
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
-          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}:{{ e.location.line }}</code>
+          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
           {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
         </li>
@@ -60,7 +60,7 @@
         {% for e in review.declared %}
         <li class="lp-inspection-item" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}">
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
-          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}:{{ e.location.line }}</code>
+          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
           {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
         </li>
@@ -75,7 +75,7 @@
         {% for e in review.supported %}
         <li class="lp-inspection-item" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}">
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
-          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}:{{ e.location.line }}</code>
+          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
           {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
         </li>

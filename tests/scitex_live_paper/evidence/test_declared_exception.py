@@ -86,7 +86,7 @@ def test_the_reason_shown_is_the_authors_own(declared_report):
     # Act
     entry = find_claim(packet, "auc")
     # Assert
-    assert (entry["symbol"], entry["reason"]) == ("✎", WHY)
+    assert (entry["symbol"], entry["reason"]) == ("†", WHY)
 
 
 def test_the_packet_conforms_to_its_schema(declared_report):
@@ -211,11 +211,11 @@ def _node(module: str, call: str):
 @pytest.mark.skipif(NODE is None, reason="needs node")
 def test_the_reader_knows_the_declared_claims():
     # Arrange
-    packet = json.dumps({"declared": [{"claim_id": "auc", "state": "declared_exception", "symbol": "✎"}]})
+    packet = json.dumps({"declared": [{"claim_id": "auc", "state": "declared_exception", "symbol": "†"}]})
     # Act
     label = _node("claim-order.js", f"m.shortStateLabel(m.evidenceIndex({packet}).get('auc'))")
     # Assert
-    assert label == "✎ Declared by hand"
+    assert label == "† Declared by hand"
 
 
 @pytest.mark.skipif(NODE is None, reason="needs node")
@@ -226,3 +226,16 @@ def test_the_reader_shows_no_verified_chip():
     chip = _node("verification.js", f"m.verificationChip({entry}, null)")
     # Assert
     assert chip is None
+
+
+def test_claims_page_writes_no_line_number_that_is_not_known(tmp_path, ref_bundle, ref_project, declared_report):
+    # Arrange
+    from scitex_live_paper._cli.render import render_site
+
+    next(c for c in declared_report["claims"] if c["claim_id"] == "auc")["location"]["line"] = None
+    file = tmp_path / "no-line.json"
+    file.write_text(json.dumps(declared_report))
+    # Act
+    render_site(ref_bundle, tmp_path / "site", evidence_report=file, evidence_root=ref_project)
+    # Assert
+    assert ":None" not in (tmp_path / "site" / "claims.html").read_text(encoding="utf-8")

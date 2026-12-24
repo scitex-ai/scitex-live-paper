@@ -265,11 +265,10 @@ def without_drawings(packet: Mapping[str, Any]) -> dict[str, Any]:
             return entry
         return {**entry, "graph": {k: v for k, v in graph.items() if k != "rendering"}}
 
+    lists = ("needs_inspection", "declared", "supported")
     return {
         **packet,
-        "needs_inspection": [slim(e) for e in packet["needs_inspection"]],
-        "declared": [slim(e) for e in packet.get("declared") or ()],
-        "supported": [slim(e) for e in packet["supported"]],
+        **{name: [slim(e) for e in packet[name]] for name in lists if name in packet},
     }
 
 

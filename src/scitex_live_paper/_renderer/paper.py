@@ -108,7 +108,6 @@ _CLIENT_KEYS = (
     "symbol",
     "reason",
     "needs_inspection",
-    "declared_exception",
     "source",
     "details",
     "provider_status",

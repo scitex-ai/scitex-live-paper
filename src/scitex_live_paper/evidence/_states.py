@@ -51,7 +51,7 @@ SYMBOLS: Mapping[str, str] = {
     NOT_SUPPORTED: "✗",
     NOT_CHECKABLE: "?",
     NO_EVIDENCE_GRAPH: "∅",
-    DECLARED: "✎",
+    DECLARED: "†",
 }
 
 

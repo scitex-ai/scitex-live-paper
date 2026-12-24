@@ -273,7 +273,7 @@ keeps the claim's `state` and adds
 
 and leaves the key out when there is no such step. Its `reason` should say it too, for
 readers of an older version. Live Paper lists a supported claim with this field under
-`declared`, state `declared_exception`, label "Declared by hand, not re-run", symbol ✎,
+`declared`, state `declared_exception`, label "Declared by hand, not re-run", symbol †,
 in every page and in `review.txt`: never under `supported`, never with a tick, never in
 green. A claim that needs inspection anyway stays there.
 
