@@ -33,6 +33,7 @@ from ..services import get_request_bundle_state
 from ._citation_claims import read_citation_claims
 from ._citation_verification import read_citation_verification
 from ._claim_legend import read_claim_legend
+from ._source_page import FIELD, source_pages
 
 __all__ = ["handle_claims"]
 
@@ -83,6 +84,11 @@ def handle_claims(request) -> Mapping[str, Any]:
                 "source_file": {"file": "<url>", "folder": "<url>"},
                 "file_path":   {"file": "<url>", "folder": "<url>"}
               },
+              "source_page": {                # only behind a host, when the claim names one
+                "url": "/apps/<app>/...",     # a page of an app on the same site
+                "app": "<app>",               # the app's name in that address
+                "label": "..."                # plain text, at most 40 characters
+              },
               "figure": {                     # figure claims only: reader text
                 "label": "fig:<name>",        # from the stated \\ref{...}
                 "caption": "...",             # plain text, when found
@@ -106,6 +112,7 @@ def handle_claims(request) -> Mapping[str, Any]:
     state = get_request_bundle_state(request)
     bundle = state.bundle
     links = _claim_links(request, bundle)
+    pages = source_pages(request)
     figures = figure_text(request, bundle)
 
     return {
@@ -138,9 +145,10 @@ def handle_claims(request) -> Mapping[str, Any]:
                 "verified_at": c.verified_at,
                 # PDF anchors were applied by bundle.load() through the one
                 # shared reader (scitex_live_paper._pdf_anchors).
-                "extras": c.extras,
+                "extras": {k: v for k, v in c.extras.items() if k != FIELD},
                 "in_text": c.in_text,
                 **links(c),
+                **pages(c),
                 **figures(c),
             }
             for c in bundle.claims

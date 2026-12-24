@@ -182,6 +182,8 @@ const JA = {
   "Paper resource is not accessible": "このファイルは開けません",
   "Paper resource storage is unavailable": "ファイルの置き場所に、今つながりません",
   "manuscript PDF not found": "論文の PDF が見つかりませんでした",
+  "Open the source page": "元のページを見る",
+  "Opens a page of the app {app} in a new tab. It is not part of this check.": "アプリ {app} のページを新しいタブで開きます。この確認の対象外です。",
   "Loading evidence graph…": "根拠の経路図を読み込んでいます…",
   "Loading evidence…": "根拠を読み込んでいます…",
   "Archive contents": "アーカイブの中身",

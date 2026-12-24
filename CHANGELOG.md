@@ -16,6 +16,18 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.70] - 2026-12-25
+
+### Added
+
+- **From a number to the page of the app where it was made.** A claim in `claims.json` may
+  name it: `"source_page": {"url": "/apps/seri/runs/4f/?answer=q1:up", "label": "..."}`.
+  The pane of the chosen number then has one link beside the evidence, in a new tab, with
+  the app's name under it and the remark that the page is not part of the check. The field
+  is optional. Only a page of an app on the same site is linked; any other address drops
+  the field with one line in the log, never the claim. A reader served alone, an export and
+  an offline copy have no such link.
+
 ### Fixed
 
 - **What the server says when something cannot be shown is in the reader's language.** A

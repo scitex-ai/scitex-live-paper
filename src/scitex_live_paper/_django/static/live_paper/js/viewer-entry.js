@@ -756,6 +756,8 @@ var JA = {
   "Paper resource is not accessible": "\u3053\u306E\u30D5\u30A1\u30A4\u30EB\u306F\u958B\u3051\u307E\u305B\u3093",
   "Paper resource storage is unavailable": "\u30D5\u30A1\u30A4\u30EB\u306E\u7F6E\u304D\u5834\u6240\u306B\u3001\u4ECA\u3064\u306A\u304C\u308A\u307E\u305B\u3093",
   "manuscript PDF not found": "\u8AD6\u6587\u306E PDF \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F",
+  "Open the source page": "\u5143\u306E\u30DA\u30FC\u30B8\u3092\u898B\u308B",
+  "Opens a page of the app {app} in a new tab. It is not part of this check.": "\u30A2\u30D7\u30EA {app} \u306E\u30DA\u30FC\u30B8\u3092\u65B0\u3057\u3044\u30BF\u30D6\u3067\u958B\u304D\u307E\u3059\u3002\u3053\u306E\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059\u3002",
   "Loading evidence graph\u2026": "\u6839\u62E0\u306E\u7D4C\u8DEF\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Loading evidence\u2026": "\u6839\u62E0\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
@@ -4097,6 +4099,42 @@ function renderGraphNodes(container, entry) {
   return box;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/source-page.js
+var APP_PAGE = /^\/apps\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})(?:\/|$)/;
+function sourcePageAddress(url, base) {
+  if (typeof url !== "string" || !url.startsWith("/")) return null;
+  if (/[^\u0021-\u007e]|\\/.test(url)) return null;
+  try {
+    const here = new URL(base);
+    if (here.protocol !== "https:" && here.protocol !== "http:") return null;
+    const there = new URL(url, here);
+    if (there.origin !== here.origin || there.username || there.password) return null;
+    if (/%(?:2f|5c|[01][0-9a-f]|7f)/i.test(there.pathname)) return null;
+    return APP_PAGE.test(there.pathname) ? there.href : null;
+  } catch {
+    return null;
+  }
+}
+function sourcePageElement(doc, page) {
+  const base = doc.defaultView?.location.href;
+  const address = sourcePageAddress(page?.url, base);
+  if (!address) return null;
+  const [, app] = APP_PAGE.exec(new URL(address).pathname);
+  const box = doc.createElement("div");
+  box.className = "lp-source-page";
+  const link2 = doc.createElement("a");
+  link2.className = "stx-button lp-source-page-link";
+  link2.href = address;
+  link2.target = "_blank";
+  link2.rel = "noopener noreferrer";
+  link2.textContent = typeof page.label === "string" && page.label ? page.label : t("Open the source page");
+  const where = doc.createElement("p");
+  where.className = "lp-source-page-app";
+  where.textContent = t("Opens a page of the app {app} in a new tab. It is not part of this check.", { app });
+  box.append(link2, where);
+  return box;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/evidence-chain.js
 var ORDER = { claim: 0, output: 1, process: 2, input: 3 };
 var KIND2 = { claim: "claim", output: "output", process: "run", input: "input" };
@@ -5513,6 +5551,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (isAuthorInterpretation(claim, entry)) {
     pane.append(el8("p", "lp-claim-detail-status", t("Author interpretation")));
   }
+  const sourcePage = sourcePageElement(pane.ownerDocument, claim.source_page);
+  if (sourcePage) pane.append(sourcePage);
   const controller = new AbortController();
   detailRequests.set(pane, controller);
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);
