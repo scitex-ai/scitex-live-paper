@@ -32,6 +32,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .._django._evidence_files import ResourceError, ResourceReader
+from ._not_published import read_not_published, reason_for
 
 __all__ = [
     "CHANGED",
@@ -55,8 +56,9 @@ CHECKING = "checking"
 #: Why a file was not checked. ``not_included``: it does not travel with this
 #: copy of the paper and there is no project here to look in. ``external``: the
 #: record itself says that it lay outside the project (``outside``: its path
-#: leads out, which the record did not say).
-REASONS = ("missing", "not_included", "external", "too_large", "unreadable", "outside", "no_hash")
+#: leads out, which the record did not say). ``not_published``: the author keeps it
+#: out of the published project and says why (:mod:`._not_published`).
+REASONS = ("missing", "not_included", "not_published", "external", "too_large", "unreadable", "outside", "no_hash")
 
 MAX_FILE_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
@@ -203,6 +205,8 @@ class _Place:
     name: str = ""
     identity: tuple = ()
     size: int = 0
+    #: The author's own words, where the reason is ``not_published``.
+    why: str | None = None
 
 
 def _beneath(root: str, path: str) -> bool:
@@ -246,6 +250,7 @@ class FileChecker:
         self.shipped = set(shipped)
         #: The bundle is said to be the project itself: true when it holds any of the files.
         self.is_project = is_project
+        self.not_published = read_not_published(self.roots)
         self.since = min(since, time.time()) if since else 0.0
         self.wait = wait
         self.max_file = max_file
@@ -318,6 +323,10 @@ class FileChecker:
                 ):
                     # Neither shipped with the paper nor a project to look in.
                     self._places[path] = _Place("not_included")
+                if self._places[path].reason in ("missing", "not_included"):
+                    why = reason_for(self.shown(path) or "", self.not_published)
+                    if why is not None:
+                        self._places[path] = _Place("not_published", why=why)
         finally:
             for reader in readers.values():
                 reader.__exit__(None, None, None)
@@ -346,7 +355,7 @@ class FileChecker:
         return chosen
 
     def states(self, refs: Iterable[FileRef]) -> dict[str, dict[str, Any]]:
-        """``{ref.key: {"path", "role", "state", "reason"?, "current_hash"?}}``.
+        """``{ref.key: {"path", "role", "state", "reason"?, "why"?, "current_hash"?}}``.
 
         Ask for all files at once: the limits count what was asked for, and
         one waiting time holds for the whole check.
@@ -397,7 +406,8 @@ class FileChecker:
             return {**out, "state": NOT_CHECKED, "reason": "no_hash"}
         place = self._places[ref.path]
         if place.reason is not None:
-            return {**out, "state": NOT_CHECKED, "reason": place.reason}
+            said = {"why": place.why} if place.why else {}
+            return {**out, "state": NOT_CHECKED, "reason": place.reason, **said}
         if ref.path not in allowed:
             return {**out, "state": NOT_CHECKED, "reason": "too_large"}
         job = jobs.get(ref.path)
