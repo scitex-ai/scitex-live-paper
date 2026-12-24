@@ -43,6 +43,7 @@ may change without a changelog entry.
   of the claims says which. It goes away with the next check that answers (#347).
 - "Calculation traces" opens the records as readable text, not as raw JSON.
 - Dark theme: the marked numbers are readable. A tint lay over digits of the same colour.
+- An entry of the reference list has the same light tint as every other mark.
 - Dark theme: the card on a claim's graph page no longer shows the value nearly white on
   white.
 - "All 3 claims checked", not "All 3 numbers": figures are counted too.
