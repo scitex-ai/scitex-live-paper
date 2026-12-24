@@ -27,19 +27,26 @@ PLACES = {
     "beside": [164, 485, 190, 502],
     "lowest": [130, 470, 180, 487],
     "alone": [120, 300, 150, 312],
-    "number": [200, 382, 220, 394],
 }
 
-#: Two lines of text around "number"; it comes after the number in the list.
-SENTENCE = {"sentence": [110, 380, 400, 412]}
+#: A sentence of two lines, and a number in it that the paper also gives earlier:
+#: the marks of such a number are drawn before the sentence and its lines.
+LINES = [[150, 397, 400, 412], [110, 380, 300, 397]]
+INSIDE = {
+    "sentence": {"bbox": [110, 380, 400, 412], "rects": [{"page": 1, "bbox": b} for b in LINES]},
+    "number": {
+        "bbox": [300, 600, 320, 612],
+        "occurrences": [{"page": 1, "bbox": b} for b in ([300, 600, 320, 612], [140, 382, 160, 394])],
+    },
+}
 
-#: The mark that a press on the middle of each mark reaches.
-REACHED = """() => Object.fromEntries(
-  [...document.querySelectorAll('#live-paper-pdf .lp-rich-overlay')].map((mark) => {
+#: Every mark, with the mark that a press on its middle reaches.
+REACHED = """() => [
+  ...document.querySelectorAll('#live-paper-pdf .lp-rich-overlay')].map((mark) => {
     const box = mark.getBoundingClientRect();
     const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
     return [mark.dataset.overlayId, hit?.closest('.lp-rich-overlay')?.dataset.overlayId ?? null];
-  }))"""
+  })"""
 
 #: The mark reached a little above and below the mark that stands alone.
 AROUND = """(reach) => {
@@ -57,11 +64,12 @@ def _phone(request, evidence_host, mounted_browser):  # noqa: F811
     claims = json.loads(registry.read_text())
     claims["claims"] = [
         dict(claims["claims"][0], claim_id=name, claim_type="value")
-        for name in (*PLACES, *SENTENCE)
+        for name in (*PLACES, *INSIDE)
     ]
     registry.write_text(json.dumps(claims))
     pdf = hashlib.sha256((root / "manuscript.pdf").read_bytes()).hexdigest()
-    anchors = {name: {"page": 1, "bbox": bbox} for name, bbox in (PLACES | SENTENCE).items()}
+    anchors = {name: {"page": 1, "bbox": bbox} for name, bbox in PLACES.items()}
+    anchors |= {name: {"page": 1, **anchor} for name, anchor in INSIDE.items()}
     (root / "pdf-anchors.json").write_text(json.dumps({"pdf_sha256": pdf, "anchors": anchors}))
     with _reader(mounted_browser, width=width, height=844, **context) as page:
         page.lp_reach = 6 if context else 3
@@ -73,11 +81,11 @@ def _phone(request, evidence_host, mounted_browser):  # noqa: F811
 
 def test_the_middle_of_every_mark_belongs_to_that_mark(phone):
     # Arrange
-    expected = {name: name for name in (*PLACES, *SENTENCE)}
+    marks = sorted([*PLACES, "number", "number", "sentence", "sentence", "sentence"])
     # Act
     reached = phone.evaluate(REACHED)
     # Assert
-    assert reached == expected
+    assert sorted(reached) == [[name, name] for name in marks]
 
 
 def test_a_number_that_stands_alone_keeps_its_wide_area(phone):

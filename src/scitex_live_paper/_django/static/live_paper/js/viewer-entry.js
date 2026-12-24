@@ -3085,20 +3085,28 @@ function roomBetween(boxes, reach = REACH) {
   }));
   return room;
 }
-function insideAnother(boxes) {
+function depths(boxes) {
   const area = (box) => (box.right - box.left) * (box.bottom - box.top);
-  return boxes.map((a) => {
-    const [x, y] = [(a.left + a.right) / 2, (a.top + a.bottom) / 2];
-    return boxes.some((b) => area(b) > area(a) && b.left < x && x < b.right && b.top < y && y < b.bottom);
+  const deep = boxes.map(() => 0);
+  const largestFirst = boxes.map((_, i) => i).sort((i, j) => area(boxes[j]) - area(boxes[i]));
+  largestFirst.forEach((i, at) => {
+    const [x, y] = [(boxes[i].left + boxes[i].right) / 2, (boxes[i].top + boxes[i].bottom) / 2];
+    for (const j of largestFirst.slice(0, at)) {
+      const b = boxes[j];
+      if (area(b) > area(boxes[i]) && b.left < x && x < b.right && b.top < y && y < b.bottom) {
+        deep[i] = Math.max(deep[i], deep[j] + 1);
+      }
+    }
   });
+  return deep;
 }
 function fit(page) {
   const marks = [...page.querySelectorAll(MARKS)];
   const boxes = marks.map((mark) => mark.getBoundingClientRect());
   const room = roomBetween(boxes);
-  const inside = insideAnother(boxes);
+  const depth = depths(boxes);
   marks.forEach((mark, i) => {
-    mark.style.zIndex = inside[i] ? "1" : "";
+    mark.style.zIndex = depth[i] || "";
     for (const [side, space] of Object.entries(room[i])) {
       if (space < REACH) mark.style.setProperty(`--lp-room-${side}`, `${space}px`);
       else mark.style.removeProperty(`--lp-room-${side}`);
