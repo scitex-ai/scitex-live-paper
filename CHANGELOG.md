@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.72] - 2026-12-25
+
 ### Fixed
 
 - **A step without a file stands in the chain without a mark** and says that the record names
