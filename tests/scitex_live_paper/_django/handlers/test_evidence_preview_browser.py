@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 from wsgiref.simple_server import make_server
 
@@ -35,9 +36,10 @@ def _release(scanned: bool) -> bytes:
             return scan.tobytes()
 
 
-@pytest.fixture(params=[True, False], ids=["scanned", "text"])
-def cited_release(request, evidence_host):  # noqa: F811
-    root = evidence_host.roots["alice"]
+@contextmanager
+def _host_with_input(host, name, content, locator):
+    """The mounted reader of a paper whose value comes from the file *name*."""
+    root = host.roots["alice"]
     shutil.copyfile(FIXTURE, root / "manuscript.pdf")
     registry = root / "claims.json"
     claims = json.loads(registry.read_text())
@@ -51,16 +53,16 @@ def cited_release(request, evidence_host):  # noqa: F811
             }
         )
     )
-    content = _release(request.param)
-    (root / "release.pdf").write_bytes(content)
-    claim = evidence_host.reports["alice"]["claims"][0]
-    claim["source"] = {"file": "release.pdf", "locator": {".": {"page": 2}}}
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    (root / name).write_bytes(content)
+    claim = host.reports["alice"]["claims"][0]
+    claim["source"] = {"file": name, "locator": locator}
     graph = claim["graph"]
     graph["nodes"].append(
         {
             "id": "release",
             "kind": "input",
-            "label": "release.pdf",
+            "label": name,
             "hash": hashlib.sha256(content).hexdigest(),
         }
     )
@@ -71,10 +73,27 @@ def cited_release(request, evidence_host):  # noqa: F811
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
-        yield f"http://127.0.0.1:{server.server_port}/mounted/paper/", request.param
+        yield f"http://127.0.0.1:{server.server_port}/mounted/paper/"
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture(params=[True, False], ids=["scanned", "text"])
+def cited_release(request, evidence_host):  # noqa: F811
+    with _host_with_input(
+        evidence_host, "release.pdf", _release(request.param), {".": {"page": 2}}
+    ) as base:
+        yield base, request.param
+
+
+@pytest.fixture
+def wide_table(evidence_host):  # noqa: F811
+    """A table with long lines, in a folder with a long name."""
+    name = f"runs/{'77c3a87afdab41ce' * 4}/observations.csv"
+    lines = "\n".join(",".join(f"column_{i:02d}" for i in range(40)) for _ in range(3))
+    with _host_with_input(evidence_host, name, lines.encode(), None) as base:
+        yield base
 
 
 @pytest.mark.parametrize("width,height", [(1440, 850), (390, 640)])
@@ -141,3 +160,33 @@ def test_cited_pdf_page_opens_whole_with_its_number(
         True,
         True,
     )
+
+
+@pytest.mark.parametrize("width,height", [(1440, 850), (390, 640)])
+def test_a_wide_file_scrolls_in_its_own_box(wide_table, mounted_browser, width, height):  # noqa: F811
+    # Arrange
+    context = mounted_browser.new_context(
+        viewport={"width": width, "height": height},
+        extra_http_headers={"Authorization": "Bearer alice"},
+    )
+    try:
+        page = context.new_page()
+        page.goto(wide_table + "?project=alice")
+        overlay = page.locator('[data-overlay-id="value"]')
+        overlay.wait_for()
+        overlay.focus()
+        overlay.press("Enter")
+        detail = page.get_by_role("region", name="Claim detail")
+        # Act
+        detail.locator("button.lp-graph-node").filter(has_text="observations.csv").first.click()
+        detail.locator(".lp-source-preview pre").wait_for()
+        observed = detail.evaluate(
+            "e => ({pane: e.scrollWidth - e.clientWidth,"
+            " outside: [...e.querySelectorAll('.lp-claim-detail > *, .lp-source-preview > *')]"
+            ".filter(x => x.getBoundingClientRect().right > e.getBoundingClientRect().right + 1).length,"
+            " box: (p => p.scrollWidth > p.clientWidth)(e.querySelector('.lp-source-preview pre'))})"
+        )
+    finally:
+        context.close()
+    # Assert
+    assert observed == {"pane": 0, "outside": 0, "box": True}
