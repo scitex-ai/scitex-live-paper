@@ -345,3 +345,14 @@ def test_the_line_goes_away_when_a_check_answers_again(live_host, mounted_browse
         left = page.locator(UNANSWERED).count()
     # Assert
     assert left == 0
+
+
+def test_the_canvas_pdf_js_measures_with_is_not_shown(live_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_280, 800) as page:
+        # Act
+        page.wait_for_selector(".hiddenCanvasElement", state="attached")
+        shown = page.locator(".hiddenCanvasElement").first.is_visible()
+        _shot(page, "no-black-box")
+    # Assert
+    assert not shown
