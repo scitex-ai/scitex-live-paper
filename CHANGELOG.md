@@ -26,6 +26,7 @@ may change without a changelog entry.
 - **The reader says when the live check gave no answer.** The states then shown are
   those of the time of writing, or of the last check that answered; a line at the top
   of the claims says which. It goes away with the next check that answers (#347).
+- "Calculation traces" opens the records as readable text, not as raw JSON.
 - Dark theme: the marked numbers are readable. A tint lay over digits of the same colour.
 - Dark theme: the card on a claim's graph page no longer shows the value nearly white on
   white.
