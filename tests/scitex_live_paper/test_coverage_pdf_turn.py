@@ -21,9 +21,8 @@ PACKAGE = Path(coverage.__file__).parent
 PYMUPDF = str(Path(pymupdf.__file__).parent)
 
 
-@pytest.fixture(scope="module")
-def paper():
-    """Four pages, each with an open number, a ruled table and a link."""
+def _four_pages() -> bytes:
+    """Each page with an open number, a ruled table and a link."""
     with pymupdf.open() as pdf:
         for number, word in enumerate(("alpha", "beta", "gamma", "delta")):
             page = pdf.new_page()
@@ -43,6 +42,11 @@ def paper():
                 }
             )
         return pdf.tobytes()
+
+
+@pytest.fixture(scope="module")
+def paper():
+    return _four_pages()
 
 
 @pytest.fixture
