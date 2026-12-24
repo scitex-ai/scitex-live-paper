@@ -298,9 +298,12 @@
     units.forEach(function (unit) {
       var g = geometry.get(unit);
       var node = byId[unit.members[0]].node;
-      var failed = unit.members.some(function (id) { return byId[id].node.failure; });
-      var stroke = failed ? '#cf222e' : (STROKE[node.kind] || STROKE.other);
-      var fill = failed ? '#ffebe9' : (FILL[node.kind] || FILL.other);
+      // node.present: what holds now of the claim itself (evidence/_present_packet.py).
+      var failed = node.present === 'changed' || node.present === 'mismatch' ||
+        unit.members.some(function (id) { return byId[id].node.failure; });
+      var kind = node.present && node.present !== 'unchanged' ? 'other' : node.kind;
+      var stroke = failed ? '#cf222e' : (STROKE[kind] || STROKE.other);
+      var fill = failed ? '#ffebe9' : (FILL[kind] || FILL.other);
       var cx = g.x + g.w / 2;
       if (unit.members.length > 1) {
         // A second sheet behind: this box stands for several files.

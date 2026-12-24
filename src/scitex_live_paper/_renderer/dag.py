@@ -143,6 +143,8 @@ def render_dag(
         title=title or "Live Paper — DAG",
         subtitle=None,
         claim=None,
+        present_now=True,
+        record_day=None,
         # mermaid expects the raw graph source; pass it through verbatim.
         # NB: the template wraps it in a <pre class="mermaid"> block which
         # mermaid.init() picks up on DOMContentLoaded.
@@ -293,6 +295,8 @@ def render_claim_graph(
             )
         ),
         claim=entry,
+        present_now="present" in entry,
+        record_day=((entry.get("verification") or {}).get("checked_at") or "")[:10] or None,
         value={
             **value_presentation(entry),
             **({"stated_display": stated_display} if stated_display else {}),

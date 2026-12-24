@@ -44,6 +44,13 @@
       "deprecated": true,
       "description": "Deprecated in 1.3.0: providers SHOULD omit it. It is a build-host path and is shown to readers if present. Consumers never use it to locate files."
     },
+    "checked_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Optional. The moment the provider compared the files with their record for this report, UTC, ISO-8601. A reader that does not have the files shows the numbers as of this day."
+    },
     "project_name": {
       "type": [
         "string",

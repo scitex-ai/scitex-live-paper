@@ -29,6 +29,7 @@ from ..._renderer._writer_figures import (
 )
 from .._evidence_files import ResourceError, ResourceReader
 from .._host_links import host_file_links
+from ...evidence._present import present_before
 from ..services import get_request_bundle_state
 from ._citation_claims import read_citation_claims
 from ._citation_verification import read_citation_verification
@@ -78,6 +79,9 @@ def handle_claims(request) -> Mapping[str, Any]:
               "registered_at": "..." | null,
               "verified_at":   "..." | null,
               "extras":        {...},         # forward-compat passthrough
+              "present":       {"state", "group", "say": {"en", "ja"}, ...},
+                                              # the claim's one present state, before
+                                              # anything was read again (evidence._present)
               "in_text":       true | false | null,  # stands in this version of
                                               # the paper; null: not known
               "links": {                      # only when the host links files
@@ -114,6 +118,7 @@ def handle_claims(request) -> Mapping[str, Any]:
     links = _claim_links(request, bundle)
     pages = source_pages(request)
     figures = figure_text(request, bundle)
+    legend = read_claim_legend(bundle)
 
     return {
         "claim_count": len(bundle.claims),
@@ -125,7 +130,7 @@ def handle_claims(request) -> Mapping[str, Any]:
         # Citation claims (claims.json ``citations``, claim registry 1.7+):
         # their own kind, never among ``claims`` or ``claim_count``.
         "citations": read_citation_claims(bundle),
-        "legend": read_claim_legend(bundle),
+        "legend": legend,
         "re_verify_enabled": bundle.paper_state.re_verify_enabled,
         "pinned_commit": bundle.paper_state.pinned_commit,
         "claims": [
@@ -147,6 +152,8 @@ def handle_claims(request) -> Mapping[str, Any]:
                 # shared reader (scitex_live_paper._pdf_anchors).
                 "extras": {k: v for k, v in c.extras.items() if k != FIELD},
                 "in_text": c.in_text,
+                # Before api/live-status has read the files again: never green.
+                "present": present_before(c, legend.get("display_groups")),
                 **links(c),
                 **pages(c),
                 **figures(c),

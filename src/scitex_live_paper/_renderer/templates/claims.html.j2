@@ -27,6 +27,7 @@
 
 <main class="lp-claims-shell" data-viewer-url="{{ viewer_url }}">
   <p class="live-paper-subtitle">{{ total_claims }} claim{{ '' if total_claims == 1 else 's' }} · status colours from the status strings in <code>claims.json</code></p>
+  {% include "_as_of.html.j2" %}
   {% if review %}
   <div class="lp-support-summary" data-review-schema="{{ review.schema }}" data-review-schema-version="{{ review.schema_version }}">
     <p class="lp-support-note">Evidence state of every <strong>registered</strong> claim, supplied by the evidence provider <code>{{ review.provider.name }}</code>.

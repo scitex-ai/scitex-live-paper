@@ -11,12 +11,15 @@
 // rows stay open while the page is open. Vanilla ES module.
 
 import { t } from "./i18n.js";
+import { fileGroup, groupOf, ICONS } from "./present.js";
 
 const ORDER = { claim: 0, output: 1, process: 2, input: 3 };
 const KIND = { claim: "claim", output: "output", process: "run", input: "input" };
 /** Sibling rows shown before a "more" row, and the smallest auto-grouped stack. */
 const SHOWN = 8;
 const GROUP = 3;
+/** A stack shows the state that needs the most attention; green only when every file is. */
+const WORST = ["failed", "changed", "checking", "unchecked", "recorded", "suspect", "exception", "verified"];
 /** Which stacks are open, per claim, for the page's life. */
 const openStacks = new Map();
 
@@ -31,19 +34,21 @@ function baseName(path) {
   return String(path ?? "").split("/").filter(Boolean).pop() || String(path ?? "");
 }
 
-/** verified / failed / missing / pending: a node's own state in the chain. A
- * number that a sentence rests on has its own, never the sentence's. */
-function nodeState(node, claimState) {
+/** A node's state NOW (present.js): a file's own, a number's own. A failure the provider
+ * recorded when the paper was made stays one. */
+function nodeState(node, claimId) {
   if (node.kind === "claim") {
-    const own = node.state ?? claimState;
-    return own === "supported" ? "verified" : own === "not_supported" ? "failed" : "pending";
+    const now = groupOf(node.label) ?? (node.starts ? groupOf(claimId) : null) ?? "recorded";
+    return node.state === "not_supported" && now !== "changed" ? "failed" : now;
   }
-  if (!node.failure) return "verified";
-  return /missing|absent|not.found/i.test(node.failure) ? "missing" : "failed";
+  const now = fileGroup(node.file_key);
+  return node.failure && now !== "changed" ? (now === "unchecked" ? now : "failed") : now;
 }
 
-const ICON = { verified: "✓", failed: "✗", missing: "⚠", pending: "•" };
-const WORD = { verified: "verified", failed: "failed", missing: "missing", pending: "not checked" };
+const WORD = {
+  verified: "unchanged since the record", changed: "changed since the record", failed: "failed", suspect: "not confirmed",
+  exception: "outside the check", checking: "being checked", recorded: "as of the record", unchecked: "not checked",
+};
 const NAME = { claim: "Claim", output: "Output", process: "Run", input: "Input" };
 
 /**
@@ -72,7 +77,7 @@ export function buildChain(body, { stateKey } = {}) {
   const toggles = [];
 
   function row(node) {
-    const state = nodeState(node, body.state);
+    const state = nodeState(node, stateKey);
     const button = el("button", "lp-graph-node lp-chain-row");
     button.type = "button";
     button.dataset.nodeId = node.id;
@@ -85,14 +90,13 @@ export function buildChain(body, { stateKey } = {}) {
     button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}`
       + (node.failure_label ? ` (${t(node.failure_label)})` : ""));
     button.append(
-      el("span", "lp-chain-icon", ICON[state]),
+      el("span", "lp-chain-icon", ICONS[state]),
       el("span", "lp-chain-kind", t(KIND[node.kind] ?? node.kind)),
       el("span", "lp-chain-name", name),
     );
-    if (node.failure_label || node.detail) {
-      button.append(el("span", "lp-chain-detail",
-        [node.failure_label && t(node.failure_label), node.detail].filter(Boolean).join(" — ")));
-    }
+    const detail = [node.failure_label && t(node.failure_label), node.detail,
+      state !== "verified" && !node.failure_label && node.kind !== "claim" && t(WORD[state])].filter(Boolean);
+    if (detail.length) button.append(el("span", "lp-chain-detail", detail.join(" — ")));
     buttons.push(button);
     return button;
   }
@@ -160,8 +164,8 @@ export function buildChain(body, { stateKey } = {}) {
   function stackItem(key, members) {
     const li = el("li", "lp-chain-item lp-chain-stack-item");
     li.setAttribute("role", "treeitem");
-    const states = members.map((node) => nodeState(node, body.state));
-    const state = states.includes("failed") ? "failed" : states.includes("missing") ? "missing" : "verified";
+    const states = members.map((node) => nodeState(node, stateKey));
+    const state = WORST.find((name) => states.includes(name)) ?? "recorded";
     const toggle = el("button", "lp-chain-row lp-chain-stack");
     toggle.type = "button";
     toggle.dataset.state = state;
@@ -171,7 +175,7 @@ export function buildChain(body, { stateKey } = {}) {
     const chevron = el("span", "lp-chain-chevron", "▸");
     chevron.setAttribute("aria-hidden", "true");
     toggle.append(
-      el("span", "lp-chain-icon", ICON[state]),
+      el("span", "lp-chain-icon", ICONS[state]),
       el("span", "lp-chain-kind", t("inputs")),
       el("span", "lp-chain-name", `${shortPath(label)} (${members.length})`),
       chevron,
@@ -216,6 +220,7 @@ export function buildChain(body, { stateKey } = {}) {
   root.setAttribute("aria-label", t("Evidence chain"));
   // The claim itself: what it rests on hangs below it, once.
   const starts = chain.nodes.filter((node) => !(chain.edges || []).some((edge) => edge.source === node.id));
+  for (const node of starts) node.starts = true;
   if (starts.some((node) => node.kind === "claim")) {
     starts.splice(0, starts.length, ...starts.filter((node) => node.kind === "claim"));
   }

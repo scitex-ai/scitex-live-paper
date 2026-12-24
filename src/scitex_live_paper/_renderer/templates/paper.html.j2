@@ -55,6 +55,7 @@
   {% endif %}
 
   <main class="lp-paper-shell" id="lp-paper-main" data-review-schema-version="{{ review.schema_version }}">
+    {% include "_as_of.html.j2" %}
     {% if not inline %}
     <p class="live-paper-subtitle">Manuscript with every <strong>registered</strong> claim marked by its evidence state (supplied by the evidence provider <code>{{ review.provider.name }}</code>).
       Unmarked text is not a registered claim and is not assessed.
