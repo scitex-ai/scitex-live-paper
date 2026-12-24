@@ -19,7 +19,7 @@ const KIND = { claim: "claim", output: "output", process: "run", input: "input" 
 const SHOWN = 8;
 const GROUP = 3;
 /** A stack shows the state that needs the most attention; green only when every file is. */
-const WORST = ["failed", "changed", "checking", "unchecked", "recorded", "suspect", "exception", "verified"];
+const WORST = ["failed", "changed", "checking", "unchecked", "recorded", "suspect", "exception", "verified", "step"];
 /** Which stacks are open, per claim, for the page's life. */
 const openStacks = new Map();
 
@@ -41,6 +41,8 @@ function nodeState(node, claimId) {
     const now = groupOf(node.label) ?? (node.starts ? groupOf(claimId) : null) ?? "recorded";
     return node.state === "not_supported" && now !== "changed" ? "failed" : now;
   }
+  // A run that names no script: no file, so there is nothing to say of it now.
+  if (!node.file_key && !node.failure) return "step";
   const now = fileGroup(node.file_key);
   return node.failure && now !== "changed" ? (now === "unchecked" ? now : "failed") : now;
 }
@@ -48,6 +50,7 @@ function nodeState(node, claimId) {
 const WORD = {
   verified: "unchanged since the record", changed: "changed since the record", failed: "failed", suspect: "not confirmed",
   exception: "outside the check", checking: "being checked", recorded: "as of the record", unchecked: "not checked",
+  step: "a step: the record names no file for it",
 };
 const NAME = { claim: "Claim", output: "Output", process: "Run", input: "Input" };
 
@@ -85,7 +88,8 @@ export function buildChain(body, { stateKey } = {}) {
     button.dataset.state = state;
     button.setAttribute("aria-pressed", "false");
     const path = node.kind === "process" && node.file ? node.file : node.label;
-    const name = node.kind === "claim" ? (node.label ?? "claim") : baseName(path);
+    // A step's name is words ("a / b"), not a path to shorten.
+    const name = node.kind === "claim" ? (node.label ?? "claim") : state === "step" ? String(path ?? "") : baseName(path);
     button.title = path ?? "";
     button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}`
       + (node.failure_label ? ` (${t(node.failure_label)})` : ""));

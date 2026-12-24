@@ -381,8 +381,14 @@ The reader reads every file of a claim's graph again and calls the number
 "unchanged since the record" only when all of them are. For that a provider
 writes, for every node on the path: the path relative to the project
 (`label`, for a run `script.file`) and the SHA-256 of the record (`hash`, for
-a run `script.hash`; at least its first 16 characters). A node without a hash,
-or with `external: true`, makes the number "not checked", never green. The
+a run `script.hash`; at least its first 16 characters). An input or output
+without a hash makes the number "not checked", never green, and one with
+`external: true` leaves it "as of the record". A run without the field `script`
+is a step that names no file: it carries no mark, the files before and after it
+decide, and the reader says that its program was not checked. A provider that
+knows a run but not its script writes `"script": {"file": null, "hash": null}`:
+such a number is "not checked", as is one whose script is named without a hash,
+and one behind which the record names no file at all. The
 optional top-level `checked_at` (UTC, ISO-8601) is the moment the provider
 compared the files with their record for this report: a copy of the paper
 without its files is shown "as of" that day.

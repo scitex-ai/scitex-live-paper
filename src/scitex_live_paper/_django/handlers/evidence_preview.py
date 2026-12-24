@@ -8,11 +8,13 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 
+from scitex_live_paper.bundle import BundleMissingError
 from scitex_live_paper.evidence import find_claim
 from scitex_live_paper.evidence.preview import PreviewError, preview_byte_limit, preview_file
 
 from .._evidence_files import ResourceError, ResourceReader
 from .._evidence_request import request_evidence
+from ..services import get_request_bundle_state
 from .evidence_pages import _response
 
 _PREVIEW_STATUS = {
@@ -62,6 +64,26 @@ def _cited_page(entry: Mapping, name: str) -> int:
         if isinstance(place, Mapping) and type(place.get("page")) is int and place["page"] >= 1
     }
     return pages.pop() if len(pages) == 1 else 1
+
+
+def _root_of(request, root: Path, name: str) -> Path:
+    """Where *name* is read: in the paper's own bundle first, then in the project.
+
+    The order of the live check (``evidence/_file_state.py``), so the pane never
+    says "not found" of a file it has just found unchanged.
+    """
+    try:
+        bundle = Path(get_request_bundle_state(request).bundle.root)
+    except (BundleMissingError, RuntimeError):
+        return root
+    if bundle != Path(root):
+        try:
+            with ResourceReader(bundle) as reader:
+                reader.check_regular_file(name)
+            return bundle
+        except ResourceError:
+            pass
+    return root
 
 
 def _links(request, root: Path, name: str) -> dict:
@@ -119,6 +141,7 @@ def handle_evidence_preview(request):
         return respond(error.payload(), error.status)
     links = _links(request, root, name)
     try:
+        root = _root_of(request, root, name)
         return respond({**_preview(
             root, name, digest, start=int(start),
             member=int(member) if member is not None else None,

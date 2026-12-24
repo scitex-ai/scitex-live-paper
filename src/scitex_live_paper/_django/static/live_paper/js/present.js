@@ -27,7 +27,7 @@ const NAMES = {
 };
 export const ICONS = {
   verified: "✓", suspect: "?", failed: "✗", exception: "–", changed: "✗",
-  checking: "…", recorded: "○", unchecked: "○",
+  checking: "…", recorded: "○", unchecked: "○", step: "",
 };
 
 /** Each file's state now, by the key its graph node carries (api/dag `file_key`); null before the first answer. */

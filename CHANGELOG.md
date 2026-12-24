@@ -16,6 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A step without a file stands in the chain without a mark** and says that the record names
+  no file for it; it read "as of the record". Its name is shown whole: "a = (b - c) / d" was
+  cut at the slash.
+- **The preview of a file looks where the live check looks**: in the paper's own bundle first,
+  then in the project. An article with copies of its sources said "The file was not found" of a
+  copy that was there, right beside its green tick.
+
 ## [0.5.71] - 2026-12-25
 
 ### Added
