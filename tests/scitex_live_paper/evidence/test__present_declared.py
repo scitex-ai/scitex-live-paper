@@ -204,7 +204,7 @@ def test_the_page_data_carries_the_state(declared_site):
 def _node(module: str, call: str):
     code = f"const m = await import({json.dumps((JS / module).as_uri())});" \
            f"process.stdout.write(JSON.stringify({call}) ?? 'null');"
-    done = subprocess.run([NODE, "--experimental-default-type=module", "--input-type=module", "-e", code],
+    done = subprocess.run([NODE, "--input-type=module", "-e", code],
                           capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
