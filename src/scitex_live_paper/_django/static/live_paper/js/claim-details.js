@@ -66,7 +66,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   // Visible: the value and where it appears, the verdict, the source file and
   // the graph. Everything else is in one collapsed "Details".
   const gone = isGone(claim);
-  const entry = gone && evidence?.entry ? { ...evidence.entry, location: null } : evidence?.entry;
+  const entry = gone ? null : evidence?.entry; // no verdict on what the paper does not state
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   // The title is the value and where it appears; what the claim is (its
   // registered description, without `[...]` tags) is a short second line,
@@ -106,7 +106,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: scopeText(claim, entry), more });
-  } else {
+  } else if (!gone) {
     const status = el("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);

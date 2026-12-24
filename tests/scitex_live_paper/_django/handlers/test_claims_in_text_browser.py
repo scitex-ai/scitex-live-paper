@@ -66,7 +66,8 @@ def test_a_number_gone_from_the_text_is_shown_without_a_place(evidence_host, mou
     assert (
         "Registered, but not in this version of the text" in text,
         "paper.tex" in text,
-    ) == (True, False)
+        "verified" in text.lower(),
+    ) == (True, False, False)
 
 
 @pytest.mark.parametrize("known", [True, False])

@@ -5298,7 +5298,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", t("Claim detail"));
   const gone = isGone(claim);
-  const entry = gone && evidence?.entry ? { ...evidence.entry, location: null } : evidence?.entry;
+  const entry = gone ? null : evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   const figureClaim = Boolean(claim.figure?.label);
   const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
@@ -5335,7 +5335,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, scope: scopeText(claim, entry), more });
-  } else {
+  } else if (!gone) {
     const status = el8("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
