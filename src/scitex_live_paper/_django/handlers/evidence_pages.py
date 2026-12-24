@@ -293,6 +293,7 @@ def handle_evidence_asset(request):
     assets = {
         "assets/" + name: renderer / name
         for name in (
+            "ai-reviews.css",
             "claims.css",
             "support.css",
             "paper.css",

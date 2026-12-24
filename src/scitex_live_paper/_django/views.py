@@ -57,6 +57,7 @@ from ._evidence_request import manuscript_url
 from ._ja import localize_page_context
 from ._reader_style import hosted_theme, standalone_theme
 from .handlers import HANDLERS
+from .handlers.ai_reviews import ai_reviews_url
 from .handlers.ports import handle_port
 
 
@@ -206,6 +207,7 @@ def viewer_page(request) -> HttpResponse:
             "view_project": getattr(view_selection, "id", None) or "",
             "open_with_url": getattr(request, "live_paper_open_with_url", ""),
             "manuscript_url": manuscript_url(request, inline=True),
+            "ai_reviews_url": ai_reviews_url(request),
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
             "stage_notice": _stage_notice(context),
             "stage_notice_at": _stage_notice_at(context),

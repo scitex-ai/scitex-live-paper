@@ -1,0 +1,23 @@
+/* The page of the reviews an AI wrote (templates/ai-reviews.html.j2). */
+* { box-sizing: border-box; }
+body.live-paper { margin: 0; background: #fafbfc; color: #111; font: 16px/1.6 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.lp-static-header-fallback { margin: 0; padding: 0.75rem 1rem; font-weight: 600; }
+[data-stx-app-header-mounted] .lp-static-header-fallback { display: none; }
+[data-stx-app-header] [data-lp-paper-version] { display: none; }
+.stx-app-header__slot--project-selector [data-lp-paper-version] { display: inline; }
+.lp-ai-reviews { max-width: 50rem; margin: 0 auto; padding: 1rem; overflow-wrap: anywhere; }
+.lp-ai-reviews h1 { margin: 0.5rem 0; font-size: 1.6rem; }
+.lp-ai-reviews h2 { margin: 0 0 0.5rem; font-size: 1.3rem; }
+.lp-ai-text h3 { font-size: 1.1rem; }
+.lp-ai-text h4, .lp-ai-text h5, .lp-ai-text h6 { font-size: 1rem; }
+.lp-ai-reviews a { color: #0b5394; }
+.lp-ai-written { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border-left: 4px solid #6e7781; background: #eceff2; }
+.lp-ai-problems { margin: 1rem 0; padding: 0.5rem 0.75rem; border-left: 4px solid #d29922; background: #fff8e6; }
+.lp-ai-facts { color: #555; }
+.lp-ai-contents { padding-left: 1.5rem; }
+.lp-ai-record { margin: 1.5rem 0; padding: 1rem; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; }
+.lp-ai-text blockquote { margin: 0.75rem 0; padding: 0 0.75rem; border-left: 3px solid #d0d7de; color: #444; }
+.lp-ai-text pre { overflow-x: auto; padding: 0.75rem; background: #f3f4f6; }
+.lp-ai-text code { font-family: monospace; font-size: 0.9em; }
+.lp-ai-text table { display: block; overflow-x: auto; border-collapse: collapse; }
+.lp-ai-text th, .lp-ai-text td { padding: 0.3rem 0.6rem; border: 1px solid #d0d7de; text-align: left; vertical-align: top; min-width: 7rem; }

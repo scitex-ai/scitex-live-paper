@@ -19,15 +19,12 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import scitex_logging
-import yaml
 
-from .._django._evidence_files import ResourceError, ResourceReader
+from ._project_config import CONFIG, read_list
 
-__all__ = ["CONFIG", "MAX_REASON", "read_not_published", "reason_for"]
+__all__ = ["MAX_REASON", "read_not_published", "reason_for"]
 
-CONFIG = ".scitex/live-paper/config.yaml"
 MAX_REASON = 200
-_MAX_BYTES = 1 << 20
 _log = scitex_logging.getLogger(__name__)
 
 
@@ -48,24 +45,8 @@ def _entry(item: Any) -> tuple[str, str] | None:
 
 
 def _read(root: Path) -> dict[str, str]:
-    try:
-        with ResourceReader(root) as reader:
-            config = yaml.safe_load(reader.read(CONFIG, limit=_MAX_BYTES))
-    except ResourceError as error:
-        if error.status != 404:
-            _log.warning("%s could not be read: %s", CONFIG, error)
-        return {}
-    except (UnicodeError, yaml.YAMLError):
-        _log.warning("%s is not valid YAML", CONFIG)
-        return {}
-    listed = config.get("not_published") if isinstance(config, Mapping) else None
-    if listed is None:
-        return {}
-    if not isinstance(listed, list):
-        _log.warning("%s: not_published must be a list", CONFIG)
-        return {}
     found = {}
-    for number, item in enumerate(listed, 1):
+    for number, item in enumerate(read_list(root, "not_published"), 1):
         entry = _entry(item)
         if entry is None:
             _log.warning(
