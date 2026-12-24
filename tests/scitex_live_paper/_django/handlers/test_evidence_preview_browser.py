@@ -100,8 +100,10 @@ def test_cited_pdf_page_opens_whole_with_its_number(
         image = detail.locator(".lp-source-preview img")
         image.wait_for()
         image.scroll_into_view_if_needed()
+        # Loaded, and laid out: the width is measured below.
         page.wait_for_function(
-            "() => document.querySelector('.lp-source-preview img').naturalWidth > 0"
+            "() => { const e = document.querySelector('.lp-source-preview img');"
+            " return e.naturalWidth > 0 && e.getBoundingClientRect().width > 250; }"
         )
         observed = (
             detail.locator(".lp-source-page").inner_text(),

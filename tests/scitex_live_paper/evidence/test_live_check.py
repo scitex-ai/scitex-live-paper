@@ -222,13 +222,15 @@ def test_a_claim_resting_on_other_claims_has_no_file_to_recheck(tmp_path, state,
     assert status["claims"][0].get("checked") == checked
 
 
-@pytest.mark.parametrize("level, reported", [(None, "value"), (1, "source"), (2, "value")])
-def test_what_the_paper_was_made_with_is_told_beside_the_check(project, level, reported):
+@pytest.mark.parametrize("verification, reported", [
+    ({}, "value"),
+    ({"verification": {"verdict": "verified", "achieved_level": 1}}, "source"),
+    ({"verification": {"verdict": "verified", "achieved_level": 2}}, "value"),
+])
+def test_what_the_paper_was_made_with_is_told_beside_the_check(project, verification, reported):
     # Arrange
     root, bundle = project
-    entry = {"claim_id": "F01", "state": "supported"}
-    if level:
-        entry["verification"] = {"verdict": "verified", "achieved_level": level}
+    entry = {"claim_id": "F01", "state": "supported", **verification}
     # Act
     claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, report={"claims": [entry]}))["F01"]
     # Assert
