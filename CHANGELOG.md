@@ -16,6 +16,11 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An open file preview stays inside the panel.** A long path or a wide file made the whole panel wider than
+  its pane, so the verdict and the chain were cut at the right edge. The path wraps, the file scrolls in its own box.
+
 ## [0.5.72] - 2026-12-25
 
 ### Fixed
