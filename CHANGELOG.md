@@ -24,6 +24,11 @@ may change without a changelog entry.
   with the paper in it, beside the files for verification. Before, it held only those files,
   and nothing in it could be read without another program.
 
+### Fixed
+
+- On Python 3.10 comments, the names of downloads and the self-proof failed: they used a name
+  that came with Python 3.11.
+
 ## [0.5.70] - 2026-12-25
 
 ### Added

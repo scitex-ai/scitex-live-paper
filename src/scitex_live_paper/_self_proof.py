@@ -50,7 +50,7 @@ def _parse_iso(value: str) -> _dt.datetime:
     # ``fromisoformat`` accepts a trailing "Z" only from Python 3.11.
     text = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
     parsed = _dt.datetime.fromisoformat(text)
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=_dt.UTC)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=_dt.timezone.utc)
 
 
 @dataclass(frozen=True)
@@ -70,7 +70,7 @@ class SelfProof:
     @property
     def date(self) -> str:
         """``YYYY-MM-DD`` (UTC) of :attr:`finished_at`."""
-        moment = _parse_iso(self.finished_at).astimezone(_dt.UTC)
+        moment = _parse_iso(self.finished_at).astimezone(_dt.timezone.utc)
         return moment.date().isoformat()
 
     def to_dict(self) -> dict[str, Any]:
