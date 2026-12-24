@@ -35,6 +35,10 @@ _REASONS = {
         "{files} cannot be read, so this was not checked.",
         "{files} を読めないため、確認できていません。",
     ),
+    "external": (
+        "{files} lies outside the project, so this was not checked.",
+        "{files} がプロジェクトの外にあるため、確認していません。",
+    ),
     "outside": (
         "{files} lies outside the project, so this was not checked.",
         "{files} がプロジェクトの外にあるため、確認していません。",
@@ -165,10 +169,8 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
         en = f"As of the record of {day}." if day else "As of the record."
         ja = f"{day} の記録のとおりです。" if day else "記録したときの状態です。"
         return {
-            "en": en
-            + " The files behind it are not included in this copy, so nothing was checked now.",
-            "ja": ja
-            + "根拠のファイルがこの公開版に含まれないため、いまは確認していません。",
+            "en": en + " Files behind it cannot be read here, so it was not checked again now.",
+            "ja": ja + "根拠のファイルをここでは読めないため、いまは確認していません。",
         }
     if state == "not_checked":
         reason = present.get("reason") or "no_path"

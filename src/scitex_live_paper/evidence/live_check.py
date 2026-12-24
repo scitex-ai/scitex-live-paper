@@ -148,7 +148,7 @@ def normalize_triggers(triggers) -> list[str]:
     return found
 
 _WHY = {"too_large": "the file is too large to be read here.", "unreadable": "the file cannot be read.",
-        "outside": "the file lies outside the project.", "no_hash": "the paper keeps no usable hash of the file."}
+        "outside": "the file lies outside the project.", "external": "the file lies outside the project.", "no_hash": "the paper keeps no usable hash of the file."}
 
 #: What was found of each claim's own cited file and value, in the order they are counted.
 STATES = ("verified", "source_changed", "source_missing", "value_mismatch", "unchecked")

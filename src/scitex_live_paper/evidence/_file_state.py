@@ -53,8 +53,10 @@ NOT_CHECKED = "not_checked"
 CHECKING = "checking"
 
 #: Why a file was not checked. ``not_included``: it does not travel with this
-#: copy of the paper and there is no project here to look in.
-REASONS = ("missing", "not_included", "too_large", "unreadable", "outside", "no_hash")
+#: copy of the paper and there is no project here to look in. ``external``: the
+#: record itself says that it lay outside the project (``outside``: its path
+#: leads out, which the record did not say).
+REASONS = ("missing", "not_included", "external", "too_large", "unreadable", "outside", "no_hash")
 
 MAX_FILE_BYTES = 256 * 1024 * 1024
 MAX_TOTAL_BYTES = 1024 * 1024 * 1024
@@ -386,7 +388,7 @@ class FileChecker:
     ) -> dict[str, Any]:
         out: dict[str, Any] = {"path": self.shown(ref.path), "role": ref.role}
         if ref.external:
-            return {**out, "state": NOT_CHECKED, "reason": "outside"}
+            return {**out, "state": NOT_CHECKED, "reason": "external"}
         if (
             not usable_hash(ref.recorded)
             or not isinstance(ref.path, str)

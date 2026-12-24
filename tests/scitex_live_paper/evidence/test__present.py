@@ -341,6 +341,36 @@ def test_a_path_leading_out_of_the_project_is_never_read_nor_shown(paper, place)
     ) == ("not_checked", ["outside"], False)
 
 
+def _outside_by_the_record(paper, **more):
+    rewrite_report(
+        paper,
+        lambda r: node_of(r, "DIFF", TABLE).update(label="/scratch/runs/seedlings.csv", external=True, **more),
+    )
+
+
+def test_a_file_the_record_itself_puts_outside_the_project_leaves_the_record_standing(paper):
+    # Arrange
+    _outside_by_the_record(paper)
+    # Act
+    present = check(paper)["claims"][2]["present"]
+    # Assert
+    assert (present["state"], present["group"], present["say"]["en"]) == (
+        "as_recorded",
+        "recorded",
+        "As of the record of 2026-12-20. Files behind it cannot be read here, so it was not checked again now.",
+    )
+
+
+def test_a_changed_file_outweighs_one_outside_the_project(paper):
+    # Arrange
+    _outside_by_the_record(paper)
+    (paper / SCRIPT).write_text("print(1)\n")
+    # Act
+    found = states(check(paper))["DIFF"]
+    # Assert
+    assert found == "changed"
+
+
 @pytest.mark.parametrize("limits", [{"max_file": 40}, {"max_total": 60}])
 def test_a_file_over_the_limit_is_not_checked(paper, limits):
     # Arrange

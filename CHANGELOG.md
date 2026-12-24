@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.71] - 2026-12-25
+
 ### Added
 - The extra `stats` (`pip install scitex-live-paper[stats]`, also in `all`) brings SciTeX
   Stats 1.4.2, with which a file of test results is shown as a table of tests.
@@ -23,7 +25,8 @@ may change without a changelog entry.
   with the paper in it, beside the files for verification. Before, it held only those files,
   and nothing in it could be read without another program.
 - `present` per claim, `files` (each file's own state) and `pending` in `api/live-status`;
-  `?full=1` reads every file again and trusts no remembered hash (the re-check button asks so).
+  `?full=1` reads every file again and trusts no remembered hash (the re-check button asks so),
+  at most once in 15 seconds.
 - Large files are read in the background, in pieces: the reader opens at once and says
   "Checking…", which is not green. Limits, as Django settings:
   `SCITEX_LIVE_PAPER_MAX_CHECK_FILE_BYTES` (256 MiB) and
@@ -55,6 +58,8 @@ may change without a changelog entry.
   another version. A copy without its files says "As of the record of <day>". Papers made without
   this record are therefore no longer green: build them again, or add the files. Red is only a
   file that was read and differs.
+- Files the record itself marks as outside the project leave the number "as of the record of
+  <day>", in grey, with that reason; a file inside the project that differs still makes it red.
 - A site of files and an offline copy say that they show the day of the record, and their
   "supported" is grey.
 

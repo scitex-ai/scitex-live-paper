@@ -15,7 +15,8 @@ again (:mod:`._file_state`) and says, per claim, what holds now:
     The files are still being read. Ask again.
 ``as_recorded``
     The files do not travel with this copy of the paper and there is no
-    project here: what the record said on its day (``as_of``), and no more.
+    project here, or the record says that they lay outside the project: what the
+    record said on its day (``as_of``), and no more.
 ``not_checked``
     One of the files could not be checked, or the path is not known
     (``reason``). Never green by absence.
@@ -365,6 +366,7 @@ _REASON_ORDER = (
     "too_large",
     "outside",
     "no_hash",
+    "external",
     "not_included",
 )
 
@@ -376,8 +378,8 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
     reason = None
     if state == NOT_CHECKED:
         reason = next((r for r in _REASON_ORDER if r in reasons), "no_path")
-        # The files do not travel with this copy: the record's own day, and no more.
-        if reasons <= {"not_included"}:
+        # Files out of reach here, as the record knew: its own day, and no more.
+        if reasons <= {"not_included", "external"}:
             state = "as_recorded"
     elif state == UNCHANGED and mine["mismatch"]:
         state = "mismatch"

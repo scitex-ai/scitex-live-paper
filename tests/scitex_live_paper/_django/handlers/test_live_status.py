@@ -20,6 +20,7 @@ from scitex_live_paper import BundleContext, BundleSource, mount
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
 from test_live_check import make_project, write_live_report, write_report  # noqa: E402
+from scitex_live_paper._django.handlers.live_status import FULL_CHECK_SECONDS
 
 
 @pytest.fixture
@@ -137,6 +138,16 @@ def test_a_full_check_gives_its_moment_for_the_questions_that_follow(host):
     # Assert
     assert (full["since"] > 0, after["since"], after["pending"], _present(after), broken) == (
         True, full["since"], False, {"F01": "unchanged", "F02": "unchanged"}, [None] * 4)
+
+
+def test_full_checks_asked_for_together_read_the_files_once(host):
+    # Arrange
+    write_report(host.project, host.bundle)
+    url = "/mounted/paper/api/live-status?full=1"
+    # Act
+    moments = {json.loads(host.client.get(url).content)["since"] % FULL_CHECK_SECONDS for _ in range(3)}
+    # Assert
+    assert moments == {0}
 
 
 def test_the_host_sets_how_much_is_read(host):

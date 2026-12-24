@@ -46,6 +46,9 @@ __all__ = ["LIVE_REPORT", "handle_live_status", "present_status"]
 #: The provider's live report beside the frozen ``evidence-report.json``.
 LIVE_REPORT = "evidence-report.live.json"
 
+#: "Check again" reads every file anew, up to a gigabyte: once in this many seconds.
+FULL_CHECK_SECONDS = 15
+
 
 def _limit() -> int:
     return getattr(settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES)
@@ -86,12 +89,15 @@ def _live_report(bundle) -> Mapping[str, Any] | None:
 def _since(request) -> float | None:
     """The moment hashes must be younger than: now for ``?full=1``, else ``?since=`` (a full check going on)."""
     if request.GET.get("full") == "1":
-        return time.time()
+        # The files are read anew at most once per FULL_CHECK_SECONDS, whoever asks.
+        return time.time() // FULL_CHECK_SECONDS * FULL_CHECK_SECONDS
     try:
         moment = float(request.GET.get("since") or 0)
     except ValueError:
         return None
-    return moment if moment > 0 and math.isfinite(moment) else None
+    if not (moment > 0 and math.isfinite(moment)):
+        return None
+    return min(moment, time.time() // FULL_CHECK_SECONDS * FULL_CHECK_SECONDS)
 
 
 def present_status(request, *, wait: float = 0.4, since: float | None = None) -> dict[str, Any]:
