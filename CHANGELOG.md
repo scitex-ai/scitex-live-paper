@@ -16,6 +16,12 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **What the server says when something cannot be shown is in the reader's language.** A
+  Japanese page said "No evidence graph for this claim." and a dozen such sentences in
+  English.
+
 ## [0.5.69] - 2026-12-25
 
 ### Fixed
