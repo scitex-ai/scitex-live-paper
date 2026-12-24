@@ -15,7 +15,45 @@
  *      slot, and the version goes after it.
  *
  * When the page carries neither there is nothing to move.
+ *
+ * Every exported page loads this module, so it also shows the page's times in
+ * the reader's own zone: `<time datetime>`, and the day a line with
+ * `data-lp-at` ends with (the live reader's js/local-time.js does the same).
  */
+
+/** {day, stamp} of an ISO time in the reader's zone; null for a day alone or for no time. */
+function localMoment(iso) {
+  const at = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(iso ?? "") ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  const two = (n) => String(n).padStart(2, "0");
+  const day = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`;
+  return { day, stamp: `${day} ${two(at.getHours())}:${two(at.getMinutes())}` };
+}
+
+function localDay(text, iso) {
+  const place = text.lastIndexOf(iso.slice(0, 10));
+  const local = localMoment(iso);
+  return local && place >= 0 ? text.slice(0, place) + local.day + text.slice(place + 10) : text;
+}
+
+function showLocalTimes() {
+  for (const time of document.querySelectorAll("time[datetime]:not([data-lp-at])")) {
+    time.textContent = localMoment(time.dateTime)?.stamp ?? time.textContent;
+  }
+  for (const line of document.querySelectorAll("[data-lp-at]")) {
+    const text = [...line.childNodes].findLast((node) => node.nodeType === 3 && node.data.trim());
+    if (text) text.data = localDay(text.data, line.dataset.lpAt);
+  }
+  const version = document.querySelector("[data-lp-paper-version][data-lp-at]");
+  if (version) document.title = localDay(document.title, version.dataset.lpAt);
+}
+
+// The hub reader has its own (js/local-time.js).
+if (!document.getElementById("live-paper-root")) {
+  showLocalTimes();
+  // A claim's panel is written when it is opened (viewer.js).
+  window.LivePaperLocalStamp = (iso) => localMoment(iso)?.stamp ?? iso;
+}
 
 const SLOTTED = ["[data-lp-static-project]", "[data-lp-paper-version]"];
 

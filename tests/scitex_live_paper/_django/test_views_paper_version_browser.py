@@ -19,7 +19,7 @@ from django.core.handlers.wsgi import WSGIHandler
 
 from .handlers.test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .handlers.test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
-from .handlers.test_pdf_reader_pages_browser import _shot
+from .handlers.test_pdf_reader_pages_browser import _reader, _shot
 
 RECORD = {
     "schema": "paper-version/2",
@@ -30,6 +30,41 @@ RECORD = {
     "latest": {"label": "v1.2.0", "url": "/mounted/paper/?project=alice"},
 }
 IN_SLOT = ".stx-app-header__slot--project-selector [data-lp-paper-version]"
+
+
+def test_the_version_label_names_the_readers_own_day(
+    mounted_browser,  # noqa: F811
+    evidence_host,  # noqa: F811
+):
+    # Arrange: committed at 15:12 UTC, which is the next day in Tokyo.
+    evidence_host.contexts["alice"] = dataclasses.replace(
+        evidence_host.contexts["alice"], paper_version={**RECORD, "latest": None, "date": "2026-12-24T15:12:00+00:00"}
+    )
+    # Act
+    with _reader(mounted_browser, 1_440, 900, timezone_id="Asia/Tokyo") as page:
+        page.locator(IN_SLOT).wait_for(state="visible")
+        _shot(page, "paper-version-local-day")
+        shown = [page.locator(place).first.inner_text().strip().rpartition(" · ")[2]
+                 for place in (IN_SLOT, ".lp-panel-paper-version", "#live-paper-stage-notice")]
+    # Assert
+    assert shown == ["2026-12-25"] * 3
+
+
+def test_the_list_of_versions_names_the_readers_own_days(
+    mounted_browser,  # noqa: F811
+    evidence_host,  # noqa: F811
+):
+    # Arrange
+    tags = [{"name": "v1.1.0", "date": "2026-12-24T15:12:00+00:00"}, {"name": "v1.0.0", "date": "2026-11-02"}]
+    evidence_host.contexts["alice"] = dataclasses.replace(
+        evidence_host.contexts["alice"], paper_version={**RECORD, "latest": None, "tags": tags}
+    )
+    # Act
+    with _reader(mounted_browser, 1_440, 900, timezone_id="Asia/Tokyo") as page:
+        page.locator(IN_SLOT).wait_for(state="visible")
+        shown = page.locator(".lp-stage-versions time").all_text_contents()
+    # Assert
+    assert shown == ["2026-12-25", "2026-11-02"]
 
 
 def test_the_reader_shows_the_paper_version_and_the_latest(
@@ -48,6 +83,7 @@ def test_the_reader_shows_the_paper_version_and_the_latest(
     worker.start()
     ctx = mounted_browser.new_context(
         viewport={"width": 1280, "height": 800},
+        timezone_id="Asia/Tokyo",  # RECORD's own zone: the label names the reader's day
         extra_http_headers={"Authorization": "Bearer alice"},
     )
     # Act

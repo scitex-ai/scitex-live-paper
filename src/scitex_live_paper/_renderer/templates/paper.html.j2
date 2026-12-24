@@ -102,7 +102,7 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
-  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
+  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_at %} data-lp-at="{{ paper_version_at }}"{% endif %}{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
   <div class="lp-claim-panel-body"></div>
 </aside>
 

@@ -24,6 +24,7 @@ from __future__ import annotations
 import shutil
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -94,6 +95,18 @@ def _copy_into(out_dir: Path, rel_dest: str, source: Path) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, dest)
     return dest
+
+
+def _time_text(iso: str | None) -> str:
+    """A recorded time as read without a script, its zone named: "2026-12-24 15:12 UTC"."""
+    try:
+        at = datetime.fromisoformat(iso or "")
+    except ValueError:
+        return iso or ""
+    if len(iso) <= len("2026-12-24"):
+        return iso
+    zone = at.tzname()
+    return f"{at:%Y-%m-%d %H:%M}" + (f" {zone}" if zone else "")
 
 
 def render_claims_sidebar(
@@ -168,6 +181,8 @@ def render_claims_sidebar(
             "source_hash": c.source_hash or "",
             "registered_at": c.registered_at or "",
             "verified_at": c.verified_at or "",
+            "registered_text": _time_text(c.registered_at),
+            "verified_text": _time_text(c.verified_at),
             "gone": c.in_text is False,
         }
         for c in bundle.claims

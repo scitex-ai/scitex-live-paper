@@ -39,6 +39,26 @@ export function inLocalTime(sentence, iso) {
   return sentence.replace(new RegExp(`${day}( ${clock})?`, "g"), (_found, time) => (time ? local.stamp : local.day));
 }
 
+/**
+ * Show the day a line ends with ("draft abc1234 · 2026-12-24") as the reader's own day, on every
+ * element that carries the moment behind it (`data-lp-at`, or the `datetime` of a tag in the list
+ * of versions), and in the page's title.
+ */
+export function showLocalDays(scope) {
+  const localDay = (text, at) => {
+    const place = text.lastIndexOf(at.slice(0, 10));
+    const local = localMoment(at);
+    return local && place >= 0 ? text.slice(0, place) + local.day + text.slice(place + 10) : text;
+  };
+  const marked = [...scope.querySelectorAll("[data-lp-at], .lp-stage-versions time[datetime]")];
+  for (const element of marked) {
+    const line = [...element.childNodes].findLast((node) => node.nodeType === 3 && node.data.trim());
+    if (line) line.data = localDay(line.data, element.dataset.lpAt ?? element.dateTime);
+  }
+  const version = marked.find((element) => element.matches("[data-lp-paper-version]"));
+  if (version && scope.title) scope.title = localDay(scope.title, version.dataset.lpAt);
+}
+
 /** Keep the times a shared part writes in UTC inside *scope* (`<time datetime>`) in the reader's zone. */
 export function followTimes(scope) {
   if (!scope || scope.dataset.lpTimes) return;
