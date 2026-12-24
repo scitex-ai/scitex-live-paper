@@ -37,6 +37,9 @@ const MESSAGES = {
     rebuilding: "Requesting…",
     requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
     failed: "The rebuild could not be requested.",
+    unanswered: (time) => (time
+      ? `The re-check gave no answer. These are the states of ${time}.`
+      : "The live check gave no answer. These are the states of the time of writing."),
   },
   ja: {
     verified: "確認済み",
@@ -63,6 +66,9 @@ const MESSAGES = {
     rebuilding: "依頼中…",
     requested: "作り直しを依頼しました。新しい版として作られ、この版はそのまま残ります。",
     failed: "作り直しを依頼できませんでした。",
+    unanswered: (time) => (time
+      ? `再確認できませんでした。${time} 時点の状態です。`
+      : "再確認できませんでした。記事を作った時点の状態です。"),
   },
 };
 
@@ -117,6 +123,26 @@ function intactLine(rootEl) {
     else bannerHost(rootEl).after(line);
   }
   return line;
+}
+
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * A check that got no answer leaves the shown states as they are: say of when they
+ * are (*since*: the last check that answered; null: none did, so the paper's own).
+ */
+function sayUnanswered(rootEl, since) {
+  let line = rootEl.querySelector("#live-paper-live-unanswered");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-unanswered";
+    line.className = "lp-live-status lp-live-unanswered";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  line.textContent = words(rootEl).unanswered(since && clock(since));
 }
 
 function claimButton(claim, text) {
@@ -252,8 +278,7 @@ export function renderLiveStatus(rootEl, status) {
     : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
-    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t.intact(counts, time);
+    line.textContent = t.intact(counts, clock(status.checked_at));
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -335,18 +360,24 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
   let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
+  let answeredAt = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
 
   async function fetchStatus() {
-    const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
-      { headers: { Accept: "application/json" }, cache: "no-store" });
-    if (response.status === 404) {
-      stop(); // an older server without live verification
+    try {
+      const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
+        { headers: { Accept: "application/json" }, cache: "no-store" });
+      if (response.status === 404) {
+        stop(); // an older server without live verification
+        return null;
+      }
+      return response.ok ? await response.json() : null;
+    } catch (error) {
+      console.warn("[live-paper] live status check got no answer", error);
       return null;
     }
-    return response.ok ? response.json() : null;
   }
 
   async function check(options = {}) {
@@ -365,7 +396,12 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
           await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
-        if (!status) return null;
+        if (!status) {
+          if (!stopped) sayUnanswered(rootEl, answeredAt);
+          return null;
+        }
+        answeredAt = status.checked_at;
+        rootEl.querySelector("#live-paper-live-unanswered")?.remove();
         markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;

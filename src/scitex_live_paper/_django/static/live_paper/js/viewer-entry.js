@@ -7420,6 +7420,13 @@ function applyAttribution(listEl, attribution) {
     label.rel = "noopener noreferrer";
   }
   item.append(label);
+  const address = typeof attribution.address === "string" ? attribution.address.trim() : "";
+  if (address) {
+    const small = document.createElement("span");
+    small.className = "lp-claim-legend-attribution-address";
+    small.textContent = address;
+    item.append(" ", small);
+  }
   listEl.append(item);
 }
 
@@ -7952,7 +7959,8 @@ var MESSAGES2 = {
     rebuild: "Rebuild",
     rebuilding: "Requesting\u2026",
     requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
-    failed: "The rebuild could not be requested."
+    failed: "The rebuild could not be requested.",
+    unanswered: (time) => time ? `The re-check gave no answer. These are the states of ${time}.` : "The live check gave no answer. These are the states of the time of writing."
   },
   ja: {
     verified: "\u78BA\u8A8D\u6E08\u307F",
@@ -7978,7 +7986,8 @@ var MESSAGES2 = {
     rebuild: "\u4F5C\u308A\u76F4\u3059",
     rebuilding: "\u4F9D\u983C\u4E2D\u2026",
     requested: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3057\u307E\u3057\u305F\u3002\u65B0\u3057\u3044\u7248\u3068\u3057\u3066\u4F5C\u3089\u308C\u3001\u3053\u306E\u7248\u306F\u305D\u306E\u307E\u307E\u6B8B\u308A\u307E\u3059\u3002",
-    failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002"
+    failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+    unanswered: (time) => time ? `\u518D\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002${time} \u6642\u70B9\u306E\u72B6\u614B\u3067\u3059\u3002` : "\u518D\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u8A18\u4E8B\u3092\u4F5C\u3063\u305F\u6642\u70B9\u306E\u72B6\u614B\u3067\u3059\u3002"
   }
 };
 var BROKEN2 = ["source_changed", "source_missing", "value_mismatch"];
@@ -8020,6 +8029,20 @@ function intactLine(rootEl) {
     else bannerHost(rootEl).after(line);
   }
   return line;
+}
+var clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function sayUnanswered(rootEl, since) {
+  let line = rootEl.querySelector("#live-paper-live-unanswered");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-unanswered";
+    line.className = "lp-live-status lp-live-unanswered";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  line.textContent = words(rootEl).unanswered(since && clock(since));
 }
 function claimButton(claim, text2) {
   const button = document.createElement("button");
@@ -8150,8 +8173,7 @@ function renderLiveStatus(rootEl, status) {
   line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !status.claims.length;
   if (!line.hidden) {
-    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t2.intact(counts, time);
+    line.textContent = t2.intact(counts, clock(status.checked_at));
   }
   rootEl._livePaperLiveStatus = status;
   markRows(rootEl, rootEl);
@@ -8216,19 +8238,25 @@ function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
   let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
+  let answeredAt = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
   async function fetchStatus() {
-    const response = await fetch(
-      withBundleContext(`${apiBase}live-status?level=${level}`),
-      { headers: { Accept: "application/json" }, cache: "no-store" }
-    );
-    if (response.status === 404) {
-      stop();
+    try {
+      const response = await fetch(
+        withBundleContext(`${apiBase}live-status?level=${level}`),
+        { headers: { Accept: "application/json" }, cache: "no-store" }
+      );
+      if (response.status === 404) {
+        stop();
+        return null;
+      }
+      return response.ok ? await response.json() : null;
+    } catch (error) {
+      console.warn("[live-paper] live status check got no answer", error);
       return null;
     }
-    return response.ok ? response.json() : null;
   }
   async function check(options = {}) {
     if (stopped) return null;
@@ -8243,7 +8271,12 @@ function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
           await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
-        if (!status) return null;
+        if (!status) {
+          if (!stopped) sayUnanswered(rootEl, answeredAt);
+          return null;
+        }
+        answeredAt = status.checked_at;
+        rootEl.querySelector("#live-paper-live-unanswered")?.remove();
         markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;

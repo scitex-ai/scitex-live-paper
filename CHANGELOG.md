@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Added
+
+- **The Key names the credit's short address** (`github.com/…`) in small text beside
+  it, when the bundle carries one, so it can be read on a screenshot or in print.
+
+### Fixed
+
+- **The reader says when the live check gave no answer.** The states then shown are
+  those of the time of writing, or of the last check that answered; a line at the top
+  of the claims says which. It goes away with the next check that answers (#347).
+
 ## [0.5.66] - 2026-12-24
 
 ### Fixed
