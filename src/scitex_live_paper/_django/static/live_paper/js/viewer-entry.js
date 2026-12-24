@@ -6493,10 +6493,24 @@ function hideEvidenceDrawer(rootEl) {
   toggle.setAttribute("aria-expanded", "false");
   return toggle;
 }
+function markInHtml(frame, id) {
+  const doc = frame.contentDocument;
+  const marks = [...doc?.querySelectorAll("mark.lp-claim-span[data-claim-id]") ?? []];
+  const places = marks.filter((mark) => mark.dataset.claimId === id);
+  if (!places.length) return false;
+  for (const mark of marks) mark.toggleAttribute("data-lp-active", mark.dataset.claimId === id);
+  const view = frame.contentWindow;
+  const inSight = places.some((mark) => {
+    const box = mark.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= view.innerHeight;
+  });
+  if (!inSight) view.scrollBy({ top: places[0].getBoundingClientRect().top - view.innerHeight / 2 });
+  return true;
+}
 function bindManuscriptFormats(rootEl, navigation2) {
   const tabs = rootEl.querySelector(".lp-format-tabs");
-  if (!tabs) return () => {
-  };
+  if (!tabs) return { showPdf: () => {
+  }, showInHtml: () => null };
   const pdfTab = tabs.querySelector("#lp-format-pdf");
   const pdf = rootEl.querySelector("#lp-format-panel-pdf");
   const html = rootEl.querySelector("#lp-format-panel-html");
@@ -6521,8 +6535,11 @@ function bindManuscriptFormats(rootEl, navigation2) {
       }));
     }
   });
-  return () => {
-    if (pdf.hidden) pdfTab.click();
+  return {
+    showPdf: () => {
+      if (pdf.hidden) pdfTab.click();
+    },
+    showInHtml: (id) => html.hidden ? null : markInHtml(frame, id)
   };
 }
 function bindPdfTheme(rootEl) {
@@ -8952,7 +8969,9 @@ async function boot(rootEl) {
   }
   const documents = bundleInfo?.documents ?? claimsPayload?.documents ?? [];
   const hasSupplement = documents.some((doc) => (doc?.doc_type ?? doc) === "supplementary");
-  function showClaimInPdf(claim) {
+  function showClaimInText(claim, { opened }) {
+    const inHtml = showInHtml(claim.claim_id);
+    if (inHtml || inHtml === false && opened) return;
     const overlay = toOverlay(claim, claimDocument(claim, viewer.docType));
     if (!overlay) return;
     showPdf();
@@ -8991,11 +9010,11 @@ async function boot(rootEl) {
         links.record(id);
       }
       if (event.detail?.navigate && !event.detail?.preview && sidebar.querySelector(".lp-claim-detail")?.dataset.claimId === id) {
-        showClaimInPdf(claim);
+        showClaimInText(claim, { opened: true });
         return;
       }
       showClaim(sidebar, claim, !event.detail?.preview);
-      if (event.detail?.navigate && !event.detail?.preview) showClaimInPdf(claim);
+      if (event.detail?.navigate && !event.detail?.preview) showClaimInText(claim, { opened: false });
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
@@ -9016,7 +9035,7 @@ async function boot(rootEl) {
   });
   const pdfContainer = ensurePdfContainer(rootEl);
   const navigation2 = rootEl.querySelector("#live-paper-navigation");
-  const showPdf = bindManuscriptFormats(rootEl, navigation2);
+  const { showPdf, showInHtml } = bindManuscriptFormats(rootEl, navigation2);
   const viewer = new PDFViewer({
     ...sidebarOptions,
     showPdf,
@@ -9134,7 +9153,7 @@ async function boot(rootEl) {
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);
-    if (claim) showClaimInPdf(claim);
+    if (claim) showClaimInText(claim, { opened: false });
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }

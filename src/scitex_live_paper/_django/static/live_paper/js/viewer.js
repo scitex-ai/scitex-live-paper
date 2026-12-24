@@ -298,8 +298,12 @@ async function boot(rootEl) {
   const hasSupplement = documents.some((doc) => (doc?.doc_type ?? doc) === "supplementary");
 
   /** A claim's mark: in the shown document when it is printed there, else in
-   * the document it is printed in (the viewer switches to it). */
-  function showClaimInPdf(claim) {
+   * the document it is printed in (the viewer switches to it). A reader of the
+   * HTML manuscript stays in it: the PDF opens only for another claim that the
+   * HTML does not print. */
+  function showClaimInText(claim, { opened }) {
+    const inHtml = showInHtml(claim.claim_id);
+    if (inHtml || (inHtml === false && opened)) return;
     const overlay = toOverlay(claim, claimDocument(claim, viewer.docType));
     if (!overlay) return;
     showPdf();
@@ -347,11 +351,11 @@ async function boot(rootEl) {
       }
       if (event.detail?.navigate && !event.detail?.preview &&
           sidebar.querySelector(".lp-claim-detail")?.dataset.claimId === id) {
-        showClaimInPdf(claim);
+        showClaimInText(claim, { opened: true });
         return;
       }
       showClaim(sidebar, claim, !event.detail?.preview);
-      if (event.detail?.navigate && !event.detail?.preview) showClaimInPdf(claim);
+      if (event.detail?.navigate && !event.detail?.preview) showClaimInText(claim, { opened: false });
     } catch (err) {
       console.warn("[live-paper] anchor detail render failed", err);
     }
@@ -377,7 +381,7 @@ async function boot(rootEl) {
 
   const pdfContainer = ensurePdfContainer(rootEl);
   const navigation = rootEl.querySelector("#live-paper-navigation");
-  const showPdf = bindManuscriptFormats(rootEl, navigation);
+  const { showPdf, showInHtml } = bindManuscriptFormats(rootEl, navigation);
   const viewer = new PDFViewer({
     ...sidebarOptions,
     showPdf,
@@ -509,7 +513,7 @@ async function boot(rootEl) {
   const shareStatus = bindShare(rootEl);
   openSharedClaim(rootEl, viewer.claims, shareStatus, (id) => {
     const claim = viewer.claims.find((entry) => entry.claim_id === id);
-    if (claim) showClaimInPdf(claim);
+    if (claim) showClaimInText(claim, { opened: false });
   });
   if (new URL(location.href).searchParams.get("shared") !== "1") links.openFromHash();
 }
