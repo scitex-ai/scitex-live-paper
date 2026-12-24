@@ -2860,7 +2860,7 @@ function presentElement(claim, node) {
   name.textContent = groupName(group, node);
   if (!NEUTRAL.includes(group)) words2.append(name, " ");
   words2.append(presentSentence(claim, node));
-  if (group === "recorded" || group === "unchecked") {
+  if ((group === "recorded" || group === "unchecked") && !claim?.present?.not_published) {
     const hint = document.createElement("small");
     hint.textContent = authorHint(node);
     words2.append(" ", hint);
@@ -8371,6 +8371,7 @@ var MESSAGES2 = {
       suspect: (n) => `${n} not confirmed when the paper was made`,
       exception: (n) => `${n} declared by the author as outside the check`
     },
+    notPublished: (n) => `of all these, ${n} ${n === 1 ? "rests" : "rest"} on files that are not published`,
     why: {
       missing: "a file is missing",
       too_large: "a file is too large",
@@ -8410,6 +8411,7 @@ var MESSAGES2 = {
       suspect: (n) => `${n}\u4EF6\u306F\u3001\u8AD6\u6587\u3092\u4F5C\u3063\u305F\u3068\u304D\u306B\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u307E\u305B\u3093`,
       exception: (n) => `${n}\u4EF6\u306F\u3001\u8457\u8005\u306E\u7533\u544A\u306B\u3088\u308A\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059`
     },
+    notPublished: (n) => `\u3053\u306E\u3046\u3061${n}\u4EF6\u306F\u3001\u516C\u958B\u3057\u3066\u3044\u306A\u3044\u30D5\u30A1\u30A4\u30EB\u306B\u57FA\u3065\u3044\u3066\u3044\u307E\u3059`,
     why: {
       missing: "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
       too_large: "\u30D5\u30A1\u30A4\u30EB\u304C\u5927\u304D\u3059\u304E\u307E\u3059",
@@ -8614,7 +8616,10 @@ function sayStates(rootEl, status, t2) {
     recorded: groups.get("recorded")?.map((claim) => claim.present.as_of).filter(Boolean).sort().at(-1),
     unchecked: [...new Set((groups.get("unchecked") ?? []).map((claim) => t2.why[claim.present.reason]).filter(Boolean))].slice(0, 2).join(t2 === MESSAGES2.ja ? "\u3001" : ", ")
   };
-  line.textContent = t2.line(ORDER2.filter(count).map((group) => t2.parts[group](count(group), detail[group])), time);
+  const said = ORDER2.filter(count).map((group) => t2.parts[group](count(group), detail[group]));
+  const kept = counted2.filter((claim) => claim.present?.not_published).length;
+  if (kept) said.push(t2.notPublished(kept));
+  line.textContent = t2.line(said, time);
   if (!neutral) return;
   const hint = document.createElement("small");
   hint.textContent = authorHint(rootEl);

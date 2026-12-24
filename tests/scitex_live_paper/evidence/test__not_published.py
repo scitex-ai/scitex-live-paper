@@ -57,6 +57,28 @@ def test_the_sentence_on_the_number_says_it_too_in_japanese(paper):
     )
 
 
+def test_every_number_on_a_listed_file_carries_the_mark_that_is_counted(paper):
+    # Arrange: one file listed, another one changed; the mark does not depend on the state.
+    (paper / TABLE).unlink()
+    (paper / SCRIPT).write_text("print(1)\n")
+    _list(paper, {"path": TABLE, "reason": WHY})
+    # Act
+    claims = check(paper)["claims"]
+    # Assert
+    assert [c["present"].get("not_published") for c in claims] == [None, None, True, True]
+
+
+@pytest.mark.parametrize("path", [".", "./", "/", "", " "])
+def test_an_entry_for_the_whole_project_has_no_effect(paper, path):
+    # Arrange
+    (paper / TABLE).unlink()
+    _list(paper, {"path": path, "reason": WHY})
+    # Act
+    found = (read_not_published([paper]), _present(paper)["state"])
+    # Assert
+    assert found == ({}, "not_checked")
+
+
 def test_an_absent_file_that_is_not_listed_is_not_checked(paper):
     # Arrange
     (paper / TABLE).unlink()

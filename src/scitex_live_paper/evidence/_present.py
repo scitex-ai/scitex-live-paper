@@ -427,6 +427,8 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
     }
     if reason:
         present["reason"] = reason
+    if "not_published" in reasons:
+        present["not_published"] = True
     return {
         **present,
         "say": present_words({**present, "files": listed}, claim.claim_type),
