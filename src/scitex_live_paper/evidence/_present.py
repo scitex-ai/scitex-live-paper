@@ -188,8 +188,15 @@ def stored_group(claim, display_groups: Mapping[str, str] | None = None) -> str:
 
 
 def _stored(claim, entry: Mapping[str, Any], display_groups) -> str:
-    """:func:`stored_group`, or ``failed`` where the provider's record says the value does not hold."""
-    return "failed" if entry.get("state") == NOT_SUPPORTED else stored_group(claim, display_groups)
+    """:func:`stored_group`, corrected by the provider's record, never upwards.
+
+    ``failed`` where it says the value does not hold; ``exception`` where a step
+    behind it was declared by hand, also when the registry alone says verified.
+    """
+    if entry.get("state") == NOT_SUPPORTED:
+        return "failed"
+    stored = stored_group(claim, display_groups)
+    return "exception" if stored == "verified" and entry.get("declared_exception") else stored
 
 
 def _never_checked(claim) -> bool:
