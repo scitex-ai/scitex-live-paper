@@ -1,4 +1,5 @@
 import { withBundleContext } from "./_utils.js";
+import { applyLiveStatus, liveState } from "./claim-summary.js";
 import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
 import { localClock } from "./local-time.js";
 
@@ -23,13 +24,19 @@ const MESSAGES = {
     unavailable: "Not re-checked here",
     no_file: "No file to re-check",
     broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
-    intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value} claim${value === 1 ? "" : "s"} checked against the source`,
-        source && `${source}: the source is unchanged, the number itself was not compared`,
-        unchecked && `${unchecked} not checkable`,
-        unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
-        noFile && `${noFile} cite no file of their own (they rest on other claims)`].filter(Boolean).join("; ") + ` (${time}).`
-      : `All ${value} claims checked against their sources (${time}).`),
+    // "Verified" here is the number the counters below show, less what was not looked at again.
+    intact: (n, total, time) => (n.compared === total ? `All ${total} claims checked against their sources (${time}).`
+      : [n.unchanged && n.compared && `${n.compared + n.unchanged} claims verified: ${n.compared} checked against the source, ${n.unchanged} by the unchanged source file only`,
+        n.unchanged && !n.compared && `${n.unchanged} claim${n.unchanged === 1 ? "" : "s"} verified by the unchanged source file only`,
+        n.compared && !n.unchanged && `${n.compared} claim${n.compared === 1 ? "" : "s"} checked against the source`,
+        n.only_unchanged && `${n.only_unchanged}: the source is unchanged, the number itself was not compared`,
+        n.failed && `${n.failed} did not match when the paper was made`,
+        n.unconfirmed && `${n.unconfirmed} not confirmed when the paper was made`,
+        n.exception && `${n.exception} declared by the author as outside the check`,
+        n.unchecked && `${n.unchecked} not checkable`,
+        n.unavailable && `${n.unavailable} not re-checked here, because the source files are not included in this copy`,
+        n.unrecorded && `${n.unrecorded} not re-checked, because the paper keeps no record of the source's content`,
+        n.no_file && `${n.no_file} cite no file of their own (they rest on other claims)`].filter(Boolean).join("; ") + ` (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
     removed: "removed from the project",
@@ -52,13 +59,18 @@ const MESSAGES = {
     unavailable: "ここでは再確認なし",
     no_file: "再確認の対象外",
     broken: (n) => `根拠のつながりが切れています（${n}件）：`,
-    intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value}件を元資料で確認済み`,
-        source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
-        unchecked && `${unchecked}件は確認できません`,
-        unavailable && `${unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`,
-        noFile && `${noFile}件は、ほかの数値などを根拠とし、直接のファイルがないため対象外です`].filter(Boolean).join("、") + `（${time}）`
-      : `${value}件すべてを元資料で確認済み（${time}）`),
+    intact: (n, total, time) => (n.compared === total ? `${total}件すべてを元資料で確認済み（${time}）`
+      : [n.unchanged && n.compared && `${n.compared + n.unchanged}件を確認済み（${n.compared}件は元資料と照合、${n.unchanged}件は元資料が変わっていないことだけ）`,
+        n.unchanged && !n.compared && `${n.unchanged}件を確認済み（元資料が変わっていないことだけ）`,
+        n.compared && !n.unchanged && `${n.compared}件を元資料で確認済み`,
+        n.only_unchanged && `${n.only_unchanged}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
+        n.failed && `${n.failed}件は、論文を作ったときの確認で一致していません`,
+        n.unconfirmed && `${n.unconfirmed}件は、論文を作ったときに確かめられていません`,
+        n.exception && `${n.exception}件は、著者の申告により確認の対象外です`,
+        n.unchecked && `${n.unchecked}件は確認できません`,
+        n.unavailable && `${n.unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`,
+        n.unrecorded && `${n.unrecorded}件は、元資料の中身の記録が論文にないため、再確認していません`,
+        n.no_file && `${n.no_file}件は、ほかの数値などを根拠とし、直接のファイルがないため対象外です`].filter(Boolean).join("、") + `（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
     removed: "プロジェクトから削除されました",
@@ -90,6 +102,7 @@ const hasNoFile = (claim) => claim.status === "unchecked" && claim.checked === "
 function stateWords(claim, t) {
   if (isUnavailable(claim)) return t.unavailable;
   if (hasNoFile(claim)) return t.no_file;
+  if (claim.status === "unchecked" && claim.unrecorded) return t.unavailable;
   if (claim.status === "verified" && claim.checked === "source") return t.unchanged;
   return t[claim.status] ?? claim.status;
 }
@@ -256,8 +269,14 @@ function rebuildButton(url, changed, t) {
   return wrap;
 }
 
-/** Draw *status* into the banner and onto the claim rows. */
-export function renderLiveStatus(rootEl, status) {
+/**
+ * Draw *status* into the banner and onto the claim rows. *claims* are the paper's own (the live
+ * answer is kept on them, applyLiveStatus) and *displayGroups* their legend's: the headline
+ * counts them as the counters below it do.
+ */
+export function renderLiveStatus(rootEl, status, claims = [], displayGroups = {}) {
+  applyLiveStatus(claims, status);
+  const stated = new Map(claims.map((claim) => [claim.claim_id, claim]));
   const t = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
@@ -271,18 +290,20 @@ export function renderLiveStatus(rootEl, status) {
   // All well: one quiet line in the claims pane, never over the paper.
   const line = intactLine(rootEl);
   const counted = status.claims.filter((c) => c.in_text !== false);
-  const verified = counted.filter((c) => c.status === "verified");
-  const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = counted.filter(isUnavailable).length;
-  const noFile = counted.filter(hasNoFile).length;
-  const counts = { value: verified.length - source, source, unavailable, noFile,
-    unchecked: counted.filter((c) => c.status === "unchecked").length - unavailable - noFile };
+  const counts = {};
+  for (const live of counted) {
+    const claim = stated.get(live.claim_id) ?? { status: "verified", live };
+    const state = liveState(claim, displayGroups);
+    counts[state] = (counts[state] ?? 0) + 1;
+    live.unrecorded = state === "unrecorded";
+  }
+  const { compared = 0, unavailable = 0, no_file = 0, unrecorded = 0 } = counts;
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === counted.length ? "unavailable"
-    : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.dataset.checked = unavailable + no_file + unrecorded === counted.length ? "unavailable"
+    : compared + no_file === counted.length ? "value" : "partly";
   line.hidden = broken || updates || !counted.length;
   if (!line.hidden) {
-    line.textContent = t.intact(counts, localClock(status.checked_at, rootEl));
+    line.textContent = t.intact(counts, counted.length, localClock(status.checked_at, rootEl));
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -358,7 +379,7 @@ async function refreshLiveReport(url) {
  * With `nothingToCheck` (no number in the text) the reader is shown no check:
  * no button, no time, no word of a check that gave no answer.
  */
-export function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = false } = {}) {
+export function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = false, claims = [], displayGroups = {} } = {}) {
   const chosen = parseTriggers(triggers);
   if (nothingToCheck) chosen.button = false;
   // The levels the host allows (bundle-info live_check_levels; default 1, 2);
@@ -413,7 +434,7 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToChe
         if (status.digest !== digest) {
           const first = digest === null;
           digest = status.digest;
-          renderLiveStatus(rootEl, status);
+          renderLiveStatus(rootEl, status, claims, displayGroups);
           rootEl.dispatchEvent(new CustomEvent("live-paper:live-status", { detail: status }));
           if (!first) rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated"));
         }

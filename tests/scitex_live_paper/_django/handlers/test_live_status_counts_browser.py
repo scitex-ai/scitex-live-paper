@@ -103,3 +103,79 @@ def test_a_sentence_on_a_changed_number_is_no_longer_verified(verified_paper, mo
     assert (seen["counts"], seen["stored"], seen["marks"]["S1"], seen["marks"]["S2"], seen["marks"]["S3"]) == (
         {"verified": 2, "suspect": 2, "failed": 0, "exception": 0, "changed": 1}, ["F01", "S3"],
         "suspect", "suspect", "sentence"), seen
+
+
+ANSWERS = """() => {
+  const shown = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  const solid = (e) => shown(e) && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)';
+  return {
+    line: document.querySelector('#live-paper-live-checked').textContent,
+    counts: Object.fromEntries([...document.querySelectorAll('.lp-claim-summary-state')]
+      .filter((c) => c.dataset.count !== '0').map((c) => [c.dataset.group, Number(c.dataset.count)])),
+    badges: Object.fromEntries([...document.querySelectorAll('.lp-claim[data-claim-id]')].map((row) => [row.dataset.claimId,
+      [...row.querySelectorAll(':scope > .lp-claim-status, :scope > .lp-claim-live')].filter(solid).map((e) => e.textContent)])),
+  };
+}"""
+
+
+def _answers(live_host, mounted_browser, states, report, shot, look=ANSWERS):  # noqa: F811
+    """What headline, counters and badges say; *states*: the stored ones, *report*: claim id -> its report entry."""
+    _, bundle, _ = live_host
+    claims = json.loads((bundle / "claims.json").read_text())["claims"]
+    for claim, state in zip(claims, states):
+        claim.update(state)
+    (bundle / "claims.json").write_text(json.dumps({"claims": claims}))
+    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
+        {"claim_id": name, "reason": "Read.", **entry} for name, entry in report.items()]}))
+    with _reader(mounted_browser, 1_440, 900) as page:
+        page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live', state="attached")
+        _shot(page, shot)
+        return page.evaluate(look)
+
+
+LEVEL_1 = {"verdict": "verified", "achieved_level": 1}
+LEVEL_2 = {"verdict": "verified", "achieved_level": 2}
+
+
+def test_headline_counters_and_badges_agree_for_numbers_never_checked_before(live_host, mounted_browser):  # noqa: F811
+    # Arrange: both only registered; the check compares one, of the other it knows the file only.
+    states = [{"status": "registered"}, {"status": "registered"}]
+    report = {"F01": {"state": "supported", "verification": LEVEL_2}, "F02": {"state": "supported", "verification": LEVEL_1}}
+    # Act
+    seen = _answers(live_host, mounted_browser, states, report, "live-agree-registered")
+    # Assert
+    assert (seen["counts"], [len(b) for b in seen["badges"].values()], seen["badges"]["F02"]) == (
+        {"verified": 1, "suspect": 1}, [1, 1], ["Source unchanged"]), seen
+
+
+def test_headline_counts_what_the_counters_count_as_verified(live_host, mounted_browser):  # noqa: F811
+    # Arrange: both verified when the paper was made; one number is compared again, one file is unchanged.
+    states = [{"status": "verified"}, {"status": "verified"}]
+    report = {"F01": {"state": "supported", "verification": LEVEL_2}, "F02": {"state": "supported", "verification": LEVEL_1}}
+    # Act
+    seen = _answers(live_host, mounted_browser, states, report, "live-agree-verified")
+    # Assert
+    assert (seen["counts"], [len(b) for b in seen["badges"].values()], seen["line"].startswith("2 claims verified: 1 ")) == (
+        {"verified": 2}, [1, 1], True), seen
+
+
+def test_a_failure_found_when_the_paper_was_made_is_in_the_headline(live_host, mounted_browser):  # noqa: F811
+    # Arrange
+    states = [{"status": "verified"}, {"status": "mismatch"}]
+    report = {"F01": {"state": "supported"}, "F02": {"state": "supported"}}
+    # Act
+    seen = _answers(live_host, mounted_browser, states, report, "live-agree-failed")
+    # Assert
+    assert (seen["counts"], [len(b) for b in seen["badges"].values()], "1 did not match when the paper was made" in seen["line"]) == (
+        {"verified": 1, "failed": 1}, [1, 1], True), seen
+
+
+def test_a_rows_edge_has_the_colour_of_its_badge(live_host, mounted_browser):  # noqa: F811
+    # Arrange: F01 was only registered; the check just made compares it.
+    states = [{"status": "registered"}, {"status": "verified"}]
+    report = {name: {"state": "supported", "verification": LEVEL_2} for name in ("F01", "F02")}
+    edge = "() => ['F01', 'F02'].map((id) => getComputedStyle(document.querySelector(`.lp-claim[data-claim-id=\"${id}\"]`)).borderLeftColor)"
+    # Act
+    seen = _answers(live_host, mounted_browser, states, report, "live-agree-edge", look=edge)
+    # Assert
+    assert seen[0] == seen[1], seen

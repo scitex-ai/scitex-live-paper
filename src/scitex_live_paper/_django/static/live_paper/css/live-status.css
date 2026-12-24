@@ -47,8 +47,16 @@
 .lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
 .lp-claim-live[data-status="source_changed"],
 .lp-claim-live[data-status="source_missing"] { background: var(--lp-status-suspect); color: #1f2328; }
-/* The state the paper was made with no longer holds: only the live one is shown. */
-.lp-claim[data-live-group] > .lp-claim-status { display: none; }
+/* One badge a row. Where the stored one no longer holds, the live one is it; where it
+ * does, what the check adds to it is a plain note, and nothing when it says the same. */
+.lp-claim[data-badge="live"] > .lp-claim-status { display: none; }
+.lp-claim[data-badge="stored"] > .lp-claim-live { background: none; color: var(--lp-muted); padding: 0; }
+.lp-claim[data-badge="stored"] > .lp-claim-live[data-checked="value"] { display: none; }
+/* The row's edge has the colour of the state that holds now, as its badge does. */
+.lp-claim[data-claim-id][data-live-group="verified"] { border-left-color: var(--lp-group-verified); }
+.lp-claim[data-claim-id][data-live-group="suspect"],
+.lp-claim[data-claim-id][data-live-group="changed"] { border-left-color: var(--lp-group-suspect); }
+.lp-claim[data-claim-id][data-live-group="failed"] { border-left-color: var(--lp-group-failed); }
 .lp-claim-rests {
   align-self: flex-start;
   width: fit-content;

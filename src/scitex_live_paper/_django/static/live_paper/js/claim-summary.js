@@ -22,7 +22,11 @@
  * What a live check found (live-status.js) goes before the state stored when
  * the paper was made: a claim whose source has changed or gone since is
  * counted under "Source changed", never under Verified. That state is listed
- * only while a claim is in it.
+ * only while a claim is in it. A claim only registered was never checked, so
+ * a check that compared its number with the source decides for it, too; what
+ * was found when the paper was made (a failure, an undeclared source) stays.
+ * The headline of the live check and the row badges take the same answer
+ * (liveState, claimGroup), so the three never contradict one another.
  */
 import { readerLanguage, t } from "./i18n.js";
 
@@ -59,6 +63,18 @@ export function applyLiveStatus(claims, status) {
   }
 }
 
+/** Whether nothing was found out about the claim yet: it is registered, and no more. */
+function neverChecked(claim) {
+  const status = claim?.extras?.resolved_status ?? claim?.resolved_status ?? claim?.status;
+  return !status || status === "registered";
+}
+
+/** Whether the number was compared with its source: just now, or, where that is out of reach here, for this paper. */
+function numberCompared(live) {
+  if (live?.status === "verified") return live.checked === "value";
+  return live?.status === "unchecked" && ["unavailable", "no_file"].includes(live.checked) && live.reported === "value";
+}
+
 /** The state the live check puts a claim in, or null where it leaves the stored one. */
 function liveGroup(claim, stored) {
   const live = claim?.live;
@@ -71,7 +87,28 @@ function liveGroup(claim, stored) {
   // citing none, puts nothing in doubt.
   if (live?.status === "unchecked" && live.cited_hash && !["unavailable", "no_file"].includes(live.checked) &&
       stored === "verified") return "suspect";
+  if (stored === "suspect" && neverChecked(claim) && numberCompared(live)) return "verified";
   return null;
+}
+
+/**
+ * What the headline says of a claim after a check (applyLiveStatus), in keeping with claimGroup:
+ *   compared, unchanged           counted as verified: by its number, by its unchanged file only
+ *   only_unchanged                the file is unchanged, the number was never compared
+ *   unavailable, no_file, unrecorded   not looked at again here; the paper's own state holds
+ *   failed, unconfirmed, exception     found when the paper was made, and not undone by the check
+ *   unchecked                     the check could not tell
+ */
+export function liveState(claim, displayGroups = {}) {
+  const live = claim?.live;
+  const group = claimGroup(claim, displayGroups);
+  if (live?.status === "verified") {
+    if (group === "verified") return live.checked === "source" ? "unchanged" : "compared";
+    if (group === "failed" || group === "exception") return group;
+    return neverChecked(claim) ? "only_unchanged" : "unconfirmed";
+  }
+  if (live?.checked === "unavailable" || live?.checked === "no_file") return live.checked;
+  return group === "verified" && !live?.cited_hash ? "unrecorded" : "unchecked";
 }
 
 /** The legend group a claim status is coloured as (css/claim-marks.css, the toolbar key). */

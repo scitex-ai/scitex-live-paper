@@ -304,6 +304,14 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
         "source_file": claim.source_file,
         "cited_hash": cited,
     }
+    made = reported.get(claim.claim_id)
+    if made is not None and made.get("state") == SUPPORTED:
+        # What the paper's own report compared, for a reader without the sources.
+        result["reported"] = "value" if _compared(made) else "source"
+    if isinstance(claim.source_file, str) and Path(claim.source_file).is_absolute():
+        # An older provider wrote the path on the author's machine, which nothing here may follow.
+        return {**result, "status": "unchecked", "checked": "unavailable",
+                "reason": "The source is named by its place on the author's machine and is not available here."}
     if source is None or not isinstance(cited, str) or not cited.strip():
         entry = reported.get(claim.claim_id)
         if source is None and entry is not None and entry.get("state") == SUPPORTED:
