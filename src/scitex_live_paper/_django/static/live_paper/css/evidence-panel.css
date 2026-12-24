@@ -429,3 +429,15 @@
   color: var(--lp-muted);
   font-size: 0.75rem;
 }
+
+/* The app's own page of a number: a plain link, no sign of a check. */
+.lp-source-page {
+  margin: 0.75rem 0;
+}
+
+.lp-source-page .lp-source-page-app {
+  margin: 0.25rem 0 0;
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--lp-muted);
+}

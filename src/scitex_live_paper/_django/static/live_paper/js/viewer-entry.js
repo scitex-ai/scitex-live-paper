@@ -741,6 +741,23 @@ var JA = {
   "Loading figure\u2026": "\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Go to bibliography entry": "\u6587\u732E\u4E00\u89A7\u3078\u79FB\u52D5",
   "Open source": "\u5143\u8CC7\u6599\u3092\u958B\u304F",
+  // What the server says when something cannot be shown (request-errors.js).
+  "No evidence graph for this claim.": "\u3053\u306E\u6570\u5024\u306B\u306F\u6839\u62E0\u306E\u7D4C\u8DEF\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "This evidence node has no project file available for preview.": "\u3053\u306E\u9805\u76EE\u306B\u306F\u3001\u8868\u793A\u3067\u304D\u308B\u30D5\u30A1\u30A4\u30EB\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "This evidence file is outside the project.": "\u3053\u306E\u30D5\u30A1\u30A4\u30EB\u306F\u3001\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u306E\u5916\u306B\u3042\u308A\u307E\u3059\u3002",
+  "The run has no recorded script available for preview.": "\u3053\u306E\u51E6\u7406\u306B\u306F\u3001\u8868\u793A\u3067\u304D\u308B\u30D7\u30ED\u30B0\u30E9\u30E0\u306E\u8A18\u9332\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "The current file differs from the recorded evidence.": "\u4ECA\u306E\u30D5\u30A1\u30A4\u30EB\u306F\u3001\u8A18\u9332\u3057\u305F\u6642\u306E\u3082\u306E\u3068\u9055\u3044\u307E\u3059\u3002",
+  "A comparable file hash was not recorded.": "\u6BD4\u3079\u308B\u305F\u3081\u306E\u6307\u7D0B\u304C\u8A18\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  "Evidence node not found.": "\u3053\u306E\u9805\u76EE\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "Registered claim not found.": "\u3053\u306E\u6570\u5024\u306F\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002",
+  "Registered claim not found": "\u3053\u306E\u6570\u5024\u306F\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093",
+  "Rebuild the HTML for this manuscript PDF.": "\u3053\u306E PDF \u306B\u5408\u3046 HTML \u3092\u4F5C\u308A\u76F4\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  "Paper resource not found": "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F",
+  "Paper resource is not accessible": "\u3053\u306E\u30D5\u30A1\u30A4\u30EB\u306F\u958B\u3051\u307E\u305B\u3093",
+  "Paper resource storage is unavailable": "\u30D5\u30A1\u30A4\u30EB\u306E\u7F6E\u304D\u5834\u6240\u306B\u3001\u4ECA\u3064\u306A\u304C\u308A\u307E\u305B\u3093",
+  "manuscript PDF not found": "\u8AD6\u6587\u306E PDF \u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3067\u3057\u305F",
+  "Open the source page": "\u5143\u306E\u30DA\u30FC\u30B8\u3092\u898B\u308B",
+  "Opens a page of the app {app} in a new tab. It is not part of this check.": "\u30A2\u30D7\u30EA {app} \u306E\u30DA\u30FC\u30B8\u3092\u65B0\u3057\u3044\u30BF\u30D6\u3067\u958B\u304D\u307E\u3059\u3002\u3053\u306E\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059\u3002",
   "Loading evidence graph\u2026": "\u6839\u62E0\u306E\u7D4C\u8DEF\u56F3\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Loading evidence\u2026": "\u6839\u62E0\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Archive contents": "\u30A2\u30FC\u30AB\u30A4\u30D6\u306E\u4E2D\u8EAB",
@@ -3158,7 +3175,7 @@ function failure(status, body, node) {
     message = words2.busy();
     retry = true;
   } else if (typeof body?.error === "string" && body.error) {
-    message = body.error;
+    message = t(body.error, {}, node ?? document.getElementById("live-paper-root"));
     retry = status >= 500;
   } else {
     message = words2.failed();
@@ -4079,6 +4096,42 @@ function renderGraphNodes(container, entry) {
   else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;
   container.append(box);
+  return box;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/source-page.js
+var APP_PAGE = /^\/apps\/([A-Za-z0-9][A-Za-z0-9_-]{0,39})(?:\/|$)/;
+function sourcePageAddress(url, base) {
+  if (typeof url !== "string" || !url.startsWith("/")) return null;
+  if (/[^\u0021-\u007e]|\\/.test(url)) return null;
+  try {
+    const here = new URL(base);
+    if (here.protocol !== "https:" && here.protocol !== "http:") return null;
+    const there = new URL(url, here);
+    if (there.origin !== here.origin || there.username || there.password) return null;
+    if (/%(?:2f|5c|[01][0-9a-f]|7f)/i.test(there.pathname)) return null;
+    return APP_PAGE.test(there.pathname) ? there.href : null;
+  } catch {
+    return null;
+  }
+}
+function sourcePageElement(doc, page) {
+  const base = doc.defaultView?.location.href;
+  const address = sourcePageAddress(page?.url, base);
+  if (!address) return null;
+  const [, app] = APP_PAGE.exec(new URL(address).pathname);
+  const box = doc.createElement("div");
+  box.className = "lp-source-page";
+  const link2 = doc.createElement("a");
+  link2.className = "stx-button lp-source-page-link";
+  link2.href = address;
+  link2.target = "_blank";
+  link2.rel = "noopener noreferrer";
+  link2.textContent = typeof page.label === "string" && page.label ? page.label : t("Open the source page");
+  const where = doc.createElement("p");
+  where.className = "lp-source-page-app";
+  where.textContent = t("Opens a page of the app {app} in a new tab. It is not part of this check.", { app });
+  box.append(link2, where);
   return box;
 }
 
@@ -5119,11 +5172,11 @@ async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     });
     if (!res.ok) throw await requestError(res, dagBox);
     body = await res.json().catch(() => ({}));
-    if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
+    if (requireClaim && body.scope !== "claim") throw new Error(t("No retrieval graph is recorded for this citation."));
   } catch (err) {
     if (signal?.aborted) return;
     showRequestError(dagBox, err, () => {
-      dagBox.replaceChildren(el6("p", "lp-claim-dag-loading", "Loading evidence graph\u2026"));
+      dagBox.replaceChildren(el6("p", "lp-claim-dag-loading", t("Loading evidence graph\u2026")));
       void renderDagPane(dagBox, claimId, apiBase, options);
     }, "lp-claim-dag-empty");
     return;
@@ -5498,6 +5551,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (isAuthorInterpretation(claim, entry)) {
     pane.append(el8("p", "lp-claim-detail-status", t("Author interpretation")));
   }
+  const sourcePage = sourcePageElement(pane.ownerDocument, claim.source_page);
+  if (sourcePage) pane.append(sourcePage);
   const controller = new AbortController();
   detailRequests.set(pane, controller);
   renderEvidenceDetails(pane, claim, apiBase, controller.signal);

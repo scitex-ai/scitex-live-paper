@@ -13,6 +13,7 @@ import { renderStatistics } from "./statistics-preview.js";
 import { isAuthorInterpretation, scopeText } from "./check-scope.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { displayHash } from "./hash-display.js";
+import { sourcePageElement } from "./source-page.js";
 import { fileNameElement, hostUrl } from "./host-links.js";
 import { previewButton, renderDagPane } from "./evidence-graph.js";
 import { failure, retryLabel } from "./request-errors.js";
@@ -114,6 +115,10 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   if (isAuthorInterpretation(claim, entry)) {
     pane.append(el("p", "lp-claim-detail-status", t("Author interpretation")));
   }
+
+  // Out of the checked evidence, to the app where the number was made.
+  const sourcePage = sourcePageElement(pane.ownerDocument, claim.source_page);
+  if (sourcePage) pane.append(sourcePage);
 
   const controller = new AbortController();
   detailRequests.set(pane, controller);
