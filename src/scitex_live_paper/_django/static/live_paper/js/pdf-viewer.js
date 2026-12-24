@@ -7,6 +7,7 @@ import { createPdfSearch } from "./pdf-search.js";
 import { withBundleContext } from "./_utils.js";
 import { bindEvidencePane } from "./pdf-evidence-pane.js";
 import { commentIn, toComment, toOverlay, toOverlays } from "./pdf-marks.js";
+import { bindPressAreas } from "./press-areas.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
 import { paintClaimCoverage } from "./claim-coverage.js";
 import { postComment } from "./comments.js";
@@ -51,6 +52,7 @@ export class PDFViewer {
     });
     followWords(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
+    this.releasePressAreas = bindPressAreas(this.container, PAGE);
     this.provider = createRichPdfViewer({
       container: this.container,
       feedContainer: options.feedContainer,
@@ -360,6 +362,7 @@ export class PDFViewer {
     this.pageSurfaces.clear();
     this.stopEvidencePane?.();
     this.stopContextMenu?.();
+    this.releasePressAreas();
     this.navigation.destroy();
     this.provider.destroy();
   }

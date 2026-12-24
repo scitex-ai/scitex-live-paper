@@ -1155,7 +1155,8 @@
 #live-paper-pdf .lp-rich-overlay[data-appearance="highlight"]::after {
   content: "";
   position: absolute;
-  inset: -4px -6px;
+  inset: max(-4px, -1 * var(--lp-room-top, 4px)) max(-6px, -1 * var(--lp-room-right, 6px))
+    max(-4px, -1 * var(--lp-room-bottom, 4px)) max(-6px, -1 * var(--lp-room-left, 6px));
 }
 
 #live-paper-pdf .lp-rich-overlay:focus-visible {

@@ -87,11 +87,11 @@ function graphControls(viewport, signal, say = (text2) => text2) {
     const limit = parseFloat(style.maxHeight);
     const height = Number.isFinite(limit) ? limit - (parseFloat(style.paddingTop) || 0) - (parseFloat(style.paddingBottom) || 0) : Infinity;
     if (!(width > 0)) return null;
-    const fit = Math.min(width / size.width, height / size.height, 1);
+    const fit2 = Math.min(width / size.width, height / size.height, 1);
     const text2 = textScale(graph, size);
-    if (text2) return size.width * Math.max(fit, Math.min(text2, MAX_TEXT_SCALE));
+    if (text2) return size.width * Math.max(fit2, Math.min(text2, MAX_TEXT_SCALE));
     const legible = legibleScale(size);
-    if (legible) return size.width * Math.min(Math.max(fit, legible), 1);
+    if (legible) return size.width * Math.min(Math.max(fit2, legible), 1);
     const fitHeight = Math.max(height / size.height, READABLE);
     return size.width * Math.min(width / size.width, fitHeight, 1);
   }
@@ -122,8 +122,8 @@ function graphControls(viewport, signal, say = (text2) => text2) {
     const x = (viewport.scrollLeft + centerX) * zoom / previous - centerX;
     const y = (viewport.scrollTop + centerY) * zoom / previous - centerY;
     viewport.style.setProperty("--lp-graph-zoom", String(zoom));
-    const fit = fitWidth();
-    if (fit) viewport.style.setProperty("--lp-graph-width", Math.round(fit * zoom) + "px");
+    const fit2 = fitWidth();
+    if (fit2) viewport.style.setProperty("--lp-graph-width", Math.round(fit2 * zoom) + "px");
     viewport.scrollTo({
       left: resetPosition ? 0 : x,
       top: resetPosition ? 0 : y,
@@ -3060,6 +3060,60 @@ function toComment(comment) {
 function commentIn(comment, document2) {
   const target = comment.target || {};
   return Boolean(target.claim_id) || (target.document ?? "manuscript") === document2;
+}
+
+// src/scitex_live_paper/_django/static/live_paper/js/press-areas.js
+var MARKS = '.lp-rich-overlay[data-appearance="highlight"], [data-stx-pdf-layer="links"] > a[data-citation-key]';
+var OVERLAYS = ".lp-rich-overlays";
+var REACH = 8;
+function roomBetween(boxes, reach = REACH) {
+  const room = boxes.map(() => ({ top: Infinity, right: Infinity, bottom: Infinity, left: Infinity }));
+  const middle = (box, start, end) => (box[start] + box[end]) / 2;
+  const follows = (a, b, start, end) => middle(b, start, end) > a[end] && middle(a, start, end) < b[start];
+  const share = (space) => Math.max(0, space / 2);
+  boxes.forEach((a, i) => boxes.forEach((b, j) => {
+    if (i === j) return;
+    const below = b.top - a.bottom;
+    const beside = b.left - a.right;
+    if (below < 2 * reach && follows(a, b, "top", "bottom") && a.left - reach < b.right + reach && b.left - reach < a.right + reach) {
+      room[i].bottom = Math.min(room[i].bottom, share(below));
+      room[j].top = Math.min(room[j].top, share(below));
+    } else if (beside < 2 * reach && follows(a, b, "left", "right") && a.top < b.bottom && b.top < a.bottom) {
+      room[i].right = Math.min(room[i].right, share(beside));
+      room[j].left = Math.min(room[j].left, share(beside));
+    }
+  }));
+  return room;
+}
+function fit(page) {
+  const marks = [...page.querySelectorAll(MARKS)];
+  const room = roomBetween(marks.map((mark) => mark.getBoundingClientRect()));
+  marks.forEach((mark, i) => {
+    for (const [side, space] of Object.entries(room[i])) {
+      if (space < REACH) mark.style.setProperty(`--lp-room-${side}`, `${space}px`);
+      else mark.style.removeProperty(`--lp-room-${side}`);
+    }
+  });
+}
+function bindPressAreas(container, pageSelector) {
+  const waiting = /* @__PURE__ */ new Set();
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      const drawn = record.type === "attributes" || [...record.addedNodes].some((node) => node instanceof Element && node.matches(OVERLAYS));
+      const page = drawn && record.target.closest(pageSelector);
+      if (!page) continue;
+      if (!waiting.size) {
+        requestAnimationFrame(() => {
+          const pages = [...waiting];
+          waiting.clear();
+          pages.forEach(fit);
+        });
+      }
+      waiting.add(page);
+    }
+  });
+  observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-citation-key"] });
+  return () => observer.disconnect();
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/bibliography-highlights.js
@@ -6666,6 +6720,7 @@ var PDFViewer = class {
     });
     followWords(options.navigation?.container);
     this.container.classList.add("pdf-viewer-host");
+    this.releasePressAreas = bindPressAreas(this.container, PAGE2);
     this.provider = createRichPdfViewer({
       container: this.container,
       feedContainer: options.feedContainer,
@@ -6979,6 +7034,7 @@ var PDFViewer = class {
     this.pageSurfaces.clear();
     this.stopEvidencePane?.();
     this.stopContextMenu?.();
+    this.releasePressAreas();
     this.navigation.destroy();
     this.provider.destroy();
   }
