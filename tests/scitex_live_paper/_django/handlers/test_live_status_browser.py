@@ -144,7 +144,7 @@ def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mount
           .map((c) => c.closest('.lp-claim').dataset.claimId + ':' + c.textContent)""")
         _shot(page, "live-status-partly-checked")
     # Assert
-    assert ("All" not in text and "1 number checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
+    assert ("All" not in text and "1 claim checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
         True, "partly", ["F01:Verified", "F02:Not checkable"]), text
 
 

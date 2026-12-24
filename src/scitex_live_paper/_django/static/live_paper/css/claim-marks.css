@@ -31,6 +31,7 @@
      to be seen without an underline when the text is black. */
   --lp-mark-tint: 14%;
   --lp-mark-blend: multiply;
+  --lp-mark-backdrop: none;
   /* The claim pane (badges, card edges) uses the same groups. */
   --lp-status-verified: var(--lp-group-verified);
   --lp-status-frozen: var(--lp-group-verified);
@@ -45,7 +46,9 @@
 
 /* The dark page is the light page inverted; marks sit above it unfiltered, so
    they take lighter tints of the same hues and no multiply (which would
-   blacken them). */
+   blacken them). A tint alone would cover the digits, which the writer prints in
+   the state's colour, with that same colour: what lies under the mark is
+   brightened first. (No blend mode does it: the marks are a layer of their own.) */
 [data-theme="dark"] #live-paper-root[data-pdf-theme="auto"]:not([data-theme="light"]),
 #live-paper-root[data-theme="dark"][data-pdf-theme="auto"],
 #live-paper-root[data-pdf-theme="dark"] {
@@ -54,8 +57,9 @@
   --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
   --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
   --lp-mark-sentence: color-mix(in srgb, var(--lp-group-sentence) 65%, white);
-  --lp-mark-tint: 30%;
+  --lp-mark-tint: 14%;
   --lp-mark-blend: normal;
+  --lp-mark-backdrop: brightness(1.8);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -65,8 +69,9 @@
     --lp-mark-failed: color-mix(in srgb, var(--lp-group-failed) 70%, white);
     --lp-mark-exception: color-mix(in srgb, var(--lp-group-exception) 65%, white);
     --lp-mark-sentence: color-mix(in srgb, var(--lp-group-sentence) 65%, white);
-    --lp-mark-tint: 30%;
+    --lp-mark-tint: 14%;
     --lp-mark-blend: normal;
+    --lp-mark-backdrop: brightness(1.8);
   }
 }
 
@@ -106,6 +111,7 @@
   background: color-mix(in srgb, var(--lp-rich-mark) var(--lp-mark-tint), transparent);
   box-shadow: inset 0 calc(-1 * var(--lp-mark-underline)) var(--lp-rich-mark);
   mix-blend-mode: var(--lp-mark-blend);
+  backdrop-filter: var(--lp-mark-backdrop);
 }
 /* Hovered or selected: a thin frame around the number, clear of its digits
    and of the letters beside it (a phone leaves 2 px between words). A
@@ -123,6 +129,7 @@
    readable. The selected one keeps its frame. */
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][data-status="sentence"] {
   --lp-mark-tint: 7%;
+  --lp-mark-backdrop: none;
 }
 .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"][data-status="sentence"]:not(:hover, [aria-expanded="true"], [aria-current="true"]) {
   outline: 0;

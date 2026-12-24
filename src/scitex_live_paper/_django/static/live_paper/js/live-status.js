@@ -23,12 +23,12 @@ const MESSAGES = {
     no_file: "No file to re-check",
     broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
+      ? [value && `${value} claim${value === 1 ? "" : "s"} checked against the source`,
         source && `${source}: the source is unchanged, the number itself was not compared`,
         unchecked && `${unchecked} not checkable`,
         unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
         noFile && `${noFile} cite no file of their own (they rest on other claims)`].filter(Boolean).join("; ") + ` (${time}).`
-      : `All ${value} numbers checked against their sources (${time}).`),
+      : `All ${value} claims checked against their sources (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
     removed: "removed from the project",
@@ -52,12 +52,12 @@ const MESSAGES = {
     no_file: "再確認の対象外",
     broken: (n) => `根拠のつながりが切れています（${n}件）：`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value}件の数値を元資料で確認済み`,
+      ? [value && `${value}件を元資料で確認済み`,
         source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
         unchecked && `${unchecked}件は確認できません`,
         unavailable && `${unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`,
         noFile && `${noFile}件は、ほかの数値などを根拠とし、直接のファイルがないため対象外です`].filter(Boolean).join("、") + `（${time}）`
-      : `${value}件の数値をすべて元資料で確認済み（${time}）`),
+      : `${value}件すべてを元資料で確認済み（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
     removed: "プロジェクトから削除されました",
