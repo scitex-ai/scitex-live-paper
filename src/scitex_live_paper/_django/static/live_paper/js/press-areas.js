@@ -5,7 +5,7 @@
  * On a phone the lines of a paper are closer than that: a tap on one number
  * would open the number of the next line. Each area therefore ends at the
  * middle of the space between two neighbours (`--lp-room-*`, in claim-marks.css
- * and viewer.css).
+ * and viewer.css). A number inside a marked sentence lies above the sentence.
  */
 const MARKS = '.lp-rich-overlay[data-appearance="highlight"], [data-stx-pdf-layer="links"] > a[data-citation-key]';
 const OVERLAYS = ".lp-rich-overlays";
@@ -40,10 +40,23 @@ export function roomBetween(boxes, reach = REACH) {
   return room;
 }
 
+/** Per box, whether a larger one holds its middle. */
+export function insideAnother(boxes) {
+  const area = (box) => (box.right - box.left) * (box.bottom - box.top);
+  return boxes.map((a) => {
+    const [x, y] = [(a.left + a.right) / 2, (a.top + a.bottom) / 2];
+    return boxes.some((b) => area(b) > area(a) && b.left < x && x < b.right && b.top < y && y < b.bottom);
+  });
+}
+
 function fit(page) {
   const marks = [...page.querySelectorAll(MARKS)];
-  const room = roomBetween(marks.map((mark) => mark.getBoundingClientRect()));
+  const boxes = marks.map((mark) => mark.getBoundingClientRect());
+  const room = roomBetween(boxes);
+  const inside = insideAnother(boxes);
   marks.forEach((mark, i) => {
+    // The order of the marks stays that of the claims: it is the order of the Tab key.
+    mark.style.zIndex = inside[i] ? "1" : "";
     for (const [side, space] of Object.entries(room[i])) {
       if (space < REACH) mark.style.setProperty(`--lp-room-${side}`, `${space}px`);
       else mark.style.removeProperty(`--lp-room-${side}`);

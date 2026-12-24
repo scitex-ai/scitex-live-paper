@@ -3085,10 +3085,20 @@ function roomBetween(boxes, reach = REACH) {
   }));
   return room;
 }
+function insideAnother(boxes) {
+  const area = (box) => (box.right - box.left) * (box.bottom - box.top);
+  return boxes.map((a) => {
+    const [x, y] = [(a.left + a.right) / 2, (a.top + a.bottom) / 2];
+    return boxes.some((b) => area(b) > area(a) && b.left < x && x < b.right && b.top < y && y < b.bottom);
+  });
+}
 function fit(page) {
   const marks = [...page.querySelectorAll(MARKS)];
-  const room = roomBetween(marks.map((mark) => mark.getBoundingClientRect()));
+  const boxes = marks.map((mark) => mark.getBoundingClientRect());
+  const room = roomBetween(boxes);
+  const inside = insideAnother(boxes);
   marks.forEach((mark, i) => {
+    mark.style.zIndex = inside[i] ? "1" : "";
     for (const [side, space] of Object.entries(room[i])) {
       if (space < REACH) mark.style.setProperty(`--lp-room-${side}`, `${space}px`);
       else mark.style.removeProperty(`--lp-room-${side}`);

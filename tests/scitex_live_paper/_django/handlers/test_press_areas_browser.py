@@ -27,7 +27,11 @@ PLACES = {
     "beside": [164, 485, 190, 502],
     "lowest": [130, 470, 180, 487],
     "alone": [120, 300, 150, 312],
+    "number": [200, 382, 220, 394],
 }
+
+#: Two lines of text around "number"; it comes after the number in the list.
+SENTENCE = {"sentence": [110, 380, 400, 412]}
 
 #: The mark that a press on the middle of each mark reaches.
 REACHED = """() => Object.fromEntries(
@@ -52,11 +56,12 @@ def _phone(request, evidence_host, mounted_browser):  # noqa: F811
     registry = root / "claims.json"
     claims = json.loads(registry.read_text())
     claims["claims"] = [
-        dict(claims["claims"][0], claim_id=name, claim_type="value") for name in PLACES
+        dict(claims["claims"][0], claim_id=name, claim_type="value")
+        for name in (*PLACES, *SENTENCE)
     ]
     registry.write_text(json.dumps(claims))
     pdf = hashlib.sha256((root / "manuscript.pdf").read_bytes()).hexdigest()
-    anchors = {name: {"page": 1, "bbox": bbox} for name, bbox in PLACES.items()}
+    anchors = {name: {"page": 1, "bbox": bbox} for name, bbox in (PLACES | SENTENCE).items()}
     (root / "pdf-anchors.json").write_text(json.dumps({"pdf_sha256": pdf, "anchors": anchors}))
     with _reader(mounted_browser, width=width, height=844, **context) as page:
         page.lp_reach = 6 if context else 3
@@ -68,7 +73,7 @@ def _phone(request, evidence_host, mounted_browser):  # noqa: F811
 
 def test_the_middle_of_every_mark_belongs_to_that_mark(phone):
     # Arrange
-    expected = {name: name for name in PLACES}
+    expected = {name: name for name in (*PLACES, *SENTENCE)}
     # Act
     reached = phone.evaluate(REACHED)
     # Assert

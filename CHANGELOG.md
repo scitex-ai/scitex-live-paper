@@ -35,6 +35,8 @@ may change without a changelog entry.
 - **A press on a number opens that number, also where the lines are close.** On a narrow page the press areas of
   two lines overlapped, and the middle of a number could open the number of the next line. An area now ends
   at the middle of the space between two neighbours.
+- **A number inside a marked sentence can be opened.** The mark of the sentence could lie over it, also on a
+  wide screen; a click on the number opened the sentence.
 
 ## [0.5.73] - 2026-12-25
 
