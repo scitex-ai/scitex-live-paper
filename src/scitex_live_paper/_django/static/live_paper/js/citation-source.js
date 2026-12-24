@@ -3,6 +3,7 @@
 
 import { displayHash } from "./hash-display.js";
 import { t } from "./i18n.js";
+import { localStamp } from "./local-time.js";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -77,7 +78,7 @@ export function citationSourceElement(item, meanings = {}) {
   }
   const facts = [];
   if (item.resolver) facts.push(t("Looked up in {name}", { name: item.resolver }));
-  if (item.checked_at) facts.push(t("checked {when}", { when: item.checked_at.replace("T", " ").replace(/\+00:00$/, " UTC") }));
+  if (item.checked_at) facts.push(t("checked {when}", { when: localStamp(item.checked_at) }));
   if (facts.length) box.append(el("p", "lp-citation-facts", facts.join(", ")));
   const entry = [];
   if (item.bib_file) entry.push(t("Entry in {file}", { file: item.bib_file }));

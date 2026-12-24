@@ -62,6 +62,7 @@
 
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }
+.lp-live-recheck-kind { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .lp-live-recheck-when { color: var(--lp-muted); }
 .lp-live-recheck { flex-wrap: wrap; }
 .lp-live-recheck-level {

@@ -10,7 +10,7 @@
 // these checks are cheap. Vanilla ES module.
 
 import { t as tr } from "./i18n.js";
-import { levelName } from "./verification.js";
+import { localClock } from "./local-time.js";
 
 export const DEFAULT_TRIGGERS = ["open", "visible", "focus", "button"];
 
@@ -18,6 +18,10 @@ const LABELS = {
   en: { recheck: "Re-check", checking: "Checking…", checked: (time) => `Checked ${time}` },
   ja: { recheck: "再確認", checking: "確認中…", checked: (time) => `最終確認 ${time}` },
 };
+
+/** The levels 1-4 as something to choose; their results have names of their own (verification.js). */
+const CHOICES = ["Comparing the records", "Comparing with the source", "Running it again",
+  "Running it again in a clean environment"];
 
 function labels(node) {
   const lang = node?.closest?.("[lang]")?.getAttribute("lang") ||
@@ -49,17 +53,22 @@ export function parseTriggers(list) {
 function levelSelect(rootEl, allowed) {
   const select = document.createElement("select");
   select.className = "lp-live-recheck-level";
-  select.setAttribute("aria-label", tr("Level", {}, rootEl));
   for (let level = 1; level <= 4; level += 1) {
     const option = document.createElement("option");
     option.value = String(level);
     const open = allowed.includes(level);
     option.disabled = !open;
-    option.textContent = levelName(level, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
+    option.textContent = tr(CHOICES[level - 1], {}, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
     select.append(option);
   }
   select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));
-  return select;
+  // Its name stands beside it, so a level is not read as the paper's result.
+  const label = document.createElement("label");
+  label.className = "lp-live-recheck-kind";
+  const name = document.createElement("span");
+  name.textContent = tr("Check by", {}, rootEl);
+  label.append(name, select);
+  return { label, select };
 }
 
 /** The pane's 再確認 row: a level, a button and when the sources were last checked. */
@@ -70,7 +79,7 @@ function recheckRow(rootEl, check, allowed) {
   row = document.createElement("div");
   row.id = "live-paper-live-recheck";
   row.className = "lp-live-recheck";
-  const select = levelSelect(rootEl, allowed);
+  const { label, select } = levelSelect(rootEl, allowed);
   const button = document.createElement("button");
   button.type = "button";
   button.className = "stx-button lp-live-recheck-button";
@@ -87,7 +96,7 @@ function recheckRow(rootEl, check, allowed) {
       button.textContent = labels(rootEl).recheck;
     }
   });
-  row.append(select, button, when);
+  row.append(label, button, when);
   const panel = rootEl.querySelector("#lp-all-claims-panel");
   if (panel) panel.insertBefore(row, panel.firstChild);
   else rootEl.append(row);
@@ -98,8 +107,7 @@ function recheckRow(rootEl, check, allowed) {
 export function markChecked(rootEl, checkedAt) {
   const when = rootEl.querySelector("#live-paper-live-recheck .lp-live-recheck-when");
   if (!when || !checkedAt) return;
-  const time = new Date(checkedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  when.textContent = labels(rootEl).checked(time);
+  when.textContent = labels(rootEl).checked(localClock(checkedAt, rootEl));
 }
 
 /**

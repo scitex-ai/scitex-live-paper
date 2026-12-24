@@ -2,6 +2,7 @@ import { withBundleContext } from "./_utils.js";
 import { renderPdfDiscussion } from "./pdf-provider.js";
 import { t } from "./i18n.js";
 import { followWords } from "./shared-words.js";
+import { followTimes } from "./local-time.js";
 
 // Anchored comments — client half of `api/comments` (prompt-10 item 4).
 //
@@ -162,6 +163,7 @@ export function showComments(panel, { apiBase, page, note, claimId, onComments, 
   }
   panel.replaceChildren();
   followWords(panel);
+  followTimes(panel);
   return renderPdfDiscussion(panel, {
     load: async () => {
       comments = await fetchComments(apiBase);

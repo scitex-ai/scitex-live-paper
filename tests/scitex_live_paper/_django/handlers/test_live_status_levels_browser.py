@@ -91,7 +91,7 @@ LEVELS = """() => [...document.querySelectorAll('.lp-live-recheck-level option')
 
 def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(verdict_host, mounted_browser):
     # Arrange
-    with _reader(mounted_browser, 1_440, 900, locale="ja-JP") as page:
+    with _reader(mounted_browser, 1_440, 900, locale="ja-JP", timezone_id="Asia/Tokyo") as page:
         page.wait_for_selector('.lp-claim[data-verification="contradicted"]')
         page.wait_for_selector("#live-paper-source-version")
         chips = page.evaluate(CHIPS)
@@ -120,6 +120,28 @@ def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(ve
         [("1", False), ("2", False), ("3", False), ("4", True)], True,
         True, [],
     ), (chips, header, levels)
+
+
+@pytest.mark.parametrize(
+    ("locale", "said"),
+    [
+        ("en-US", ["Check by", "Comparing the records", "Comparing with the source", "Running it again",
+                   "Running it again in a clean environment (premium)"]),
+        ("ja-JP", ["確認のしかた", "記録と照合する", "元資料と照合する", "計算し直す",
+                   "隔離環境で計算し直す （有料プラン）"]),
+    ],
+)
+def test_the_kind_of_check_reads_as_a_choice_and_not_as_a_result(verdict_host, mounted_browser, locale, said):
+    # Arrange
+    with _reader(mounted_browser, 1_440, 900, locale=locale) as page:
+        page.wait_for_selector(".lp-live-recheck-level")
+        # Act
+        shown = page.evaluate("""() => {
+          const kind = document.querySelector('.lp-live-recheck-level').closest('label, .lp-live-recheck');
+          return [...kind.querySelectorAll('span:not(.lp-live-recheck-when), option')].map((node) => node.textContent);
+        }""")
+    # Assert
+    assert shown == said
 
 
 # Each line of the pane's verdict box: its width relative to the box, and its number of text lines.
