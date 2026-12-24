@@ -90,10 +90,22 @@ def _sources(graph: Mapping[str, Any], shared: Mapping[str, Any]) -> set:
     }
 
 
+def _step(node: Mapping[str, Any]) -> bool:
+    """Is this a process that names no program at all? There is no file to read; it is said."""
+    return node.get("kind") == "process" and "script" not in node
+
+
 def _node_ref(node: Mapping[str, Any]) -> FileRef | None:
-    """The file a graph node stands for; None for a node that is no file."""
+    """The file a graph node stands for; None for a node that is no file.
+
+    A process without the field ``script`` is a step of a program that keeps no
+    script (:func:`_step`); one whose ``script`` names no file is a run whose
+    script is not known, and that is never green.
+    """
     kind = node.get("kind")
     external = node.get("external") is True
+    if _step(node):
+        return None
     if kind == "process":
         script = node.get("script") if isinstance(node.get("script"), Mapping) else {}
         # A run whose script is not recorded: named by the run, never checked.
@@ -123,15 +135,15 @@ def file_key(node: Mapping[str, Any]) -> str | None:
 _PATHS: OrderedDict[int, tuple[Any, dict]] = OrderedDict()
 
 
-def claim_paths(report: Any) -> dict[str, tuple[tuple[FileRef, ...], tuple[str, ...]]]:
-    """``{claim_id: (files, names of the claims it rests on)}`` of a report."""
+def claim_paths(report: Any) -> dict[str, tuple[tuple[FileRef, ...], tuple[str, ...], frozenset]]:
+    """``{claim_id: (files, names of the claims it rests on, steps that name no program)}``."""
     if not isinstance(report, Mapping):
         return {}
     known = _PATHS.get(id(report))
     if known is not None and known[0] is report:
         return known[1]
     shared = report.get("graphs") if isinstance(report.get("graphs"), Mapping) else {}
-    found: dict[str, tuple[tuple[FileRef, ...], tuple[str, ...]]] = {}
+    found: dict[str, tuple[tuple[FileRef, ...], tuple[str, ...], frozenset]] = {}
     for claim in report.get("claims") or ():
         if not isinstance(claim, Mapping) or not isinstance(claim.get("claim_id"), str):
             continue
@@ -149,7 +161,8 @@ def claim_paths(report: Any) -> dict[str, tuple[tuple[FileRef, ...], tuple[str, 
             and node.get("id") in held
             and isinstance(node.get("label"), str)
         )
-        found[claim["claim_id"]] = (tuple(files), tuple(rests))
+        steps = frozenset(str(node.get("label") or node.get("id")) for node in nodes if _step(node))
+        found[claim["claim_id"]] = (tuple(files), tuple(rests), steps)
     _PATHS[id(report)] = (report, found)
     while len(_PATHS) > 4:
         _PATHS.popitem(last=False)
@@ -225,7 +238,7 @@ def present_before(
 # -- the present ---------------------------------------------------------------
 def _own_files(claim, path) -> tuple[list[FileRef], str | None]:
     """The files of the claim's own path, and why the path as a whole cannot be trusted."""
-    files, _rests = path if path is not None else ((), ())
+    files = path[0] if path is not None else ()
     out = list(files)
     named = {ref.path: ref for ref in files}
     extra = claim.extras.get("project_source")
@@ -320,6 +333,7 @@ def present_states(
             "state": state,
             "files": listed,
             "reasons": reasons,
+            "steps": paths[name][2] if name in paths else frozenset(),
             "mismatch": status == "value_mismatch",
             "via": False,
         }
@@ -336,11 +350,13 @@ def present_states(
                     _RANK[theirs["state"]] > _RANK[mine["state"]]
                     or not theirs["files"].keys() <= mine["files"].keys()
                     or not theirs["reasons"] <= mine["reasons"]
+                    or not theirs["steps"] <= mine["steps"]
                     or (broken and not mine["via"])
                 ):
                     mine["state"] = max(mine["state"], theirs["state"], key=_RANK.get)
                     mine["files"] = {**mine["files"], **theirs["files"]}
                     mine["reasons"] = mine["reasons"] | theirs["reasons"]
+                    mine["steps"] = mine["steps"] | theirs["steps"]
                     mine["via"] = mine["via"] or broken
                     moved = True
     present = {
@@ -393,6 +409,7 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
             claim, state, result, _stored(claim, entry, display_groups)
         ),
         "file_count": len(mine["files"]),
+        "step_count": len(mine["steps"]),
         "files": [
             {k: f[k] for k in ("path", "role", "state", "reason") if k in f}
             for f in listed[:_MAX_LISTED]

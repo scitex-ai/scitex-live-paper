@@ -60,6 +60,9 @@ may change without a changelog entry.
   file that was read and differs.
 - Files the record itself marks as outside the project leave the number "as of the record of
   <day>", in grey, with that reason; a file inside the project that differs still makes it red.
+- A step of the graph without the field `script` names no file, so it does not change the
+  colour; the sentence says that its program was not checked. A step whose `script` names no
+  file is a run with an unknown script, and stays "not checked".
 - A site of files and an offline copy say that they show the day of the record, and their
   "supported" is grey.
 

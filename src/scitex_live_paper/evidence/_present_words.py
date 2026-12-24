@@ -181,10 +181,18 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
         if len({f["path"] for f in spoken}) > 1:
             said = said.replace("{files} is ", "{files} are ").replace("{files} lies ", "{files} lie ")
         return {"en": said.format(files=en), "ja": words[1].format(files=ja)}
-    count = present.get("file_count") or 0
-    return {
-        "en": f"The {count} files it rests on are unchanged since the record."
+    count, steps = present.get("file_count") or 0, present.get("step_count") or 0
+    en = (
+        f"The {count} files it rests on are unchanged since the record."
         if count != 1
-        else "The file it rests on is unchanged since the record.",
-        "ja": f"根拠のファイル {count} 件は、記録のあと変わっていません。",
-    }
+        else "The file it rests on is unchanged since the record."
+    )
+    ja = f"根拠のファイル {count} 件は、記録のあと変わっていません。"
+    if steps:  # there is nothing to read of it, and that is said
+        en += (
+            " One step names no program, so its program was not checked."
+            if steps == 1
+            else f" {steps} steps name no program, so their programs were not checked."
+        )
+        ja += f"手順 {steps} 件は、プログラムの記録がないため、確認していません。"
+    return {"en": en, "ja": ja}

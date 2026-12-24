@@ -341,6 +341,60 @@ def test_a_path_leading_out_of_the_project_is_never_read_nor_shown(paper, place)
     ) == ("not_checked", ["outside"], False)
 
 
+def _program_of_the_comparison(paper, **script):
+    """The step that compares, with ``script`` as given; without the field when nothing is."""
+
+    def change(report):
+        graph = next(c for c in report["claims"] if c["claim_id"] == "DIFF")["graph"]
+        node = next(n for n in graph["nodes"] if (n.get("script") or {}).get("file") == SCRIPT)
+        node.pop("script")
+        node.update(script)
+
+    rewrite_report(paper, change)
+
+
+def test_a_step_that_names_no_program_keeps_the_number_green_and_says_so(paper):
+    # Arrange
+    _program_of_the_comparison(paper)
+    # Act
+    present = check(paper)["claims"][2]["present"]
+    # Assert
+    assert (present["state"], present["group"], present["say"]["en"].split(". ")[1]) == (
+        "unchanged",
+        "verified",
+        "One step names no program, so its program was not checked.",
+    )
+
+
+def test_a_number_that_rests_on_such_a_step_says_so_too(paper):
+    # Arrange
+    _program_of_the_comparison(paper)
+    # Act
+    present = check(paper)["claims"][3]["present"]
+    # Assert
+    assert (present["state"], present["step_count"]) == ("unchanged", 1)
+
+
+@pytest.mark.parametrize("script", [None, {}, {"file": None, "hash": None}, {"file": SCRIPT}])
+def test_a_run_whose_script_is_not_known_is_not_checked(paper, script):
+    # Arrange
+    _program_of_the_comparison(paper, script=script)
+    # Act
+    found = states(check(paper))["DIFF"]
+    # Assert
+    assert found == "not_checked"
+
+
+def test_a_step_that_names_no_program_hides_no_changed_file(paper):
+    # Arrange
+    _program_of_the_comparison(paper)
+    (paper / TABLE).write_text("other\n")
+    # Act
+    found = states(check(paper))["DIFF"]
+    # Assert
+    assert found == "changed"
+
+
 def _outside_by_the_record(paper, **more):
     rewrite_report(
         paper,
