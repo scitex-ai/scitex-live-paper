@@ -167,6 +167,8 @@ const JA = {
   "Loading figure…": "図を読み込んでいます…",
   "Go to bibliography entry": "文献一覧へ移動",
   "Open source": "元資料を開く",
+  "Open the source page": "元のページを見る",
+  "Opens a page of the app {app} in a new tab. It is not part of this check.": "アプリ {app} のページを新しいタブで開きます。この確認の対象外です。",
   "Loading evidence graph…": "根拠の経路図を読み込んでいます…",
   "Loading evidence…": "根拠を読み込んでいます…",
   "Archive contents": "アーカイブの中身",
