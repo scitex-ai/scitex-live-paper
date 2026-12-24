@@ -84,7 +84,7 @@
   --lp-rich-mark: var(--lp-mark-verified);
   --lp-citation-mark: var(--lp-mark-verified);
 }
-.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key]):is([data-status="mismatch"], [data-status="missing"], [data-status="failed"], [data-status="stub"]) {
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance], [data-citation-key]):is([data-status="mismatch"], [data-status="missing"], [data-status="failed"], [data-status="changed"], [data-status="stub"]) {
   --lp-rich-mark: var(--lp-mark-failed);
   --lp-citation-mark: var(--lp-mark-failed);
 }
@@ -93,8 +93,9 @@
   --lp-citation-mark: var(--lp-mark-exception);
 }
 
+/* Not checked now, being checked, or as of the record: grey, without the underline of a warning. */
 /* A sentence whose evidence is verified: grey. Only what was compared is green. */
-.pdf-viewer-host .lp-rich-overlay[data-appearance][data-status="sentence"] {
+.pdf-viewer-host .lp-rich-overlay[data-appearance]:is([data-status="sentence"], [data-status="neutral"]) {
   --lp-rich-mark: var(--lp-mark-sentence);
 }
 
@@ -102,7 +103,7 @@
 .pdf-viewer-host :is(.lp-rich-overlay[data-appearance="highlight"], [data-citation-key]) {
   --lp-mark-underline: 2px;
 }
-.pdf-viewer-host :is(.lp-rich-overlay[data-appearance="highlight"], [data-citation-key]):is([data-status="verified"], [data-status="frozen"], [data-status="sentence"]) {
+.pdf-viewer-host :is(.lp-rich-overlay[data-appearance="highlight"], [data-citation-key]):is([data-status="verified"], [data-status="frozen"], [data-status="sentence"], [data-status="neutral"]) {
   --lp-mark-underline: 0px;
 }
 

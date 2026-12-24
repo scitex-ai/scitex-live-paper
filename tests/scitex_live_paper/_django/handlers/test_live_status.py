@@ -19,7 +19,7 @@ from django.urls import include, path
 from scitex_live_paper import BundleContext, BundleSource, mount
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
-from test_live_check import make_project, write_live_report  # noqa: E402
+from test_live_check import make_project, write_live_report, write_report  # noqa: E402
 
 
 @pytest.fixture
@@ -59,11 +59,11 @@ def test_the_reader_is_told_about_a_newer_source_and_where_to_rebuild(host):
 
 def test_a_broken_chain_shows_on_the_next_request(host):
     # Arrange
-    (host.bundle / "sources" / "jobs.csv").unlink()
+    (host.bundle / "sources" / "jobs.csv").write_text("other\n")
     # Act
     status = live_status(host)
     # Assert
-    assert (status["chain"], status["counts"]["source_missing"]) == ("broken", 1)
+    assert (status["chain"], status["counts"]["source_changed"]) == ("broken", 1)
 
 
 def test_the_bundle_report_supplies_value_mismatches(host):
@@ -109,3 +109,57 @@ def test_a_level_the_host_did_not_enable_is_not_granted(host):
     # Assert
     assert (status["level"], status["levels"], info["live_check_levels"], info["source_version"]) == (
         2, [1, 2], [1, 2], None)
+
+
+def _present(status, field="state"):
+    return {c["claim_id"]: c["present"][field] for c in status["claims"]}
+
+
+def test_the_claims_api_gives_no_green_before_a_check(host):
+    # Arrange
+    record = json.loads((host.bundle / "claims.json").read_text())
+    record["claims"][0]["status"], record["claims"][1]["status"] = "verified", "mismatch"
+    (host.bundle / "claims.json").write_text(json.dumps(record))
+    # Act
+    body = json.loads(host.client.get("/mounted/paper/api/claims").content)
+    # Assert
+    assert _present(body, "group") == {"F01": "checking", "F02": "failed"}
+
+
+def test_a_full_check_gives_its_moment_for_the_questions_that_follow(host):
+    # Arrange
+    write_report(host.project, host.bundle)
+    url = "/mounted/paper/api/live-status"
+    # Act
+    full = json.loads(host.client.get(url + "?full=1").content)
+    after = json.loads(host.client.get(f"{url}?since={full['since']}").content)
+    broken = [json.loads(host.client.get(f"{url}?since={s}").content)["since"] for s in ("nan", "inf", "x", "-1")]
+    # Assert
+    assert (full["since"] > 0, after["since"], after["pending"], _present(after), broken) == (
+        True, full["since"], False, {"F01": "unchanged", "F02": "unchanged"}, [None] * 4)
+
+
+def test_the_host_sets_how_much_is_read(host):
+    # Arrange
+    write_report(host.project, host.bundle)
+    # Act
+    with override_settings(SCITEX_LIVE_PAPER_MAX_CHECK_FILE_BYTES=4):
+        found = _present(live_status(host), "reason")
+    # Assert
+    assert found == {"F01": "too_large", "F02": "too_large"}
+
+
+def test_the_pages_and_the_text_review_say_what_holds_now_and_the_json_keeps_the_record(host):
+    # Arrange
+    write_report(host.project, host.bundle)
+    (host.bundle / "sources" / "jobs.csv").write_text("other\n")
+    base = "/mounted/paper/"
+    # Act
+    graph = host.client.get(base + "graph.html?claim_id=F02").content.decode()
+    other = host.client.get(base + "graph.html?claim_id=F01").content.decode()
+    text = host.client.get(base + "review.txt").content.decode()
+    record = json.loads(host.client.get(base + "review.json").content)
+    # Assert
+    assert ("jobs.csv has changed since the record" in graph, 'data-support="not_supported"' in graph,
+            "has changed since the record" in other, "jobs.csv has changed since the record" in text,
+            len(record["supported"])) == (True, True, False, True, 2)

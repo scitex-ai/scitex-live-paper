@@ -12,7 +12,7 @@ import json
 import pytest
 
 from .test_claims_evidence_panel_browser import _prepare
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 
@@ -43,6 +43,7 @@ def test_a_supported_claim_says_how_far_the_check_reaches(
 ):
     # Arrange
     _prepare(evidence_host)
+    with_files(evidence_host)
     # Act
     lines = _scope(mounted_browser, "later", lang, f"check-scope-{lang}")
     # Assert
@@ -54,6 +55,7 @@ def test_a_sentence_says_that_only_its_evidence_was_checked(
 ):
     # Arrange: scitex-clew exports a sentence claim as claim_type "text"
     _prepare(evidence_host)
+    with_files(evidence_host)
     path = evidence_host.roots["alice"] / "claims.json"
     data = json.loads(path.read_text())
     next(c for c in data["claims"] if c["claim_id"] == "later")["claim_type"] = "text"
@@ -67,6 +69,7 @@ def test_a_sentence_says_that_only_its_evidence_was_checked(
 def test_a_claim_that_did_not_pass_has_no_scope_line(evidence_host, mounted_browser):
     # Arrange
     _prepare(evidence_host)
+    with_files(evidence_host)
     # Act
     lines = _scope(mounted_browser, "value")
     # Assert
@@ -76,6 +79,7 @@ def test_a_claim_that_did_not_pass_has_no_scope_line(evidence_host, mounted_brow
 def test_an_author_interpretation_has_no_scope_line(evidence_host, mounted_browser):
     # Arrange
     _prepare(evidence_host)
+    with_files(evidence_host)
     report = evidence_host.reports["alice"]["claims"]
     later = next(entry for entry in report if entry["claim_id"] == "later")
     later["evidence_relation"] = "author_interpretation"

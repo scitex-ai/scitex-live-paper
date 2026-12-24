@@ -40,7 +40,9 @@ REPORT_SCHEMA = "scitex-live-paper.evidence-report"
 #: provenance shared by many claims is written once. 1.6.0 adds a node's own
 #: optional ``state``: a claim that rests on others carries one ``claim`` node
 #: per upstream claim (``input`` per pinned file), each with its state, joined
-#: by ``supports`` edges (see :mod:`._supports`).
+#: by ``supports`` edges (see :mod:`._supports`). The optional top-level
+#: ``checked_at`` is the moment the provider compared the files with their
+#: record for this report: what a reader without the files is "as of".
 REPORT_SCHEMA_VERSION = "1.6.0"
 #: A ``graphs`` key (1.5.0).
 GRAPH_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
@@ -194,7 +196,7 @@ def validate_report(report: Any) -> Mapping[str, Any]:
     provider = report.get("provider")
     if not isinstance(provider, Mapping) or not provider.get("name"):
         _fail("", "provider.name is required")
-    for key in ("project_root", "project_name"):
+    for key in ("project_root", "project_name", "checked_at"):
         value = report.get(key)
         if value is not None and not isinstance(value, str):
             _fail("", f"{key} must be a string or null")

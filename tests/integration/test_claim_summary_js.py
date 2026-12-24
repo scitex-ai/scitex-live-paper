@@ -41,65 +41,53 @@ def run(name, *args):
     return json.loads(completed.stdout)
 
 
-def test_the_registry_resolved_group_wins_over_the_raw_status():
-    # Arrange: verified, but its chain has a hand-declared step (an exception).
-    claim = {"status": "verified", "extras": {"display_group": "exception"}}
-    # Act
-    group = run("claimGroup", claim, {})
-    # Assert
-    assert group == "exception"
+def claim(group, **fields):
+    """A claim as api/claims gives it: with the one present state the server found."""
+    return {"present": {"state": "x", "group": group}, **fields}
 
 
-def test_the_legend_status_map_then_the_readers_own_map_decide():
-    # Arrange: no resolved group; the legend maps "unsourced" to suspect.
-    legend_groups = {"unsourced": "suspect", "stale": "failed"}
-    statuses = ["unsourced", "stale", "mismatch", "frozen", "registered", None]
-    # Act
-    groups = [run("claimGroup", {"status": s}, legend_groups) for s in statuses]
-    # Assert: an unknown group name from the data is never used.
-    assert groups == ["suspect", "failed", "failed", "verified", "suspect", "suspect"]
-
-
-def test_an_unknown_group_name_falls_back_to_the_status():
-    # Arrange: a resolved group outside the Key's four, and a bad legend map.
-    claim = {"status": "mismatch", "extras": {"display_group": "purple"}}
-    # Act
-    group = run("claimGroup", claim, {"mismatch": "<b>"})
-    # Assert
-    assert group == "failed"
-
-
-def test_claims_are_counted_per_key_state_and_per_present_kind():
-    # Arrange
+def test_claims_are_counted_per_present_state_and_per_kind():
+    # Arrange: the raw status is not asked.
     claims = [
-        {"status": "verified", "claim_type": "value"},
-        {"status": "verified", "claim_type": "statistic"},
-        {"status": "registered", "claim_type": "Statistic"},
-        {"status": "mismatch", "claim_type": "text"},
-        {"status": "verified", "claim_type": "figure", "display_group": "exception"},
-        {"status": "verified", "claim_type": "chart"},
+        claim("verified", claim_type="value", status="mismatch"),
+        claim("verified", claim_type="statistic"),
+        claim("suspect", claim_type="Statistic"),
+        claim("failed", claim_type="text", status="verified"),
+        claim("exception", claim_type="figure"),
+        claim("changed", claim_type="chart"),
+        claim("unchecked", claim_type="chart"),
     ]
     # Act
-    summary = run("summarizeClaims", claims, {"display_groups": {}})
-    # Assert: all four states always; kinds only when present, Key/tab order.
+    summary = run("summarizeClaims", claims)
+    # Assert: the Key's four always, the others while a claim is in them; kinds only when present.
     assert summary == {
-        "total": 6,
-        "groups": {"verified": 3, "suspect": 1, "failed": 1, "exception": 1},
+        "total": 7,
+        "groups": {"verified": 2, "suspect": 1, "failed": 1, "exception": 1, "changed": 1, "unchecked": 1},
         "kinds": [
             ["sentence", "Sentences", 1],
             ["value", "Values", 1],
             ["statistic", "Statistics", 2],
             ["figure", "Figures", 1],
-            ["other", "Other", 1],
+            ["other", "Other", 2],
         ],
     }
 
 
-def test_no_claims_count_nothing():
-    # Arrange: a payload without a claims list or a legend.
-    claims, legend = None, None
+@pytest.mark.parametrize("present", [None, {}, {"group": "purple"}])
+def test_a_claim_the_server_said_nothing_of_is_never_counted_as_verified(present):
+    # Arrange
+    claims = [{"claim_type": "value", "status": "verified", "present": present}]
     # Act
-    summary = run("summarizeClaims", claims, legend)
+    groups = run("summarizeClaims", claims)["groups"]
+    # Assert
+    assert groups == {"verified": 0, "suspect": 0, "failed": 0, "exception": 0, "recorded": 1}
+
+
+def test_no_claims_count_nothing():
+    # Arrange: a payload without a claims list.
+    claims = None
+    # Act
+    summary = run("summarizeClaims", claims)
     # Assert
     assert summary == {
         "total": 0,
@@ -109,16 +97,15 @@ def test_no_claims_count_nothing():
 
 
 def test_kind_stats_count_verified_over_total_per_kind():
-    # Arrange: two values (one verified, one failed), one verified sentence,
-    # and a verified value the registry resolved to exception.
+    # Arrange
     claims = [
-        {"claim_type": "value", "status": "verified"},
-        {"claim_type": "value", "status": "mismatch"},
-        {"claim_type": "text", "status": "verified"},
-        {"claim_type": "value", "status": "verified", "display_group": "exception"},
+        claim("verified", claim_type="value"),
+        claim("changed", claim_type="value", status="verified"),
+        claim("verified", claim_type="text"),
+        claim("exception", claim_type="value", status="verified"),
     ]
     # Act
-    stats = run("kindStats", claims, {})
+    stats = run("kindStats", claims)
     # Assert
     assert stats == {
         "all": {"verified": 2, "total": 4},
@@ -154,87 +141,49 @@ def test_totals_line_names_claims_and_citations_apart():
 
 def test_citations_never_change_the_claim_counts():
     # Arrange: a citation-shaped entry is not a claim and is not in `claims`.
-    claims = [{"claim_type": "value", "status": "verified"}]
+    claims = [claim("verified", claim_type="value")]
     # Act
-    summary = run("summarizeClaims", claims, {})
+    summary = run("summarizeClaims", claims)
     # Assert
     assert summary["total"] == 1
 
 
-@pytest.mark.parametrize(("live", "group"), [
-    ({"status": "verified", "checked": "value"}, "verified"),
-    ({"status": "verified", "checked": "source"}, "verified"),
-    ({"status": "source_changed"}, "changed"),
-    ({"status": "source_missing"}, "changed"),
-    ({"status": "value_mismatch"}, "failed"),
-    ({"status": "unchecked", "cited_hash": "3f81"}, "suspect"),
-    ({"status": "unchecked", "cited_hash": None}, "verified"),
-    ({"status": "unchecked", "cited_hash": "3f81", "checked": "unavailable"}, "verified"),
-    ({"status": "unchecked", "checked": "no_file"}, "verified"),
-    (None, "verified"),
-])
-def test_what_the_live_check_found_goes_before_the_stored_state(live, group):
-    # Arrange
-    claim = {"status": "verified", "live": live}
-    # Act
-    found = run("claimGroup", claim, {})
-    # Assert
-    assert found == group
-
-
-@pytest.mark.parametrize(("stored", "live", "group"), [
-    # Registered means never checked: a check that compared the number decides.
-    ({"status": "registered"}, {"status": "verified", "checked": "value"}, "verified"),
-    ({"status": "registered", "display_group": "suspect"}, {"status": "verified", "checked": "value"}, "verified"),
-    ({"status": "registered"}, {"status": "verified", "checked": "source"}, "suspect"),
-    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable", "reported": "value"}, "verified"),
-    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable", "reported": "source"}, "suspect"),
-    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable"}, "suspect"),
-    # What was found when the paper was made is not undone by comparing the number.
-    ({"status": "mismatch"}, {"status": "verified", "checked": "value"}, "failed"),
-    ({"status": "suspect"}, {"status": "verified", "checked": "value"}, "suspect"),
-    ({"status": "registered", "extras": {"resolved_status": "unsourced"}}, {"status": "verified", "checked": "value"}, "suspect"),
-    ({"status": "verified", "display_group": "exception"}, {"status": "verified", "checked": "value"}, "exception"),
-])
-def test_a_check_just_made_decides_for_a_claim_never_checked_before(stored, live, group):
-    # Arrange
-    claim = {**stored, "live": live}
-    # Act
-    found = run("claimGroup", claim, {})
-    # Assert
-    assert found == group
-
-
-def test_a_stored_failure_stays_one_when_its_source_changes():
-    # Arrange
-    claim = {"status": "mismatch", "live": {"status": "source_changed"}}
-    # Act
-    found = run("claimGroup", claim, {})
-    # Assert
-    assert found == "failed"
-
-
 APPLIED = """
-import fs from 'node:fs';
-const summary = await import(new URL('file://' + process.argv[1]).href);
-const [claims, status] = JSON.parse(process.argv[2]);
-summary.applyLiveStatus(claims, status);
-process.stdout.write(JSON.stringify(Object.fromEntries(claims.map((c) => [c.claim_id, summary.claimGroup(c)]))));
+const present = await import(new URL('file://' + process.argv[1]).href);
+const [claims, answers] = JSON.parse(process.argv[2]);
+const seen = [];
+present.startPresent(claims);
+const look = () => seen.push([claims.map((c) => present.presentGroup(c)), present.fileGroup('k'), present.groupOf('a')]);
+look();
+for (const answer of answers) { present.applyPresent(claims, answer); look(); }
+process.stdout.write(JSON.stringify(seen));
 """
 
 
-def test_what_rests_on_a_broken_number_is_suspect_over_any_number_of_steps():
-    # Arrange: S1 -> F02 (changed), S2 -> S1, S3 -> F01 (unchanged), A <-> B rest on each other only.
-    def claim(claim_id, *supports):
-        return {"claim_id": claim_id, "status": "verified", "extras": {"supports": list(supports)}}
+def applied(claims, *answers):
+    done = subprocess.run([NODE, "--input-type=module", "-e", APPLIED, str(MODULE.with_name("present.js")),
+                           json.dumps([claims, answers])], capture_output=True, text=True, timeout=10, check=True)
+    return json.loads(done.stdout)
 
-    claims = [claim("S2", "S1", "cite:x"), claim("S1", "F02"), claim("S3", "F01", "file:a.yaml"),
-              claim("A", "B"), claim("B", "A"), claim("F01"), claim("F02")]
-    status = {"claims": [{"claim_id": "F01", "status": "verified"}, {"claim_id": "F02", "status": "source_changed"},
-                         {"claim_id": "S1", "status": "unchecked", "checked": "no_file"}]}
+
+def _answer(group, file):
+    return {"files": {"k": {"state": file}}, "claims": [{"claim_id": "a", "present": {"state": "x", "group": group}}]}
+
+
+def test_the_reader_shows_the_servers_state_and_goes_back_with_it():
+    # Arrange
+    claims = [claim("checking", claim_id="a", status="verified")]
     # Act
-    done = subprocess.run([NODE, "--input-type=module", "-e", APPLIED, str(MODULE), json.dumps([claims, status])],
-                          capture_output=True, text=True, timeout=10, check=True)
+    seen = applied(claims, _answer("changed", "changed"), _answer("verified", "unchanged"))
     # Assert
-    assert json.loads(done.stdout) == {"S2": "suspect", "S1": "suspect", "S3": "verified", "A": "verified",
-                                       "B": "verified", "F01": "verified", "F02": "changed"}
+    assert seen == [[["checking"], "checking", "checking"], [["changed"], "changed", "changed"],
+                    [["verified"], "verified", "verified"]]
+
+
+def test_without_an_answer_nothing_stays_checking_and_nothing_turns_green():
+    # Arrange
+    claims = [claim("checking", claim_id="a", status="verified"), claim("failed", claim_id="b")]
+    # Act
+    seen = applied(claims, None)
+    # Assert
+    assert seen[1] == [["recorded", "failed"], "recorded", "recorded"]

@@ -18,7 +18,7 @@ from wsgiref.simple_server import make_server
 from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 #: The bundle's legend colours (claims.json `display_palette`), not the defaults.
@@ -62,6 +62,7 @@ def _prepare(host):
         ]
     }
     registry.write_text(json.dumps(claims))
+    with_files(host)
 
 
 def _observe(browser):
@@ -88,6 +89,7 @@ def _observe(browser):
         toggle.click()
         states = banner.get_by_role("group", name="Claims by status")
         states.wait_for()
+        page.wait_for_function("document.getElementById('live-paper-root')._livePaperLiveStatus")
         chips = states.locator(".lp-claim-summary-state")
         observed = {
             "states": chips.all_inner_texts(),

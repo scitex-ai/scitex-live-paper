@@ -20,6 +20,7 @@ from scitex_live_paper._renderer.paper import manuscript_text_entries, render_pa
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import BundleMissingError
 from scitex_live_paper.evidence import find_claim, review_text, without_drawings
+from scitex_live_paper.evidence._present_packet import with_present
 
 from .. import services
 from .._bundle_figures import request_figures
@@ -32,6 +33,7 @@ from .._evidence_files import (
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
 from .._ja import is_japanese
 from .claims import figure_text
+from .live_status import present_status
 
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -94,6 +96,15 @@ def _private_response(response):
     return response
 
 
+def _as_it_holds_now(request, packet, language):
+    """``(packet, whether files are still being read)``: every claim in its one present state."""
+    try:
+        status = present_status(request, wait=1.0)
+    except (BundleMissingError, RuntimeError, ResourceError):
+        status = None  # nothing to look in: as of the record
+    return with_present(packet, status, language), bool(status and status["pending"])
+
+
 def _page(request, kind):
     if request.method not in {"GET", "HEAD"}:
         response = _response(
@@ -132,11 +143,14 @@ def _page(request, kind):
                 ),
                 content_type="application/json",
             )
+        inline_paper = kind == "paper.html" and request.GET.get("inline") == "1"
+        # The pages people read say what holds now; review.json and claim.json are the record.
+        ours = is_japanese() and (kind == "graph.html" or inline_paper)
+        packet, pending = _as_it_holds_now(request, packet, "ja" if ours else "en")
         if kind == "review.txt":
             return _response(
                 review_text(packet), content_type="text/plain; charset=utf-8"
             )
-        inline_paper = kind == "paper.html" and request.GET.get("inline") == "1"
 
         def asset(name):
             return resource_url(request, "assets", name=name)
@@ -223,6 +237,8 @@ def _page(request, kind):
                     )
                 page = result.paper_html
             response = _response(page.read_bytes())
+            if pending:  # large files are still being read: look again
+                response["Refresh"] = "3"
             if inline_paper:
                 response["X-Frame-Options"] = "SAMEORIGIN"
             return response

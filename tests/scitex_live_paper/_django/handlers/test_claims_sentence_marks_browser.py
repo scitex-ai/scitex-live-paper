@@ -15,7 +15,7 @@ import pytest
 
 from scitex_live_paper._django.views import _paper_version
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 from .test_pdf_supplementary_browser import _two_pdf_paper, _wait_for_document
@@ -27,6 +27,10 @@ COMMIT = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
 COLOURS = """() => Object.fromEntries([...document.querySelectorAll('.lp-rich-overlay')]
   .map((mark) => [mark.dataset.overlayId,
     getComputedStyle(mark).getPropertyValue('--lp-rich-mark').trim()]))"""
+
+
+#: The files behind the marks have been read.
+READY = "document.querySelector('.lp-rich-overlay[data-overlay-id=\"a_number\"]')?.dataset.status === 'verified'"
 
 
 @pytest.fixture
@@ -59,6 +63,7 @@ def paper(evidence_host):  # noqa: F811
         for claim in (sentence, number):
             places[claim["claim_id"]] = claim["anchor"]
         (root / "manuscript.pdf-anchors.json").write_text(json.dumps(anchors))
+    with_files(evidence_host)
     return root
 
 
@@ -66,6 +71,7 @@ def test_only_the_compared_number_is_marked_as_verified(paper, mounted_browser):
     # Arrange
     with _reader(mounted_browser, 1440, 900) as page:
         _wait_for_document(page, "manuscript")
+        page.wait_for_function(READY)
         # Act
         colours = page.evaluate(COLOURS)
         _shot(page, "sentence-mark-neutral")
@@ -78,6 +84,7 @@ def test_the_downloaded_pdf_carries_the_same_marks(paper, mounted_browser, tmp_p
     target = tmp_path / "highlighted.pdf"
     with _reader(mounted_browser, 1440, 900) as page:
         _wait_for_document(page, "manuscript")
+        page.wait_for_function(READY)
         page.locator(".lp-pdf-download details > summary").first.click()
         # Act
         with page.expect_download() as download:

@@ -375,6 +375,18 @@ edge label. Live Paper marks the interpreted claim with a pen and the label
 **Author interpretation**. The verification state describes the linked trace.
 
 
+## What the reader checks again
+
+The reader reads every file of a claim's graph again and calls the number
+"unchanged since the record" only when all of them are. For that a provider
+writes, for every node on the path: the path relative to the project
+(`label`, for a run `script.file`) and the SHA-256 of the record (`hash`, for
+a run `script.hash`; at least its first 16 characters). A node without a hash,
+or with `external: true`, makes the number "not checked", never green. The
+optional top-level `checked_at` (UTC, ISO-8601) is the moment the provider
+compared the files with their record for this report: a copy of the paper
+without its files is shown "as of" that day.
+
 ## Manuscript HTML and statistics previews
 
 The hosted reader accepts a UTF-8 `manuscript-html.json` sidecar with schema

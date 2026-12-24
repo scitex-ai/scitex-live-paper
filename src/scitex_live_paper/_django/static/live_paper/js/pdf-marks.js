@@ -3,8 +3,9 @@
  * pdf-viewer.js, which re-exports these names. */
 import { anchorIn } from "./claim-overlays.js";
 import { claimText } from "./claim-order.js";
-import { CHANGED, claimGroup, claimKind, markMeaning } from "./claim-summary.js";
+import { claimKind, markMeaning } from "./claim-summary.js";
 import { t } from "./i18n.js";
+import { groupName, NEUTRAL, presentGroup } from "./present.js";
 
 /** The claim's mark in *document* (the manuscript unless named), or null
  * when it is not printed there. */
@@ -13,17 +14,17 @@ export function toOverlay(claim, document = "manuscript") {
   if (!Number.isInteger(anchor?.page) || anchor.page < 1 ||
       !Array.isArray(anchor.bbox) || anchor.bbox.length !== 4 || !anchor.bbox.every(Number.isFinite)) return null;
   const figure = claim.claim_type === "figure" || claim.figure_id || claim.extras?.figure_id;
-  // The group the registry resolved wins (a verified claim whose chain has a
-  // hand-declared step is an exception), as in the claim summary's counts.
-  // A changed source is marked in the colour of what needs another look.
-  const group = claimGroup(claim) === CHANGED ? "suspect" : claimGroup(claim);
+  // The one present state (present.js), as in the counts: a file that was read and
+  // differs is marked in the colour of a failure, what was not checked in none.
+  const present = presentGroup(claim);
+  const group = NEUTRAL.includes(present) ? "neutral" : present;
   // The evidence behind a sentence is checked, not what the sentence concludes:
   // it never wears the verified colour (the writer's PDF does the same).
   const sentence = group === "verified" && claimKind(claim) === "sentence";
   return { id: claim.claim_id, document, page: anchor.page, bbox: figure ? barBox(anchor) : anchor.bbox,
     appearance: figure ? "region" : "highlight",
     label: t("Trace evidence for {claim} ({state})", { claim: claimText(claim) ?? claim.claim_id,
-      state: t(sentence ? "evidence verified" : group) }),
+      state: sentence ? t("evidence verified") : groupName(present) }),
     status: sentence ? "sentence" : group === markMeaning(claim.status) ? claim.status : group,
     readonly: claim.readonly === true || claim.extras?.locked === true,
     target: { figureId: claim.figure_id ?? claim.extras?.figure_id ?? null } };

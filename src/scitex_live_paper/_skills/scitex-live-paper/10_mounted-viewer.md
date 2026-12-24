@@ -30,11 +30,16 @@ and special files are refused. Every page/resource retains host selectors and
 passes through the same resolver. GETs never invoke an evidence provider or
 modify the snapshot/manuscript. Missing reports are not silently synthesized.
 
-`api/live-status` re-hashes each claim's cited source on every request
-(bundle first, then `resource_root`) and reports `verified` /
-`source_changed` / `source_missing` / `value_mismatch` / `unchecked`, plus an
-`update` when the project's `project_source` differs (only files whose size
-or mtime changed are re-hashed). The reader asks on
+`api/live-status` reads every file on each claim's path again (the scripts,
+inputs and outputs of its graph; bundle first, then `resource_root`) and gives
+each claim ONE `present` state: `unchanged`, `changed`, `mismatch`,
+`as_recorded` (the files do not travel with this copy), `not_checked` with a
+`reason`, or `checking` while large files are read in the background
+(`pending`: ask again). Every view shows that state; never compute one in the
+browser, and never show green for a file that was not read. `status` tells of
+the cited file alone, `update` of a project file newer than the paper's own
+copy. Limits: `SCITEX_LIVE_PAPER_MAX_CHECK_FILE_BYTES` (256 MiB),
+`SCITEX_LIVE_PAPER_MAX_CHECK_TOTAL_BYTES` (1 GiB). The reader asks on
 `BundleContext.live_check_triggers` — `open`, `visible`, `focus`, `button`
 (再確認), opt-in `interval:<sec>`; default all but the interval.
 Set `BundleContext.rebuild_url` to

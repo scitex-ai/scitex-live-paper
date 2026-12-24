@@ -20,7 +20,7 @@ import pytest
 from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 ATTRIBUTION = {
@@ -57,6 +57,7 @@ def _prepare(host):
         "attribution": ATTRIBUTION,
     }
     registry.write_text(json.dumps(claims))
+    with_files(host)
 
 
 def _observe(browser):
@@ -80,6 +81,7 @@ def _observe(browser):
         page.locator(
             "#live-paper-trace-status .lp-claim-summary-state"
         ).first.wait_for(state="attached")
+        page.wait_for_function("document.getElementById('live-paper-root')._livePaperLiveStatus")
         page.locator(".lp-reader-evidence-toggle").click()
         key = page.locator("#lp-all-claims-panel .lp-claim-legend")
         key.locator("summary").click()

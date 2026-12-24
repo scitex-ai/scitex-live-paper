@@ -28,6 +28,7 @@ except ImportError as exc:
 
 from scitex_live_paper.bundle import _anchored_claim_ids
 from scitex_live_paper.evidence import claim_drawing, find_claim
+from scitex_live_paper.evidence._present import file_key
 
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
@@ -139,6 +140,8 @@ def _chain(entry: Mapping[str, Any], graph: Mapping[str, Any]) -> dict[str, Any]
                 "label": node.get("label"),
                 "state": node.get("state"),
                 "file": script.get("file"),
+                # Where api/live-status keeps this file's present state.
+                "file_key": file_key(node),
                 "failure": failure.get("kind") if failure else None,
                 "failure_label": labels.get(node["id"])
                 or (failure.get("kind") if failure else None),
