@@ -169,6 +169,24 @@ export function displayValue(value, statedText) {
   return scalarText(value);
 }
 
+/**
+ * Where in its source file a value stands, in plain words; null for no place:
+ * `{value: {pointer: "/n_rows"}}` reads "/n_rows", `{row: 2, column: "gdp"}`
+ * "row 2, column gdp" (as `place_text` in evidence/_packet.py says it).
+ */
+export function placeText(locator) {
+  if (locator === null || locator === undefined) return null;
+  if (typeof locator !== "object") return String(locator);
+  const places = Object.entries(locator);
+  if (!places.length) return null;
+  if (places.some(([, place]) => place && typeof place === "object")) {
+    if (places.length === 1 && ["value", "."].includes(places[0][0])) return placeText(places[0][1]);
+    return places.map(([name, place]) => `${name}: ${placeText(place)}`).join("; ");
+  }
+  if (places.length === 1 && ["pointer", "value"].includes(places[0][0])) return String(places[0][1]);
+  return places.map(([name, place]) => `${name} ${place}`).join(", ");
+}
+
 /** The caption's first sentence (its title), or the whole caption. */
 function captionTitle(caption) {
   const found = /^(.+?[.!?])(\s|$)/.exec(caption);

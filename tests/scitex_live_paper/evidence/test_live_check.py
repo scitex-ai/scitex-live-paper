@@ -222,6 +222,34 @@ def test_a_claim_resting_on_other_claims_has_no_file_to_recheck(tmp_path, state,
     assert status["claims"][0].get("checked") == checked
 
 
+@pytest.mark.parametrize("verification, reported", [
+    ({}, "value"),
+    ({"verification": {"verdict": "verified", "achieved_level": 1}}, "source"),
+    ({"verification": {"verdict": "verified", "achieved_level": 2}}, "value"),
+])
+def test_what_the_paper_was_made_with_is_told_beside_the_check(project, verification, reported):
+    # Arrange
+    root, bundle = project
+    entry = {"claim_id": "F01", "state": "supported", **verification}
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), project_root=root, report={"claims": [entry]}))["F01"]
+    # Assert
+    assert claim.get("reported") == reported
+
+
+def test_a_source_named_by_its_whole_path_is_out_of_reach_not_absent(project):
+    # Arrange: an older provider wrote the path of the author's machine.
+    _root, bundle = project
+    claims = json.loads((bundle / "claims.json").read_text())
+    claims["claims"][0]["source_file"] = "/somewhere/else/gdp.csv"
+    (bundle / "claims.json").write_text(json.dumps(claims))
+    report = {"claims": [{"claim_id": "F01", "state": "supported"}]}
+    # Act
+    claim = by_id(check_claims(bundle_module.load(bundle), report=report))["F01"]
+    # Assert
+    assert (claim["status"], claim.get("checked")) == ("unchecked", "unavailable")
+
+
 def test_a_source_outside_the_roots_is_never_read(tmp_path):
     # Arrange
     root, bundle = make_project(tmp_path)
@@ -461,3 +489,16 @@ def test_a_number_the_text_still_rests_on_breaks_the_chain(project):
     status = check_claims(bundle_module.load(bundle), project_root=root)
     # Assert
     assert status["chain"] == "broken"
+
+
+@pytest.mark.parametrize("level, checked", [(1, "source"), (2, "value"), (3, "value")])
+@pytest.mark.parametrize("which", ["report", "live"])
+def test_a_supported_claim_was_compared_only_at_the_level_it_reached(project, which, level, checked):
+    # Arrange: the provider supports both; F01 reached *level* only (1: the file is the recorded one).
+    root, bundle = project
+    said = write_live_report(root, bundle)
+    said["claims"][0]["verification"] = {"verdict": "verified", "achieved_level": level}
+    # Act
+    claims = by_id(check_claims(bundle_module.load(bundle), project_root=root, **{which: said}))
+    # Assert
+    assert (claims["F01"]["checked"], claims["F02"]["checked"]) == (checked, "value")

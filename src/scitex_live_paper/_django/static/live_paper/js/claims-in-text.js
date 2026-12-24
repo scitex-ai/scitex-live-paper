@@ -19,6 +19,11 @@ export function claimsInText(claims) {
   return (claims ?? []).filter((claim) => !isGone(claim));
 }
 
+/** How many numbers (claims) the text has; null while the claims are not known. */
+export function numbersInText(claimsPayload) {
+  return Array.isArray(claimsPayload?.claims) ? claimsInText(claimsPayload.claims).length : null;
+}
+
 function counted(n, one, many) {
   return t(n === 1 ? one : many, { n });
 }

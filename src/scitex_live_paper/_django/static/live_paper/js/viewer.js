@@ -49,7 +49,7 @@ import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { applyLiveStatus } from "./claim-summary.js";
-import { claimsInText, isGone } from "./claims-in-text.js";
+import { claimsInText, isGone, numbersInText } from "./claims-in-text.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
 import {
@@ -68,7 +68,8 @@ import { bindClaimsPane } from "./claims-pane.js";
 import { bindFullScreenButton } from "./pdf-full-screen-button.js";
 import { bindScrollImmersive } from "./immersive.js";
 import { bindLiveStatus } from "./live-status.js";
-import { localizeStatic } from "./i18n.js";
+import { localizeStatic, t } from "./i18n.js";
+import { showLocalDays } from "./local-time.js";
 import { renderSourceVersion } from "./source-version.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
@@ -95,6 +96,8 @@ async function boot(rootEl) {
   bindMenus(rootEl.ownerDocument);
   // The page's fixed words in the shell's language (i18n.js; <html lang>).
   localizeStatic(rootEl.ownerDocument);
+  // Days and times in the reader's own zone (local-time.js).
+  showLocalDays(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom } = await import(rootEl.dataset.scopedZoomUrl);
@@ -194,7 +197,7 @@ async function boot(rootEl) {
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
     // Which version of the sources the paper shows (source-version.json).
-    renderSourceVersion(rootEl, bundleInfo.source_version);
+    renderSourceVersion(rootEl, bundleInfo.source_version, numbersInText(claimsPayload));
     // Stash for the Archive action (archive.js reads it lazily at
     // click time, so the button renders even when boot RPCs fail).
     rootEl._livePaperBundle = bundleInfo;
@@ -253,6 +256,9 @@ async function boot(rootEl) {
     void bindLiveStatus(rootEl, apiBase, {
       triggers: bundleInfo.live_check_triggers,
       levels: bundleInfo.live_check_levels,
+      nothingToCheck: numbersInText(claimsPayload) === 0,
+      claims: claimsPayload?.claims ?? [],
+      displayGroups: claimsPayload?.legend?.display_groups,
     });
   }
 
@@ -423,11 +429,19 @@ async function boot(rootEl) {
     single.href = withBundleContext(
       new URL("../single-file.html", new URL(apiBase, location.href)).href,
     );
+    // Without a number in the text it is a plain HTML view.
+    if (numbersInText(claimsPayload) === 0) {
+      single.title = t("This reader with the PDF (and its supplement), as one HTML file that opens offline");
+      single.querySelector(".lp-download-label").textContent = t("HTML view (offline, one file)");
+    }
     single.hidden = false;
   }
-  // The evidence bundle as one zip, for verifiers (endpoint beside it too).
+  // The evidence bundle as one zip, for verifiers (endpoint beside it too);
+  // where no number names a source it holds no evidence, so it is not offered.
   const zip = rootEl.querySelector("[data-bundle-download]");
-  if (bundleInfo && zip) {
+  const holdsEvidence = !claimsPayload || claimsInText(claimsPayload.claims).some((claim) =>
+    claim.source_file || claim.source_session || evidence.index.has(claim.claim_id));
+  if (bundleInfo && zip && holdsEvidence) {
     zip.href = withBundleContext(new URL("../bundle.zip", new URL(apiBase, location.href)).href);
     zip.hidden = false;
   }

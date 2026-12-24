@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from .test_evidence_pages import evidence_host, get  # noqa: F401 - shared real host fixture
 
 DOC = "writer/01_manuscript/contents"
@@ -155,3 +157,94 @@ def test_the_view_inside_a_japanese_reader_is_in_japanese(evidence_host):
         "Show LaTeX source" in html,
         "is not shipped" in html,
     ) == (True, True, False, False)
+
+
+def _inline(host, language):
+    return host.client.get(
+        "/mounted/paper/paper.html",
+        {"project": "alice", "inline": "1"},
+        headers={"accept-language": language},
+    ).content.decode()
+
+
+@pytest.mark.parametrize("language, said", [
+    ("en", "Only the parts with a registered number are shown here. Not shown: Introduction, Discussion."),
+    ("ja", "登録された数値のある部分だけを表示しています。表示していない部分：序論、考察。"),
+])
+def test_the_view_names_the_parts_of_the_paper_it_does_not_show(
+    evidence_host, language, said  # noqa: F811
+):
+    # Arrange: only the results hold a registered number.
+    _prepare(evidence_host)
+    for part in ("introduction", "discussion"):
+        (evidence_host.roots["alice"] / DOC / f"{part}.tex").write_text("Text.\n")
+    # Act
+    html = _inline(evidence_host, language)
+    # Assert
+    assert said in html
+
+
+def test_a_view_of_a_figure_alone_names_the_parts_it_leaves_out(evidence_host):  # noqa: F811
+    # Arrange: the only registered claim stands in a figure's caption.
+    _prepare(evidence_host)
+    evidence_host.reports["alice"]["claims"][0]["location"] = {"file": f"{CAPTIONS}/02_loss.tex", "line": 2}
+    # Act
+    html = _inline(evidence_host, "en")
+    # Assert
+    assert "Not shown: Results." in html
+
+
+def test_a_view_with_every_part_says_nothing_of_missing_parts(evidence_host):  # noqa: F811
+    # Arrange: the results are the only part there is.
+    _prepare(evidence_host)
+    # Act
+    html = _inline(evidence_host, "en")
+    # Assert
+    assert "lp-paper-missing" not in html
+
+
+@pytest.mark.parametrize("language, name", [("en", "Results"), ("ja", "結果")])
+def test_a_part_is_headed_by_its_name_and_not_by_its_path(evidence_host, language, name):  # noqa: F811
+    # Arrange
+    _prepare(evidence_host)
+    # Act
+    html = _inline(evidence_host, language)
+    heads = re.findall(r'<p class="lp-paper-file"[^>]*>(.*?)</p>', html)
+    # Assert
+    assert heads == [name]
+
+
+@pytest.mark.parametrize("language, name", [("en", "Figure (loss)"), ("ja", "Figure (loss)")])
+def test_a_figures_graph_page_is_headed_by_its_name_and_not_by_tex(
+    evidence_host, language, name  # noqa: F811
+):
+    # Arrange
+    evidence_host.reports["alice"]["claims"][0].update(
+        claim_type="figure",
+        stated_value="\\ref{fig:loss}",
+        stated_text="\\ref{fig:loss}",
+    )
+    # Act
+    html = evidence_host.client.get(
+        "/mounted/paper/graph.html",
+        {"project": "alice", "claim_id": "value"},
+        headers={"accept-language": language},
+    ).content.decode()
+    headline = html.split('class="lp-claim-evidence-headline">', 1)[1].split("<", 1)[0]
+    # Assert
+    assert (headline.strip(), "\\ref{" in html) == (name, False)
+
+
+@pytest.mark.parametrize("locator, shown", [
+    ({"value": {"pointer": "/n_rows"}}, "/n_rows"),
+    ({"value": {"row": 2, "column": "gdp"}}, "row 2, column gdp"),
+])
+def test_the_graph_page_names_the_place_in_plain_words(
+    evidence_host, locator, shown  # noqa: F811
+):
+    # Arrange
+    evidence_host.reports["alice"]["claims"][0]["source"]["locator"] = locator
+    # Act
+    html = get(evidence_host, "graph.html", claim_id="value").content.decode()
+    # Assert
+    assert f"locator <code>{shown}</code>" in html

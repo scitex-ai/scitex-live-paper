@@ -85,8 +85,20 @@ const JA = {
   "History": "履歴",
   "Commit": "コミット",
   "This article was built from the sources at commit {short}": "この記事はコミット {short} の資料から作成",
+  "This article was built from the {day} version of the project (commit {short}, {time}).":
+    "この記事は {day} 版（コミット {short}、{time}）から作成。",
+  "This article was built from the {day} version of the project (commit {short}, {time}) and later changes that are not committed.":
+    "この記事は {day} 版（コミット {short}、{time}）と、その後の未コミットの変更から作成。",
+  "This article was built from commit {short}.": "この記事はコミット {short} から作成。",
+  "This article was built from commit {short} and later changes that are not committed.":
+    "この記事はコミット {short} と、その後の未コミットの変更から作成。",
+  "No number is connected to data yet.": "データにつながった数値は、まだありません。",
   // Re-check level (live-triggers.js)
-  "Level": "確認の深さ",
+  "Check by": "確認のしかた",
+  "Comparing the records": "記録と照合する",
+  "Comparing with the source": "元資料と照合する",
+  "Running it again": "計算し直す",
+  "Running it again in a clean environment": "隔離環境で計算し直す",
   "(premium)": "（有料プラン）",
   // Evidence states (the provider's verdict per claim)
   "Supported": "根拠あり",
@@ -124,6 +136,8 @@ const JA = {
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.":
     "まだ数値が登録されていません。数値を登録すると、その元データとコードにつながります。",
+  "The author can do this in SciTeX Writer: select the whole number, right-click it, choose “Link to source” and the file it comes from. Then choose “Manuscript” beside “Compile”, and compile.":
+    "著者は SciTeX Writer で登録できます。数値全体を選んで右クリックし、「Link to source」で元のファイルを選びます。次に「Compile」の隣で「Manuscript」を選び、コンパイルします。",
   // Claims registered once, but gone from the text (claims-in-text.js)
   "No claim is registered in this version of the text.": "この版の本文には、登録された数値がありません。",
   "{n} registered claim is not in this version of the text (not counted)":
@@ -140,6 +154,9 @@ const JA = {
   "Loading manuscript…": "記事を読み込んでいます…",
   "Download PDF": "PDF をダウンロード",
   "Download the paper (PDF)": "記事を PDF でダウンロード",
+  "HTML view (offline, one file)": "HTML 版（オフラインで開ける 1 ファイル）",
+  "This reader with the PDF (and its supplement), as one HTML file that opens offline":
+    "この画面と PDF（補足資料を含む）を、オフラインで開ける 1 つの HTML ファイルにしたもの",
   "HTML with claims (offline, one file)": "数値つき HTML（オフラインで開ける 1 ファイル）",
   "Evidence bundle (.zip)": "根拠一式（.zip）",
   "PDF with highlights": "色付きの PDF",

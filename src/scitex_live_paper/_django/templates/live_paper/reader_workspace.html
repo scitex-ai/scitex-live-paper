@@ -26,7 +26,7 @@
       <button class="stx-content-tabs__tab" type="button" role="tab" id="lp-comments-tab"
               aria-selected="false" aria-controls="lp-comments-panel" tabindex="-1" data-lp-t>Comments</button>
     </div>
-    {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}><span data-lp-t>Paper version:</span> {{ paper_version_label }}</p>{% endif %}
+    {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_at %} data-lp-at="{{ paper_version_at }}"{% endif %}{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}><span data-lp-t>Paper version:</span> {{ paper_version_label }}</p>{% endif %}
     <div id="lp-selection-panel" role="tabpanel" aria-labelledby="lp-selection-tab" hidden>
       <p class="lp-selection-empty" data-lp-t>Select a highlight or a claim to see its evidence.</p>
     </div>

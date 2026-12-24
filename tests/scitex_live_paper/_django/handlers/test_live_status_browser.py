@@ -356,3 +356,24 @@ def test_the_canvas_pdf_js_measures_with_is_not_shown(live_host, mounted_browser
         _shot(page, "no-black-box")
     # Assert
     assert not shown
+
+
+@pytest.mark.parametrize("locale, said", [
+    ("en-US", "1 claim checked against the source; 1: the source is unchanged, the number itself was not compared ("),
+    ("ja-JP", "1件を元資料で確認済み、1件は元資料が変わっていないことだけを確認（数値は照合していません）（"),
+])
+def test_the_sum_names_no_level_a_claim_did_not_reach(live_host, mounted_browser, locale, said):  # noqa: F811
+    # Arrange: the provider supports both; F02 (say, a figure) reached the first level only.
+    _, bundle, _ = live_host
+    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
+        {"claim_id": name, "state": "supported", "reason": "Read again.",
+         "verification": {"verdict": "verified", "achieved_level": level}}
+        for name, level in (("F01", 2), ("F02", 1))]}))
+    # Act
+    with _reader(mounted_browser, 1_280, 800, locale=locale) as page:
+        page.wait_for_selector("#live-paper-live-checked", state="attached")
+        page.locator("#lp-all-claims-tab").click()
+        line = page.locator("#live-paper-live-checked").inner_text()
+        _shot(page, f"live-status-mixed-levels-{locale}")
+    # Assert
+    assert line.startswith(said), line

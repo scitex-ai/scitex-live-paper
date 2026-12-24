@@ -16,7 +16,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import draw, evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "rich-provider.pdf"
 
@@ -67,7 +67,7 @@ def cited_release(request, evidence_host):  # noqa: F811
     graph["edges"].append({"source": "release", "target": "output"})
     graph["rendering"] = draw(graph["nodes"])
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
@@ -100,8 +100,10 @@ def test_cited_pdf_page_opens_whole_with_its_number(
         image = detail.locator(".lp-source-preview img")
         image.wait_for()
         image.scroll_into_view_if_needed()
+        # Loaded, and laid out: the width is measured below.
         page.wait_for_function(
-            "() => document.querySelector('.lp-source-preview img').naturalWidth > 0"
+            "() => { const e = document.querySelector('.lp-source-preview img');"
+            " return e.naturalWidth > 0 && e.getBoundingClientRect().width > 250; }"
         )
         observed = (
             detail.locator(".lp-source-page").inner_text(),

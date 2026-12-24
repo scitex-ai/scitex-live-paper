@@ -2,5 +2,5 @@
     beside the project label. sdk-header-slot.js moves it into the SDK
     header's project slot once the header mounts; until then (and on file://,
     where module scripts do not run) the fallback title line carries it. -#}
-{% if paper_version_known %}<span class="lp-paper-version" data-lp-paper-version
+{% if paper_version_known %}<span class="lp-paper-version" data-lp-paper-version{% if paper_version_at %} data-lp-at="{{ paper_version_at }}"{% endif %}
       title="Paper version{% if paper_version_detail %}: {{ paper_version_detail }}{% endif %}">{{ paper_version_label }}</span>{% endif %}

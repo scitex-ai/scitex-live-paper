@@ -7,7 +7,7 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
-import { changedGroup, citationStats, claimKind, kindStats } from "./claim-summary.js";
+import { changedGroup, citationStats, claimGroup, claimKind, kindStats } from "./claim-summary.js";
 import { claimsInText, inTextNotes } from "./claims-in-text.js";
 import { t } from "./i18n.js";
 import { verificationChip } from "./verification.js";
@@ -33,7 +33,11 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
     message.textContent = claimsPayload.claims.length
       ? t("No claim is registered in this version of the text.")
       : t("No claims yet. Register a claim to link a number to its data and code.");
-    allClaims.append(message);
+    const how = document.createElement("p");
+    how.className = "lp-no-claims-how";
+    how.textContent = t("The author can do this in SciTeX Writer: select the whole number, right-click it, " +
+      "choose “Link to source” and the file it comes from. Then choose “Manuscript” beside “Compile”, and compile.");
+    allClaims.append(message, how);
   }
 
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -238,11 +242,32 @@ function statusLabel(status) {
   return label.startsWith("status:") ? status : label;
 }
 
-/** On a row whose stored state no longer holds, only the live one is shown (css/live-status.css). */
+/** The group a row's stored badge speaks for: the provider's verdict on the claim, else its status. */
+const BADGE_GROUPS = {
+  "verification-verified": "verified", supported: "verified",
+  "verification-contradicted": "failed", not_supported: "failed",
+  "verification-unverifiable": "suspect", not_checkable: "suspect", no_evidence_graph: "suspect",
+};
+
+/** Whether the row's stored badge says what the counters say of its claim. */
+function badgeHolds(badge, claim, group) {
+  const status = badge?.dataset.status;
+  if (!claim.live || !status) return true;
+  // "Registered" tells less than the check that was just made.
+  if (status === "registered" && claim.live.status === "verified") return false;
+  return (BADGE_GROUPS[status] ?? group) === group;
+}
+
+/** A row shows one badge: the stored one where it still holds, else the live one (css/live-status.css). */
 function markChangedRow(row, claim, legend) {
   const group = changedGroup(claim, legend?.display_groups);
   if (group) row.dataset.liveGroup = group;
   else delete row.dataset.liveGroup;
+  if (claim?.live) {
+    const holds = !group && badgeHolds(row.querySelector(":scope > .lp-claim-status"), claim,
+      claimGroup(claim, legend?.display_groups));
+    row.dataset.badge = holds ? "stored" : "live";
+  }
   row.querySelector(":scope > .lp-claim-rests")?.remove();
   if (!group || !claim.rests_on_broken) return;
   const note = document.createElement("span");

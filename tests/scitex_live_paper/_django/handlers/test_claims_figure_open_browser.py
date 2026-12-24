@@ -25,7 +25,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 DOC = "writer/01_manuscript/contents"
 CAPTION = f"{DOC}/figures/caption_and_media/01_overview.tex"
@@ -100,7 +100,7 @@ def _shot(page, name):
 
 def _observe(host, browser):
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()

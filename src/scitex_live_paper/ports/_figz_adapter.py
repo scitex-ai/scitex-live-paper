@@ -58,11 +58,27 @@ def _figure_blob(bundle: Bundle, figure_id: str) -> tuple[Path, bytes]:
     raise PortNotFound(f"no blob for figure_id {figure_id!r} in figz/")
 
 
-def _provenance(claim, blob: Path) -> list[Mapping[str, str]]:
+#: Endings of files that are programs, not what a program made.
+_PROGRAMS = {
+    ".c", ".cpp", ".f90", ".go", ".ipynb", ".java", ".jl", ".js", ".m", ".pl",
+    ".py", ".r", ".rmd", ".rs", ".sas", ".sh", ".sps", ".ts",
+}
+
+
+def _provenance(bundle: Bundle, claim, blob: Path) -> list[Mapping[str, str]]:
+    """What made the figure (``code:``), the file the claim cites (``source:``), its hash.
+
+    The program is the one its session records; a claim may also cite the program itself.
+    """
     provenance = []
-    if claim is not None and claim.source_file:
+    script = bundle.producing_script(claim) if claim is not None else None
+    if script:
+        provenance.append({"label": f"code: {script}", "path": script})
+    if claim is not None and claim.source_file and claim.source_file != script:
+        program = Path(claim.source_file).suffix.lower() in _PROGRAMS
+        kind = "code" if program else "source"
         provenance.append(
-            {"label": f"code: {claim.source_file}", "path": claim.source_file}
+            {"label": f"{kind}: {claim.source_file}", "path": claim.source_file}
         )
     if claim is not None and claim.source_hash:
         session = f" (session {claim.source_session})" if claim.source_session else ""
@@ -89,7 +105,7 @@ class FigzFigureAdapter:
         )
         claim = _claim_for_figure(bundle, figure_id)
         fragment = fragments.figure_fragment(
-            figure_id, html, _provenance(claim, blob), mime=media
+            figure_id, html, _provenance(bundle, claim, blob), mime=media
         )
         # Authors can name the mutable project recipe alongside the frozen figure.
         recipe_path = claim.extras.get("recipe_path") if claim is not None else None

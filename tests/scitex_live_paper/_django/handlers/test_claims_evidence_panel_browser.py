@@ -20,7 +20,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 
 def _prepare(host):
@@ -65,7 +65,7 @@ def _prepare(host):
 
 def _observe(host, browser):
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -189,3 +189,15 @@ def test_claim_pane_and_list_show_the_providers_evidence(
             "text/plain; charset=utf-8",
         ),
     )
+
+
+def test_the_pane_names_the_place_in_the_source_in_plain_words(
+    evidence_host, mounted_browser  # noqa: F811
+):
+    # Arrange: the place as a provider records it.
+    _prepare(evidence_host)
+    evidence_host.reports["alice"]["claims"][0]["source"]["locator"] = {"value": {"pointer": "/n_rows"}}
+    # Act
+    opened, *_ = _observe(evidence_host, mounted_browser)
+    # Assert
+    assert opened["values"][3] == "/n_rows"

@@ -1,6 +1,7 @@
 """Deterministic, bounded views of recorded bytes. No extraction or execution."""
 
 import base64
+import functools
 import io
 import re
 import stat
@@ -10,7 +11,10 @@ import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
 
+import scitex_logging as slogging
 from scitex_sdk import turns
+
+log = slogging.getLogger(__name__)
 
 __all__ = ["PreviewError", "preview_byte_limit", "preview_file"]
 
@@ -56,12 +60,23 @@ def preview_byte_limit(name: str) -> int:
     return MAX_CONTAINER_BYTES if _has(name, _CONTAINERS | _PDF) else MAX_INLINE_BYTES
 
 
-def _statistics(text):
+@functools.cache
+def _statistics_reader():
+    """SciTeX Stats' own reading of its results; None, said once a process, where it is not there."""
     try:
         from scitex_stats.result_preview import preview_result
-    except ImportError:
+    except ImportError as error:
+        log.warning(
+            "scitex-stats 1.4.0 or newer is needed to show a file of test results as a table of "
+            "tests with their effect sizes; until then such a file is shown as plain text (%s)", error,
+        )
         return None
-    return preview_result(text)
+    return preview_result
+
+
+def _statistics(text):
+    reader = _statistics_reader()
+    return reader(text) if reader is not None else None
 
 
 def _is_japanese(text):

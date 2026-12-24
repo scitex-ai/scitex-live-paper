@@ -16,6 +16,42 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.69] - 2026-12-25
+
+### Fixed
+
+- **A paper without a registered number no longer looks checked.** The line above the
+  paper says that no number is connected to data yet; the check's button, level and time
+  are left out; the evidence .zip is offered only when it holds evidence; and the claims
+  pane says how the author connects a number.
+- The choice of a check reads as a choice ("Check by: Comparing with the source"), not
+  as a result ("Source match").
+- Times are shown in the reader's own time zone: in the reader, its comments, the lookups
+  of references, the date of the paper's version and the exported site. Without a script
+  the exported site names the zone of a time ("2026-12-24 15:12 UTC").
+- **Headline, counters and badge of the live check say the same.** They could disagree
+  for a paper whose numbers were registered but never checked, or failed when it was
+  made. A row shows one badge, and a source outside the paper's folder is no longer
+  called "cites no file".
+- A paper without a registered number offers an "HTML view", not "HTML with claims".
+- The three panes reach the bottom of the window where the reader stands alone. A strip
+  of 65 px stayed empty.
+- Where SciTeX Stats 1.4.0 is missing, the log says once what is therefore not shown.
+- Dark theme: a page that is dark in the PDF itself is shown as it is. It was turned
+  light, and a white figure on it black.
+- **The summary of the check claims no more than its weakest member.** A figure or number
+  the provider supports at its first level only (the file is the recorded one) was counted
+  as checked against its source, so "All 3 claims checked against their sources" could be
+  untrue. It is now counted apart: the source is unchanged, the number was not compared.
+- The HTML view says which parts of the paper it leaves out (parts without a registered
+  number), and that the PDF has the whole text. A part is headed by its name, not by its
+  path.
+- A figure's panel names the program that made it as "code:" and the picture as
+  "source:". "code:" led to the picture.
+- Readers no longer see inner notation: a figure's page is headed by the figure's name
+  instead of `\ref{...}`, and the place in a source reads "/n_rows" or "row 2, column gdp",
+  on the pages and in `review.txt`. The JSON answers are unchanged.
+
 ## [0.5.68] - 2026-12-24
 
 ### Added

@@ -84,6 +84,10 @@ export function bindPdfTheme(rootEl) {
 export function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
+  // The shared shell keeps 65 px free for a site's header, also where there is
+  // none: on the page of its own, that is an empty strip below the panes.
+  const frame = rootEl.closest(".workspace-three-col");
+  if (frame && frame.getBoundingClientRect().top <= 0) frame.style.maxHeight = "none";
   const watched = new Set();
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;

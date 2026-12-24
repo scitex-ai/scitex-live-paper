@@ -55,7 +55,7 @@
     <h2 id="lp-claim-panel-title" class="lp-claim-panel-title" tabindex="-1">Claim</h2>
     <button type="button" class="lp-claim-panel-close" aria-label="Close evidence panel" title="Close (Esc)">×</button>
   </div>
-  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
+  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_at %} data-lp-at="{{ paper_version_at }}"{% endif %}{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
   <div class="lp-claim-panel-body"></div>
 </aside>
 <script id="lp-claims-data" type="application/json">{{ claims_data|tojson }}</script>
@@ -72,7 +72,7 @@
     <h2 id="lp-viewer-claim-panel-title" class="lp-viewer-claim-panel-title">Claim</h2>
     <button type="button" class="lp-viewer-claim-panel-close" aria-label="Close the claim panel">×</button>
   </div>
-  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
+  {% if paper_version_known %}<p class="lp-panel-paper-version"{% if paper_version_at %} data-lp-at="{{ paper_version_at }}"{% endif %}{% if paper_version_tag %} title="{{ paper_version_tag }}"{% endif %}>Paper version: {{ paper_version_label }}</p>{% endif %}
   <div class="lp-viewer-claim-panel-body"></div>
 </aside>
 {% endif %}

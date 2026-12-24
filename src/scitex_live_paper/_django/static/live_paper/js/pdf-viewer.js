@@ -69,6 +69,12 @@ export class PDFViewer {
             this.pageSurfaces.set(page, { viewport, surface });
             this.navigation.pageRendered(page, surface);
           },
+          // The page list's own picture of it, too.
+          onDarkPage: (page) => {
+            const picture = options.navigation?.container
+              ?.querySelector(`.rpdf-nav-pages canvas[data-page="${page}"]`);
+            if (picture) picture.dataset.paper = "dark";
+          },
           onPageRender: (page, _viewport, surface) => {
             bibliography.pageRendered(page, surface);
             search.pageRendered(page, surface);

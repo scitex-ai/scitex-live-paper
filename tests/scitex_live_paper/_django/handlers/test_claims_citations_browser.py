@@ -22,7 +22,8 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
+from .test_pdf_reader_pages_browser import _reader
 
 
 def _field(entry, source, match):
@@ -118,7 +119,7 @@ def _prepare(host):
 
 def _observe(browser):
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
@@ -252,3 +253,17 @@ def test_source_view_compares_each_field(observed):
         ("First author", "differs"),
         ("Year", "match"),
     ]
+
+
+def test_source_view_tells_the_time_of_the_check_in_the_readers_own_time(
+    evidence_host, mounted_browser  # noqa: F811
+):
+    # Arrange: checked at 01:02 UTC.
+    _prepare(evidence_host)
+    # Act
+    with _reader(mounted_browser, 1_440, 900, timezone_id="Asia/Tokyo") as page:
+        page.locator("#lp-claim-type-citation").click()
+        page.locator(".lp-citation-row[data-citation-key='kucsko2013']").click()
+        facts = page.locator(".lp-citation-facts").first.inner_text()
+    # Assert
+    assert facts == "Looked up in crossref-local, checked 2026-12-07 10:02"

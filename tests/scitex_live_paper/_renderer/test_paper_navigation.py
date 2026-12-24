@@ -17,7 +17,12 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from scitex_live_paper._renderer.paper import claims_data
-from scitex_live_paper.evidence import claim_drawing, graph_renderer, iter_entries
+from scitex_live_paper.evidence import (
+    build_review_packet,
+    claim_drawing,
+    graph_renderer,
+    iter_entries,
+)
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "evidence"))
 from _reference_provider import (  # noqa: F401
@@ -106,7 +111,7 @@ def test_embedded_failing_nodes_match_the_packet(ref_site):
 def test_claims_data_adds_only_the_drawing_and_value_display(ref_site):
     # Arrange
     _out, _result, packet = ref_site
-    added = {"drawing", "stated_display", "value_check", "graph"}
+    added = {"drawing", "stated_display", "value_check", "source_place", "graph"}
     # Act
     data = claims_data(packet)
     # Assert: every other packet value is passed through unchanged (the graph
@@ -210,3 +215,13 @@ def test_review_text_prints_stated_and_source_value(ref_site):
     text = (out / "review.txt").read_text()
     # Assert
     assert "stated value: 3  source value: 2" in text
+
+
+def test_the_embedded_claims_name_the_place_in_the_source_in_plain_words(ref_report):
+    # Arrange: the panel of the paper page shows what is embedded here.
+    report = json.loads(json.dumps(ref_report))
+    report["claims"][0]["source"]["locator"] = {"value": {"row": 2, "column": "gdp"}}
+    # Act
+    places = [c["source_place"] for c in claims_data(build_review_packet(report))]
+    # Assert
+    assert "row 2, column gdp" in places

@@ -95,8 +95,8 @@
           {% if c.producing_script %}<dt>Producing script</dt><dd><code>{{ c.producing_script }}</code></dd>{% endif %}
           {% if c.source_session %}<dt>Session</dt><dd><code>{{ c.source_session }}</code></dd>{% endif %}
           {% if c.source_hash %}<dt>Hash</dt><dd><code>{{ c.source_hash }}</code></dd>{% endif %}
-          {% if c.registered_at %}<dt>Registered</dt><dd>{{ c.registered_at }}</dd>{% endif %}
-          {% if c.verified_at %}<dt>Verified</dt><dd>{{ c.verified_at }}</dd>{% endif %}
+          {% if c.registered_at %}<dt>Registered</dt><dd><time datetime="{{ c.registered_at }}">{{ c.registered_text }}</time></dd>{% endif %}
+          {% if c.verified_at %}<dt>Verified</dt><dd><time datetime="{{ c.verified_at }}">{{ c.verified_text }}</time></dd>{% endif %}
           {% if e %}
           <dt>Evidence</dt><dd data-support="{{ e.state }}">{{ e.label }} — {{ e.reason }}</dd>
           {% if e.graph_url %}<dt>Minimal graph</dt><dd><a href="{{ e.graph_url }}">minimal evidence graph of {{ c.claim_id }}</a></dd>{% endif %}

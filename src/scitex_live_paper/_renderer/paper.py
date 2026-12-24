@@ -38,6 +38,7 @@ from scitex_live_paper.evidence import (
     SYMBOLS,
     claim_drawing,
     iter_entries,
+    place_text,
     self_proof_line,
 )
 
@@ -57,7 +58,9 @@ from ._writer_figures import (
     figure_number,
     is_body,
     is_figure_caption,
+    missing_parts,
     number_figures,
+    part_name,
     placed_number,
 )
 
@@ -123,7 +126,8 @@ def claims_data(
     the graph page shows (``None`` when there is no graph or no drawing);
     ``stated_display``: the stated value as the manuscript states it; and
     ``value_check``: how the source value relates to it (``None`` when the
-    provider reported no source value). A figure claim (it states
+    provider reported no source value); and ``source_place``: where in the source
+    the value stands, in plain words. A figure claim (it states
     ``\\ref{fig:...}``) also gets ``figure`` (from *figures*, the rendered
     text's names; else its readable label) and reads as that name.
     """
@@ -133,6 +137,7 @@ def claims_data(
     for e in entries:
         item = {k: e.get(k) for k in _CLIENT_KEYS}
         item.update(value_presentation(e))
+        item["source_place"] = place_text((e.get("source") or {}).get("locator"))
         if figure := named.get(e["claim_id"]):
             item["figure"] = dict(figure)
             item["stated_display"] = figure["name"]
@@ -173,6 +178,7 @@ def render_paper(
     figures: Mapping[str, Mapping[str, str]] | None = None,
     list_names: Callable[[str], Iterable[str]] | None = None,
     language: str = "en",
+    paper_pdf: bool = False,
 ) -> PaperArtifacts | None:
     """Render ``paper.html`` from *review*; ``None`` when no source text is readable.
 
@@ -191,6 +197,10 @@ def render_paper(
     "Figure N". ``list_names(directory)`` (file names in a manuscript
     directory) lets figures no claim is located in appear too.
     ``language`` ("ja" or "en") is that of the words around the text.
+
+    Only the files a registered claim stands in are shown. The writer's other
+    parts (``list_names`` finds them) are named above the text, and with
+    ``paper_pdf`` the reader is told that the PDF has them.
     """
     base = text_root or review.get("project_root")
     if base is None and read_text is None and compiled_html is None:
@@ -205,6 +215,12 @@ def render_paper(
                 candidate = f"{directory}/{name}"
                 if is_figure_caption(candidate):
                     names.add(candidate)
+
+    # The writer's parts no registered claim stands in: named, not shown.
+    beside = {str(PurePosixPath(d).parents[1]) for rel in by_file if (d := caption_dir(rel))}
+    missing = [] if list_names is None else missing_parts(
+        by_file, (f"{d}/{name}" for d in sorted(beside) for name in list_names(d) or ())
+    )
 
     texts = {}
     for rel in sorted(names, key=body_rank):
@@ -237,6 +253,7 @@ def render_paper(
         is_latex = Path(rel).suffix.lower() in _LATEX_SUFFIXES
         return {
             "file": rel,
+            "name": part_name(rel),
             "lines": lines,
             "is_latex": is_latex,
             "figure": writer.get(rel),
@@ -284,10 +301,11 @@ def render_paper(
         }
         compiled, headings = compiled_presentation(compiled_html, marks)
     asset = asset_url if asset_url is not None else str
+    tr = translator(language)
     html = env.get_template("paper.html.j2").render(
         title=title or "Live Paper — Paper",
         language=language,
-        tr=translator(language),
+        tr=tr,
         inline=inline,
         compiled=compiled,
         headings=headings,
@@ -297,6 +315,9 @@ def render_paper(
         symbols=SYMBOLS,
         sections=sections,
         figure_sections=end_figures,
+        missing=missing,
+        missing_parts=tr(", ").join(tr(part) for part in missing),
+        paper_pdf=paper_pdf,
         claims_url=claims_url,
         nav_groups=[
             ("Needs inspection", [e for e in entries if e["needs_inspection"]]),

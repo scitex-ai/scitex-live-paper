@@ -16,6 +16,16 @@ _JA = {
     # The HTML view of the text (paper.html.j2)
     "Show LaTeX source": "LaTeX の原文を表示",
     "Sections": "目次",
+    "Abstract": "要旨",
+    "Introduction": "序論",
+    "Methods": "方法",
+    "Results": "結果",
+    "Discussion": "考察",
+    ", ": "、",
+    "Only the parts with a registered number are shown here. Not shown: {parts}.": (
+        "登録された数値のある部分だけを表示しています。表示していない部分：{parts}。"
+    ),
+    "The PDF has the whole text.": "全文は PDF にあります。",
     "Manuscript sections": "記事の目次",
     "Figures": "図",
     "Show {name} and its provenance": "{name} と来歴を表示",

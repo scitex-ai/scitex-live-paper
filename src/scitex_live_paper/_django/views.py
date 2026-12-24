@@ -208,6 +208,7 @@ def viewer_page(request) -> HttpResponse:
             "manuscript_url": manuscript_url(request, inline=True),
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
             "stage_notice": _stage_notice(context),
+            "stage_notice_at": _stage_notice_at(context),
             "stage_tags": _stage_tags(context),
             **_paper_version(context),
         }),
@@ -257,6 +258,16 @@ def _stage_notice(context) -> str:
     if bundle is None or not bundle.stage_stated:
         return ""
     return bundle.paper_state.reader_notice() or ""
+
+
+def _stage_notice_at(context) -> str:
+    """The moment whose day :func:`_stage_notice` names, as recorded; "" for none or a day alone."""
+    version = _shown_version(context)
+    if version is not None:
+        return version.moment_with_time()
+    bundle = _loaded_bundle(context)
+    built_at = getattr(getattr(bundle, "paper_state", None), "built_at", None) or ""
+    return built_at if len(built_at) > len("2026-12-24") else ""
 
 
 def _loaded_bundle(context):

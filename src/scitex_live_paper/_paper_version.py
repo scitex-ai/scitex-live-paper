@@ -103,15 +103,24 @@ class PaperVersion:
         """Exactly a tagged state: on the tag, nothing changed, nothing edited."""
         return bool(self.tag) and self.changes <= 0 and not self.dirty
 
-    def day(self) -> str:
-        """``YYYY-MM-DD`` of the state shown: its commit date, else its tag's date."""
+    def moment(self) -> str:
+        """The date of the state shown, as recorded: its commit's, else its tag's."""
         if self.date:
-            return self.date[:10]
+            return self.date
         if self.on_tag:
             for ref in self.tags:
                 if ref.name == self.tag and ref.date:
-                    return ref.date[:10]
+                    return ref.date
         return ""
+
+    def moment_with_time(self) -> str:
+        """:meth:`moment` where it names a time too; "" for a day alone, which no zone moves."""
+        at = self.moment()
+        return at if len(at) > len("2026-12-24") else ""
+
+    def day(self) -> str:
+        """``YYYY-MM-DD`` of :meth:`moment`, in the zone it was recorded in."""
+        return self.moment()[:10]
 
     def _head(self) -> str:
         if self.on_tag:
@@ -360,6 +369,8 @@ def version_context(version: PaperVersion | None) -> dict[str, Any]:
     return {
         "paper_version_label": version_label(version),
         "paper_version_exact": version.exact() if version is not None else UNKNOWN_LABEL,
+        # The moment behind the label's day: the page shows it in the reader's zone.
+        "paper_version_at": version.moment_with_time() if version is not None else "",
         "paper_version_tag": version.named_tag if version is not None else "",
         "paper_version_detail": version.detail()
         if version is not None

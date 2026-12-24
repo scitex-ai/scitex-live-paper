@@ -372,7 +372,7 @@ def test_w_fits_the_width_and_ctrl_0_fits_the_page_again(
 ):
     # Arrange
     _twelve_page_paper(evidence_host)
-    with _reader(mounted_browser, 1_440, 900) as page:
+    with _reader(mounted_browser, 1_440, 800) as page:
         page.wait_for_timeout(500)
         width = lambda: page.locator("#live-paper-pdf > :first-child").bounding_box()[
             "width"
@@ -386,10 +386,10 @@ def test_w_fits_the_width_and_ctrl_0_fits_the_page_again(
         page.wait_for_timeout(800)
         fit_width, wide_pane = width(), pane()
         _shot(page, "pdf-fit-width")
-        page.set_viewport_size({"width": 1_100, "height": 900})
+        page.set_viewport_size({"width": 1_100, "height": 800})
         page.wait_for_timeout(1_200)
         narrower, narrow_pane = width(), pane()
-        page.set_viewport_size({"width": 1_440, "height": 900})
+        page.set_viewport_size({"width": 1_440, "height": 800})
         page.wait_for_timeout(1_200)
         page.keyboard.press("Control+0")
         page.wait_for_timeout(800)
