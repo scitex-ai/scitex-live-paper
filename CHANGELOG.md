@@ -16,12 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
-## [0.5.70] - 2026-12-25
-
 ### Added
 
 - The extra `stats` (`pip install scitex-live-paper[stats]`, also in `all`) brings SciTeX
   Stats 1.4.2, with which a file of test results is shown as a table of tests.
+
+## [0.5.70] - 2026-12-25
+
+### Added
+
 - **From a number to the page of the app where it was made.** A claim in `claims.json` may
   name it: `"source_page": {"url": "/apps/seri/runs/4f/?answer=q1:up", "label": "..."}`.
   The pane of the chosen number then has one link beside the evidence, in a new tab, with
