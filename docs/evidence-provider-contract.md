@@ -245,8 +245,8 @@ one review packet, so they cannot disagree. A test enforces this.
 
 ## Review packet (what a reviewer reads)
 
-`scitex-live-paper.review-packet` 1.4.0 is the evidence report re-ordered for
-review: `needs_inspection` (ordered as above) and `supported`. Each entry adds
+`scitex-live-paper.review-packet` 1.6.0 is the evidence report re-ordered for
+review: `needs_inspection` (ordered as above), `declared` (1.6.0) and `supported`. Each entry adds
 `label`, `symbol`, `needs_inspection`, `graph_url` (the claim's page in the
 rendered site), and (1.1.0) `failing_nodes`: one
 `{id, kind, label, failure, failure_label, detail}` per marked graph node,
@@ -261,8 +261,24 @@ Packet 1.4.0 adds top-level `project_name` (from the report, or `null`) and
 report, `null` when it did not say). `project_root` is `null` when the report
 omits it.
 
+### Steps declared by hand (report 1.7.0, packet 1.6.0)
+
+A value can match its source while a step behind that source was done by hand and
+cannot be re-run, for example a number copied from a lab notebook. The provider then
+keeps the claim's `state` and adds
+
+```json
+"declared_exception": {"reason": "copied by hand from the notebook", "steps": ["parse_notebook"]}
+```
+
+and leaves the key out when there is no such step. Its `reason` should say it too, for
+readers of an older version. Live Paper lists a supported claim with this field under
+`declared`, state `declared_exception`, label "Declared by hand, not re-run", symbol ✎,
+in every page and in `review.txt`: never under `supported`, never with a tick, never in
+green. A claim that needs inspection anyway stays there.
+
 The packet's JSON Schema (draft 2020-12, `$id`
-`https://scitex.ai/schemas/scitex-live-paper/review-packet/1.4.0`) is
+`https://scitex.ai/schemas/scitex-live-paper/review-packet/1.6.0`) is
 self-contained (no external `$ref`), so a consumer can vendor a copy pinned by
 commit and validate packets offline. The test suite validates packets built
 from the reference provider against it.

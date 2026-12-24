@@ -272,6 +272,7 @@
 
 .lp-claim-detail .lp-evidence-state[data-status="supported"] { color: var(--lp-status-verified, #1a7f37); }
 .lp-claim-detail .lp-evidence-state[data-status="not_supported"] { color: var(--lp-status-mismatch, #cf222e); }
+.lp-claim-detail .lp-evidence-state[data-status="declared_exception"] { color: var(--lp-status-exception, #8250df); }
 
 .lp-check-scope,
 .lp-claim-source,

@@ -69,6 +69,7 @@ _JA = {
     "Not supported": "根拠と一致しない",
     "Registered, not checkable": "登録済み・確認できない",
     "No evidence graph": "根拠の経路なし",
+    "Declared by hand, not re-run": "手で申告・再実行なし",
     # The present state (evidence/_present_packet.py) and the record's day (_as_of.html.j2)
     "Changed since the record": "記録のあとに変更",
     "Changed": "変わっています",

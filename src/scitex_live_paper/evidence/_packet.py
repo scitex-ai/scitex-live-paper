@@ -13,9 +13,10 @@ from typing import Any
 
 from ._contract import validate_report
 from ._states import (
+    DECLARED,
     FAILURE_SYMBOL,
-    INSPECTION_ORDER,
     LABELS,
+    PACKET_ORDER,
     SUPPORTED,
     SYMBOLS,
     failure_label,
@@ -44,7 +45,9 @@ PACKET_SCHEMA = "scitex-live-paper.review-packet"
 #: report omits it, as 1.3.0 providers do.
 #: 1.5.0 adds the optional ``verification`` per entry (the provider's verdict
 #: verified / unverifiable / contradicted and the level it reached).
-PACKET_SCHEMA_VERSION = "1.5.0"
+#: 1.6.0 adds the state ``declared_exception`` with its own list ``declared``: supported
+#: by the report, but a step behind it was declared by hand and not re-run (report 1.7.0).
+PACKET_SCHEMA_VERSION = "1.6.0"
 
 SCOPE = (
     "Registered claims only. Text that is not a registered claim is not "
@@ -82,7 +85,8 @@ def failing_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 
 
 def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str, Any]:
-    state = claim["state"]
+    declared = claim.get("declared_exception")
+    state = DECLARED if declared and claim["state"] == SUPPORTED else claim["state"]
     loc = claim.get("location") or {}
     src = claim.get("source") or {}
     entry = {
@@ -99,8 +103,9 @@ def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str,
         "state": state,
         "label": LABELS[state],
         "symbol": SYMBOLS[state],
-        "reason": claim["reason"],
-        "needs_inspection": state != SUPPORTED,
+        # The declared step is what a reader must hear, in the author's words.
+        "reason": declared["reason"] if state == DECLARED else claim["reason"],
+        "needs_inspection": state not in (SUPPORTED, DECLARED),
         "source": {
             "file": src.get("file"),
             "external": src.get("external"),
@@ -117,6 +122,11 @@ def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str,
         "graph_error": claim.get("graph_error"),
         "graph_url": graph_urls.get(claim["claim_id"]),
     }
+    if declared:
+        entry["declared_exception"] = {
+            "reason": declared["reason"],
+            "steps": list(declared.get("steps") or []),
+        }
     if isinstance(claim.get("evidence_relation"), str):
         entry["evidence_relation"] = claim["evidence_relation"]
     verification = verification_block(claim.get("verification"))
@@ -174,7 +184,7 @@ def build_review_packet(
     *,
     self_proof: Any = None,
 ) -> dict[str, Any]:
-    """Order *report*'s claims for review: needs inspection first, then supported.
+    """Order *report*'s claims for review: needs inspection, declared by hand, supported.
 
     *self_proof* is the bundle's optional reproduction receipt
     (:class:`scitex_live_paper.bundle.SelfProof`); the packet carries its
@@ -182,14 +192,15 @@ def build_review_packet(
     """
     validate_report(report)
     urls = graph_urls or {}
-    rank = {s: i for i, s in enumerate(INSPECTION_ORDER)}
+    rank = {s: i for i, s in enumerate(PACKET_ORDER)}
     entries = [_entry(c, urls) for c in report["claims"]]
     needs = sorted(
         (e for e in entries if e["needs_inspection"]),
         key=lambda e: (rank[e["state"]], *_position(e)),
     )
-    supported = sorted((e for e in entries if not e["needs_inspection"]), key=_position)
-    counts = {s: 0 for s in INSPECTION_ORDER}
+    declared = sorted((e for e in entries if e["state"] == DECLARED), key=_position)
+    supported = sorted((e for e in entries if e["state"] == SUPPORTED), key=_position)
+    counts = {s: 0 for s in PACKET_ORDER}
     for e in entries:
         counts[e["state"]] += 1
     return {
@@ -200,10 +211,11 @@ def build_review_packet(
         "evidence_report_version": report["schema_version"],
         "project_root": report.get("project_root"),
         "project_name": report.get("project_name"),
-        "states": {s: LABELS[s] for s in INSPECTION_ORDER},
-        "symbols": {s: SYMBOLS[s] for s in INSPECTION_ORDER},
+        "states": {s: LABELS[s] for s in PACKET_ORDER},
+        "symbols": {s: SYMBOLS[s] for s in PACKET_ORDER},
         "counts": counts,
         "needs_inspection": needs,
+        "declared": declared,
         "supported": supported,
         "self_proof": self_proof.to_dict() if self_proof is not None else None,
     }
@@ -228,8 +240,9 @@ def self_proof_line(receipt: Mapping[str, Any] | None) -> str | None:
 
 
 def iter_entries(packet: Mapping[str, Any]) -> Iterator[Mapping[str, Any]]:
-    """Every claim entry of a packet, needs-inspection first."""
+    """Every claim entry of a packet: needs inspection, declared by hand, supported."""
     yield from packet["needs_inspection"]
+    yield from packet.get("declared") or ()  # none before 1.6.0
     yield from packet["supported"]
 
 
@@ -255,6 +268,7 @@ def without_drawings(packet: Mapping[str, Any]) -> dict[str, Any]:
     return {
         **packet,
         "needs_inspection": [slim(e) for e in packet["needs_inspection"]],
+        "declared": [slim(e) for e in packet.get("declared") or ()],
         "supported": [slim(e) for e in packet["supported"]],
     }
 
@@ -309,6 +323,9 @@ def _review_lines(e: Mapping[str, Any]) -> list[str]:
         + (f' "{said}"' if said else "")
         + f" -- {e['reason']}{raw}"
     ]
+    steps = (e.get("declared_exception") or {}).get("steps")
+    if steps:
+        lines.append(f"    declared steps: {', '.join(steps)}")
     if src["file"]:
         place = place_text(src["locator"])
         lines.append(f"    source: {src['file']}" + (f", at {place}" if place else ""))
@@ -340,10 +357,12 @@ def review_text(packet: Mapping[str, Any]) -> str:
     out.append("")
     for title, key in (
         ("NEEDS INSPECTION", "needs_inspection"),
+        ("DECLARED BY HAND, NOT RE-RUN", "declared"),
         ("SUPPORTED", "supported"),
     ):
-        out.append(f"== {title} ({len(packet[key])}) ==")
-        for e in packet[key]:
+        entries = packet.get(key) or []
+        out.append(f"== {title} ({len(entries)}) ==")
+        for e in entries:
             out += _review_lines(e)
             for f in e.get("failing_nodes") or []:
                 detail = f" -- {f['detail']}" if f.get("detail") else ""

@@ -14,6 +14,7 @@ except ImportError as exc:
         "The Live Paper supports endpoint requires scitex-live-paper[django]"
     ) from exc
 
+from ...evidence import iter_entries
 from ...evidence._supports import claim_supports
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
@@ -28,9 +29,8 @@ def handle_claim_supports(request):
         return JsonResponse(
             {"supports": {}}, headers={"Cache-Control": "private, no-store"}
         )
-    # The packet lists every claim once, under what the reader should look at
-    # first (needs_inspection) or what holds (supported); each keeps its graph.
-    claims = [*(packet.get("needs_inspection") or []), *(packet.get("supported") or [])]
+    # The packet lists every claim once, and each keeps its graph.
+    claims = list(iter_entries(packet))
     return JsonResponse(
         {"supports": claim_supports(claims)},
         headers={"Cache-Control": "private, no-store"},

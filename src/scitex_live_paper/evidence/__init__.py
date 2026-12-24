@@ -46,6 +46,7 @@ from ._provider import (
     find_provider,
 )
 from ._states import (
+    DECLARED,
     FAILURE_LABELS,
     FAILURE_SYMBOL,
     INSPECTION_ORDER,
@@ -53,6 +54,7 @@ from ._states import (
     NO_EVIDENCE_GRAPH,
     NOT_CHECKABLE,
     NOT_SUPPORTED,
+    PACKET_ORDER,
     STATES,
     SUPPORTED,
     SYMBOLS,
@@ -65,6 +67,7 @@ __all__ = [
     "graph_renderer",
     "valid_rendering",
     "FAILURE_KIND_PATTERN",
+    "DECLARED",
     "FAILURE_LABELS",
     "FAILURE_SYMBOL",
     "GRAPH_NODE_KINDS",
@@ -74,6 +77,7 @@ __all__ = [
     "NOT_SUPPORTED",
     "NO_EVIDENCE_GRAPH",
     "PACKET_SCHEMA",
+    "PACKET_ORDER",
     "PACKET_SCHEMA_VERSION",
     "REPORT_SCHEMA",
     "REPORT_SCHEMA_VERSION",

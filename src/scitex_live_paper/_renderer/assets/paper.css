@@ -155,6 +155,7 @@
 .lp-claim-nav-item[data-support="not_supported"] { border-left-color: var(--lp-support-not_supported); }
 .lp-claim-nav-item[data-support="not_checkable"] { border-left-color: var(--lp-support-not_checkable); }
 .lp-claim-nav-item[data-support="no_evidence_graph"] { border-left-color: var(--lp-support-no_evidence_graph); }
+.lp-claim-nav-item[data-support="declared_exception"] { border-left-color: var(--lp-support-declared_exception); }
 .lp-claim-nav-item[aria-current="true"] {
   background: #f6f8fa;
   outline: 2px solid var(--lp-focus);

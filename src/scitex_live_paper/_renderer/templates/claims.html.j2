@@ -50,8 +50,24 @@
         </li>
         {% endfor %}
       </ol>
+      {% elif review.declared %}<p>None.</p>
       {% else %}<p>None: every registered claim is supported by evidence.</p>{% endif %}
     </section>
+    {% if review.declared %}
+    <section class="lp-declared" id="declared" aria-labelledby="declared-h">
+      <h2 id="declared-h">Declared by hand, not re-run ({{ review.declared|length }})</h2>
+      <ol class="lp-inspection-list">
+        {% for e in review.declared %}
+        <li class="lp-inspection-item" data-claim-id="{{ e.claim_id }}" data-support="{{ e.state }}">
+          <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
+          <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}:{{ e.location.line }}</code>
+          — <span class="lp-support-reason">{{ e.reason }}</span>
+          {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endif %}
     <section class="lp-supported" id="supported" aria-labelledby="supported-h">
       <h2 id="supported-h">Supported by evidence ({{ review.supported|length }})</h2>
       {% if review.supported %}

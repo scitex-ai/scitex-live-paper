@@ -22,10 +22,11 @@ import { groupOf } from "./present.js";
 const SVG = "http://www.w3.org/2000/svg";
 const STATE_WORD = {
   supported: "holds", not_supported: "fails", not_checkable: "cannot be checked",
-  no_evidence_graph: "has no evidence",
+  no_evidence_graph: "has no evidence", declared_exception: "declared by hand",
 };
 /** A support's state now (present.js); a citation or a file keeps the record's. */
-const NOW = { verified: "supported", changed: "not_supported", failed: "not_supported" };
+const NOW = { verified: "supported", changed: "not_supported", failed: "not_supported",
+  exception: "declared_exception" };
 function withPresent(list) {
   return list.map((support) => {
     // A failure found when the paper was made is not undone by a check.
