@@ -136,6 +136,9 @@ def _observe(host, browser):
             .all_inner_texts(),
             banner.get_by_role("group", name="Claims by kind").inner_text(),
             banner.locator(".lp-trace-summary").inner_text(),
+            page.request.get(
+                banner.locator(".lp-trace-summary").evaluate("link => link.href")
+            ).headers["content-type"],
         )
         return opened, moved, listed, chips
     finally:
@@ -183,5 +186,6 @@ def test_claim_pane_and_list_show_the_providers_evidence(
             ["Verified (1/2)", "Suspect (0/2)", "Failed (1/2)", "Exception (0/2)"],
             "Values 2",
             "Recorded-test-evidence calculation traces",
+            "text/plain; charset=utf-8",
         ),
     )

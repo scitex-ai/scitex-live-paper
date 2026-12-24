@@ -108,7 +108,7 @@ const JA = {
   "Checking for unregistered claims…": "登録されていない数値を探しています…",
   "Coverage check": "登録もれの確認",
   "Partial coverage check": "登録もれの確認（一部）",
-  "{scope} · No unregistered items detected": "{scope}：もれはありません",
+  "{scope} · No unregistered items found (numbers written as words are not checked)": "{scope}：もれは見つかりません（文字で書かれた数は対象外）",
   "{scope} · {n} unregistered items to review (dashed amber marks)":
     "{scope}：登録されていない箇所 {n}件（開くと点線の枠で表示）",
   "{scope} · {n} unregistered item to review (dashed amber marks)":
@@ -124,6 +124,17 @@ const JA = {
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.":
     "まだ数値が登録されていません。数値を登録すると、その元データとコードにつながります。",
+  // Claims registered once, but gone from the text (claims-in-text.js)
+  "No claim is registered in this version of the text.": "この版の本文には、登録された数値がありません。",
+  "{n} registered claim is not in this version of the text (not counted)":
+    "登録済みの {n}件は、この版の本文にありません（件数に含めていません）",
+  "{n} registered claims are not in this version of the text (not counted)":
+    "登録済みの {n}件は、この版の本文にありません（件数に含めていません）",
+  "It could not be checked whether {n} claim stands in this version of the text.":
+    "{n}件は、この版の本文にあるかどうかを確かめられませんでした。",
+  "It could not be checked whether {n} claims stand in this version of the text.":
+    "{n}件は、この版の本文にあるかどうかを確かめられませんでした。",
+  "Registered, but not in this version of the text": "登録済みですが、この版の本文にはありません",
   "{shown} of {total} claims": "{total}件中 {shown}件",
   // Toolbar, downloads
   "Loading manuscript…": "記事を読み込んでいます…",

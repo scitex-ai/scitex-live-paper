@@ -42,7 +42,7 @@ export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}
     viewer.setCoverage(findings);
     const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = t("{scope} · No unregistered items detected", { scope });
+      status.textContent = t("{scope} · No unregistered items found (numbers written as words are not checked)", { scope });
       return;
     }
     const details = document.createElement("details");

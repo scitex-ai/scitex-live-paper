@@ -8,14 +8,16 @@ scan first sets aside what the page's own structure marks as something else:
 
 * line numbers: numbers printed outside the text column (``lineno`` margins);
 * page furniture: page numbers and running headers or footers, recognised as
-  lines that recur at the same height on several pages, or a lone number in
-  the top or bottom band of a page;
+  lines that recur at the same height on several pages, a lone number in
+  the top or bottom band of a page, or one that opens or closes a page, set
+  apart from its text;
 * the provenance legend: the box that explains the marks and the line that
   credits the tool that drew them, located from the bundle's own legend text;
 * links: text under an internal link (a cross-reference or a citation) or an
   external one (a URL or DOI);
 * code: text set in a monospaced font;
-* labels: section and list numbers, equation tags, ``Figure 2`` / ``Table 1``
+* labels: section and list numbers (also a section number that the PDF holds
+  as a line of its own beside its title), equation tags, ``Figure 2`` / ``Table 1``
   / ``Section 3.1`` style cross-references, citation markers, dates, version
   strings, identifiers such as ``E2-1`` or ``SHA-256``, and addresses;
 * conventions: the confidence level of an interval (the ``95%`` of ``95% CI``);
@@ -59,8 +61,10 @@ from ._coverage._layout import (
     _legend_phrases,
     _legend_regions,
     _page_lines,
+    _page_number_lines,
     _pdf_box,
     _raised,
+    _section_number_lines,
 )
 from ._coverage._text import (
     _BOLD_LEAD,
@@ -133,8 +137,13 @@ def _text_candidates(context):
     column = context["column"]
     height = page.rect.height
     addresses = _affiliation_blocks(lines, page.number + 1, context["front_end"])
+    labels_apart = _section_number_lines(lines) | _page_number_lines(
+        lines, height, column
+    )
     previous = ""
     for position, line in enumerate(lines):
+        if position in labels_apart:
+            continue  # a section number apart from its title, or a page number
         text, chars = line["text"], line["chars"]
         # The text line before this one (margin numbers have no letters).
         before = previous

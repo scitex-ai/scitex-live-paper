@@ -23,12 +23,12 @@ const MESSAGES = {
     no_file: "No file to re-check",
     broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
+      ? [value && `${value} claim${value === 1 ? "" : "s"} checked against the source`,
         source && `${source}: the source is unchanged, the number itself was not compared`,
         unchecked && `${unchecked} not checkable`,
         unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
         noFile && `${noFile} cite no file of their own (they rest on other claims)`].filter(Boolean).join("; ") + ` (${time}).`
-      : `All ${value} numbers checked against their sources (${time}).`),
+      : `All ${value} claims checked against their sources (${time}).`),
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} → ${to}`,
     removed: "removed from the project",
@@ -37,6 +37,9 @@ const MESSAGES = {
     rebuilding: "Requesting…",
     requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
     failed: "The rebuild could not be requested.",
+    unanswered: (time) => (time
+      ? `The re-check gave no answer. These are the states of ${time}.`
+      : "The live check gave no answer. These are the states of the time of writing."),
   },
   ja: {
     verified: "確認済み",
@@ -49,12 +52,12 @@ const MESSAGES = {
     no_file: "再確認の対象外",
     broken: (n) => `根拠のつながりが切れています（${n}件）：`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => (source || unchecked || unavailable || noFile
-      ? [value && `${value}件の数値を元資料で確認済み`,
+      ? [value && `${value}件を元資料で確認済み`,
         source && `${source}件は元資料が変わっていないことだけを確認（数値は照合していません）`,
         unchecked && `${unchecked}件は確認できません`,
         unavailable && `${unavailable}件は、元資料がこの配布版に含まれないため、ここでは再確認していません`,
         noFile && `${noFile}件は、ほかの数値などを根拠とし、直接のファイルがないため対象外です`].filter(Boolean).join("、") + `（${time}）`
-      : `${value}件の数値をすべて元資料で確認済み（${time}）`),
+      : `${value}件すべてを元資料で確認済み（${time}）`),
     update: (n) => `新しい数値があります（元資料 ${n}件が更新されました）`,
     hash: (from, to) => `内容 ${from} → ${to}`,
     removed: "プロジェクトから削除されました",
@@ -63,6 +66,9 @@ const MESSAGES = {
     rebuilding: "依頼中…",
     requested: "作り直しを依頼しました。新しい版として作られ、この版はそのまま残ります。",
     failed: "作り直しを依頼できませんでした。",
+    unanswered: (time) => (time
+      ? `再確認できませんでした。${time} 時点の状態です。`
+      : "再確認できませんでした。記事を作った時点の状態です。"),
   },
 };
 
@@ -86,6 +92,10 @@ function stateWords(claim, t) {
   if (claim.status === "verified" && claim.checked === "source") return t.unchanged;
   return t[claim.status] ?? claim.status;
 }
+
+/** The claims in this version of the text, and those they rest on: a change in any other
+ * registered claim's source is no news about this paper. */
+const concerningThePaper = (status) => status.claims.filter((claim) => claim.concerns_paper !== false);
 
 const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
 
@@ -119,6 +129,26 @@ function intactLine(rootEl) {
   return line;
 }
 
+const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/**
+ * A check that got no answer leaves the shown states as they are: say of when they
+ * are (*since*: the last check that answered; null: none did, so the paper's own).
+ */
+function sayUnanswered(rootEl, since) {
+  let line = rootEl.querySelector("#live-paper-live-unanswered");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-unanswered";
+    line.className = "lp-live-status lp-live-unanswered";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  line.textContent = words(rootEl).unanswered(since && clock(since));
+}
+
 function claimButton(claim, text) {
   const button = document.createElement("button");
   button.type = "button";
@@ -134,7 +164,7 @@ function brokenSection(status, t) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  const claims = concerningThePaper(status).filter((c) => BROKEN.includes(c.status));
   lead.textContent = t.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
@@ -155,7 +185,7 @@ function brokenSection(status, t) {
 }
 
 function updateSection(status, t, rebuildUrl) {
-  const changed = status.claims.filter((c) => c.update);
+  const changed = concerningThePaper(status).filter((c) => c.update);
   const sources = new Map();
   for (const claim of changed) {
     const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
@@ -232,7 +262,7 @@ export function renderLiveStatus(rootEl, status) {
   const t = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
-  const updates = status.claims.some((c) => c.update);
+  const updates = concerningThePaper(status).some((c) => c.update);
   banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
   const parts = [];
   if (broken) parts.push(brokenSection(status, t));
@@ -241,19 +271,19 @@ export function renderLiveStatus(rootEl, status) {
   banner.hidden = parts.length === 0;
   // All well: one quiet line in the claims pane, never over the paper.
   const line = intactLine(rootEl);
-  const verified = status.claims.filter((c) => c.status === "verified");
+  const counted = status.claims.filter((c) => c.in_text !== false);
+  const verified = counted.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = status.claims.filter(isUnavailable).length;
-  const noFile = status.claims.filter(hasNoFile).length;
+  const unavailable = counted.filter(isUnavailable).length;
+  const noFile = counted.filter(hasNoFile).length;
   const counts = { value: verified.length - source, source, unavailable, noFile,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile };
+    unchecked: counted.filter((c) => c.status === "unchecked").length - unavailable - noFile };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable"
+  line.dataset.checked = unavailable + noFile === counted.length ? "unavailable"
     : counts.source || counts.unchecked || unavailable ? "partly" : "value";
-  line.hidden = broken || updates || !status.claims.length;
+  line.hidden = broken || updates || !counted.length;
   if (!line.hidden) {
-    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t.intact(counts, time);
+    line.textContent = t.intact(counts, clock(status.checked_at));
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -335,18 +365,24 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
   let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
+  let answeredAt = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
 
   async function fetchStatus() {
-    const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
-      { headers: { Accept: "application/json" }, cache: "no-store" });
-    if (response.status === 404) {
-      stop(); // an older server without live verification
+    try {
+      const response = await fetch(withBundleContext(`${apiBase}live-status?level=${level}`),
+        { headers: { Accept: "application/json" }, cache: "no-store" });
+      if (response.status === 404) {
+        stop(); // an older server without live verification
+        return null;
+      }
+      return response.ok ? await response.json() : null;
+    } catch (error) {
+      console.warn("[live-paper] live status check got no answer", error);
       return null;
     }
-    return response.ok ? response.json() : null;
   }
 
   async function check(options = {}) {
@@ -365,7 +401,12 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
           await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
-        if (!status) return null;
+        if (!status) {
+          if (!stopped) sayUnanswered(rootEl, answeredAt);
+          return null;
+        }
+        answeredAt = status.checked_at;
+        rootEl.querySelector("#live-paper-live-unanswered")?.remove();
         markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;

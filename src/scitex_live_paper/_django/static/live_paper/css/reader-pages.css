@@ -99,3 +99,9 @@
     border-radius: 8px;
   }
 }
+
+/* pdf.js appends this canvas to the body to measure text and expects the page to
+   hide it; without the rule a black 300 x 150 box shows below the reader. */
+.hiddenCanvasElement {
+  display: none;
+}

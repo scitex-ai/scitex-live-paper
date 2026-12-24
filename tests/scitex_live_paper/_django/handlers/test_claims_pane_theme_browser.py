@@ -108,3 +108,36 @@ def test_the_time_of_the_last_check_is_no_warning(evidence_host, mounted_browser
         when, muted = page.evaluate(colours)
     # Assert
     assert when == muted
+
+
+#: The same measure for the evidence card of a claim's graph page.
+CARD = SURFACES.replace(
+    "document.getElementById('live-paper-claims')", "document.querySelector('.lp-claim-evidence')"
+).replace("'.stx-content-tabs, .stx-content-tabs__tab, input, select, button, li'", "'strong, a, p, code, summary'")
+
+
+@pytest.mark.parametrize("theme", ["dark", "light"])
+def test_every_text_of_the_graph_page_card_is_readable(evidence_host, mounted_browser, theme):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1280, 900, color_scheme=theme) as page:
+        base = page.url.split("?")[0]
+        # Act
+        page.goto(base + "graph.html?project=alice&claim_id=value")
+        page.locator(".lp-claim-evidence").wait_for()
+        _shot(page, f"graph-card-{theme}")
+        texts = page.evaluate(CARD)
+    # Assert
+    assert [(s["name"], round(s["contrast"], 1)) for s in texts if s["contrast"] < 4.5] == []
+
+
+@pytest.mark.parametrize(("theme", "backdrop"), [("dark", "brightness(1.8)"), ("light", "none")])
+def test_a_marked_number_is_brightened_on_the_dark_page_only(evidence_host, mounted_browser, theme, backdrop):  # noqa: F811
+    # Arrange
+    _value_paper(evidence_host, "verified")
+    mark = '.lp-rich-overlay[data-overlay-id="val:one"]'
+    # Act
+    with _reader(mounted_browser, 1280, 900, "&embed=1", color_scheme=theme) as page:
+        page.wait_for_selector(mark)
+        found = page.locator(mark).evaluate("node => getComputedStyle(node).backdropFilter")
+    # Assert
+    assert found == backdrop

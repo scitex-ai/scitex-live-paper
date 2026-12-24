@@ -11,6 +11,8 @@ from scitex_live_paper._rest._handlers import get_claim, list_claims, list_paper
 from scitex_sdk.app.api_exec import ApiCall, ApiCaller, ApiProblem
 from scitex_sdk.host import ProjectAccess
 
+from .._two_pdf_bundle import write_two_pdf_bundle
+
 ROOT = Path(__file__).resolve().parents[3]
 BUNDLE_MIN = ROOT / "tests" / "scitex_live_paper" / "fixtures" / "bundle-min"
 OPS = {op.operation_id: op for op in OPERATIONS}
@@ -116,3 +118,17 @@ def test_a_linked_bundle_member_is_refused(project, tmp_path_factory):
     # Assert
     with pytest.raises(ApiProblem, match="link or outside"):
         run()
+
+
+def test_papers_list_does_not_count_a_claim_gone_from_the_text(tmp_path):
+    # Arrange: of its four claims, one is printed in neither PDF.
+    write_two_pdf_bundle(tmp_path / "data" / "live_paper" / "bundle")
+    call = _call("live-paper.papers.list", tmp_path)
+    # Act
+    row = list_papers(call).items[0]
+    # Assert
+    assert (row["claim_count"], row["claims_by_status"], row["claims_not_in_text"]) == (
+        3,
+        {"verified": 3},
+        1,
+    )

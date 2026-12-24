@@ -66,6 +66,7 @@ from ._documents import (
     _resolve_supplementary,
 )
 from ._files._members import LOCAL_FILES, MemberFiles, member_files
+from ._coverage._in_text import mark_in_text
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
@@ -153,6 +154,10 @@ class Claim:
     verified_at: str | None = None
     status: str = "registered"
     extras: dict[str, Any] = field(default_factory=dict)
+    #: Whether the claim stands in this version of the paper: read from the
+    #: paper by :func:`load`, never from the record. ``None``: it could not be
+    #: told (see :mod:`scitex_live_paper._coverage._in_text`).
+    in_text: bool | None = None
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Claim:
@@ -450,6 +455,13 @@ def load(path: str | Path, *, inside: str | Path | None = None) -> Bundle:
     supplement_sidecar, supplement_anchors, supplement_noclaim = (
         _apply_supplementary_anchors(root, supplementary_path, claims)
     )
+    sidecars = {"manuscript": pdf_anchors_path}
+    if supplementary_path is not None:
+        sidecars["supplementary"] = supplement_sidecar
+    tex = None
+    if manuscript_path.suffix.lower() == ".tex":
+        tex = (files.read(manuscript_path) or b"").decode("utf-8", errors="replace")
+    mark_in_text(claims, sidecars, project=inside, manuscript_tex=tex)
     dag = _load_dag(root / "dag.mmd", files)
     provenance = _load_provenance(root / "provenance.yaml", files)
     paper_state = _load_paper_state(root / "state.yaml", files)

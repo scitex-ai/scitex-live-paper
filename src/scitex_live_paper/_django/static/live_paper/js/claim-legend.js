@@ -61,5 +61,13 @@ function applyAttribution(listEl, attribution) {
     label.rel = "noopener noreferrer";
   }
   item.append(label);
+  // The project page's short address, readable where a link cannot be followed.
+  const address = typeof attribution.address === "string" ? attribution.address.trim() : "";
+  if (address) {
+    const small = document.createElement("span");
+    small.className = "lp-claim-legend-attribution-address";
+    small.textContent = address;
+    item.append(" ", small);
+  }
   listEl.append(item);
 }

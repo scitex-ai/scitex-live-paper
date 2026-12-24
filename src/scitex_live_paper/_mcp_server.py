@@ -55,6 +55,7 @@ def live_paper_bundle_load(bundle_path: str) -> dict:
                 "status": c.status,
                 "file_path": c.file_path,
                 "source_hash": c.source_hash,
+                "in_text": c.in_text,
             }
             for c in loaded.claims
         ],

@@ -247,5 +247,5 @@ def test_the_coverage_line_shows_the_sentence_and_offers_to_try_again():
     assert json.loads(done.stdout or "null") == [
         "Other PDFs are being read.",
         "button",
-        "Coverage check · No unregistered items detected",
+        "Coverage check · No unregistered items found (numbers written as words are not checked)",
     ], done.stderr

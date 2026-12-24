@@ -168,6 +168,7 @@ def render_claims_sidebar(
             "source_hash": c.source_hash or "",
             "registered_at": c.registered_at or "",
             "verified_at": c.verified_at or "",
+            "gone": c.in_text is False,
         }
         for c in bundle.claims
     ]
@@ -182,7 +183,7 @@ def render_claims_sidebar(
         css_url="assets/claims.css",
         js_url="assets/claims.js",
         file_url_notice_js_url="assets/file-url-notice.js",
-        total_claims=len(rows),
+        total_claims=sum(not row["gone"] for row in rows),
         review=review,
         paper_url=paper_url,
         symbols=SYMBOLS,

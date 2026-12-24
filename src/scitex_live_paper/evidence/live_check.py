@@ -141,6 +141,9 @@ def normalize_triggers(triggers) -> list[str]:
 #: Per-claim states, in the order the reader counts them.
 STATES = ("verified", "source_changed", "source_missing", "value_mismatch", "unchecked")
 
+#: The states that break the chain from a paper to its sources.
+_BROKEN = frozenset({"source_changed", "source_missing", "value_mismatch"})
+
 #: The report state that contradicts the stated value.
 _CONTRADICTED = "not_supported"
 
@@ -349,6 +352,26 @@ def _upstream(claim, cited: str, project: ResourceReader | None) -> dict[str, An
     return {"source": name, "state": "changed", "cited_hash": cited, "current_hash": current}
 
 
+def _concerning_the_paper(claims) -> set[str]:
+    """Claims whose source matters to this version of the paper.
+
+    Those standing in its text (or not known to be absent), and those they rest
+    on through ``supports``, also when these stand in the text no longer.
+    """
+    by_id = {claim.claim_id: claim for claim in claims}
+    waiting = [claim.claim_id for claim in claims if claim.in_text is not False]
+    found: set[str] = set()
+    while waiting:
+        claim_id = waiting.pop()
+        if claim_id in found or claim_id not in by_id:
+            continue
+        found.add(claim_id)
+        supports = by_id[claim_id].extras.get("supports")
+        if isinstance(supports, list):
+            waiting += [name for name in supports if isinstance(name, str)]
+    return found
+
+
 def check_claims(
     bundle,
     *,
@@ -383,7 +406,10 @@ def check_claims(
     dict
         ``{"schema", "checked_at", "digest", "chain", "counts", "updates",
         "claims": [...]}``. ``chain`` is ``"broken"`` when any claim is not
-        ``verified`` or ``unchecked``. ``digest`` changes exactly when a
+        ``verified`` or ``unchecked``. Claims known not to stand in this version
+        of the paper (``in_text`` false) are listed but not counted, and break
+        the chain only when a claim in the text rests on them
+        (``concerns_paper``). ``digest`` changes exactly when a
         claim's state, hashes or update change (``checked_at`` excluded), so
         a polling reader re-draws only on a change.
     """
@@ -405,11 +431,17 @@ def check_claims(
                                reported, shipped, live_states)
                     for c in bundle.claims
                 ]
+    concerned = _concerning_the_paper(bundle.claims)
+    for claim, record in zip(bundle.claims, claims):
+        record["in_text"] = claim.in_text
+        record["concerns_paper"] = claim.claim_id in concerned
     counts = {state: 0 for state in STATES}
     for claim in claims:
-        counts[claim["status"]] += 1
-    broken = any(counts[s] for s in ("source_changed", "source_missing", "value_mismatch"))
-    updates = sum(1 for c in claims if c.get("update", {}).get("state") == "changed")
+        if claim["in_text"] is not False:
+            counts[claim["status"]] += 1
+    of_the_paper = [c for c in claims if c["concerns_paper"]]
+    broken = any(c["status"] in _BROKEN for c in of_the_paper)
+    updates = sum(1 for c in of_the_paper if c.get("update", {}).get("state") == "changed")
     digest = hashlib.sha256(
         json.dumps(claims, sort_keys=True, ensure_ascii=False, default=str).encode()
     ).hexdigest()

@@ -8,6 +8,7 @@ import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
 import { changedGroup, citationStats, claimKind, kindStats } from "./claim-summary.js";
+import { claimsInText, inTextNotes } from "./claims-in-text.js";
 import { t } from "./i18n.js";
 import { verificationChip } from "./verification.js";
 
@@ -21,13 +22,17 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   sidebar.hidden = false;
   bindClaimTabs(sidebar);
   const allClaims = sidebar.querySelector("#lp-all-claims-panel");
-  const count = claimsPayload.claims.length;
+  const claims = claimsInText(claimsPayload.claims);
+  const count = claims.length;
+  const notes = inTextNotes(claimsPayload.claims);
+  if (notes) allClaims.querySelector("#live-paper-trace-status").after(notes);
   sidebar.querySelector("#lp-all-claims-tab").textContent = t("All claims ({n})", { n: count });
   if (!count) {
     const message = document.createElement("p");
     message.className = "lp-no-claims";
-    message.textContent =
-      t("No claims yet. Register a claim to link a number to its data and code.");
+    message.textContent = claimsPayload.claims.length
+      ? t("No claim is registered in this version of the text.")
+      : t("No claims yet. Register a claim to link a number to its data and code.");
     allClaims.append(message);
   }
 
@@ -45,7 +50,7 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
   return {
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(
-      allClaims, claimsPayload.claims, setFilter, claimsPayload.legend, claimsPayload.citations),
+      allClaims, claims, setFilter, claimsPayload.legend, claimsPayload.citations),
     renderFeedEntry: (claim) => renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, evidence.get(claim.claim_id), claimsPayload.legend),
   };
 }

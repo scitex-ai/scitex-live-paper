@@ -15,6 +15,8 @@ from click.testing import CliRunner
 
 from scitex_live_paper._cli import cli
 
+from .._two_pdf_bundle import write_two_pdf_bundle
+
 FIXTURES = Path(__file__).resolve().parent.parent / "fixtures"
 BUNDLE_MIN = FIXTURES / "bundle-min"
 BUNDLE_ACCEPTED = FIXTURES / "bundle-accepted"
@@ -408,3 +410,12 @@ def test_info_missing_manuscript_exits_nonzero(tmp_path):
     result = CliRunner().invoke(cli, ["info", str(bad)])
     # Assert
     assert result.exit_code != 0
+
+
+def test_info_does_not_count_a_claim_gone_from_the_text(tmp_path):
+    # Arrange: of its four claims, one is printed in neither PDF.
+    bundle = write_two_pdf_bundle(tmp_path / "bundle")
+    # Act
+    payload = json.loads(CliRunner().invoke(cli, ["info", str(bundle), "--json"]).output)
+    # Assert
+    assert (payload["claim_count"], payload["claims_not_in_text"]) == (3, 1)
