@@ -1,5 +1,6 @@
 import { withBundleContext } from "./_utils.js";
 import { bindTriggers, markChecked, parseTriggers } from "./live-triggers.js";
+import { localClock } from "./local-time.js";
 
 // Live verification (api/live-status). On the host's triggers (live-triggers.js:
 // by default on open, when the tab becomes visible or focused, and from the
@@ -129,8 +130,6 @@ function intactLine(rootEl) {
   return line;
 }
 
-const clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-
 /**
  * A check that got no answer leaves the shown states as they are: say of when they
  * are (*since*: the last check that answered; null: none did, so the paper's own).
@@ -146,7 +145,7 @@ function sayUnanswered(rootEl, since) {
     if (panel) panel.insertBefore(line, panel.firstChild);
     else bannerHost(rootEl).after(line);
   }
-  line.textContent = words(rootEl).unanswered(since && clock(since));
+  line.textContent = words(rootEl).unanswered(since && localClock(since, rootEl));
 }
 
 function claimButton(claim, text) {
@@ -283,7 +282,7 @@ export function renderLiveStatus(rootEl, status) {
     : counts.source || counts.unchecked || unavailable ? "partly" : "value";
   line.hidden = broken || updates || !counted.length;
   if (!line.hidden) {
-    line.textContent = t.intact(counts, clock(status.checked_at));
+    line.textContent = t.intact(counts, localClock(status.checked_at, rootEl));
   }
 
   rootEl._livePaperLiveStatus = status;
@@ -356,9 +355,12 @@ async function refreshLiveReport(url) {
  * focus and the 再確認 button). Resolves the first check's status when "open"
  * is a trigger (null otherwise, or when the server has no live-status
  * endpoint); `rootEl._livePaperStopLiveStatus()` stops every trigger.
+ * With `nothingToCheck` (no number in the text) the reader is shown no check:
+ * no button, no time, no word of a check that gave no answer.
  */
-export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
+export function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = false } = {}) {
   const chosen = parseTriggers(triggers);
+  if (nothingToCheck) chosen.button = false;
   // The levels the host allows (bundle-info live_check_levels; default 1, 2);
   // a check asks for the chosen one (the 再確認 row's selector), else the
   // deepest allowed of 1 and 2.
@@ -402,7 +404,7 @@ export function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
           status = await fetchStatus();
         }
         if (!status) {
-          if (!stopped) sayUnanswered(rootEl, answeredAt);
+          if (!stopped && !nothingToCheck) sayUnanswered(rootEl, answeredAt);
           return null;
         }
         answeredAt = status.checked_at;

@@ -49,7 +49,7 @@ import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { applyLiveStatus } from "./claim-summary.js";
-import { claimsInText, isGone } from "./claims-in-text.js";
+import { claimsInText, isGone, numbersInText } from "./claims-in-text.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
 import {
@@ -194,7 +194,7 @@ async function boot(rootEl) {
     rootEl.dataset.paperStage = bundleInfo.paper_state?.stage_stated ? bundleInfo.paper_state.stage : "";
     renderReReviewBadge(rootEl, bundleInfo);
     // Which version of the sources the paper shows (source-version.json).
-    renderSourceVersion(rootEl, bundleInfo.source_version);
+    renderSourceVersion(rootEl, bundleInfo.source_version, numbersInText(claimsPayload));
     // Stash for the Archive action (archive.js reads it lazily at
     // click time, so the button renders even when boot RPCs fail).
     rootEl._livePaperBundle = bundleInfo;
@@ -253,6 +253,7 @@ async function boot(rootEl) {
     void bindLiveStatus(rootEl, apiBase, {
       triggers: bundleInfo.live_check_triggers,
       levels: bundleInfo.live_check_levels,
+      nothingToCheck: numbersInText(claimsPayload) === 0,
     });
   }
 
@@ -425,9 +426,12 @@ async function boot(rootEl) {
     );
     single.hidden = false;
   }
-  // The evidence bundle as one zip, for verifiers (endpoint beside it too).
+  // The evidence bundle as one zip, for verifiers (endpoint beside it too);
+  // where no number names a source it holds no evidence, so it is not offered.
   const zip = rootEl.querySelector("[data-bundle-download]");
-  if (bundleInfo && zip) {
+  const holdsEvidence = !claimsPayload || claimsInText(claimsPayload.claims).some((claim) =>
+    claim.source_file || claim.source_session || evidence.index.has(claim.claim_id));
+  if (bundleInfo && zip && holdsEvidence) {
     zip.href = withBundleContext(new URL("../bundle.zip", new URL(apiBase, location.href)).href);
     zip.hidden = false;
   }

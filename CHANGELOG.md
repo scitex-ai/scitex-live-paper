@@ -16,6 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A paper without a registered number no longer looks checked.** The line above the
+  paper says that no number is connected to data yet; the check's button, level and time
+  are left out; the evidence .zip is offered only when it holds evidence; and the claims
+  pane says how the author connects a number.
+- The choice of a check reads as a choice ("Check by: Comparing with the source"), not
+  as a result ("Source match").
+- Times are shown in the reader's own time zone, in the reader, its comments and the
+  lookups of references.
+- Dark theme: a page that is dark in the PDF itself is shown as it is. It was turned
+  light, and a white figure on it black.
+
 ## [0.5.68] - 2026-12-24
 
 ### Added

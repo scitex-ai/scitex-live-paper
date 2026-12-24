@@ -33,7 +33,11 @@ export function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = n
     message.textContent = claimsPayload.claims.length
       ? t("No claim is registered in this version of the text.")
       : t("No claims yet. Register a claim to link a number to its data and code.");
-    allClaims.append(message);
+    const how = document.createElement("p");
+    how.className = "lp-no-claims-how";
+    how.textContent = t("The author can do this in SciTeX Writer: select a number, right-click it, " +
+      "choose “Link to source” and the file it comes from, then compile.");
+    allClaims.append(message, how);
   }
 
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
