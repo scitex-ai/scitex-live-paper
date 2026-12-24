@@ -111,8 +111,10 @@ def test_the_report_conforms_to_its_schema(declared_report):
 def test_a_malformed_declaration_is_refused(declared_report, bad):
     # Arrange
     declared_report["claims"][0]["declared_exception"] = bad
-    # Act / Assert
-    with pytest.raises(ContractError):
+    # Act
+    refused = pytest.raises(ContractError)
+    # Assert
+    with refused:
         validate_report(declared_report)
 
 
