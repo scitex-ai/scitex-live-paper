@@ -68,7 +68,8 @@ import { bindClaimsPane } from "./claims-pane.js";
 import { bindFullScreenButton } from "./pdf-full-screen-button.js";
 import { bindScrollImmersive } from "./immersive.js";
 import { bindLiveStatus } from "./live-status.js";
-import { localizeStatic } from "./i18n.js";
+import { localizeStatic, t } from "./i18n.js";
+import { showLocalDays } from "./local-time.js";
 import { renderSourceVersion } from "./source-version.js";
 
 // PDF.js vendor bundle lives next to this module under staticfiles
@@ -95,6 +96,8 @@ async function boot(rootEl) {
   bindMenus(rootEl.ownerDocument);
   // The page's fixed words in the shell's language (i18n.js; <html lang>).
   localizeStatic(rootEl.ownerDocument);
+  // Days and times in the reader's own zone (local-time.js).
+  showLocalDays(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom } = await import(rootEl.dataset.scopedZoomUrl);
@@ -254,6 +257,8 @@ async function boot(rootEl) {
       triggers: bundleInfo.live_check_triggers,
       levels: bundleInfo.live_check_levels,
       nothingToCheck: numbersInText(claimsPayload) === 0,
+      claims: claimsPayload?.claims ?? [],
+      displayGroups: claimsPayload?.legend?.display_groups,
     });
   }
 
@@ -424,6 +429,11 @@ async function boot(rootEl) {
     single.href = withBundleContext(
       new URL("../single-file.html", new URL(apiBase, location.href)).href,
     );
+    // Without a number in the text it is a plain HTML view.
+    if (numbersInText(claimsPayload) === 0) {
+      single.title = t("This reader with the PDF (and its supplement), as one HTML file that opens offline");
+      single.querySelector(".lp-download-label").textContent = t("HTML view (offline, one file)");
+    }
     single.hidden = false;
   }
   // The evidence bundle as one zip, for verifiers (endpoint beside it too);

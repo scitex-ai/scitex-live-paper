@@ -466,6 +466,33 @@ async function graphCanvas(svg) {
 }
 
 // src/scitex_live_paper/_renderer/assets/sdk-header-slot.js
+function localMoment(iso) {
+  const at = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(iso ?? "") ? new Date(iso) : null;
+  if (!at || Number.isNaN(at.getTime())) return null;
+  const two2 = (n) => String(n).padStart(2, "0");
+  const day = `${at.getFullYear()}-${two2(at.getMonth() + 1)}-${two2(at.getDate())}`;
+  return { day, stamp: `${day} ${two2(at.getHours())}:${two2(at.getMinutes())}` };
+}
+function localDay(text2, iso) {
+  const place = text2.lastIndexOf(iso.slice(0, 10));
+  const local = localMoment(iso);
+  return local && place >= 0 ? text2.slice(0, place) + local.day + text2.slice(place + 10) : text2;
+}
+function showLocalTimes() {
+  for (const time of document.querySelectorAll("time[datetime]:not([data-lp-at])")) {
+    time.textContent = localMoment(time.dateTime)?.stamp ?? time.textContent;
+  }
+  for (const line of document.querySelectorAll("[data-lp-at]")) {
+    const text2 = [...line.childNodes].findLast((node) => node.nodeType === 3 && node.data.trim());
+    if (text2) text2.data = localDay(text2.data, line.dataset.lpAt);
+  }
+  const version = document.querySelector("[data-lp-paper-version][data-lp-at]");
+  if (version) document.title = localDay(document.title, version.dataset.lpAt);
+}
+if (!document.getElementById("live-paper-root")) {
+  showLocalTimes();
+  window.LivePaperLocalStamp = (iso) => localMoment(iso)?.stamp ?? iso;
+}
 var SLOTTED = ["[data-lp-static-project]", "[data-lp-paper-version]"];
 function moveIntoSlot(root2) {
   const doc = root2.ownerDocument || document;
@@ -689,7 +716,7 @@ var JA = {
   "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
-  "The author can do this in SciTeX Writer: select a number, right-click it, choose \u201CLink to source\u201D and the file it comes from, then compile.": "\u8457\u8005\u306F SciTeX Writer \u3067\u767B\u9332\u3067\u304D\u307E\u3059\u3002\u6570\u5024\u3092\u9078\u3093\u3067\u53F3\u30AF\u30EA\u30C3\u30AF\u3057\u3001\u300CLink to source\u300D\u3067\u5143\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u9078\u3093\u3067\u3001\u30B3\u30F3\u30D1\u30A4\u30EB\u3057\u307E\u3059\u3002",
+  "The author can do this in SciTeX Writer: select the whole number, right-click it, choose \u201CLink to source\u201D and the file it comes from. Then choose \u201CManuscript\u201D beside \u201CCompile\u201D, and compile.": "\u8457\u8005\u306F SciTeX Writer \u3067\u767B\u9332\u3067\u304D\u307E\u3059\u3002\u6570\u5024\u5168\u4F53\u3092\u9078\u3093\u3067\u53F3\u30AF\u30EA\u30C3\u30AF\u3057\u3001\u300CLink to source\u300D\u3067\u5143\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u9078\u3073\u307E\u3059\u3002\u6B21\u306B\u300CCompile\u300D\u306E\u96A3\u3067\u300CManuscript\u300D\u3092\u9078\u3073\u3001\u30B3\u30F3\u30D1\u30A4\u30EB\u3057\u307E\u3059\u3002",
   // Claims registered once, but gone from the text (claims-in-text.js)
   "No claim is registered in this version of the text.": "\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u306F\u3001\u767B\u9332\u3055\u308C\u305F\u6570\u5024\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
   "{n} registered claim is not in this version of the text (not counted)": "\u767B\u9332\u6E08\u307F\u306E {n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308A\u307E\u305B\u3093\uFF08\u4EF6\u6570\u306B\u542B\u3081\u3066\u3044\u307E\u305B\u3093\uFF09",
@@ -702,6 +729,8 @@ var JA = {
   "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
   "Download PDF": "PDF \u3092\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
   "Download the paper (PDF)": "\u8A18\u4E8B\u3092 PDF \u3067\u30C0\u30A6\u30F3\u30ED\u30FC\u30C9",
+  "HTML view (offline, one file)": "HTML \u7248\uFF08\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u30D5\u30A1\u30A4\u30EB\uFF09",
+  "This reader with the PDF (and its supplement), as one HTML file that opens offline": "\u3053\u306E\u753B\u9762\u3068 PDF\uFF08\u88DC\u8DB3\u8CC7\u6599\u3092\u542B\u3080\uFF09\u3092\u3001\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u3064\u306E HTML \u30D5\u30A1\u30A4\u30EB\u306B\u3057\u305F\u3082\u306E",
   "HTML with claims (offline, one file)": "\u6570\u5024\u3064\u304D HTML\uFF08\u30AA\u30D5\u30E9\u30A4\u30F3\u3067\u958B\u3051\u308B 1 \u30D5\u30A1\u30A4\u30EB\uFF09",
   "Evidence bundle (.zip)": "\u6839\u62E0\u4E00\u5F0F\uFF08.zip\uFF09",
   "PDF with highlights": "\u8272\u4ED8\u304D\u306E PDF",
@@ -2734,6 +2763,14 @@ function applyLiveStatus(claims, status) {
     }
   }
 }
+function neverChecked(claim) {
+  const status = claim?.extras?.resolved_status ?? claim?.resolved_status ?? claim?.status;
+  return !status || status === "registered";
+}
+function numberCompared(live) {
+  if (live?.status === "verified") return live.checked === "value";
+  return live?.status === "unchecked" && ["unavailable", "no_file"].includes(live.checked) && live.reported === "value";
+}
 function liveGroup(claim, stored) {
   const live = claim?.live;
   if (stored === "failed") return null;
@@ -2741,7 +2778,19 @@ function liveGroup(claim, stored) {
   if (live?.status === "source_changed" || live?.status === "source_missing") return CHANGED;
   if (live?.status === "value_mismatch") return "failed";
   if (live?.status === "unchecked" && live.cited_hash && !["unavailable", "no_file"].includes(live.checked) && stored === "verified") return "suspect";
+  if (stored === "suspect" && neverChecked(claim) && numberCompared(live)) return "verified";
   return null;
+}
+function liveState(claim, displayGroups = {}) {
+  const live = claim?.live;
+  const group = claimGroup(claim, displayGroups);
+  if (live?.status === "verified") {
+    if (group === "verified") return live.checked === "source" ? "unchanged" : "compared";
+    if (group === "failed" || group === "exception") return group;
+    return neverChecked(claim) ? "only_unchanged" : "unconfirmed";
+  }
+  if (live?.checked === "unavailable" || live?.checked === "no_file") return live.checked;
+  return group === "verified" && !live?.cited_hash ? "unrecorded" : "unchecked";
 }
 function markMeaning(status) {
   if (status === "verified" || status === "frozen") return "verified";
@@ -3276,7 +3325,7 @@ function followWords(scope) {
 // src/scitex_live_paper/_django/static/live_paper/js/local-time.js
 var MOMENT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/;
 var two = (n) => String(n).padStart(2, "0");
-function localMoment(iso) {
+function localMoment2(iso) {
   if (typeof iso !== "string" || !MOMENT.test(iso)) return null;
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
@@ -3284,7 +3333,7 @@ function localMoment(iso) {
   return { day, stamp: `${day} ${two(at.getHours())}:${two(at.getMinutes())}` };
 }
 function localStamp(iso) {
-  return localMoment(iso)?.stamp ?? String(iso ?? "");
+  return localMoment2(iso)?.stamp ?? String(iso ?? "");
 }
 function localClock(iso, node) {
   const lang = readerLanguage(node);
@@ -3292,10 +3341,24 @@ function localClock(iso, node) {
   return new Date(iso).toLocaleTimeString(own ? [] : lang, { hour: "2-digit", minute: "2-digit" });
 }
 function inLocalTime(sentence, iso) {
-  const local = localMoment(iso);
+  const local = localMoment2(iso);
   if (!local) return sentence;
   const [, day, clock] = MOMENT.exec(iso);
   return sentence.replace(new RegExp(`${day}( ${clock})?`, "g"), (_found, time) => time ? local.stamp : local.day);
+}
+function showLocalDays(scope) {
+  const localDay2 = (text2, at) => {
+    const place = text2.lastIndexOf(at.slice(0, 10));
+    const local = localMoment2(at);
+    return local && place >= 0 ? text2.slice(0, place) + local.day + text2.slice(place + 10) : text2;
+  };
+  const marked = [...scope.querySelectorAll("[data-lp-at], .lp-stage-versions time[datetime]")];
+  for (const element2 of marked) {
+    const line = [...element2.childNodes].findLast((node) => node.nodeType === 3 && node.data.trim());
+    if (line) line.data = localDay2(line.data, element2.dataset.lpAt ?? element2.dateTime);
+  }
+  const version = marked.find((element2) => element2.matches("[data-lp-paper-version]"));
+  if (version && scope.title) scope.title = localDay2(scope.title, version.dataset.lpAt);
 }
 function followTimes(scope) {
   if (!scope || scope.dataset.lpTimes) return;
@@ -5898,7 +5961,7 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
     message.textContent = claimsPayload.claims.length ? t("No claim is registered in this version of the text.") : t("No claims yet. Register a claim to link a number to its data and code.");
     const how = document.createElement("p");
     how.className = "lp-no-claims-how";
-    how.textContent = t("The author can do this in SciTeX Writer: select a number, right-click it, choose \u201CLink to source\u201D and the file it comes from, then compile.");
+    how.textContent = t("The author can do this in SciTeX Writer: select the whole number, right-click it, choose \u201CLink to source\u201D and the file it comes from. Then choose \u201CManuscript\u201D beside \u201CCompile\u201D, and compile.");
     allClaims.append(message, how);
   }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -6078,10 +6141,33 @@ function statusLabel(status) {
   const label = t(`status:${status}`);
   return label.startsWith("status:") ? status : label;
 }
+var BADGE_GROUPS = {
+  "verification-verified": "verified",
+  supported: "verified",
+  "verification-contradicted": "failed",
+  not_supported: "failed",
+  "verification-unverifiable": "suspect",
+  not_checkable: "suspect",
+  no_evidence_graph: "suspect"
+};
+function badgeHolds(badge, claim, group) {
+  const status = badge?.dataset.status;
+  if (!claim.live || !status) return true;
+  if (status === "registered" && claim.live.status === "verified") return false;
+  return (BADGE_GROUPS[status] ?? group) === group;
+}
 function markChangedRow(row, claim, legend) {
   const group = changedGroup(claim, legend?.display_groups);
   if (group) row.dataset.liveGroup = group;
   else delete row.dataset.liveGroup;
+  if (claim?.live) {
+    const holds = !group && badgeHolds(
+      row.querySelector(":scope > .lp-claim-status"),
+      claim,
+      claimGroup(claim, legend?.display_groups)
+    );
+    row.dataset.badge = holds ? "stored" : "live";
+  }
   row.querySelector(":scope > .lp-claim-rests")?.remove();
   if (!group || !claim.rests_on_broken) return;
   const note2 = document.createElement("span");
@@ -6336,6 +6422,8 @@ function bindPdfTheme(rootEl) {
 function bindReaderLayout(rootEl) {
   const header = rootEl.previousElementSibling;
   const shell = rootEl.closest("#main-content");
+  const frame = rootEl.closest(".workspace-three-col");
+  if (frame && frame.getBoundingClientRect().top <= 0) frame.style.maxHeight = "none";
   const watched = /* @__PURE__ */ new Set();
   const fitReader = () => {
     const top = rootEl.getBoundingClientRect().top;
@@ -8138,13 +8226,20 @@ var MESSAGES2 = {
     unavailable: "Not re-checked here",
     no_file: "No file to re-check",
     broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
-    intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
-      value && `${value} claim${value === 1 ? "" : "s"} checked against the source`,
-      source && `${source}: the source is unchanged, the number itself was not compared`,
-      unchecked && `${unchecked} not checkable`,
-      unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
-      noFile && `${noFile} cite no file of their own (they rest on other claims)`
-    ].filter(Boolean).join("; ") + ` (${time}).` : `All ${value} claims checked against their sources (${time}).`,
+    // "Verified" here is the number the counters below show, less what was not looked at again.
+    intact: (n, total, time) => n.compared === total ? `All ${total} claims checked against their sources (${time}).` : [
+      n.unchanged && n.compared && `${n.compared + n.unchanged} claims verified: ${n.compared} checked against the source, ${n.unchanged} by the unchanged source file only`,
+      n.unchanged && !n.compared && `${n.unchanged} claim${n.unchanged === 1 ? "" : "s"} verified by the unchanged source file only`,
+      n.compared && !n.unchanged && `${n.compared} claim${n.compared === 1 ? "" : "s"} checked against the source`,
+      n.only_unchanged && `${n.only_unchanged}: the source is unchanged, the number itself was not compared`,
+      n.failed && `${n.failed} did not match when the paper was made`,
+      n.unconfirmed && `${n.unconfirmed} not confirmed when the paper was made`,
+      n.exception && `${n.exception} declared by the author as outside the check`,
+      n.unchecked && `${n.unchecked} not checkable`,
+      n.unavailable && `${n.unavailable} not re-checked here, because the source files are not included in this copy`,
+      n.unrecorded && `${n.unrecorded} not re-checked, because the paper keeps no record of the source's content`,
+      n.no_file && `${n.no_file} cite no file of their own (they rest on other claims)`
+    ].filter(Boolean).join("; ") + ` (${time}).`,
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} \u2192 ${to}`,
     removed: "removed from the project",
@@ -8165,13 +8260,19 @@ var MESSAGES2 = {
     unavailable: "\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u306A\u3057",
     no_file: "\u518D\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916",
     broken: (n) => `\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF08${n}\u4EF6\uFF09\uFF1A`,
-    intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
-      value && `${value}\u4EF6\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
-      source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
-      unchecked && `${unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`,
-      unavailable && `${unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`,
-      noFile && `${noFile}\u4EF6\u306F\u3001\u307B\u304B\u306E\u6570\u5024\u306A\u3069\u3092\u6839\u62E0\u3068\u3057\u3001\u76F4\u63A5\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u306A\u3044\u305F\u3081\u5BFE\u8C61\u5916\u3067\u3059`
-    ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09` : `${value}\u4EF6\u3059\u3079\u3066\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
+    intact: (n, total, time) => n.compared === total ? `${total}\u4EF6\u3059\u3079\u3066\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09` : [
+      n.unchanged && n.compared && `${n.compared + n.unchanged}\u4EF6\u3092\u78BA\u8A8D\u6E08\u307F\uFF08${n.compared}\u4EF6\u306F\u5143\u8CC7\u6599\u3068\u7167\u5408\u3001${n.unchanged}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\uFF09`,
+      n.unchanged && !n.compared && `${n.unchanged}\u4EF6\u3092\u78BA\u8A8D\u6E08\u307F\uFF08\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\uFF09`,
+      n.compared && !n.unchanged && `${n.compared}\u4EF6\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
+      n.only_unchanged && `${n.only_unchanged}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
+      n.failed && `${n.failed}\u4EF6\u306F\u3001\u8AD6\u6587\u3092\u4F5C\u3063\u305F\u3068\u304D\u306E\u78BA\u8A8D\u3067\u4E00\u81F4\u3057\u3066\u3044\u307E\u305B\u3093`,
+      n.unconfirmed && `${n.unconfirmed}\u4EF6\u306F\u3001\u8AD6\u6587\u3092\u4F5C\u3063\u305F\u3068\u304D\u306B\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u307E\u305B\u3093`,
+      n.exception && `${n.exception}\u4EF6\u306F\u3001\u8457\u8005\u306E\u7533\u544A\u306B\u3088\u308A\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059`,
+      n.unchecked && `${n.unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`,
+      n.unavailable && `${n.unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`,
+      n.unrecorded && `${n.unrecorded}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u306E\u4E2D\u8EAB\u306E\u8A18\u9332\u304C\u8AD6\u6587\u306B\u306A\u3044\u305F\u3081\u3001\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`,
+      n.no_file && `${n.no_file}\u4EF6\u306F\u3001\u307B\u304B\u306E\u6570\u5024\u306A\u3069\u3092\u6839\u62E0\u3068\u3057\u3001\u76F4\u63A5\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u306A\u3044\u305F\u3081\u5BFE\u8C61\u5916\u3067\u3059`
+    ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09`,
     update: (n) => `\u65B0\u3057\u3044\u6570\u5024\u304C\u3042\u308A\u307E\u3059\uFF08\u5143\u8CC7\u6599 ${n}\u4EF6\u304C\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\uFF09`,
     hash: (from, to) => `\u5185\u5BB9 ${from} \u2192 ${to}`,
     removed: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u304B\u3089\u524A\u9664\u3055\u308C\u307E\u3057\u305F",
@@ -8193,6 +8294,7 @@ var hasNoFile = (claim) => claim.status === "unchecked" && claim.checked === "no
 function stateWords(claim, t2) {
   if (isUnavailable(claim)) return t2.unavailable;
   if (hasNoFile(claim)) return t2.no_file;
+  if (claim.status === "unchecked" && claim.unrecorded) return t2.unavailable;
   if (claim.status === "verified" && claim.checked === "source") return t2.unchanged;
   return t2[claim.status] ?? claim.status;
 }
@@ -8339,7 +8441,9 @@ function rebuildButton(url, changed, t2) {
   wrap.append(button, note2);
   return wrap;
 }
-function renderLiveStatus(rootEl, status) {
+function renderLiveStatus(rootEl, status, claims = [], displayGroups = {}) {
+  applyLiveStatus(claims, status);
+  const stated = new Map(claims.map((claim) => [claim.claim_id, claim]));
   const t2 = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
@@ -8352,22 +8456,19 @@ function renderLiveStatus(rootEl, status) {
   banner.hidden = parts.length === 0;
   const line = intactLine(rootEl);
   const counted2 = status.claims.filter((c) => c.in_text !== false);
-  const verified = counted2.filter((c) => c.status === "verified");
-  const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = counted2.filter(isUnavailable).length;
-  const noFile = counted2.filter(hasNoFile).length;
-  const counts = {
-    value: verified.length - source,
-    source,
-    unavailable,
-    noFile,
-    unchecked: counted2.filter((c) => c.status === "unchecked").length - unavailable - noFile
-  };
+  const counts = {};
+  for (const live of counted2) {
+    const claim = stated.get(live.claim_id) ?? { status: "verified", live };
+    const state = liveState(claim, displayGroups);
+    counts[state] = (counts[state] ?? 0) + 1;
+    live.unrecorded = state === "unrecorded";
+  }
+  const { compared = 0, unavailable = 0, no_file = 0, unrecorded = 0 } = counts;
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === counted2.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.dataset.checked = unavailable + no_file + unrecorded === counted2.length ? "unavailable" : compared + no_file === counted2.length ? "value" : "partly";
   line.hidden = broken || updates || !counted2.length;
   if (!line.hidden) {
-    line.textContent = t2.intact(counts, localClock(status.checked_at, rootEl));
+    line.textContent = t2.intact(counts, counted2.length, localClock(status.checked_at, rootEl));
   }
   rootEl._livePaperLiveStatus = status;
   markRows(rootEl, rootEl);
@@ -8427,7 +8528,7 @@ async function refreshLiveReport(url) {
     console.warn("[live-paper] live report refresh failed", error);
   }
 }
-function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = false } = {}) {
+function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = false, claims = [], displayGroups = {} } = {}) {
   const chosen = parseTriggers(triggers);
   if (nothingToCheck) chosen.button = false;
   chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
@@ -8476,7 +8577,7 @@ function bindLiveStatus(rootEl, apiBase, { triggers, levels, nothingToCheck = fa
         if (status.digest !== digest) {
           const first = digest === null;
           digest = status.digest;
-          renderLiveStatus(rootEl, status);
+          renderLiveStatus(rootEl, status, claims, displayGroups);
           rootEl.dispatchEvent(new CustomEvent("live-paper:live-status", { detail: status }));
           if (!first) rootEl.dispatchEvent(new CustomEvent("live-paper:evidence-updated"));
         }
@@ -8512,7 +8613,7 @@ function link(href, text2) {
 function withoutNumbers(version, node) {
   const none = t("No number is connected to data yet.", {}, node);
   if (!version.short) return none;
-  const at = localMoment(version.committed_at);
+  const at = localMoment2(version.committed_at);
   const built = at ? "This article was built from the {day} version of the project (commit {short}, {time})" : "This article was built from commit {short}";
   const later = version.dirty ? " and later changes that are not committed." : ".";
   const sentence = t(built + later, { short: version.short, day: at?.day, time: at?.stamp }, node);
@@ -8555,6 +8656,7 @@ if (!root) {
 async function boot(rootEl) {
   bindMenus(rootEl.ownerDocument);
   localizeStatic(rootEl.ownerDocument);
+  showLocalDays(rootEl.ownerDocument);
   if (rootEl.dataset.scopedZoomUrl) {
     try {
       const { bindScopedZoom: bindScopedZoom2 } = await import(rootEl.dataset.scopedZoomUrl);
@@ -8668,7 +8770,9 @@ async function boot(rootEl) {
     void bindLiveStatus(rootEl, apiBase, {
       triggers: bundleInfo.live_check_triggers,
       levels: bundleInfo.live_check_levels,
-      nothingToCheck: numbersInText(claimsPayload) === 0
+      nothingToCheck: numbersInText(claimsPayload) === 0,
+      claims: claimsPayload?.claims ?? [],
+      displayGroups: claimsPayload?.legend?.display_groups
     });
   }
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
@@ -8811,6 +8915,10 @@ async function boot(rootEl) {
     single.href = withBundleContext(
       new URL("../single-file.html", new URL(apiBase, location.href)).href
     );
+    if (numbersInText(claimsPayload) === 0) {
+      single.title = t("This reader with the PDF (and its supplement), as one HTML file that opens offline");
+      single.querySelector(".lp-download-label").textContent = t("HTML view (offline, one file)");
+    }
     single.hidden = false;
   }
   const zip = rootEl.querySelector("[data-bundle-download]");

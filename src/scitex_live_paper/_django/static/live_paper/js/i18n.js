@@ -136,8 +136,8 @@ const JA = {
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.":
     "まだ数値が登録されていません。数値を登録すると、その元データとコードにつながります。",
-  "The author can do this in SciTeX Writer: select a number, right-click it, choose “Link to source” and the file it comes from, then compile.":
-    "著者は SciTeX Writer で登録できます。数値を選んで右クリックし、「Link to source」で元のファイルを選んで、コンパイルします。",
+  "The author can do this in SciTeX Writer: select the whole number, right-click it, choose “Link to source” and the file it comes from. Then choose “Manuscript” beside “Compile”, and compile.":
+    "著者は SciTeX Writer で登録できます。数値全体を選んで右クリックし、「Link to source」で元のファイルを選びます。次に「Compile」の隣で「Manuscript」を選び、コンパイルします。",
   // Claims registered once, but gone from the text (claims-in-text.js)
   "No claim is registered in this version of the text.": "この版の本文には、登録された数値がありません。",
   "{n} registered claim is not in this version of the text (not counted)":
@@ -154,6 +154,9 @@ const JA = {
   "Loading manuscript…": "記事を読み込んでいます…",
   "Download PDF": "PDF をダウンロード",
   "Download the paper (PDF)": "記事を PDF でダウンロード",
+  "HTML view (offline, one file)": "HTML 版（オフラインで開ける 1 ファイル）",
+  "This reader with the PDF (and its supplement), as one HTML file that opens offline":
+    "この画面と PDF（補足資料を含む）を、オフラインで開ける 1 つの HTML ファイルにしたもの",
   "HTML with claims (offline, one file)": "数値つき HTML（オフラインで開ける 1 ファイル）",
   "Evidence bundle (.zip)": "根拠一式（.zip）",
   "PDF with highlights": "色付きの PDF",

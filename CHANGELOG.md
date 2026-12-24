@@ -24,8 +24,17 @@ may change without a changelog entry.
   pane says how the author connects a number.
 - The choice of a check reads as a choice ("Check by: Comparing with the source"), not
   as a result ("Source match").
-- Times are shown in the reader's own time zone, in the reader, its comments and the
-  lookups of references.
+- Times are shown in the reader's own time zone: in the reader, its comments, the lookups
+  of references, the date of the paper's version and the exported site. Without a script
+  the exported site names the zone of a time ("2026-12-24 15:12 UTC").
+- **Headline, counters and badge of the live check say the same.** They could disagree
+  for a paper whose numbers were registered but never checked, or failed when it was
+  made. A row shows one badge, and a source outside the paper's folder is no longer
+  called "cites no file".
+- A paper without a registered number offers an "HTML view", not "HTML with claims".
+- The three panes reach the bottom of the window where the reader stands alone. A strip
+  of 65 px stayed empty.
+- Where SciTeX Stats 1.4.0 is missing, the log says once what is therefore not shown.
 - Dark theme: a page that is dark in the PDF itself is shown as it is. It was turned
   light, and a white figure on it black.
 - **The summary of the check claims no more than its weakest member.** A figure or number

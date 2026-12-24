@@ -143,10 +143,10 @@ def test_the_evidence_download_is_offered_only_with_numbers(
 @pytest.mark.parametrize(
     ("locale", "said"),
     [
-        ("en-US", "The author can do this in SciTeX Writer: select a number, right-click it, choose “Link to source” "
-                  "and the file it comes from, then compile."),
-        ("ja-JP", "著者は SciTeX Writer で登録できます。数値を選んで右クリックし、「Link to source」で元のファイルを選んで、"
-                  "コンパイルします。"),
+        ("en-US", "The author can do this in SciTeX Writer: select the whole number, right-click it, choose “Link to "
+                  "source” and the file it comes from. Then choose “Manuscript” beside “Compile”, and compile."),
+        ("ja-JP", "著者は SciTeX Writer で登録できます。数値全体を選んで右クリックし、「Link to source」で元のファイルを選びます。"
+                  "次に「Compile」の隣で「Manuscript」を選び、コンパイルします。"),
     ],
 )
 def test_without_numbers_the_pane_says_how_to_connect_one(evidence_host, mounted_browser, locale, said):  # noqa: F811
@@ -157,3 +157,26 @@ def test_without_numbers_the_pane_says_how_to_connect_one(evidence_host, mounted
         shown = page.locator(".lp-no-claims-how").inner_text()
     # Assert
     assert shown == said
+
+
+@pytest.mark.parametrize(
+    ("locale", "numbers", "named"),
+    [
+        ("en-US", False, "HTML view (offline, one file)"),
+        ("ja-JP", False, "HTML 版（オフラインで開ける 1 ファイル）"),
+        ("en-US", True, "HTML with claims (offline, one file)"),
+    ],
+)
+def test_the_one_file_download_speaks_of_claims_only_where_there_are_some(
+    evidence_host, mounted_browser, locale, numbers, named  # noqa: F811
+):
+    # Arrange
+    _paper(evidence_host, numbers=numbers)
+    # Act
+    with _open(mounted_browser, locale) as page:
+        page.wait_for_selector("[data-single-file-download]:not([hidden])", state="attached")
+        page.locator(".lp-pdf-variants summary").click()
+        _shot(page, f"html-view-label-{locale[:2]}-{'some' if numbers else 'none'}")
+        shown = page.locator("[data-single-file-download] .lp-download-label").inner_text().strip()
+    # Assert
+    assert shown == named
