@@ -182,6 +182,25 @@ def test_a_changed_file_shows_in_every_place_and_only_for_what_rests_on_it(
     ), seen
 
 
+def test_the_chip_of_changed_numbers_has_the_red_of_the_failed_ones(served, mounted_browser):  # noqa: F811
+    # Arrange
+    project, serve = served
+    (project / TABLE).write_text("other\n")
+    with serve(), _reader(mounted_browser, 1_440, 900) as page:
+        _open(page)
+        _settled(page, "changed")
+        # Act
+        red, chip = page.evaluate("""() => {
+          const chip = document.querySelector('.lp-claim-summary-state[data-group="changed"]');
+          const probe = document.createElement('i');
+          probe.style.color = 'var(--lp-group-failed)';
+          chip.append(probe);
+          return [getComputedStyle(probe).color, getComputedStyle(chip).borderTopColor];
+        }""")
+    # Assert
+    assert chip == red
+
+
 def test_changed_back_is_green_again(served, mounted_browser):  # noqa: F811
     # Arrange
     project, serve = served

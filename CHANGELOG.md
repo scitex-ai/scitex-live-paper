@@ -24,6 +24,7 @@ may change without a changelog entry.
 - **The preview of a file looks where the live check looks**: in the paper's own bundle first,
   then in the project. An article with copies of its sources said "The file was not found" of a
   copy that was there, right beside its green tick.
+- The chip that counts the changed numbers is red, as their marks and the banner are; it was amber.
 
 ## [0.5.71] - 2026-12-25
 
