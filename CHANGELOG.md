@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.73] - 2026-12-25
+
+### Added
+
+- **Numbers behind a step declared by hand** (`declared_exception` in the evidence report) are a
+  group of their own, with the reason; they are never shown as supported by the evidence.
+- **Files the author keeps out of the published project**: `not_published`, a list of `{path, reason}` in
+  `<project>/.scitex/live-paper/config.yaml`. A number that rests on such a file reads "as of the record",
+  with the reason, and the line above all claims counts these numbers. A listed file that is
+  there is compared as any other.
+
 ### Fixed
 
 - **An open file preview stays inside the panel.** A long path or a wide file made the whole panel wider than
