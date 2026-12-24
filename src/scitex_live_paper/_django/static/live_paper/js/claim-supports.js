@@ -17,12 +17,24 @@
 import { withBundleContext } from "./_utils.js";
 import { anchorIn } from "./claim-overlays.js";
 import { t } from "./i18n.js";
+import { groupOf } from "./present.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const STATE_WORD = {
   supported: "holds", not_supported: "fails", not_checkable: "cannot be checked",
-  no_evidence_graph: "has no evidence",
+  no_evidence_graph: "has no evidence", declared_exception: "declared by hand",
 };
+/** A support's state now (present.js); a citation or a file keeps the record's. */
+const NOW = { verified: "supported", changed: "not_supported", failed: "not_supported",
+  exception: "declared_exception" };
+function withPresent(list) {
+  return list.map((support) => {
+    // A failure found when the paper was made is not undone by a check.
+    if (support.state === "not_supported") return support;
+    const group = support.kind === "claim" ? groupOf(support.id) : null;
+    return group ? { ...support, state: NOW[group] ?? "not_checkable" } : support;
+  });
+}
 /** How long the spines stay after the pointer leaves, so it can reach a marker. */
 const LINGER_MS = 600;
 
@@ -115,7 +127,8 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
     const start = centre(from, view);
     const away = new Map();
     const unmarked = [];
-    for (const support of supports[id]) {
+    const list = withPresent(supports[id]);
+    for (const support of list) {
       if (support.kind !== "claim") { unmarked.push(support); continue; }
       const marks = onView(support.id, view);
       if (marks.length) {
@@ -133,7 +146,7 @@ export function bindClaimSupports(rootEl, viewer, apiBase) {
     chips(away, start, view);
     tip.hidden = pinned === id;
     if (tip.hidden) return;
-    tip.textContent = describe(supports[id], unmarked);
+    tip.textContent = describe(list, unmarked);
     placeTip(onView(id, view), view);
   }
 

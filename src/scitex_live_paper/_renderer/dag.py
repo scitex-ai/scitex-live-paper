@@ -37,7 +37,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
-from scitex_live_paper.evidence import claim_drawing, failure_label, place_text
+from scitex_live_paper.evidence import DECLARED, claim_drawing, failure_label, place_text
 
 from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
@@ -143,6 +143,8 @@ def render_dag(
         title=title or "Live Paper — DAG",
         subtitle=None,
         claim=None,
+        present_now=True,
+        record_day=None,
         # mermaid expects the raw graph source; pass it through verbatim.
         # NB: the template wraps it in a <pre class="mermaid"> block which
         # mermaid.init() picks up on DOMContentLoaded.
@@ -293,6 +295,8 @@ def render_claim_graph(
             )
         ),
         claim=entry,
+        present_now="present" in entry,
+        record_day=((entry.get("verification") or {}).get("checked_at") or "")[:10] or None,
         value={
             **value_presentation(entry),
             **({"stated_display": stated_display} if stated_display else {}),
@@ -339,7 +343,7 @@ def plain_text(text: Any) -> str:
 def reason_text(entry: Mapping[str, Any], language: str = "en") -> str:
     """The provider's reason; in Japanese its own Japanese one, when it gives one."""
     worded = (entry.get("verification") or {}).get("reason") or {}
-    japanese = plain_text(worded.get("ja")) if language == "ja" else ""
+    japanese = plain_text(worded.get("ja")) if language == "ja" and entry.get("state") != DECLARED else ""
     return japanese or plain_text(entry.get("reason"))
 
 

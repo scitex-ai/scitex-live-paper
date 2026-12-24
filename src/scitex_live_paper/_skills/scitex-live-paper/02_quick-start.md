@@ -31,6 +31,19 @@ reference cited in both PDFs counts once. `validate` checks the supplement's
 sidecars and reports them when the PDF is missing. `provenance.yaml` `sessions[<source_session>].script` is shown
 as each claim's producing script (`source_file` is the data file it was read from).
 
+A claim may name the page of the app where its number was made:
+
+```json
+"source_page": {"url": "/apps/seri/runs/4f/?answer=q1:up", "label": "See the forms"}
+```
+
+`url` is a page below `/apps/<app>/` on the same site, in ASCII, without `..`, a
+backslash or an encoded slash; `label` is plain text of at most 40 characters, without it
+the reader says "Open the source page"; check marks are taken out of it. The pane of the chosen number then has one link
+beside the evidence, never as part of the check: Live Paper has not looked at that page,
+and the app decides who may. An unusable value drops the field with one line in the log.
+The link appears only in a reader that a host site serves, not in an export.
+
 An optional `self-proof.json` is a reproduction receipt written by the paper
 project's `make self-proof` (every claim re-derived from a fresh clone with a
 throwaway store). Only the versioned contract keys are read: `schema` (any

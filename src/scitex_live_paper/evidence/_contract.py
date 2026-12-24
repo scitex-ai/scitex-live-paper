@@ -40,8 +40,12 @@ REPORT_SCHEMA = "scitex-live-paper.evidence-report"
 #: provenance shared by many claims is written once. 1.6.0 adds a node's own
 #: optional ``state``: a claim that rests on others carries one ``claim`` node
 #: per upstream claim (``input`` per pinned file), each with its state, joined
-#: by ``supports`` edges (see :mod:`._supports`).
-REPORT_SCHEMA_VERSION = "1.6.0"
+#: by ``supports`` edges (see :mod:`._supports`). The optional top-level
+#: ``checked_at`` is the moment the provider compared the files with their
+#: record for this report: what a reader without the files is "as of".
+#: 1.7.0 adds a claim's optional ``declared_exception`` ``{"reason", "steps"}``: a
+#: step behind the value was declared by hand and not re-run.
+REPORT_SCHEMA_VERSION = "1.7.0"
 #: A ``graphs`` key (1.5.0).
 GRAPH_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
 GRAPH_NODE_KINDS = frozenset({"claim", "process", "input", "output", "other"})
@@ -110,6 +114,16 @@ def _check_graph(graph: Any, where: str) -> None:
             _fail(
                 where, f"edge {e['source']!r} -> {e['target']!r} names an unknown node"
             )
+
+
+def _check_declared(declared: Any, where: str) -> None:
+    if not isinstance(declared, Mapping):
+        _fail(where, "declared_exception must be an object (leave it out when there is none)")
+    if not isinstance(declared.get("reason"), str) or not declared["reason"].strip():
+        _fail(where, "declared_exception.reason must be a non-empty string")
+    steps = declared.get("steps", [])
+    if not isinstance(steps, list) or not all(isinstance(s, str) and s for s in steps):
+        _fail(where, "declared_exception.steps must be a list of names")
 
 
 def _check_external(block: Mapping[str, Any], where: str, name: str) -> None:
@@ -194,7 +208,7 @@ def validate_report(report: Any) -> Mapping[str, Any]:
     provider = report.get("provider")
     if not isinstance(provider, Mapping) or not provider.get("name"):
         _fail("", "provider.name is required")
-    for key in ("project_root", "project_name"):
+    for key in ("project_root", "project_name", "checked_at"):
         value = report.get(key)
         if value is not None and not isinstance(value, str):
             _fail("", f"{key} must be a string or null")
@@ -228,6 +242,8 @@ def validate_report(report: Any) -> Mapping[str, Any]:
         line = c["location"].get("line")
         if line is not None and (not isinstance(line, int) or line < 1):
             _fail(where, "location.line must be a positive integer or null")
+        if "declared_exception" in c:
+            _check_declared(c["declared_exception"], where)
         if c.get("graph") is not None:
             _check_graph(c["graph"], where)
     return report

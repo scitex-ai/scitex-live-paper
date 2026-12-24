@@ -120,6 +120,42 @@ def evidence_host(tmp_path):
         )
 
 
+def with_files(host, *failed):
+    """Give every claim of Alice's paper a file that is there, as its record names it.
+
+    The reader reads the files behind each number again; without one nothing is
+    green. *failed*: claims the provider's record says do not hold.
+    """
+    root, report = host.roots["alice"], host.reports["alice"]
+    data = b"n\n5\n"
+    (root / "data").mkdir(exist_ok=True)
+    (root / "data" / "record.csv").write_bytes(data)
+    digest = hashlib.sha256(data).hexdigest()
+    registry = root / "claims.json"
+    record = json.loads(registry.read_text())
+    entries = {entry["claim_id"]: entry for entry in report["claims"]}
+    for claim in record["claims"]:
+        name = claim["claim_id"]
+        entry = entries.get(name)
+        if entry is not None and entry["state"] != "supported":
+            continue
+        claim.update(source_file="data/record.csv", source_hash=digest)
+        if entry is None:
+            entry = {"claim_id": name, "location": {"file": "paper.tex", "line": 1}, "reason": "Read again."}
+            report["claims"].append(entry)
+        entry["state"] = "not_supported" if name in failed else "supported"
+        if claim.get("status") == "registered":  # its file is known, its number was not compared
+            entry["verification"] = {"verdict": "verified", "achieved_level": 1}
+        entry["graph"] = {
+            "nodes": [
+                {"id": "f", "kind": "output", "label": "data/record.csv", "hash": digest},
+                {"id": "c", "kind": "claim", "label": name},
+            ],
+            "edges": [{"source": "f", "target": "c"}],
+        }
+    registry.write_text(json.dumps(record))
+
+
 def get(host, endpoint="paper.html", **query):
     return host.client.get("/mounted/paper/" + endpoint, {"project": "alice", **query})
 

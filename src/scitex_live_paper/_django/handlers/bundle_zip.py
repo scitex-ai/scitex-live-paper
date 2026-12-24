@@ -1,9 +1,11 @@
 """``bundle.zip`` — the paper's evidence bundle as one zip, for verifiers.
 
-What a verifier needs to check the paper without the hub: the manuscript PDF
-(and the supplementary PDF when the paper has one) with their anchor and
-citation sidecars, ``claims.json``, the evidence report and the figures --
-the same members as the REST download (``live-paper.papers.download``,
+It opens with ``index.html``: the reader itself as one offline page (the
+``single-file.html`` download), so whoever unpacks the zip can read the paper by
+double-click. Beside it stands what a verifier needs to check the paper without
+the hub: the manuscript PDF (and the supplementary PDF when the paper has one)
+with their anchor and citation sidecars, ``claims.json``, the evidence report and the figures --
+these files are the members of the REST download (``live-paper.papers.download``,
 ``format=bundle``). Authorization is the bundle's own: the handler reads the
 bundle through :func:`services.get_request_bundle_state`, exactly like
 ``api/pdf``. Named ``<project>_<date>_<commit>.zip``; built once per bundle
@@ -13,6 +15,7 @@ exactly for the download menu, ``api/download-sizes``).
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import shutil
@@ -34,10 +37,13 @@ from .._bundle_files import open_bundle_file
 from ..services import get_request_bundle_state
 from ._snapshot_cache import bundle_signature, cached_bytes, wants_measure
 from ._snapshot_name import snapshot_name
+from .single_file import single_file_bytes
 
 __all__ = ["BUNDLE_ZIP_ENDPOINT", "bundle_zip_bytes", "handle_bundle_zip"]
 
 BUNDLE_ZIP_ENDPOINT = "bundle.zip"
+#: The page to open first, as in any folder of a web page.
+READER_NAME = "index.html"
 
 
 def bundle_zip_bytes(request, bundle) -> bytes | None:
@@ -47,10 +53,23 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
     if not members:
         return None
     folder = snapshot_name(request, "zip", bundle=bundle)[: -len(".zip")]
+    pdf = bundle.manuscript_path
+    reader = (
+        single_file_bytes(request, bundle)
+        if pdf is not None and Path(pdf).is_file()
+        else None
+    )
 
     def build() -> bytes:
         body = io.BytesIO()
         with zipfile.ZipFile(body, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            if reader is not None:
+                page = zipfile.ZipInfo(
+                    f"{folder}/{READER_NAME}", time.localtime()[:6]
+                )
+                page.compress_type = zipfile.ZIP_DEFLATED
+                page.external_attr = 0o644 << 16
+                archive.writestr(page, reader)
             for member in members:
                 with open_bundle_file(root / member) as stream:
                     modified = time.localtime(os.fstat(stream.fileno()).st_mtime)
@@ -65,7 +84,15 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
         return body.getvalue()
 
     return cached_bytes(
-        ["bundle-zip", folder, members, bundle_signature(root)], ".zip", build
+        [
+            "bundle-zip",
+            folder,
+            members,
+            bundle_signature(root),
+            hashlib.sha256(reader).hexdigest() if reader is not None else None,
+        ],
+        ".zip",
+        build,
     )
 
 

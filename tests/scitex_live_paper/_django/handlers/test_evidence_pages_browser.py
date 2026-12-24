@@ -468,8 +468,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             const element = document.querySelector('[data-overlay-id="value"]');
             if (!element) return false;
             const style = getComputedStyle(element);
-            const verified = style.getPropertyValue("--lp-mark-verified").trim();
-            return Boolean(verified) && style.getPropertyValue("--lp-rich-mark").trim() === verified;
+            // The provider's record says this value does not hold.
+            const failed = style.getPropertyValue("--lp-mark-failed").trim();
+            return Boolean(failed) && style.getPropertyValue("--lp-rich-mark").trim() === failed;
         }""").json_value()
         overlay.scroll_into_view_if_needed()
         page.wait_for_timeout(190)
@@ -1161,7 +1162,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             True,
             True,
             0,
-            "verified",
+            "failed",
             True,
             "language-python",
             0,

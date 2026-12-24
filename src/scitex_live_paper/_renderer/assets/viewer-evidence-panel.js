@@ -168,7 +168,7 @@ function placementText(claim) {
     return out.replace(/\\[a-zA-Z]+\*?/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   }
 
-  const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+  const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "declared_exception", "supported"];
 
 /** The claim list: one group per state, each claim as a button (text only). */
 function claimList(entries, onOpen) {

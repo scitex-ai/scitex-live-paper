@@ -41,8 +41,10 @@ from scitex_live_paper.bundle import Bundle
 
 from .._paper_version import resolve_paper_version
 from ._citations import citation_claims
+from ..evidence._present_packet import bundle_day
 from ._sdk_header import copy_sdk_header_assets, header_context
 from .paper import claims_data
+from ._words import translator
 
 __all__ = ["PDFJS_VERSION", "ViewerArtifacts", "render_viewer"]
 
@@ -252,6 +254,8 @@ def render_viewer(
         viewer_nav_js_url="assets/viewer-nav.js",
         file_url_notice_js_url="assets/file-url-notice.js",
         pdfjs_version=PDFJS_VERSION,
+        record_day=bundle_day(bundle, review),
+        tr=translator("en"),
         **evidence,
         **header_context(
             paper_version=resolve_paper_version(paper_version, bundle.paper_state, bundle.root),

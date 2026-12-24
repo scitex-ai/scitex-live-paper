@@ -123,7 +123,7 @@
 
 .lp-claim-summary-state[data-group="verified"] { --swatch: var(--lp-group-verified); }
 .lp-claim-summary-state[data-group="suspect"] { --swatch: var(--lp-group-suspect); }
-.lp-claim-summary-state[data-group="changed"] { --swatch: var(--lp-group-suspect); }
+.lp-claim-summary-state[data-group="changed"] { --swatch: var(--lp-group-failed); }
 .lp-claim-summary-state[data-group="failed"] { --swatch: var(--lp-group-failed); }
 .lp-claim-summary-state[data-group="exception"] { --swatch: var(--lp-group-exception); }
 
@@ -272,6 +272,7 @@
 
 .lp-claim-detail .lp-evidence-state[data-status="supported"] { color: var(--lp-status-verified, #1a7f37); }
 .lp-claim-detail .lp-evidence-state[data-status="not_supported"] { color: var(--lp-status-mismatch, #cf222e); }
+.lp-claim-detail .lp-evidence-state[data-status="declared_exception"] { color: var(--lp-status-exception, #8250df); }
 
 .lp-check-scope,
 .lp-claim-source,
@@ -389,9 +390,9 @@
 
 .lp-chain-icon { inline-size: 1em; text-align: center; font-weight: 600; }
 .lp-chain-row[data-state="verified"] .lp-chain-icon { color: var(--lp-status-verified, #1a7f37); }
-.lp-chain-row[data-state="failed"] .lp-chain-icon { color: var(--lp-status-mismatch, #cf222e); }
-.lp-chain-row[data-state="missing"] .lp-chain-icon { color: var(--lp-status-suspect, #9a6700); }
-.lp-chain-row[data-state="pending"] .lp-chain-icon { color: var(--lp-muted); }
+.lp-chain-row:is([data-state="failed"], [data-state="changed"]) .lp-chain-icon { color: var(--lp-status-mismatch, #cf222e); }
+.lp-chain-row[data-state="suspect"] .lp-chain-icon { color: var(--lp-status-suspect, #9a6700); }
+.lp-chain-row:is([data-state="checking"], [data-state="recorded"], [data-state="unchecked"]) .lp-chain-icon { color: var(--lp-muted); }
 
 .lp-chain-kind {
   color: var(--lp-muted);
@@ -428,4 +429,16 @@
   padding-inline-start: calc(1em + 10px);
   color: var(--lp-muted);
   font-size: 0.75rem;
+}
+
+/* The app's own page of a number: a plain link, no sign of a check. */
+.lp-source-page {
+  margin: 0.75rem 0;
+}
+
+.lp-source-page .lp-source-page-app {
+  margin: 0.25rem 0 0;
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--lp-muted);
 }

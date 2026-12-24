@@ -10,12 +10,12 @@
 //     not checkable, no evidence graph).
 
 /** Evidence states, needing inspection first (the packet's order). */
-export const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+export const STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "declared_exception", "supported"];
 
 /** `claim_id -> packet entry` for every claim the provider assessed. */
 export function evidenceIndex(packet) {
   const index = new Map();
-  for (const entry of [...(packet?.needs_inspection ?? []), ...(packet?.supported ?? [])]) {
+  for (const entry of [...(packet?.needs_inspection ?? []), ...(packet?.declared ?? []), ...(packet?.supported ?? [])]) {
     if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
   }
   return index;
@@ -60,7 +60,7 @@ export function readingOrder(claims) {
 
 /**
  * The claims list order: needing inspection first (by state, then reading
- * order), then supported, then claims the provider did not assess.
+ * order), then declared by hand, then supported, then claims the provider did not assess.
  */
 export function listOrder(claims, index) {
   const reading = new Map(readingOrder(claims).map((id, at) => [id, at]));
@@ -124,6 +124,7 @@ const SHORT_STATE = {
   not_supported: "Not supported",
   not_checkable: "Not checkable",
   no_evidence_graph: "No graph",
+  declared_exception: "Declared by hand",
 };
 
 /** "✓ Supported" for a packet entry (its full label stays in the pane). */

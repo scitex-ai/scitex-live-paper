@@ -265,6 +265,7 @@ body.lp-viewer-nav-open .live-paper-viewer-shell { padding-left: 220px; }
 .lp-viewer-claims-list button[data-support="supported"] { border-left-color: var(--lp-support-supported); }
 .lp-viewer-claims-list button[data-support="not_supported"] { border-left-color: var(--lp-support-not_supported); }
 .lp-viewer-claims-list button[data-support="not_checkable"] { border-left-color: var(--lp-support-not_checkable); }
+.lp-viewer-claims-list button[data-support="declared_exception"] { border-left-color: var(--lp-support-declared_exception); }
 .lp-viewer-claims-list code { font-size: 12px; }
 .lp-viewer-claims-text { color: var(--lp-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lp-viewer-claims-back { margin: 0 0 8px; border: 1px solid var(--lp-border); background: #f6f8fa; border-radius: 4px; padding: 2px 8px; cursor: pointer; font: inherit; }

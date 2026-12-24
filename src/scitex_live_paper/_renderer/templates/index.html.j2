@@ -53,7 +53,7 @@
       <li>
         <a class="lp-index-card" href="{{ claims_url }}{% if review %}#needs-inspection{% endif %}">
           <strong>Claims</strong>
-          <span>{% if review %}Needs inspection: {{ review.needs_inspection|length }} · supported: {{ review.supported|length }}{% else %}{{ total_claims }} claim{{ '' if total_claims == 1 else 's' }}{% endif %}</span>
+          <span>{% if review %}Needs inspection: {{ review.needs_inspection|length }}{% if review.declared %} · declared by hand: {{ review.declared|length }}{% endif %} · supported: {{ review.supported|length }}{% else %}{{ total_claims }} claim{{ '' if total_claims == 1 else 's' }}{% endif %}</span>
         </a>
       </li>
       <li>

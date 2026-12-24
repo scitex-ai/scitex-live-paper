@@ -14,7 +14,9 @@
 .lp-live-status[data-state="update"] { border-left-color: var(--lp-status-suspect); }
 /* Some numbers were not compared with their source: not the green of a full check. */
 .lp-live-checked[data-checked="partly"] { border-left-color: #6e7781; }
-.lp-live-checked[data-checked="unavailable"] { border-left-color: #6e7781; }
+.lp-live-checked:is([data-checked="unavailable"], [data-checked="checking"]) { border-left-color: #6e7781; }
+.lp-live-checked[data-state="broken"] { border-left-color: var(--lp-status-mismatch); }
+.lp-live-status-broken p { margin: 2px 0; }
 /* The check gave no answer: neutral, it says nothing about the numbers. */
 .lp-live-unanswered { border-left-color: #6e7781; }
 .lp-live-status ul { margin: 2px 0 4px; padding-left: 1.2em; }
@@ -29,7 +31,10 @@
   cursor: pointer;
 }
 .lp-live-status-rebuild { display: flex; gap: 8px; align-items: center; }
-.lp-claim-live {
+/* One badge a row: the stored one where it says the state that holds now, else the state
+ * itself. Its colour, the row's edge and the first line of the selected claim's pane are
+ * those of the present state (present.js); what was not checked has none. */
+.lp-claim-present {
   align-self: flex-start;
   width: fit-content;
   margin-left: 4px;
@@ -37,36 +42,44 @@
   border-radius: 3px;
   font-size: 0.7rem;
   color: #fff;
-  background: #6e7781;
+  background: #59636e;
 }
-.lp-claim-live[data-status="verified"] { background: var(--lp-status-verified); }
-.lp-claim-live[data-status="verified"][data-checked="source"] { background: #6e7781; }
-/* Not looked at again here (its source is not in this copy): neutral, not a warning. */
-.lp-claim-live[data-checked="unavailable"],
-.lp-claim-live[data-checked="no_file"] { background: #6e7781; }
-.lp-claim-live[data-status="value_mismatch"] { background: var(--lp-status-mismatch); }
-.lp-claim-live[data-status="source_changed"],
-.lp-claim-live[data-status="source_missing"] { background: var(--lp-status-suspect); color: #1f2328; }
-/* One badge a row. Where the stored one no longer holds, the live one is it; where it
- * does, what the check adds to it is a plain note, and nothing when it says the same. */
-.lp-claim[data-badge="live"] > .lp-claim-status { display: none; }
-.lp-claim[data-badge="stored"] > .lp-claim-live { background: none; color: var(--lp-muted); padding: 0; }
-.lp-claim[data-badge="stored"] > .lp-claim-live[data-checked="value"] { display: none; }
-/* The row's edge has the colour of the state that holds now, as its badge does. */
-.lp-claim[data-claim-id][data-live-group="verified"] { border-left-color: var(--lp-group-verified); }
-.lp-claim[data-claim-id][data-live-group="suspect"],
-.lp-claim[data-claim-id][data-live-group="changed"] { border-left-color: var(--lp-group-suspect); }
-.lp-claim[data-claim-id][data-live-group="failed"] { border-left-color: var(--lp-group-failed); }
-.lp-claim-rests {
-  align-self: flex-start;
-  width: fit-content;
-  margin-left: 4px;
-  padding: 0 4px;
-  border-radius: 3px;
-  font-size: 0.7rem;
-  color: #1f2328;
-  background: var(--lp-status-suspect);
+.lp-claim-present[data-group="verified"] { background: var(--lp-status-verified); }
+.lp-claim-present:is([data-group="failed"], [data-group="changed"]) { background: var(--lp-status-mismatch); }
+.lp-claim-present[data-group="suspect"] { background: var(--lp-status-suspect); color: #1f2328; }
+.lp-claim-present[data-group="exception"] { background: var(--lp-group-exception); }
+.lp-claim[data-badge="present"] > .lp-claim-status,
+.lp-claim[data-badge="stored"] > .lp-claim-present { display: none; }
+.lp-claim[data-claim-id][data-present-group] { border-left-color: #6e7781; }
+.lp-claim[data-claim-id][data-present-group="verified"] { border-left-color: var(--lp-group-verified); }
+.lp-claim[data-claim-id][data-present-group="suspect"] { border-left-color: var(--lp-group-suspect); }
+.lp-claim[data-claim-id]:is([data-present-group="failed"], [data-present-group="changed"]) { border-left-color: var(--lp-group-failed); }
+.lp-claim[data-claim-id][data-present-group="exception"] { border-left-color: var(--lp-group-exception); }
+
+.lp-present {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 8px;
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  border-left: 4px solid #6e7781;
+  background: color-mix(in srgb, var(--lp-present-colour, #6e7781) 8%, transparent);
+  line-height: 1.5;
 }
+.lp-present-icon { font-weight: 700; }
+.lp-present small, .lp-live-checked small { display: block; color: var(--lp-muted); }
+.lp-present small.lp-present-newer {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 3px solid var(--lp-group-suspect);
+  color: inherit;
+}
+.lp-present[data-group="verified"] { --lp-present-colour: var(--lp-group-verified); }
+.lp-present:is([data-group="failed"], [data-group="changed"]) { --lp-present-colour: var(--lp-group-failed); }
+.lp-present[data-group="suspect"] { --lp-present-colour: var(--lp-group-suspect); }
+.lp-present:not([data-group="checking"], [data-group="recorded"], [data-group="unchecked"]) { border-left-color: var(--lp-present-colour); }
+.lp-present:not([data-group="checking"], [data-group="recorded"], [data-group="unchecked"]) .lp-present-icon { color: var(--lp-present-colour); }
+.lp-verification-line[data-status="recorded"], .lp-evidence-state[data-status="recorded"] { color: var(--lp-muted); }
 
 /* The 再確認 (Re-check) row at the top of the claims pane (live-triggers.js). */
 .lp-live-recheck { display: flex; gap: 8px; align-items: center; margin: 0 0 6px; font-size: 0.8rem; }

@@ -182,12 +182,19 @@ export function verdictText(entry, node) {
 export function renderEvidenceSummary(pane, entry, ctx) {
   const box = el("section", "lp-evidence-summary");
   box.setAttribute("aria-label", t("Evidence assessment"));
-  const state = el("p", "lp-claim-status lp-evidence-state", verdictText(entry, pane));
-  state.dataset.status = entry.state;
+  // What the paper was made with. Where that is no longer known to hold, it is said as
+  // the past and in no colour: the present state stands above it (present.js).
+  const holds = ctx.holds !== false || entry.state !== "supported";
+  const state = el("p", "lp-claim-status lp-evidence-state", holds ? verdictText(entry, pane)
+    : t("When the paper was made: {verdict}", { verdict: verdictText({ ...entry, symbol: "" }, pane) }, pane));
+  state.dataset.status = holds ? entry.state : "recorded";
   box.append(state);
   // The provider's honest verdict with the level it reached, when it gives one.
   const verdict = verificationLine(entry, pane);
-  if (verdict) box.append(verdict);
+  if (verdict) {
+    if (!holds) verdict.dataset.status = "recorded";
+    box.append(verdict);
+  }
   // How far the check reaches (check-scope.js): up to the value, not the sentence.
   if (ctx.scope) box.append(el("p", "lp-check-scope", ctx.scope));
   const file = entry.source?.file;

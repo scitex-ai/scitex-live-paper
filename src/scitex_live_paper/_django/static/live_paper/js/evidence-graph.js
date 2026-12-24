@@ -148,11 +148,11 @@ export async function renderDagPane(dagBox, claimId, apiBase, options = {}) {
     });
     if (!res.ok) throw await requestError(res, dagBox);
     body = await res.json().catch(() => ({}));
-    if (requireClaim && body.scope !== "claim") throw new Error("No retrieval graph is recorded for this citation.");
+    if (requireClaim && body.scope !== "claim") throw new Error(t("No retrieval graph is recorded for this citation."));
   } catch (err) {
     if (signal?.aborted) return;
     showRequestError(dagBox, err, () => {
-      dagBox.replaceChildren(el("p", "lp-claim-dag-loading", "Loading evidence graph…"));
+      dagBox.replaceChildren(el("p", "lp-claim-dag-loading", t("Loading evidence graph…")));
       void renderDagPane(dagBox, claimId, apiBase, options);
     }, "lp-claim-dag-empty");
     return;

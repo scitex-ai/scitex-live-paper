@@ -13,6 +13,7 @@ import { renderStatistics } from "./statistics-preview.js";
 import { isAuthorInterpretation, scopeText } from "./check-scope.js";
 import { renderEvidenceSummary, renderGraphNodes } from "./evidence-summary.js";
 import { displayHash } from "./hash-display.js";
+import { sourcePageElement } from "./source-page.js";
 import { fileNameElement, hostUrl } from "./host-links.js";
 import { previewButton, renderDagPane } from "./evidence-graph.js";
 import { failure, retryLabel } from "./request-errors.js";
@@ -20,6 +21,7 @@ import { claimDocuments, placementText } from "./claim-overlays.js";
 import { citationSourceElement } from "./citation-source.js";
 import { isGone } from "./claims-in-text.js";
 import { t } from "./i18n.js";
+import { presentElement, presentGroup } from "./present.js";
 
 export { citationSourceElement };
 
@@ -103,17 +105,23 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     more.append(el("p", "lp-claim-detail-label", claim.label.trim()));
   }
 
+  const holds = presentGroup(claim) === "verified";
+  if (!gone) pane.append(presentElement(claim, sidebarEl));
   if (entry) {
     const links = claim.source_file === entry.source?.file ? claim.links?.source_file : undefined;
-    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: scopeText(claim, entry), more });
+    renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links, figure: claim.figure, scope: holds ? scopeText(claim, entry) : null, holds, more });
   } else if (!gone) {
-    const status = el("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
+    const status = el("p", "lp-claim-detail-status", t("When the paper was made: {verdict}", { verdict: t(`status:${claim.status || "registered"}`).replace(/^status:/, "") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
   }
   if (isAuthorInterpretation(claim, entry)) {
     pane.append(el("p", "lp-claim-detail-status", t("Author interpretation")));
   }
+
+  // Out of the checked evidence, to the app where the number was made.
+  const sourcePage = sourcePageElement(pane.ownerDocument, claim.source_page);
+  if (sourcePage) pane.append(sourcePage);
 
   const controller = new AbortController();
   detailRequests.set(pane, controller);

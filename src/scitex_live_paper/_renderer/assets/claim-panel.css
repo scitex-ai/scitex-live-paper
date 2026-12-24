@@ -35,6 +35,7 @@
 .lp-claim-panel[data-support="not_supported"] { border-left: 6px solid var(--lp-support-not_supported); }
 .lp-claim-panel[data-support="not_checkable"] { border-left: 6px solid var(--lp-support-not_checkable); }
 .lp-claim-panel[data-support="no_evidence_graph"] { border-left: 6px solid var(--lp-support-no_evidence_graph); }
+.lp-claim-panel[data-support="declared_exception"] { border-left: 6px solid var(--lp-support-declared_exception); }
 
 /* Touch / narrow screens: a bottom sheet over the lower part of the page. */
 @media (max-width: 760px) {
@@ -51,6 +52,7 @@
   .lp-claim-panel[data-support="not_supported"] { border-top-color: var(--lp-support-not_supported); }
   .lp-claim-panel[data-support="not_checkable"] { border-top-color: var(--lp-support-not_checkable); }
   .lp-claim-panel[data-support="no_evidence_graph"] { border-top-color: var(--lp-support-no_evidence_graph); }
+  .lp-claim-panel[data-support="declared_exception"] { border-top-color: var(--lp-support-declared_exception); }
   body.lp-panel-open { padding-bottom: 62vh; }
 }
 

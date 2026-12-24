@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 from .test_pdf_supplementary_browser import _two_pdf_paper
@@ -26,6 +26,7 @@ def _open_notes(page):
 def test_the_counts_leave_out_a_number_gone_from_the_text(evidence_host, mounted_browser):
     # Arrange
     _two_pdf_paper(evidence_host)
+    with_files(evidence_host)
     # Act
     with _reader(mounted_browser, 1440, 900) as page:
         notes = _open_notes(page)

@@ -4,6 +4,8 @@
 // proxy that answers 502/503/504 without JSON says the server is busy, and
 // the pane offers to try again. Vanilla ES module.
 
+import { t } from "./i18n.js";
+
 const MESSAGES = {
   en: {
     tooLargeSized: (limit, size) =>
@@ -87,7 +89,7 @@ export function failure(status, body, node) {
     message = words.busy();
     retry = true;
   } else if (typeof body?.error === "string" && body.error) {
-    message = body.error;
+    message = t(body.error, {}, node ?? document.getElementById("live-paper-root"));
     retry = status >= 500;
   } else {
     message = words.failed();

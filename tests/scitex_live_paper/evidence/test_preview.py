@@ -239,7 +239,7 @@ def test_a_missing_statistics_reader_is_said_once_with_the_version_needed():
     # Act
     done = _read_twice(without)
     # Assert
-    assert (done.stdout + done.stderr).count("scitex-stats 1.4.0") == 1
+    assert (done.stdout + done.stderr).count("scitex-stats 1.4.2") == 1
 
 
 def test_a_missing_statistics_reader_leaves_the_file_shown_as_text():

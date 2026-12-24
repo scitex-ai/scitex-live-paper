@@ -19,7 +19,7 @@ from wsgiref.simple_server import make_server
 from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 
@@ -153,6 +153,7 @@ def test_claim_pane_and_list_show_the_providers_evidence(
 ):
     # Arrange
     _prepare(evidence_host)
+    with_files(evidence_host)
     # Act
     observed = _observe(evidence_host, mounted_browser)
     # Assert

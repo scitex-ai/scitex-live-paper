@@ -5,12 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 __all__ = [
+    "DECLARED",
     "FAILURE_LABELS",
     "FAILURE_SYMBOL",
     "INSPECTION_ORDER",
     "LABELS",
     "NOT_CHECKABLE",
     "NOT_SUPPORTED",
+    "PACKET_ORDER",
     "NO_EVIDENCE_GRAPH",
     "STATES",
     "SUPPORTED",
@@ -28,12 +30,19 @@ NO_EVIDENCE_GRAPH = "no_evidence_graph"
 INSPECTION_ORDER = (NOT_SUPPORTED, NOT_CHECKABLE, NO_EVIDENCE_GRAPH, SUPPORTED)
 STATES = frozenset(INSPECTION_ORDER)
 
+#: The review packet's own state of a claim the report calls supported while a step
+#: behind it was declared by hand and not re-run (``declared_exception``, report 1.7.0).
+#: Never "supported by evidence". A provider does not report it as a state.
+DECLARED = "declared_exception"
+PACKET_ORDER = (NOT_SUPPORTED, NOT_CHECKABLE, NO_EVIDENCE_GRAPH, DECLARED, SUPPORTED)
+
 #: Plain-language label per state.
 LABELS: Mapping[str, str] = {
     SUPPORTED: "Supported by evidence",
     NOT_SUPPORTED: "Not supported",
     NOT_CHECKABLE: "Registered, not checkable",
     NO_EVIDENCE_GRAPH: "No evidence graph",
+    DECLARED: "Declared by hand, not re-run",
 }
 
 #: One symbol per state, so the state reads without colour.
@@ -42,6 +51,7 @@ SYMBOLS: Mapping[str, str] = {
     NOT_SUPPORTED: "✗",
     NOT_CHECKABLE: "?",
     NO_EVIDENCE_GRAPH: "∅",
+    DECLARED: "†",
 }
 
 

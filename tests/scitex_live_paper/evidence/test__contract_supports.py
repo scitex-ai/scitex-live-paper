@@ -57,13 +57,13 @@ def _report():
     }
 
 
-def test_this_release_implements_contract_1_6_0():
+def test_this_release_implements_contract_1_7_0():
     # Arrange
     vendored = json.loads(Path(schema_path()).read_text())
     # Act
     pair = (REPORT_SCHEMA_VERSION, vendored["$id"].rsplit("/", 1)[-1])
     # Assert
-    assert pair == ("1.6.0", "1.6.0")
+    assert pair == ("1.7.0", "1.7.0")
 
 
 def test_a_report_whose_claim_rests_on_others_is_accepted():

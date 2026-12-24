@@ -245,8 +245,8 @@ one review packet, so they cannot disagree. A test enforces this.
 
 ## Review packet (what a reviewer reads)
 
-`scitex-live-paper.review-packet` 1.4.0 is the evidence report re-ordered for
-review: `needs_inspection` (ordered as above) and `supported`. Each entry adds
+`scitex-live-paper.review-packet` 1.6.0 is the evidence report re-ordered for
+review: `needs_inspection` (ordered as above), `declared` (1.6.0) and `supported`. Each entry adds
 `label`, `symbol`, `needs_inspection`, `graph_url` (the claim's page in the
 rendered site), and (1.1.0) `failing_nodes`: one
 `{id, kind, label, failure, failure_label, detail}` per marked graph node,
@@ -261,8 +261,24 @@ Packet 1.4.0 adds top-level `project_name` (from the report, or `null`) and
 report, `null` when it did not say). `project_root` is `null` when the report
 omits it.
 
+### Steps declared by hand (report 1.7.0, packet 1.6.0)
+
+A value can match its source while a step behind that source was done by hand and
+cannot be re-run, for example a number copied from a lab notebook. The provider then
+keeps the claim's `state` and adds
+
+```json
+"declared_exception": {"reason": "copied by hand from the notebook", "steps": ["parse_notebook"]}
+```
+
+and leaves the key out when there is no such step. Its `reason` should say it too, for
+readers of an older version. Live Paper lists a supported claim with this field under
+`declared`, state `declared_exception`, label "Declared by hand, not re-run", symbol †,
+in every page and in `review.txt`: never under `supported`, never with a tick, never in
+green. A claim that needs inspection anyway stays there.
+
 The packet's JSON Schema (draft 2020-12, `$id`
-`https://scitex.ai/schemas/scitex-live-paper/review-packet/1.4.0`) is
+`https://scitex.ai/schemas/scitex-live-paper/review-packet/1.6.0`) is
 self-contained (no external `$ref`), so a consumer can vendor a copy pinned by
 commit and validate packets offline. The test suite validates packets built
 from the reference provider against it.
@@ -374,6 +390,24 @@ compared directly to recorded results can use the same type without that
 edge label. Live Paper marks the interpreted claim with a pen and the label
 **Author interpretation**. The verification state describes the linked trace.
 
+
+## What the reader checks again
+
+The reader reads every file of a claim's graph again and calls the number
+"unchanged since the record" only when all of them are. For that a provider
+writes, for every node on the path: the path relative to the project
+(`label`, for a run `script.file`) and the SHA-256 of the record (`hash`, for
+a run `script.hash`; at least its first 16 characters). An input or output
+without a hash makes the number "not checked", never green, and one with
+`external: true` leaves it "as of the record". A run without the field `script`
+is a step that names no file: it carries no mark, the files before and after it
+decide, and the reader says that its program was not checked. A provider that
+knows a run but not its script writes `"script": {"file": null, "hash": null}`:
+such a number is "not checked", as is one whose script is named without a hash,
+and one behind which the record names no file at all. The
+optional top-level `checked_at` (UTC, ISO-8601) is the moment the provider
+compared the files with their record for this report: a copy of the paper
+without its files is shown "as of" that day.
 
 ## Manuscript HTML and statistics previews
 

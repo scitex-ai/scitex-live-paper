@@ -69,6 +69,22 @@ _JA = {
     "Not supported": "根拠と一致しない",
     "Registered, not checkable": "登録済み・確認できない",
     "No evidence graph": "根拠の経路なし",
+    "Declared by hand, not re-run": "手で申告・再実行なし",
+    # The present state (evidence/_present_packet.py) and the record's day (_as_of.html.j2)
+    "Changed since the record": "記録のあとに変更",
+    "Changed": "変わっています",
+    "Missing": "見つからない",
+    "Mismatched": "不一致",
+    "Not confirmed": "未確認",
+    "Checking…": "確認中…",
+    "As of the record": "記録のとおり",
+    "Not checked": "確認できていません",
+    "As of the record of {day}. The files were not read again for this page.": (
+        "{day} の記録のとおりです。このページでは、根拠のファイルを読み直していません。"
+    ),
+    "As of the record. The files were not read again for this page.": (
+        "記録したときの状態です。このページでは、根拠のファイルを読み直していません。"
+    ),
 }
 
 

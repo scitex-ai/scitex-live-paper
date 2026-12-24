@@ -35,6 +35,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import escape
 
 from scitex_live_paper.evidence import (
+    DECLARED,
+    LABELS,
+    SUPPORTED,
     SYMBOLS,
     claim_drawing,
     iter_entries,
@@ -45,6 +48,7 @@ from scitex_live_paper.evidence import (
 from .._paper_version import resolve_paper_version
 from ._claim_marks import _mark, highlight_lines
 from ._compiled_paper import compiled_presentation
+from ..evidence._present_packet import record_day
 from ._figure_claims import figure_texts
 from ._latex_inline import collect_labels
 from ._paper_presentation import presentation_lines
@@ -310,6 +314,8 @@ def render_paper(
         compiled=compiled,
         headings=headings,
         review=review,
+        present_now=bool(review.get("present")),
+        record_day=record_day(review),
         self_proof=review.get("self_proof"),
         self_proof_line=self_proof_line(review.get("self_proof")),
         symbols=SYMBOLS,
@@ -321,7 +327,8 @@ def render_paper(
         claims_url=claims_url,
         nav_groups=[
             ("Needs inspection", [e for e in entries if e["needs_inspection"]]),
-            ("Supported", [e for e in entries if not e["needs_inspection"]]),
+            (LABELS[DECLARED], [e for e in entries if e["state"] == DECLARED]),
+            ("Supported", [e for e in entries if e["state"] == SUPPORTED]),
         ],
         claims_data=[] if inline else claims_data(review, figure_claims),
         figure_claims=figure_claims,
