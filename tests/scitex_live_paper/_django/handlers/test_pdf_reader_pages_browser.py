@@ -25,7 +25,7 @@ from django.core.handlers.wsgi import WSGIHandler
 from scitex_live_paper import BundleContext, BundleSource
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 TWELVE_PAGES = Path(__file__).resolve().parents[2] / "fixtures" / "twelve-pages.pdf"
 
@@ -59,7 +59,7 @@ def _twelve_page_paper(host):
 @contextlib.contextmanager
 def _reader(browser, width, height, fragment="", **context):
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()

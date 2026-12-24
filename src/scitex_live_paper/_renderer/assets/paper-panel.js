@@ -173,7 +173,7 @@
       row('Source value', absent('not reported by the evidence provider'));
     }
     row('Source', src.file ? el('dd', {}, [fileName(src.file)]) : absent('none linked'));
-    row('Locator', present(src.locator) ? code(fmt(src.locator)) : absent('none'));
+    row('Locator', present(c.source_place) ? code(c.source_place) : absent('none'));
     if (c.location && c.location.file) {
       row('In the text', code(c.location.file + (c.location.line ? ':' + c.location.line : '')));
     }

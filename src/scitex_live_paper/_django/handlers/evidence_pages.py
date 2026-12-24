@@ -13,6 +13,7 @@ except ImportError as exc:
     raise ImportError("Evidence pages require scitex-live-paper[server]") from exc
 
 from scitex_live_paper._paper_version import resolve_paper_version
+from scitex_live_paper._renderer._figure_claims import figure_name
 from scitex_live_paper._renderer._values import display_value
 from scitex_live_paper._renderer.dag import render_claim_graph
 from scitex_live_paper._renderer.paper import manuscript_text_entries, render_paper
@@ -30,6 +31,7 @@ from .._evidence_files import (
 )
 from .._evidence_request import read_compiled_manuscript, request_evidence, resource_url
 from .._ja import is_japanese
+from .claims import figure_text
 
 _CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -52,7 +54,18 @@ def _shown_value(request, claim_id):
     claim = next((c for c in bundle.claims if c.claim_id == claim_id), None)
     if claim is None:
         return None
+    if figure := figure_text(request, bundle)(claim).get("figure"):
+        return figure_name(figure["label"], figure.get("number"))
     return display_value(claim.claim_value, claim.extras.get("label"))
+
+
+def _ships_pdf(request):
+    """Whether the paper itself is a PDF the reader can open."""
+    try:
+        bundle = services.get_request_bundle_state(request).bundle
+    except (BundleMissingError, RuntimeError):
+        return False
+    return bundle.manuscript_path.suffix.lower() == ".pdf"
 
 
 def _paper_version(request):
@@ -202,6 +215,7 @@ def _page(request, kind):
                         # The page of its own is in English throughout; the
                         # view inside the reader speaks the reader's language.
                         language="ja" if inline_paper and is_japanese() else "en",
+                        paper_pdf=_ships_pdf(request),
                     )
                 if result is None:
                     raise ResourceError(

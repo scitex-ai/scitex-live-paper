@@ -14,6 +14,7 @@ from scitex_live_paper.evidence import (
     build_review_packet,
     find_claim,
     iter_entries,
+    place_text,
     review_text,
     schema_path,
 )
@@ -267,3 +268,49 @@ def test_packet_schema_rejects_a_bad_packet(ref_report, mutation):
     errors = _schema_errors(bad)
     # Assert
     assert errors != []
+
+
+@pytest.mark.parametrize("locator, shown", [
+    (None, None),
+    ("/value", "/value"),
+    ({"value": {"pointer": "/n_rows"}}, "/n_rows"),
+    ({".": {"pointer": "/n_rows"}}, "/n_rows"),
+    ({"value": {"row": 2, "column": "gdp"}}, "row 2, column gdp"),
+    ({"n": {"pointer": "/n"}, "N": {"pointer": "/total"}}, "n: /n; N: /total"),
+    ({"page": 3}, "page 3"),
+])
+def test_a_place_in_a_source_reads_as_plain_words(locator, shown):
+    # Arrange
+    place = place_text
+    # Act
+    text = place(locator)
+    # Assert
+    assert text == shown
+
+
+def _figure_review_text(ref_report):
+    report = json.loads(json.dumps(ref_report))
+    report["claims"][0].update(
+        claim_type="figure", stated_text="\\ref{fig:leaf_length}", stated_value="\\ref{fig:leaf_length}",
+        provider_status={"name": "OK"})
+    report["claims"][0]["source"]["locator"] = {"value": {"pointer": "/n_rows"}}
+    return review_text(build_review_packet(report))
+
+
+@pytest.mark.parametrize("inner", ["\\ref{", "[provider:", "{'", "None"])
+def test_review_text_shows_no_inner_notation(ref_report, inner):
+    # Arrange
+    text = _figure_review_text(ref_report)
+    # Act
+    shown = inner in text
+    # Assert
+    assert not shown, text
+
+
+def test_review_text_names_a_figure_by_its_label(ref_report):
+    # Arrange
+    text = _figure_review_text(ref_report)
+    # Act
+    named = '"Figure (leaf length)"' in text
+    # Assert
+    assert named, text

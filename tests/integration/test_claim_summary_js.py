@@ -182,6 +182,29 @@ def test_what_the_live_check_found_goes_before_the_stored_state(live, group):
     assert found == group
 
 
+@pytest.mark.parametrize(("stored", "live", "group"), [
+    # Registered means never checked: a check that compared the number decides.
+    ({"status": "registered"}, {"status": "verified", "checked": "value"}, "verified"),
+    ({"status": "registered", "display_group": "suspect"}, {"status": "verified", "checked": "value"}, "verified"),
+    ({"status": "registered"}, {"status": "verified", "checked": "source"}, "suspect"),
+    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable", "reported": "value"}, "verified"),
+    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable", "reported": "source"}, "suspect"),
+    ({"status": "registered"}, {"status": "unchecked", "checked": "unavailable"}, "suspect"),
+    # What was found when the paper was made is not undone by comparing the number.
+    ({"status": "mismatch"}, {"status": "verified", "checked": "value"}, "failed"),
+    ({"status": "suspect"}, {"status": "verified", "checked": "value"}, "suspect"),
+    ({"status": "registered", "extras": {"resolved_status": "unsourced"}}, {"status": "verified", "checked": "value"}, "suspect"),
+    ({"status": "verified", "display_group": "exception"}, {"status": "verified", "checked": "value"}, "exception"),
+])
+def test_a_check_just_made_decides_for_a_claim_never_checked_before(stored, live, group):
+    # Arrange
+    claim = {**stored, "live": live}
+    # Act
+    found = run("claimGroup", claim, {})
+    # Assert
+    assert found == group
+
+
 def test_a_stored_failure_stays_one_when_its_source_changes():
     # Arrange
     claim = {"status": "mismatch", "live": {"status": "source_changed"}}

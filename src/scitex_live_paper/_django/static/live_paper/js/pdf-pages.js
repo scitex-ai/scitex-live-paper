@@ -29,7 +29,10 @@
  * factory's signature and API, plus one extra hook: `onPageLayout(page,
  * viewport, surface)` reports every page's slot geometry as soon as it is laid
  * out; `onPageRender` still fires when a page's SDK layers are on screen.
+ * `onDarkPage(page)` tells of a page that is dark in the file itself.
  */
+
+import { isDarkPage } from "./page-tone.js";
 
 /** Preview raster size as a fraction of the slot's CSS size, and its cap. */
 export const PREVIEW_RATIO = 0.75;
@@ -260,6 +263,10 @@ class PagedPdfViewer {
     const slot = this.slots[page - 1];
     if (!slot || slot.preview) return;
     slot.preview = canvas;
+    if (isDarkPage(canvas)) {
+      slot.element.dataset.paper = "dark"; // css/reader-pages.css: shown as it is
+      this.hooks.onDarkPage?.(page);
+    }
     slot.element.prepend(canvas);
   }
 

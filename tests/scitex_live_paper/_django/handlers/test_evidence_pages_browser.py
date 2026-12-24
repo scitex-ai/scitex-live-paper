@@ -14,7 +14,8 @@ import threading
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
-from wsgiref.simple_server import WSGIRequestHandler, make_server
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
 
 import pytest
 from django.contrib.staticfiles.handlers import StaticFilesHandler
@@ -26,6 +27,12 @@ if os.environ.get("LP_REQUIRE_BROWSER") == "1":
     from playwright.sync_api import sync_playwright
 else:
     sync_playwright = pytest.importorskip("playwright.sync_api").sync_playwright
+
+
+class PatientServer(ThreadingMixIn, WSGIServer):
+    """Answers beside a connection the browser opened in advance and left idle."""
+
+    daemon_threads = True
 
 
 class QuietHandler(WSGIRequestHandler):
@@ -111,7 +118,7 @@ def test_mounted_manuscript_graph_and_private_assets(
 ):
     # Arrange
     check = Checks()
-    server = make_server("127.0.0.1", 0, WSGIHandler(), handler_class=QuietHandler)
+    server = make_server("127.0.0.1", 0, WSGIHandler(), server_class=PatientServer, handler_class=QuietHandler)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     base = f"http://127.0.0.1:{server.server_port}/mounted/paper/"
@@ -330,7 +337,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
     graph["edges"].append({"source": "p1", "target": "output"})
     graph["rendering"] = draw(graph["nodes"])  # the provider redraws its graph
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()

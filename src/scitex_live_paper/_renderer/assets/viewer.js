@@ -234,7 +234,7 @@ function bindClaimPanel() {
     panelRow(dl, "Source file", c.source_file);
     panelRow(dl, "Source session", c.source_session);
     panelRow(dl, "Source hash", c.source_hash);
-    panelRow(dl, "Verified at", c.verified_at);
+    panelRow(dl, "Verified at", window.LivePaperLocalStamp?.(c.verified_at) ?? c.verified_at);
     body.append(dl);
     panel.dataset.claimId = c.claim_id;
     panel.dataset.status = (c.status || "registered").toLowerCase();

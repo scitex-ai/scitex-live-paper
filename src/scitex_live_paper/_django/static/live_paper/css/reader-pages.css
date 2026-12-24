@@ -26,6 +26,10 @@
 /* The preview raster (a soft copy of the page) fills the slot; the sharp page
    (the SDK's render box) paints over it once it is rendered. Both share the
    raster's dark-theme filter. */
+/* A page that is dark in the file itself is shown as it is (js/page-tone.js):
+   inverted, it would turn light and its white figures black. */
+#live-paper-root [data-paper="dark"] { --lp-pdf-raster-filter: none; }
+
 .live-paper-pdf .lp-pdf-page-preview,
 .live-paper-pdf .lp-pdf-page-render {
   position: absolute;

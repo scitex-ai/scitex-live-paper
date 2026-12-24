@@ -33,7 +33,7 @@
   {% if claim %}
   {# One headline, one verdict sentence, the source file; the rest in Details. #}
   <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="{{ tr("Evidence state") }}">
-    <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (claim.stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {% if claim.location.line %}{{ tr("{file}, line {n}", file=claim.location.file.split('/')|last, n=claim.location.line) }}{% else %}{{ claim.location.file.split('/')|last }}{% endif %}</span>{% endif %}</p>
+    <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {% if claim.location.line %}{{ tr("{file}, line {n}", file=claim.location.file.split('/')|last, n=claim.location.line) }}{% else %}{{ claim.location.file.split('/')|last }}{% endif %}</span>{% endif %}</p>
     <p class="lp-claim-evidence-state lp-claim-verdict" data-support="{{ claim.state }}">{{ verdict }}</p>
     {% if claim.source.file %}<p class="lp-claim-evidence-source">{{ tr("Source:") }} <code title="{{ claim.source.file }}">{{ claim.source.file.split('/')|last }}</code></p>{% endif %}
     {% if claim.failing_nodes %}
@@ -47,10 +47,10 @@
     <p class="lp-claim-evidence-links"><a href="{{ claims_url }}">{{ tr("All claims") }}</a>{% if paper_url %} · <a href="{{ paper_url }}#claim-{{ claim.claim_id }}">{{ tr("Show in paper") }}</a>{% endif %}</p>
     <details class="lp-claim-evidence-more">
       <summary>{{ tr("Details") }}</summary>
-      <p>{{ tr("Claim") }} <code>{{ claim.claim_id }}</code>{% if claim.stated_text %}: <q>{{ claim.stated_text|plain }}</q>{% endif %}</p>
+      <p>{{ tr("Claim") }} <code>{{ claim.claim_id }}</code>{% if stated_text %}: <q>{{ stated_text|plain }}</q>{% endif %}</p>
       {% if subtitle and language == "en" %}<p class="live-paper-subtitle">{{ subtitle }}</p>{% endif %}
       <p class="lp-claim-evidence-value">{{ tr("Reason:") }} {{ reason }}</p>
-      <p class="lp-claim-evidence-value">{{ tr("Source") }} <code>{{ claim.source.file or tr("(none)") }}</code>{% if claim.source.locator %} · {{ tr("locator") }} <code>{{ claim.source.locator|tojson }}</code>{% else %} · {{ tr("no locator") }}{% endif %}{% if claim.provider_status %} · {{ tr("provider verdict") }} <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
+      <p class="lp-claim-evidence-value">{{ tr("Source") }} <code>{{ claim.source.file or tr("(none)") }}</code>{% if source_place %} · {{ tr("locator") }} <code>{{ source_place }}</code>{% else %} · {{ tr("no locator") }}{% endif %}{% if claim.provider_status %} · {{ tr("provider verdict") }} <code>{{ claim.provider_status.name }}{% if claim.provider_status.code is defined and claim.provider_status.code is not none %} ({{ claim.provider_status.code }}){% endif %}</code>{% endif %}</p>
       {% if claim.source.value_reported %}<p class="lp-claim-evidence-value" data-value-relation="{{ value.value_check.relation if value.value_check else '' }}">{{ tr("Stated value") }} <code>{{ value.stated_display if value.stated_display is not none else tr("not stated") }}</code> · {{ tr("source value") }} <code>{{ claim.source.value|tojson }}</code>{% if value.value_check %} <strong class="lp-value-relation">{{ value.value_check.symbol }} {{ tr(value.value_check.text) }}</strong>{% endif %}</p>{% endif %}
       {% if claim.details %}
       <ul class="lp-claim-evidence-details">

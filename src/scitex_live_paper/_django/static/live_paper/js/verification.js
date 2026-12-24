@@ -1,4 +1,5 @@
 import { readerLanguage, t } from "./i18n.js";
+import { localStamp } from "./local-time.js";
 
 // A claim's honest verdict from its evidence provider (review packet entry
 // `verification`, the provider's verification levels), for the claim chip and
@@ -60,6 +61,6 @@ export function verificationLine(entry, node) {
   line.dataset.status = chip.status;
   line.textContent = chip.title;
   const when = entry.verification.checked_at;
-  if (when) line.title = when;
+  if (when) line.title = localStamp(when);
   return line;
 }

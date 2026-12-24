@@ -1,7 +1,10 @@
 import base64
 import gzip
 import io
+import json
 import struct
+import subprocess
+import sys
 import tarfile
 import zipfile
 
@@ -213,3 +216,49 @@ def test_half_width_katakana_that_can_only_be_cp932_is_shown(words):
     shown = preview_file("names.csv", published)
     # Assert
     assert (shown["text"], shown["encoding"]) == (words, "cp932")
+
+
+#: A process of its own: what is said once a process cannot be seen in this one.
+TWICE = """
+import sys
+{without}
+from scitex_live_paper.evidence.preview import preview_file
+kinds = [preview_file("tests.json", b'{{"p": 0.01}}')["kind"] for _ in range(2)]
+print(",".join(kinds))
+"""
+
+
+def _read_twice(without):
+    return subprocess.run([sys.executable, "-c", TWICE.format(without=without)],
+                          capture_output=True, text=True, timeout=60, check=True)
+
+
+def test_a_missing_statistics_reader_is_said_once_with_the_version_needed():
+    # Arrange: a Python that cannot import SciTeX Stats at all.
+    without = "sys.modules['scitex_stats'] = None"
+    # Act
+    done = _read_twice(without)
+    # Assert
+    assert (done.stdout + done.stderr).count("scitex-stats 1.4.0") == 1
+
+
+def test_a_missing_statistics_reader_leaves_the_file_shown_as_text():
+    # Arrange
+    without = "sys.modules['scitex_stats'] = None"
+    # Act
+    done = _read_twice(without)
+    # Assert
+    assert done.stdout.strip().endswith("text,text")
+
+
+def test_the_statistics_readers_own_answer_is_passed_on():
+    # Arrange
+    stats = pytest.importorskip("scitex_stats.result_preview")
+    row = {"test_method": "Welch t-test", "statistic": 2.1, "p_value": 0.04, "effect_size": 0.6,
+           "effect_size_metric": "Cohen's d"}
+    text = json.dumps(stats.comparison_artifact({"age": {"results": [row]}}))
+    # Act
+    preview = preview_file("tests.json", text.encode())
+    # Assert
+    assert preview == {"kind": "statistics", "statistics": {
+        "comparisons": {"age": {"results": [row]}}, "missing_effect_sizes": []}}

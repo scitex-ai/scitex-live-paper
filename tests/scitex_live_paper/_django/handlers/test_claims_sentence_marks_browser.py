@@ -91,8 +91,8 @@ def test_the_downloaded_pdf_carries_the_same_marks(paper, mounted_browser, tmp_p
 
 
 def test_the_header_names_the_commit_the_bundle_records(paper, mounted_browser):  # noqa: F811
-    # Arrange
-    with _reader(mounted_browser, 1440, 900) as page:
+    # Arrange: the header names the reader's own day
+    with _reader(mounted_browser, 1440, 900, timezone_id="Asia/Tokyo") as page:
         # Act
         shown = page.locator("[data-lp-paper-version]").first.inner_text()
     # Assert

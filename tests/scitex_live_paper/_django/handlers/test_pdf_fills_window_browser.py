@@ -19,6 +19,7 @@ from .test_pdf_supplementary_browser import _two_pdf_paper, _wait_for_document
 
 SIZES = [
     pytest.param(1_280, 800, {}, id="laptop-1280x800"),
+    pytest.param(1_440, 900, {}, id="laptop-1440x900"),
     pytest.param(1_920, 1_080, {}, id="desktop-1920x1080"),
     pytest.param(390, 844, {"is_mobile": True, "has_touch": True}, id="phone-390x844"),
 ]
@@ -31,8 +32,8 @@ ADD_DOCK = """() => { const dock = document.createElement('nav');
 
 #: The paper pane against the window: the room the host gives the app below
 #: its header (to the window's bottom, or to the end of the host's content
-#: area when it stops short of it, as the SDK's standalone shell does above
-#: its own dock), the pane's height, and whether the page itself scrolls.
+#: area when it stops short of it), the pane's height, and whether the page
+#: itself scrolls.
 FIT = """() => {
   const header = document.querySelector('[data-stx-app-header]').getBoundingClientRect();
   const pane = document.querySelector('.lp-reader-document').getBoundingClientRect();
@@ -65,6 +66,21 @@ def test_the_paper_fills_the_window_below_the_header(
         fit["pageScrolls"],
         errors,
     ) == (True, True, False, []), str(fit)
+
+
+@pytest.mark.parametrize(("width", "height", "device"), SIZES)
+def test_no_strip_of_the_window_stays_empty_below_the_three_panes(
+    evidence_host, mounted_browser, width, height, device
+):
+    # Arrange: the page as this package serves it, with no host's header or dock around it.
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, width, height, **device) as page:
+        page.wait_for_timeout(500)
+        # Act
+        _shot(page, f"no-empty-strip-{width}x{height}")
+        fit = page.evaluate(FIT)
+    # Assert
+    assert fit["window"] - fit["bottom"] <= 8, str(fit)
 
 
 @pytest.mark.parametrize(("width", "height", "device"), SIZES)

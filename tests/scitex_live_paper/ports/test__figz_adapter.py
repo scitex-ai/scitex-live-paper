@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 
 from scitex_live_paper.bundle import load as load_bundle
 from scitex_live_paper.ports import FigzFigureAdapter, PortNotFound
@@ -143,3 +144,34 @@ def test_figz_adapter_prefers_png_over_jpeg_for_one_figure(tmp_path):
     fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
     # Assert
     assert fragment["mime"] == "image/png"
+
+
+def test_the_figure_names_its_program_as_code_and_the_picture_as_its_source(tmp_path):
+    # Arrange: the claim cites the picture; the session that made it records its program.
+    overlay = _bundle_with_figure_blob(tmp_path)
+    claims_path = overlay / "claims.json"
+    data = json.loads(claims_path.read_text())
+    listed = data["claims"] if isinstance(data, dict) else data
+    listed[-1]["source_file"] = "out/leaf.png"
+    claims_path.write_text(json.dumps(data))
+    (overlay / "provenance.yaml").write_text(
+        yaml.safe_dump({"sessions": {"sess_t": {"script": "scripts/plot.py"}}}))
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
+    # Assert
+    assert [(item["label"], item.get("path")) for item in fragment["provenance"][:2]] == [
+        ("code: scripts/plot.py", "scripts/plot.py"), ("source: out/leaf.png", "out/leaf.png")]
+
+
+def test_a_picture_without_a_recorded_program_is_not_called_code(tmp_path):
+    # Arrange
+    overlay = _bundle_with_figure_blob(tmp_path)
+    claims_path = overlay / "claims.json"
+    data = json.loads(claims_path.read_text())
+    listed = data["claims"] if isinstance(data, dict) else data
+    listed[-1]["source_file"] = "out/leaf.png"
+    claims_path.write_text(json.dumps(data))
+    # Act
+    fragment = FigzFigureAdapter().render_figure(load_bundle(overlay), "fig-t1", {})
+    # Assert
+    assert fragment["provenance"][0]["label"] == "source: out/leaf.png"
