@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.74] - 2026-12-25
+
 ### Added
 
 - **A page for AI review records.** Records in `<project>/.scitex/live-paper/reviews/` are shown on a page of their own,
@@ -30,6 +32,9 @@ may change without a changelog entry.
   went back to the PDF. The number is marked in the HTML; the PDF opens only for another claim that the HTML
   does not print.
 - File names in the evidence pane are written in the font of the text around them.
+- **A press on a number opens that number, also where the lines are close.** On a narrow page the press areas of
+  two lines overlapped, and the middle of a number could open the number of the next line. An area now ends
+  at the middle of the space between two neighbours.
 
 ## [0.5.73] - 2026-12-25
 
