@@ -461,3 +461,16 @@ def test_a_number_the_text_still_rests_on_breaks_the_chain(project):
     status = check_claims(bundle_module.load(bundle), project_root=root)
     # Assert
     assert status["chain"] == "broken"
+
+
+@pytest.mark.parametrize("level, checked", [(1, "source"), (2, "value"), (3, "value")])
+@pytest.mark.parametrize("which", ["report", "live"])
+def test_a_supported_claim_was_compared_only_at_the_level_it_reached(project, which, level, checked):
+    # Arrange: the provider supports both; F01 reached *level* only (1: the file is the recorded one).
+    root, bundle = project
+    said = write_live_report(root, bundle)
+    said["claims"][0]["verification"] = {"verdict": "verified", "achieved_level": level}
+    # Act
+    claims = by_id(check_claims(bundle_module.load(bundle), project_root=root, **{which: said}))
+    # Assert
+    assert (claims["F01"]["checked"], claims["F02"]["checked"]) == (checked, "value")

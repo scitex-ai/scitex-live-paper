@@ -9,7 +9,8 @@ per claim, one of four states:
     The cited file is there and has the cited hash (and the provider's
     evidence report, when there is one, does not contradict the value).
     ``checked`` says how far: ``"value"`` when a report compared the number
-    with its source, ``"source"`` when only the file is known to be unchanged.
+    with its source, ``"source"`` when only the file is known to be unchanged
+    (also where the report supports the claim at its first level only).
 ``source_changed``
     The cited file is there but its bytes differ from the cited hash.
 ``source_missing``
@@ -57,6 +58,7 @@ from pathlib import Path
 from typing import Any
 
 from .._django._evidence_files import ResourceError, ResourceReader
+from ._packet import verification_block
 from ._states import NOT_CHECKABLE, SUPPORTED
 
 __all__ = [
@@ -235,6 +237,16 @@ def _shipped(provenance: Any) -> set[str]:
     return found
 
 
+def _compared(entry: Mapping[str, Any]) -> bool:
+    """Whether the report compared the claim's value with its source (level 2 or deeper).
+
+    A provider that names no level compared what it calls supported. At level 1 it
+    knows the file for the recorded one, and no more.
+    """
+    block = verification_block(entry.get("verification"))
+    return block is None or block["achieved_level"] >= 2
+
+
 def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict[str, Any]:
     """The claim's state from the provider's live report (its sources re-read now).
 
@@ -258,12 +270,14 @@ def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict
     elif state == _CONTRADICTED:
         result.update(status="value_mismatch", reason=reason or "The source holds another value.",
                       stated_value=stated, source_value=update.get("current_value"))
-    elif source_state == "changed" and state != "supported":
+    elif source_state == "changed" and not (state == SUPPORTED and _compared(entry)):
         result.update(status="source_changed", reason=reason or "The source changed.")
     elif state == NOT_CHECKABLE:
         result.update(status="unchecked", reason=reason or "The number could not be checked.")
     elif state == SUPPORTED:
-        result.update(status="verified", checked="value", reason=reason or "Re-read from the current source.")
+        compared = _compared(entry)
+        result.update(status="verified", checked="value" if compared else "source",
+                      reason=reason or ("Re-read from the current source." if compared else "The source is unchanged."))
     elif source_state == "same":
         # No evidence graph, or a state this version does not know: only the file was compared.
         result.update(status="verified", checked="source", reason=reason or "The source is unchanged.")
@@ -326,8 +340,10 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
     elif entry is not None and entry.get("state") == NOT_CHECKABLE:
         result.update(status="unchecked", reason=str(entry.get("reason") or "The number could not be checked."))
     elif entry is not None and entry.get("state") == SUPPORTED:
-        result.update(status="verified", checked="value",
-                      reason=str(entry.get("reason") or "The number was compared with its source."))
+        compared = _compared(entry)
+        result.update(status="verified", checked="value" if compared else "source",
+                      reason=str(entry.get("reason") or ("The number was compared with its source." if compared
+                                                         else "The source file has the cited hash.")))
     else:
         result.update(status="verified", checked="source", reason="The source file has the cited hash.")
     update = _upstream(claim, cited, project)
