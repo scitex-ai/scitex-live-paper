@@ -29,6 +29,7 @@ __all__ = [
     "failing_nodes",
     "find_claim",
     "iter_entries",
+    "place_text",
     "review_text",
     "self_proof_line",
     "verification_block",
@@ -266,6 +267,61 @@ def _text_node_name(node: Mapping[str, Any]) -> str:
     return name
 
 
+#: Keys that only wrap a claim's one place in its source.
+_ONE_PLACE = {"value", "."}
+
+
+def place_text(locator: Any) -> str | None:
+    """Where in the source file a value stands, in plain words; None for no place.
+
+    ``{"value": {"pointer": "/n_rows"}}`` reads "/n_rows", ``{"row": 2, "column":
+    "gdp"}`` "row 2, column gdp", and several places "n: /n; N: /total".
+    """
+    if locator is None or locator == {}:
+        return None
+    if not isinstance(locator, Mapping):
+        return str(locator)
+    if any(isinstance(place, Mapping) for place in locator.values()):
+        if len(locator) == 1 and set(locator) <= _ONE_PLACE:
+            return place_text(next(iter(locator.values())))
+        return "; ".join(f"{name}: {place_text(place)}" for name, place in locator.items())
+    if set(locator) in ({"pointer"}, {"value"}):
+        return str(next(iter(locator.values())))
+    return ", ".join(f"{name} {place}" for name, place in locator.items())
+
+
+def _review_lines(e: Mapping[str, Any]) -> list[str]:
+    """One claim's verdict, source and values, as a person reads them."""
+    from .._renderer._figure_claims import figure_texts
+    from .._renderer._values import display_value
+
+    loc, src = e["location"], e["source"]
+    status = e["provider_status"] or {}
+    raw = f" (the provider's own verdict: {status.get('name')})" if status.get("name") else ""
+    where = f"{loc['file']}, line {loc['line']}" if loc["line"] else loc["file"]
+    # A figure claim states TeX (\ref{fig:...}): it reads as the figure's name.
+    figure = figure_texts([e]).get(e["claim_id"])
+    stated = figure["name"] if figure else display_value(e["stated_value"], e["stated_text"])
+    said = figure["name"] if figure else e["stated_text"]
+    lines = [
+        f"- {e['symbol']} {e['label']}: {e['claim_id']}"
+        + (f" @ {where}" if where else "")
+        + (f' "{said}"' if said else "")
+        + f" -- {e['reason']}{raw}"
+    ]
+    if src["file"]:
+        place = place_text(src["locator"])
+        lines.append(f"    source: {src['file']}" + (f", at {place}" if place else ""))
+    else:
+        lines.append("    source: none linked")
+    if src.get("value_reported"):
+        lines.append(
+            f"    stated value: {stated or 'not stated'}"
+            f"  source value: {display_value(src['value']) or 'none'}"
+        )
+    return lines
+
+
 def review_text(packet: Mapping[str, Any]) -> str:
     """Plain-text rendering of a review packet (graphs as edge lists)."""
     counts = ", ".join(
@@ -288,19 +344,7 @@ def review_text(packet: Mapping[str, Any]) -> str:
     ):
         out.append(f"== {title} ({len(packet[key])}) ==")
         for e in packet[key]:
-            loc = e["location"]
-            status = e["provider_status"] or {}
-            raw = f" [provider: {status.get('name')}]" if status.get("name") else ""
-            out.append(
-                f"- {e['symbol']} {e['label']}: {e['claim_id']} @ {loc['file']}:{loc['line']} "
-                f'"{e["stated_text"]}" -- {e["reason"]}{raw}'
-            )
-            src = e["source"]
-            out.append(f"    source: {src['file']} locator: {src['locator']}")
-            if src.get("value_reported"):
-                out.append(
-                    f"    stated value: {e['stated_value']!r}  source value: {src['value']!r}"
-                )
+            out += _review_lines(e)
             for f in e.get("failing_nodes") or []:
                 detail = f" -- {f['detail']}" if f.get("detail") else ""
                 out.append(

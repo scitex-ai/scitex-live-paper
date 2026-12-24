@@ -37,10 +37,11 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper._vendor import MERMAID_JS
 from scitex_live_paper.bundle import Bundle
-from scitex_live_paper.evidence import claim_drawing, failure_label
+from scitex_live_paper.evidence import claim_drawing, failure_label, place_text
 
 from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
+from ._figure_claims import figure_texts
 from ._values import value_presentation
 from ._words import translator
 
@@ -262,6 +263,9 @@ def render_claim_graph(
     _copy_dag_assets(out_dir)
     _copy_into(out_dir, "assets/support.css", _ASSETS_DIR / "support.css")
     claim_id = entry["claim_id"]
+    figure = figure_texts([entry]).get(claim_id)
+    if figure and not stated_display:
+        stated_display = figure["name"]
     graph = entry.get("graph")
     drawing = claim_drawing(entry, renderer=renderer, on_demand=renderer is not None)
     summary = graph.get("summary") if graph else None
@@ -293,6 +297,9 @@ def render_claim_graph(
             **value_presentation(entry),
             **({"stated_display": stated_display} if stated_display else {}),
         },
+        # A figure claim states TeX (\ref{fig:...}): it reads as the figure's name.
+        stated_text=stated_display if figure else entry.get("stated_text"),
+        source_place=place_text((entry.get("source") or {}).get("locator")),
         support_css_url=asset("assets/support.css"),
         paper_url=paper_url,
         drawing=drawing,
