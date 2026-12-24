@@ -667,7 +667,7 @@ var JA = {
   "Checking for unregistered claims\u2026": "\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u6570\u5024\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026",
   "Coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D",
   "Partial coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\uFF08\u4E00\u90E8\uFF09",
-  "{scope} \xB7 No unregistered items detected": "{scope}\uFF1A\u3082\u308C\u306F\u3042\u308A\u307E\u305B\u3093",
+  "{scope} \xB7 No unregistered items found (numbers written as words are not checked)": "{scope}\uFF1A\u3082\u308C\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\uFF08\u6587\u5B57\u3067\u66F8\u304B\u308C\u305F\u6570\u306F\u5BFE\u8C61\u5916\uFF09",
   "{scope} \xB7 {n} unregistered items to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
   "{scope} \xB7 {n} unregistered item to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
   "Coverage check unavailable": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\u306F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
@@ -3010,7 +3010,7 @@ async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
     viewer.setCoverage(findings);
     const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = t("{scope} \xB7 No unregistered items detected", { scope });
+      status.textContent = t("{scope} \xB7 No unregistered items found (numbers written as words are not checked)", { scope });
       return;
     }
     const details = document.createElement("details");

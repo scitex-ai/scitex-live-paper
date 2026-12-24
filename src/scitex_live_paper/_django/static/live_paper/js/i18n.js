@@ -108,7 +108,7 @@ const JA = {
   "Checking for unregistered claims…": "登録されていない数値を探しています…",
   "Coverage check": "登録もれの確認",
   "Partial coverage check": "登録もれの確認（一部）",
-  "{scope} · No unregistered items detected": "{scope}：もれはありません",
+  "{scope} · No unregistered items found (numbers written as words are not checked)": "{scope}：もれは見つかりません（文字で書かれた数は対象外）",
   "{scope} · {n} unregistered items to review (dashed amber marks)":
     "{scope}：登録されていない箇所 {n}件（開くと点線の枠で表示）",
   "{scope} · {n} unregistered item to review (dashed amber marks)":

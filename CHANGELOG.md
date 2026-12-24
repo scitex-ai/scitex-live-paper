@@ -30,6 +30,7 @@ may change without a changelog entry.
 - Dark theme: the card on a claim's graph page no longer shows the value nearly white on
   white.
 - "All 3 claims checked", not "All 3 numbers": figures are counted too.
+- The coverage line says what it does not look for: numbers written as words.
 - The black box below the reader is gone. It was the canvas pdf.js measures text with.
 
 ## [0.5.66] - 2026-12-24
