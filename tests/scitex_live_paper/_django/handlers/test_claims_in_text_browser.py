@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import json
 
-import pytest
-
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
@@ -70,23 +68,33 @@ def test_a_number_gone_from_the_text_is_shown_without_a_place(evidence_host, mou
     ) == (True, False, False)
 
 
-@pytest.mark.parametrize("known", [True, False])
-def test_a_paper_that_cannot_be_read_says_so(evidence_host, mounted_browser, known):
-    # Arrange: without the anchors files nothing records where numbers are printed.
-    root = _two_pdf_paper(evidence_host)
-    if not known:
-        for name in ("manuscript", "supplementary"):
-            (root / f"{name}.pdf-anchors.json").unlink()
-    # Act
+def _unplaced_lines(mounted_browser, shot):
     with _reader(mounted_browser, 1440, 900) as page:
         _open_notes(page)
-        _shot(page, f"in-text-{'known' if known else 'unknown'}")
-        lines = page.locator(".lp-claims-unplaced").all_inner_texts()
+        _shot(page, shot)
+        return page.locator(".lp-claims-unplaced").all_inner_texts()
+
+
+def test_a_paper_that_can_be_read_has_no_such_line(evidence_host, mounted_browser):
+    # Arrange
+    _two_pdf_paper(evidence_host)
+    # Act
+    lines = _unplaced_lines(mounted_browser, "in-text-known")
     # Assert
-    assert lines == (
-        [] if known else
-        ["It could not be checked whether 4 claims stand in this version of the text."]
-    )
+    assert lines == []
+
+
+def test_a_paper_that_cannot_be_read_says_so(evidence_host, mounted_browser):
+    # Arrange: without the anchors files nothing records where numbers are printed.
+    root = _two_pdf_paper(evidence_host)
+    for name in ("manuscript", "supplementary"):
+        (root / f"{name}.pdf-anchors.json").unlink()
+    # Act
+    lines = _unplaced_lines(mounted_browser, "in-text-unknown")
+    # Assert
+    assert lines == [
+        "It could not be checked whether 4 claims stand in this version of the text."
+    ]
 
 
 def test_a_paper_whose_numbers_are_all_gone_claims_nothing(evidence_host, mounted_browser):

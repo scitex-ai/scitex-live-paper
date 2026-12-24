@@ -11,7 +11,7 @@ except ImportError as exc:  # pragma: no cover - defensive
     ) from exc
 
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper._in_text import claims_in_text
+from scitex_live_paper._coverage._in_text import claims_in_text
 from .spec import spec_command_kwargs
 
 __all__ = ["info_cmd", "_bundle_info_summary", "_print_human_summary", "register"]

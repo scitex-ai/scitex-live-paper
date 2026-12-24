@@ -27,7 +27,7 @@ from .._comments import (
     read_comments,
     validate_comment,
 )
-from .._in_text import claims_in_text
+from .._coverage._in_text import claims_in_text
 from .._self_proof import SELF_PROOF_FILENAME
 from .._files._project_folder import open_project_folder
 from ..bundle import (
@@ -148,7 +148,7 @@ def _claim_row(claim) -> dict:
         "page": _page(claim),
         "document": _placement(claim)[0],
         "verified_at": claim.verified_at,
-        # null: not known (see scitex_live_paper._in_text)
+        # null: not known (see scitex_live_paper._coverage._in_text)
         "in_text": claim.in_text,
     }
 

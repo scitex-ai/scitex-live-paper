@@ -28,7 +28,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper.bundle import Bundle
 
-from .._in_text import claims_in_text
+from .._coverage._in_text import claims_in_text
 from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 

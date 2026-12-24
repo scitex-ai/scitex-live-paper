@@ -66,7 +66,7 @@ from ._documents import (
     _resolve_supplementary,
 )
 from ._files._members import LOCAL_FILES, MemberFiles, member_files
-from ._in_text import mark_in_text
+from ._coverage._in_text import mark_in_text
 from ._self_proof import SELF_PROOF_FILENAME, SelfProof, load_self_proof
 from .project_bundle import DAG_NAVIGATION_FILENAME
 
@@ -156,7 +156,7 @@ class Claim:
     extras: dict[str, Any] = field(default_factory=dict)
     #: Whether the claim stands in this version of the paper: read from the
     #: paper by :func:`load`, never from the record. ``None``: it could not be
-    #: told (see :mod:`scitex_live_paper._in_text`).
+    #: told (see :mod:`scitex_live_paper._coverage._in_text`).
     in_text: bool | None = None
 
     @classmethod

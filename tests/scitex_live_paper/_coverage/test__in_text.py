@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from scitex_live_paper import bundle as bundle_module
-from scitex_live_paper._in_text import marks_in_tex
+from scitex_live_paper._coverage._in_text import marks_in_tex
 
 PLACE = {"page": 1, "bbox": [100, 100, 120, 112]}
 MAIN = ".scitex/writer/01_manuscript"

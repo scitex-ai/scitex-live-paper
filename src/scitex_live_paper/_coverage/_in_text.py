@@ -36,10 +36,10 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ._pdf_anchors import _read_sidecar, _valid_anchor
+from .._pdf_anchors import _read_sidecar, _valid_anchor
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard
-    from .bundle import Claim
+    from ..bundle import Claim
 
 __all__ = ["MAX_TEXT_BYTES", "claims_in_text", "mark_in_text", "marks_in_tex"]
 
