@@ -189,3 +189,15 @@ def test_claim_pane_and_list_show_the_providers_evidence(
             "text/plain; charset=utf-8",
         ),
     )
+
+
+def test_the_pane_names_the_place_in_the_source_in_plain_words(
+    evidence_host, mounted_browser  # noqa: F811
+):
+    # Arrange: the place as a provider records it.
+    _prepare(evidence_host)
+    evidence_host.reports["alice"]["claims"][0]["source"]["locator"] = {"value": {"pointer": "/n_rows"}}
+    # Act
+    opened, *_ = _observe(evidence_host, mounted_browser)
+    # Assert
+    assert opened["values"][3] == "/n_rows"

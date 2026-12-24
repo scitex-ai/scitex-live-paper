@@ -50,6 +50,11 @@
   font: 16px/1.8 ui-serif, Georgia, serif;
 }
 .lp-paper-line { display: block; white-space: pre-wrap; }
+.lp-paper-missing {
+  margin: 0 0 16px; padding: 8px 12px; border-left: 4px solid #57606a;
+  background: #f6f8fa; color: #24292f; font: 14px/1.6 system-ui, sans-serif;
+}
+.lp-paper-figure + .lp-paper-figure { margin-top: 16px; }
 .lp-paper-file { font-size: 12px; color: #57606a; margin: 16px 0 4px; }
 
 .lp-source-toggle { margin: 4px 6px 12px 0; accent-color: #0969da; }

@@ -9,7 +9,7 @@
 
 import { fileNameElement } from "./host-links.js";
 import { displayHash } from "./hash-display.js";
-import { displayValue, figureName, nextInspection, positionText, step } from "./claim-order.js";
+import { displayValue, figureName, nextInspection, placeText, positionText, step } from "./claim-order.js";
 import { readerLanguage, t } from "./i18n.js";
 import { verificationLine } from "./verification.js";
 
@@ -99,7 +99,8 @@ function values(entry, sourceLinks, figure) {
     row(t("Source value"), absent(t("not reported by the evidence provider")));
   }
   row(t("Source"), source.file ? fileNameElement(document, source.file, sourceLinks) : absent(t("none linked")));
-  row(t("Locator"), present(source.locator) ? code(source.locator) : absent(t("none")));
+  const place = placeText(source.locator);
+  row(t("Locator"), place ? code(place) : absent(t("none")));
   const where = entry.location || {};
   if (where.file) row(t("In the text"), code(where.file + (where.line ? ":" + where.line : "")));
   const verdict = entry.provider_status;

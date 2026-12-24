@@ -182,6 +182,7 @@ def render_evidence_pages(
         project_label=project_label,
         figures=bundle_figures(bundle) if bundle else None,
         list_names=_names_under(text_root) if text_root else None,
+        paper_pdf=bool(bundle and bundle.manuscript_path.suffix.lower() == ".pdf"),
     )
     paper_url = "paper.html" if paper is not None else None
 

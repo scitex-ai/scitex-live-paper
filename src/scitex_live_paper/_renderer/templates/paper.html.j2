@@ -73,7 +73,7 @@
         a figure (\scitexfig) shows that figure's section in place. #}
     {% macro paper_section(s, key) %}
     <section class="lp-paper-section{% if s.figure %} lp-paper-figure{% endif %}"{% if s.figure %} id="{{ s.figure.anchor }}"{% endif %}>
-    <p class="lp-paper-file"><code>{{ s.file }}</code></p>
+    {% if not s.figure %}<p class="lp-paper-file" title="{{ s.file }}">{{ tr(s.name) }}</p>{% endif %}
     {% if s.is_latex %}<input type="checkbox" class="lp-source-toggle" id="lp-source-{{ key }}"><label class="lp-source-label" for="lp-source-{{ key }}">{{ tr("Show LaTeX source") }}</label>{% endif %}
     <article class="lp-paper-text" data-file="{{ s.file }}"{% if s.is_latex %} data-latex="true"{% endif %}>
       {% if s.figure %}{% if s.figure.thumbnail %}<a class="lp-tex-figure" href="#{{ s.figure.anchor }}" data-figure-id="{{ s.figure.thumbnail.id }}" title="{{ tr("Show {name} and its provenance", name=s.figure.name) }}"><img src="{{ s.figure.thumbnail.src }}" alt="{{ s.figure.name }}" loading="lazy"></a>{% else %}<span class="lp-tex-figure-note">{{ tr("{name}: the figure image is not shipped with this paper.", name=s.figure.name) }}</span>{% endif %}<strong class="lp-figure-name">{{ s.figure.name }}.</strong> {% endif %}
@@ -82,6 +82,7 @@
     </article>
     </section>
     {% endmacro %}
+    {% if missing %}<p class="lp-paper-missing">{{ tr("Only the parts with a registered number are shown here. Not shown: {parts}.", parts=missing_parts) }}{% if paper_pdf %}{{ "" if language == "ja" else " " }}{{ tr("The PDF has the whole text.") }}{% endif %}</p>{% endif %}
     {% for s in sections %}{{ paper_section(s, loop.index) }}{% endfor %}
     {% if figure_sections %}
     <h2 class="lp-paper-figures-heading">{{ tr("Figures") }}</h2>

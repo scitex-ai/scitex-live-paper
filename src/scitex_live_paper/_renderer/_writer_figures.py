@@ -28,6 +28,8 @@ __all__ = [
     "caption_label",
     "figure_number",
     "is_body",
+    "part_name",
+    "missing_parts",
     "is_figure_caption",
     "number_figures",
     "order_figures",
@@ -47,6 +49,14 @@ BODY_FILES = (
     "data_availability",
     "additional_info",
 )
+#: The parts of a paper a reader looks for, and their names.
+_PARTS = {
+    "abstract": "Abstract",
+    "introduction": "Introduction",
+    "methods": "Methods",
+    "results": "Results",
+    "discussion": "Discussion",
+}
 _COMMENT = re.compile(r"(?<!\\)%.*$", re.MULTILINE)
 _PLACE = re.compile(r"\\scitexfig\s*\{\s*([^{}\s]+)\s*\}")
 _PLACE_LINE = re.compile(r"\s*" + _PLACE.pattern + r"\s*(?:%.*)?")
@@ -62,6 +72,19 @@ def is_body(path: str) -> bool:
     """A ``.tex`` file directly in a writer document's ``contents/``."""
     p = _path(path)
     return p.suffix == ".tex" and p.parent.name == "contents"
+
+
+def part_name(path: str) -> str:
+    """How a reader knows a manuscript file: its part ("Results"), else its file name."""
+    p = _path(path)
+    return _PARTS.get(p.stem, p.name) if is_body(path) else p.name
+
+
+def missing_parts(shown: Iterable[str], present: Iterable[str]) -> list[str]:
+    """Names of the paper's parts among *present* that *shown* leaves out, in reading order."""
+    shown = set(shown)
+    left = [f for f in set(present) - shown if is_body(f) and _path(f).stem in _PARTS]
+    return [part_name(f) for f in sorted(left, key=body_rank)]
 
 
 def _is_panel(stem: str) -> bool:

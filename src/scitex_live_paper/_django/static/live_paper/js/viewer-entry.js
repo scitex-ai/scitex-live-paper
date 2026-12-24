@@ -2655,6 +2655,18 @@ function displayValue(value, statedText) {
   if (value === null || value === void 0) return null;
   return scalarText(value);
 }
+function placeText(locator) {
+  if (locator === null || locator === void 0) return null;
+  if (typeof locator !== "object") return String(locator);
+  const places = Object.entries(locator);
+  if (!places.length) return null;
+  if (places.some(([, place]) => place && typeof place === "object")) {
+    if (places.length === 1 && ["value", "."].includes(places[0][0])) return placeText(places[0][1]);
+    return places.map(([name, place]) => `${name}: ${placeText(place)}`).join("; ");
+  }
+  if (places.length === 1 && ["pointer", "value"].includes(places[0][0])) return String(places[0][1]);
+  return places.map(([name, place]) => `${name} ${place}`).join(", ");
+}
 function captionTitle(caption) {
   const found = /^(.+?[.!?])(\s|$)/.exec(caption);
   return found ? found[1] : caption;
@@ -3889,7 +3901,8 @@ function values(entry, sourceLinks, figure) {
     row(t("Source value"), absent(t("not reported by the evidence provider")));
   }
   row(t("Source"), source.file ? fileNameElement(document, source.file, sourceLinks) : absent(t("none linked")));
-  row(t("Locator"), present(source.locator) ? code(source.locator) : absent(t("none")));
+  const place = placeText(source.locator);
+  row(t("Locator"), place ? code(place) : absent(t("none")));
   const where = entry.location || {};
   if (where.file) row(t("In the text"), code(where.file + (where.line ? ":" + where.line : "")));
   const verdict = entry.provider_status;

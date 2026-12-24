@@ -28,6 +28,18 @@ may change without a changelog entry.
   lookups of references.
 - Dark theme: a page that is dark in the PDF itself is shown as it is. It was turned
   light, and a white figure on it black.
+- **The summary of the check claims no more than its weakest member.** A figure or number
+  the provider supports at its first level only (the file is the recorded one) was counted
+  as checked against its source, so "All 3 claims checked against their sources" could be
+  untrue. It is now counted apart: the source is unchanged, the number was not compared.
+- The HTML view says which parts of the paper it leaves out (parts without a registered
+  number), and that the PDF has the whole text. A part is headed by its name, not by its
+  path.
+- A figure's panel names the program that made it as "code:" and the picture as
+  "source:". "code:" led to the picture.
+- Readers no longer see inner notation: a figure's page is headed by the figure's name
+  instead of `\ref{...}`, and the place in a source reads "/n_rows" or "row 2, column gdp",
+  on the pages and in `review.txt`. The JSON answers are unchanged.
 
 ## [0.5.68] - 2026-12-24
 
