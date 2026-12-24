@@ -680,6 +680,13 @@ var JA = {
   "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
+  // Claims registered once, but gone from the text (claims-in-text.js)
+  "No claim is registered in this version of the text.": "\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u306F\u3001\u767B\u9332\u3055\u308C\u305F\u6570\u5024\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "{n} registered claim is not in this version of the text (not counted)": "\u767B\u9332\u6E08\u307F\u306E {n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308A\u307E\u305B\u3093\uFF08\u4EF6\u6570\u306B\u542B\u3081\u3066\u3044\u307E\u305B\u3093\uFF09",
+  "{n} registered claims are not in this version of the text (not counted)": "\u767B\u9332\u6E08\u307F\u306E {n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308A\u307E\u305B\u3093\uFF08\u4EF6\u6570\u306B\u542B\u3081\u3066\u3044\u307E\u305B\u3093\uFF09",
+  "It could not be checked whether {n} claim stands in this version of the text.": "{n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308B\u304B\u3069\u3046\u304B\u3092\u78BA\u304B\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "It could not be checked whether {n} claims stand in this version of the text.": "{n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308B\u304B\u3069\u3046\u304B\u3092\u78BA\u304B\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "Registered, but not in this version of the text": "\u767B\u9332\u6E08\u307F\u3067\u3059\u304C\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u306F\u3042\u308A\u307E\u305B\u3093",
   "{shown} of {total} claims": "{total}\u4EF6\u4E2D {shown}\u4EF6",
   // Toolbar, downloads
   "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
@@ -5192,6 +5199,68 @@ function citationSourceElement(item, meanings = {}) {
   return box;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claims-in-text.js
+function isGone(claim) {
+  return claim?.in_text === false;
+}
+function claimsInText(claims) {
+  return (claims ?? []).filter((claim) => !isGone(claim));
+}
+function counted(n, one, many) {
+  return t(n === 1 ? one : many, { n });
+}
+function goneList(claims) {
+  const details = document.createElement("details");
+  details.className = "lp-claims-gone";
+  details.dataset.count = String(claims.length);
+  const summary = document.createElement("summary");
+  summary.textContent = counted(
+    claims.length,
+    "{n} registered claim is not in this version of the text (not counted)",
+    "{n} registered claims are not in this version of the text (not counted)"
+  );
+  const list = document.createElement("ul");
+  for (const claim of claims) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.claimId = claim.claim_id;
+    const value = displayValue(claim.claim_value, claim.label) || claimText(claim) || claim.claim_id;
+    const about = withoutTags(claim.label);
+    button.textContent = about && about !== value ? `${value} \xB7 ${about}` : value;
+    button.addEventListener("click", () => button.dispatchEvent(new CustomEvent(
+      "live-paper:claim",
+      { bubbles: true, detail: { id: claim.claim_id } }
+    )));
+    item.append(button);
+    list.append(item);
+  }
+  details.append(summary, list);
+  return details;
+}
+function inTextNotes(claims) {
+  const gone = (claims ?? []).filter(isGone);
+  const unknown = (claims ?? []).filter((claim) => claim?.in_text === null).length;
+  const notes = [];
+  if (gone.length) notes.push(goneList(gone));
+  if (unknown) {
+    const line = document.createElement("p");
+    line.className = "lp-claims-unplaced";
+    line.dataset.count = String(unknown);
+    line.textContent = counted(
+      unknown,
+      "It could not be checked whether {n} claim stands in this version of the text.",
+      "It could not be checked whether {n} claims stand in this version of the text."
+    );
+    notes.push(line);
+  }
+  if (!notes.length) return null;
+  const box = document.createElement("div");
+  box.className = "lp-in-text-notes";
+  box.append(...notes);
+  return box;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
 var detailRequests = /* @__PURE__ */ new WeakMap();
 function el8(tag, className, text2) {
@@ -5201,6 +5270,7 @@ function el8(tag, className, text2) {
   return node;
 }
 function whereText(claim, entry) {
+  if (isGone(claim)) return null;
   if (claim.figure || claim.figure_id || claim.extras?.figure_id) return null;
   const location2 = entry?.location;
   const file = location2?.file ?? claim.file_path;
@@ -5219,7 +5289,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", t("Claim detail"));
-  const entry = evidence?.entry;
+  const gone = isGone(claim);
+  const entry = gone && evidence?.entry ? { ...evidence.entry, location: null } : evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   const figureClaim = Boolean(claim.figure?.label);
   const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
@@ -5232,7 +5303,9 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (where) value.append(el8("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
   const placement = documents ? placementText(claim) : null;
-  if (documents) {
+  if (gone) {
+    pane.append(el8("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
+  } else if (documents) {
     const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
@@ -5274,7 +5347,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
-    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
+    ["location", gone ? null : claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
   ];
   for (const [label, value2, fileLinks] of rows) {
     if (!value2) continue;
@@ -5714,12 +5787,15 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   sidebar.hidden = false;
   bindClaimTabs(sidebar);
   const allClaims = sidebar.querySelector("#lp-all-claims-panel");
-  const count = claimsPayload.claims.length;
+  const claims = claimsInText(claimsPayload.claims);
+  const count = claims.length;
+  const notes = inTextNotes(claimsPayload.claims);
+  if (notes) allClaims.querySelector("#live-paper-trace-status").after(notes);
   sidebar.querySelector("#lp-all-claims-tab").textContent = t("All claims ({n})", { n: count });
   if (!count) {
     const message = document.createElement("p");
     message.className = "lp-no-claims";
-    message.textContent = t("No claims yet. Register a claim to link a number to its data and code.");
+    message.textContent = claimsPayload.claims.length ? t("No claim is registered in this version of the text.") : t("No claims yet. Register a claim to link a number to its data and code.");
     allClaims.append(message);
   }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -5734,7 +5810,7 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(
       allClaims,
-      claimsPayload.claims,
+      claims,
       setFilter,
       claimsPayload.legend,
       claimsPayload.citations
@@ -7298,7 +7374,7 @@ function providerLink(apiBase, packet) {
   if (!packet?.counts) return null;
   const link2 = document.createElement("a");
   link2.className = "lp-trace-summary";
-  link2.href = withBundleContext(reviewPacketUrl(apiBase));
+  link2.href = withBundleContext(reviewPacketUrl(apiBase).replace(/review\.json$/, "review.txt"));
   const provider = packet.provider?.name;
   link2.textContent = typeof provider === "string" && provider ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` }) : t("Calculation traces");
   return link2;
@@ -7307,7 +7383,7 @@ function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure2 = n
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
   const summary = claimSummaryElement(
-    claimsPayload?.claims,
+    claimsPayload && claimsInText(claimsPayload.claims),
     claimsPayload?.legend,
     claimsPayload?.citations
   );
@@ -8003,6 +8079,7 @@ function stateWords(claim, t2) {
   if (claim.status === "verified" && claim.checked === "source") return t2.unchanged;
   return t2[claim.status] ?? claim.status;
 }
+var concerningThePaper = (status) => status.claims.filter((claim) => claim.concerns_paper !== false);
 var short = (hash) => typeof hash === "string" ? hash.slice(0, 8) : "?";
 function bannerHost(rootEl) {
   let banner = rootEl.querySelector("#live-paper-live-status");
@@ -8060,7 +8137,7 @@ function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  const claims = status.claims.filter((c) => BROKEN2.includes(c.status));
+  const claims = concerningThePaper(status).filter((c) => BROKEN2.includes(c.status));
   lead.textContent = t2.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
@@ -8080,7 +8157,7 @@ function brokenSection(status, t2) {
   return section;
 }
 function updateSection(status, t2, rebuildUrl) {
-  const changed = status.claims.filter((c) => c.update);
+  const changed = concerningThePaper(status).filter((c) => c.update);
   const sources = /* @__PURE__ */ new Map();
   for (const claim of changed) {
     const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
@@ -8150,7 +8227,7 @@ function renderLiveStatus(rootEl, status) {
   const t2 = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
-  const updates = status.claims.some((c) => c.update);
+  const updates = concerningThePaper(status).some((c) => c.update);
   banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
   const parts = [];
   if (broken) parts.push(brokenSection(status, t2));
@@ -8158,20 +8235,21 @@ function renderLiveStatus(rootEl, status) {
   banner.replaceChildren(...parts);
   banner.hidden = parts.length === 0;
   const line = intactLine(rootEl);
-  const verified = status.claims.filter((c) => c.status === "verified");
+  const counted2 = status.claims.filter((c) => c.in_text !== false);
+  const verified = counted2.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = status.claims.filter(isUnavailable).length;
-  const noFile = status.claims.filter(hasNoFile).length;
+  const unavailable = counted2.filter(isUnavailable).length;
+  const noFile = counted2.filter(hasNoFile).length;
   const counts = {
     value: verified.length - source,
     source,
     unavailable,
     noFile,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile
+    unchecked: counted2.filter((c) => c.status === "unchecked").length - unavailable - noFile
   };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
-  line.hidden = broken || updates || !status.claims.length;
+  line.dataset.checked = unavailable + noFile === counted2.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.hidden = broken || updates || !counted2.length;
   if (!line.hidden) {
     line.textContent = t2.intact(counts, clock(status.checked_at));
   }
@@ -8438,9 +8516,10 @@ async function boot(rootEl) {
   let shownPacket = [packet, packetFailure];
   const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
   showSummary();
-  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
-  if (claimsPayload) claimsPayload.claims = evidence.ordered;
-  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+  const evidence = createClaimEvidence(claimsInText(claimsPayload?.claims), packet);
+  const gone = (claimsPayload?.claims ?? []).filter(isGone);
+  if (claimsPayload) claimsPayload.claims = [...evidence.ordered, ...gone];
+  const links = bindClaimDeepLinks([...evidence.reading, ...gone.map((claim) => claim.claim_id)], (id) => {
     navigateToClaim(id);
     showEvidenceDrawer(rootEl);
   });
@@ -8568,7 +8647,7 @@ async function boot(rootEl) {
     apiBase
   });
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
-    paintMarks = () => viewer.setClaims(claimsPayload.claims);
+    paintMarks = () => viewer.setClaims(claimsInText(claimsPayload.claims));
     paintMarks();
   }
   bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);
