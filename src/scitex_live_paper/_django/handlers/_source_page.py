@@ -15,15 +15,16 @@ is refused outright; the page resolves the address once more before it shows a b
 
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Callable, Mapping
 from typing import Any
 from urllib.parse import urlsplit
 
+import scitex_logging as slogging
+
 __all__ = ["FIELD", "LABEL_LENGTH", "read_source_page", "source_pages"]
 
-logger = logging.getLogger(__name__)
+logger = slogging.getLogger(__name__)
 
 FIELD = "source_page"
 #: Longest label shown; a longer one is cut.
