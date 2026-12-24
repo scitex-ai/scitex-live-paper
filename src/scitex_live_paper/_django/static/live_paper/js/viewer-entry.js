@@ -2994,6 +2994,100 @@ function markCitationLinks(surface, annotations, mark, select) {
   }
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/request-errors.js
+var MESSAGES = {
+  en: {
+    tooLargeSized: (limit, size) => `This paper's evidence data is too large to show (limit ${limit}, this file ${size}).`,
+    tooLargeLimit: (limit) => `This paper's evidence data is too large to show (limit ${limit}).`,
+    tooLarge: () => "This paper's evidence data is too large to show.",
+    busy: () => "The server is busy. Try again in a moment.",
+    failed: () => "This could not be loaded.",
+    retry: () => "Try again"
+  },
+  ja: {
+    tooLargeSized: (limit, size) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\u3001\u3053\u306E\u30D5\u30A1\u30A4\u30EB ${size}\uFF09`,
+    tooLargeLimit: (limit) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\uFF09`,
+    tooLarge: () => "\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093",
+    busy: () => "\u30B5\u30FC\u30D0\u30FC\u304C\u6DF7\u307F\u5408\u3063\u3066\u3044\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+    failed: () => "\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+    retry: () => "\u518D\u8A66\u884C"
+  }
+};
+function language(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
+  return lang.toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+function text(node) {
+  return MESSAGES[language(node ?? document.getElementById("live-paper-root"))];
+}
+function retryLabel(node) {
+  return text(node).retry();
+}
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`;
+  return `${bytes} bytes`;
+}
+function tooLargeMessage(body, node) {
+  if (body?.code !== "too_large") return null;
+  const words2 = text(node);
+  const limit = Number.isFinite(body.limit_bytes) ? formatBytes(body.limit_bytes) : null;
+  const size = Number.isFinite(body.size_bytes) ? formatBytes(body.size_bytes) : null;
+  if (limit && size) return words2.tooLargeSized(limit, size);
+  if (limit) return words2.tooLargeLimit(limit);
+  return words2.tooLarge();
+}
+async function requestError(response, node) {
+  const raw = await response.text().catch(() => "");
+  let body = null;
+  try {
+    body = raw ? JSON.parse(raw) : null;
+  } catch {
+  }
+  return failure(response.status, body, node);
+}
+function failure(status, body, node) {
+  const words2 = text(node);
+  const limit = tooLargeMessage(body, node);
+  let message;
+  let retry = false;
+  if (limit) {
+    message = limit;
+  } else if (status === 413) {
+    message = words2.tooLarge();
+  } else if (!body && [502, 503, 504].includes(status)) {
+    message = words2.busy();
+    retry = true;
+  } else if (typeof body?.error === "string" && body.error) {
+    message = body.error;
+    retry = status >= 500;
+  } else {
+    message = words2.failed();
+    retry = status >= 500 || status === 0;
+  }
+  const error = new Error(message);
+  error.status = status;
+  error.retry = retry;
+  error.body = body;
+  return error;
+}
+function showRequestError(container, error, retry, className = "lp-request-error") {
+  const line = document.createElement("p");
+  line.className = className;
+  line.setAttribute("role", "status");
+  line.textContent = error?.message || text(container).failed();
+  if (error?.retry && typeof retry === "function") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "stx-button lp-request-retry";
+    button.textContent = text(container).retry();
+    button.addEventListener("click", retry, { once: true });
+    line.append(" ", button);
+  }
+  container.replaceChildren(line);
+  return line;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
 var KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
 var DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
@@ -3009,6 +3103,14 @@ async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
     const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
       credentials: "same-origin"
     });
+    if (response.status === 503) {
+      showRequestError(
+        status,
+        await requestError(response, status),
+        () => showClaimCoverage(apiBase, viewer, status, { locate })
+      );
+      return;
+    }
     if (!response.ok) throw new Error("Coverage request failed");
     const { findings, state } = await response.json();
     if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
@@ -3196,100 +3298,6 @@ function showComments(panel, { apiBase, page, note: note2, claimId, onComments, 
       return t("Quoted passage");
     }
   });
-}
-
-// src/scitex_live_paper/_django/static/live_paper/js/request-errors.js
-var MESSAGES = {
-  en: {
-    tooLargeSized: (limit, size) => `This paper's evidence data is too large to show (limit ${limit}, this file ${size}).`,
-    tooLargeLimit: (limit) => `This paper's evidence data is too large to show (limit ${limit}).`,
-    tooLarge: () => "This paper's evidence data is too large to show.",
-    busy: () => "The server is busy. Try again in a moment.",
-    failed: () => "This could not be loaded.",
-    retry: () => "Try again"
-  },
-  ja: {
-    tooLargeSized: (limit, size) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\u3001\u3053\u306E\u30D5\u30A1\u30A4\u30EB ${size}\uFF09`,
-    tooLargeLimit: (limit) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\uFF09`,
-    tooLarge: () => "\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093",
-    busy: () => "\u30B5\u30FC\u30D0\u30FC\u304C\u6DF7\u307F\u5408\u3063\u3066\u3044\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
-    failed: () => "\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
-    retry: () => "\u518D\u8A66\u884C"
-  }
-};
-function language(node) {
-  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
-  return lang.toLowerCase().startsWith("ja") ? "ja" : "en";
-}
-function text(node) {
-  return MESSAGES[language(node ?? document.getElementById("live-paper-root"))];
-}
-function retryLabel(node) {
-  return text(node).retry();
-}
-function formatBytes(bytes) {
-  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`;
-  return `${bytes} bytes`;
-}
-function tooLargeMessage(body, node) {
-  if (body?.code !== "too_large") return null;
-  const words2 = text(node);
-  const limit = Number.isFinite(body.limit_bytes) ? formatBytes(body.limit_bytes) : null;
-  const size = Number.isFinite(body.size_bytes) ? formatBytes(body.size_bytes) : null;
-  if (limit && size) return words2.tooLargeSized(limit, size);
-  if (limit) return words2.tooLargeLimit(limit);
-  return words2.tooLarge();
-}
-async function requestError(response, node) {
-  const raw = await response.text().catch(() => "");
-  let body = null;
-  try {
-    body = raw ? JSON.parse(raw) : null;
-  } catch {
-  }
-  return failure(response.status, body, node);
-}
-function failure(status, body, node) {
-  const words2 = text(node);
-  const limit = tooLargeMessage(body, node);
-  let message;
-  let retry = false;
-  if (limit) {
-    message = limit;
-  } else if (status === 413) {
-    message = words2.tooLarge();
-  } else if (!body && [502, 503, 504].includes(status)) {
-    message = words2.busy();
-    retry = true;
-  } else if (typeof body?.error === "string" && body.error) {
-    message = body.error;
-    retry = status >= 500;
-  } else {
-    message = words2.failed();
-    retry = status >= 500 || status === 0;
-  }
-  const error = new Error(message);
-  error.status = status;
-  error.retry = retry;
-  error.body = body;
-  return error;
-}
-function showRequestError(container, error, retry, className = "lp-request-error") {
-  const line = document.createElement("p");
-  line.className = className;
-  line.setAttribute("role", "status");
-  line.textContent = error?.message || text(container).failed();
-  if (error?.retry && typeof retry === "function") {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "stx-button lp-request-retry";
-    button.textContent = text(container).retry();
-    button.addEventListener("click", retry, { once: true });
-    line.append(" ", button);
-  }
-  container.replaceChildren(line);
-  return line;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/host-links.js

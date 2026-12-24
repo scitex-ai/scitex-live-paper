@@ -9,6 +9,16 @@ from __future__ import annotations
 
 import os
 
+import pytest
+from scitex_sdk.testing.pdfs import pdfs_only_in_turn
+
 os.environ["SCITEX_STORE_DSN"] = (
     "postgresql://tests@/no_such_store?host=/nonexistent-scitex-live-paper-tests"
 )
+
+
+@pytest.fixture(autouse=True)
+def _pdfs_only_in_turn():
+    """PyMuPDF does not support threads: the package opens PDFs in its turn."""
+    with pdfs_only_in_turn("scitex_live_paper"):
+        yield

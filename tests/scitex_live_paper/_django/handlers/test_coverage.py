@@ -7,6 +7,7 @@ claim list is scanned again. A real bundle on disk and real requests.
 """
 
 import json
+import threading
 
 import pymupdf
 import pytest
@@ -15,10 +16,12 @@ pytest.importorskip("django")
 
 from django.core.cache import cache
 from django.test import RequestFactory
+from django.utils.translation import override
 from scitex_live_paper import BundleContext, BundleSource
 from scitex_live_paper._django.handlers.coverage import cache_key, coverage_inputs
 from scitex_live_paper._django.views import api_dispatch
 from scitex_live_paper.bundle import load
+from scitex_sdk import turns
 
 
 def _bundle(root):
@@ -90,3 +93,46 @@ def test_a_changed_manuscript_is_scanned_again(tmp_path):
     # Assert
     labels = [item["label"] for item in rescanned["findings"]]
     assert (rescanned.get("marker"), labels) == (None, ["57"])
+
+
+@pytest.fixture
+def turn_taken():
+    """Another thread has the turn for PDFs, and nobody waits long for it."""
+    taken, over = threading.Event(), threading.Event()
+
+    def hold():
+        with turns.pdf(wait=60):
+            taken.set()
+            over.wait(60)
+
+    thread = threading.Thread(target=hold)
+    thread.start()
+    assert taken.wait(60)
+    before, turns.MAX_WAIT_SECONDS = turns.MAX_WAIT_SECONDS, 0.05
+    yield
+    turns.MAX_WAIT_SECONDS = before
+    over.set()
+    thread.join(60)
+
+
+@pytest.mark.parametrize(
+    "language, words", [("en", "try again"), ("ja", "もう一度お試しください")]
+)
+def test_while_others_read_pdfs_the_person_gets_a_sentence(
+    tmp_path, turn_taken, language, words
+):
+    # Arrange
+    root = _bundle(tmp_path / "bundle")
+    cache.clear()
+
+    # Act
+    with override(language):
+        response, body = _coverage(root)
+
+    # Assert: not an error of the server, and nothing was kept in the cache.
+    assert (
+        response.status_code,
+        body["code"],
+        words in body["error"],
+        cache.get(_key(root)),
+    ) == (503, "pdf_busy", True, None)
