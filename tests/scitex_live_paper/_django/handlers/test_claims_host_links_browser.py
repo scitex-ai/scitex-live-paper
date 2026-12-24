@@ -14,7 +14,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 SOURCE = "scripts/03_analyze.py"
 CLAIM = "claim_a1b2c3d4e5f6"
@@ -25,7 +25,7 @@ def _selected_claim_source(host, browser):
     (root / "scripts").mkdir(exist_ok=True)
     (root / SOURCE).write_text("print('analysis')\n")
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()

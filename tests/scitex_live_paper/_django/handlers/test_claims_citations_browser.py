@@ -22,7 +22,7 @@ from django.contrib.staticfiles.handlers import StaticFilesHandler
 from django.core.handlers.wsgi import WSGIHandler
 
 from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
-from .test_evidence_pages_browser import QuietHandler, mounted_browser  # noqa: F401
+from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader
 
 
@@ -119,7 +119,7 @@ def _prepare(host):
 
 def _observe(browser):
     server = make_server(
-        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), handler_class=QuietHandler
+        "127.0.0.1", 0, StaticFilesHandler(WSGIHandler()), server_class=PatientServer, handler_class=QuietHandler
     )
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
