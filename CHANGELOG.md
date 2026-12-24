@@ -23,6 +23,19 @@ may change without a changelog entry.
 
 ### Fixed
 
+- **Numbers that are not in the paper no longer count as checked.** A claim registry
+  keeps every number a project registered; the reader counted them all ("2 numbers, all
+  checked") and named the line each was once registered at, also after the author had
+  removed them. Each claim is now looked up in the paper: its place in the main or
+  supplementary PDF, or its mark in the LaTeX the paper was compiled from. One that is
+  gone is listed apart, without a place, and is in no count; where the paper cannot be
+  read the reader says so. `api/claims` and the web API give `in_text` (true, false, or
+  null for "not known"); `claim_count` of the web API and of `info` counts the claims in
+  this version, with `claims_not_in_text` beside it.
+- **The coverage check reads the abstract of a dark PDF.** The page background was taken
+  for the frame of the marks' legend, so everything on that page was skipped.
+- The coverage check leaves out section numbers set apart from their titles, and the page
+  numbers of a paper too short for them to recur.
 - **The reader says when the live check gave no answer.** The states then shown are
   those of the time of writing, or of the last check that answered; a line at the top
   of the claims says which. It goes away with the next check that answers (#347).

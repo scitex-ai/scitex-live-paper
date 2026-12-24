@@ -18,6 +18,7 @@ import { previewButton, renderDagPane } from "./evidence-graph.js";
 import { failure, retryLabel } from "./request-errors.js";
 import { claimDocuments, placementText } from "./claim-overlays.js";
 import { citationSourceElement } from "./citation-source.js";
+import { isGone } from "./claims-in-text.js";
 import { t } from "./i18n.js";
 
 export { citationSourceElement };
@@ -33,6 +34,8 @@ function el(tag, className, text) {
 
 /** Where the claim appears: its figure, else its place in the manuscript text. */
 function whereText(claim, entry) {
+  // The registry's file and line are where it once stood.
+  if (isGone(claim)) return null;
   // A figure claim's value is the figure (its name and caption) already.
   if (claim.figure || claim.figure_id || claim.extras?.figure_id) return null;
   const location = entry?.location;
@@ -62,7 +65,8 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
 
   // Visible: the value and where it appears, the verdict, the source file and
   // the graph. Everything else is in one collapsed "Details".
-  const entry = evidence?.entry;
+  const gone = isGone(claim);
+  const entry = gone && evidence?.entry ? { ...evidence.entry, location: null } : evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   // The title is the value and where it appears; what the claim is (its
   // registered description, without `[...]` tags) is a short second line,
@@ -76,7 +80,9 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   pane.appendChild(value);
   // With a supplement: which document (and page) the claim is printed in.
   const placement = documents ? placementText(claim) : null;
-  if (documents) {
+  if (gone) {
+    pane.append(el("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
+  } else if (documents) {
     const line = el("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
@@ -124,7 +130,7 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
     ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
-    ["location", claim.file_path && claim.line_number != null
+    ["location", gone ? null : claim.file_path && claim.line_number != null
       ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path],
   ];
   for (const [label, value, fileLinks] of rows) {

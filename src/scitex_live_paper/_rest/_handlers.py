@@ -27,6 +27,7 @@ from .._comments import (
     read_comments,
     validate_comment,
 )
+from .._in_text import claims_in_text
 from .._self_proof import SELF_PROOF_FILENAME
 from .._files._project_folder import open_project_folder
 from ..bundle import (
@@ -147,6 +148,8 @@ def _claim_row(claim) -> dict:
         "page": _page(claim),
         "document": _placement(claim)[0],
         "verified_at": claim.verified_at,
+        # null: not known (see scitex_live_paper._in_text)
+        "in_text": claim.in_text,
     }
 
 
@@ -166,13 +169,15 @@ def _legend(bundle: Bundle) -> dict:
 def _paper_row(bundle: Bundle, root: Path) -> dict:
     state = bundle.paper_state
     proof = bundle.self_proof
+    # Only what stands in this version of the paper is counted for it.
+    claims = claims_in_text(bundle.claims)
     return {
         "id": str(bundle.root.relative_to(root)) or ".",
         "manuscript": bundle.manuscript_path.name,
-        "claim_count": len(bundle.claims),
-        "claims_by_status": dict(
-            sorted(Counter(c.status for c in bundle.claims).items())
-        ),
+        "claim_count": len(claims),
+        "claims_by_status": dict(sorted(Counter(c.status for c in claims).items())),
+        "claims_not_in_text": len(bundle.claims) - len(claims),
+        "claims_place_unknown": sum(c.in_text is None for c in claims),
         "schema": bundle.schema_version,
         "stage": state.stage,
         "version": state.version,

@@ -44,6 +44,8 @@ def handle_claims(request) -> Mapping[str, Any]:
 
         {
           "claim_count": <int>,
+          "not_in_text_count": <int>,         # of those, known not to stand in
+                                              # this version of the paper
           "re_verify_enabled": <bool>,        # from PaperState — gates the
                                               # Re-verify button visibility
           "pinned_commit": <str | null>,      # what re-verify pins against
@@ -75,6 +77,8 @@ def handle_claims(request) -> Mapping[str, Any]:
               "registered_at": "..." | null,
               "verified_at":   "..." | null,
               "extras":        {...},         # forward-compat passthrough
+              "in_text":       true | false | null,  # stands in this version of
+                                              # the paper; null: not known
               "links": {                      # only when the host links files
                 "source_file": {"file": "<url>", "folder": "<url>"},
                 "file_path":   {"file": "<url>", "folder": "<url>"}
@@ -106,6 +110,7 @@ def handle_claims(request) -> Mapping[str, Any]:
 
     return {
         "claim_count": len(bundle.claims),
+        "not_in_text_count": sum(c.in_text is False for c in bundle.claims),
         # The bundle's PDFs; a claim's place in the supplement is its
         # ``extras.supplementary_anchor`` (bundle.SUPPLEMENTARY_ANCHOR).
         "documents": list(bundle.documents),
@@ -134,6 +139,7 @@ def handle_claims(request) -> Mapping[str, Any]:
                 # PDF anchors were applied by bundle.load() through the one
                 # shared reader (scitex_live_paper._pdf_anchors).
                 "extras": c.extras,
+                "in_text": c.in_text,
                 **links(c),
                 **figures(c),
             }

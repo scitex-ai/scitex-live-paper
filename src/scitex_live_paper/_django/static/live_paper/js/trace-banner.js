@@ -1,3 +1,4 @@
+import { claimsInText } from "./claims-in-text.js";
 import { withBundleContext } from "./_utils.js";
 import { claimSummaryElement } from "./claim-summary.js";
 import { requestError, showRequestError } from "./request-errors.js";
@@ -64,7 +65,7 @@ export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failu
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
   const summary = claimSummaryElement(
-    claimsPayload?.claims, claimsPayload?.legend, claimsPayload?.citations);
+    claimsPayload && claimsInText(claimsPayload.claims), claimsPayload?.legend, claimsPayload?.citations);
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
   if (failure) {

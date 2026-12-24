@@ -93,6 +93,10 @@ function stateWords(claim, t) {
   return t[claim.status] ?? claim.status;
 }
 
+/** The claims in this version of the text, and those they rest on: a change in any other
+ * registered claim's source is no news about this paper. */
+const concerningThePaper = (status) => status.claims.filter((claim) => claim.concerns_paper !== false);
+
 const short = (hash) => (typeof hash === "string" ? hash.slice(0, 8) : "?");
 
 /** The banner element, placed above the paper so it shows with the pane closed. */
@@ -160,7 +164,7 @@ function brokenSection(status, t) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  const claims = status.claims.filter((c) => BROKEN.includes(c.status));
+  const claims = concerningThePaper(status).filter((c) => BROKEN.includes(c.status));
   lead.textContent = t.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
@@ -181,7 +185,7 @@ function brokenSection(status, t) {
 }
 
 function updateSection(status, t, rebuildUrl) {
-  const changed = status.claims.filter((c) => c.update);
+  const changed = concerningThePaper(status).filter((c) => c.update);
   const sources = new Map();
   for (const claim of changed) {
     const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
@@ -258,7 +262,7 @@ export function renderLiveStatus(rootEl, status) {
   const t = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
-  const updates = status.claims.some((c) => c.update);
+  const updates = concerningThePaper(status).some((c) => c.update);
   banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
   const parts = [];
   if (broken) parts.push(brokenSection(status, t));
@@ -267,16 +271,17 @@ export function renderLiveStatus(rootEl, status) {
   banner.hidden = parts.length === 0;
   // All well: one quiet line in the claims pane, never over the paper.
   const line = intactLine(rootEl);
-  const verified = status.claims.filter((c) => c.status === "verified");
+  const counted = status.claims.filter((c) => c.in_text !== false);
+  const verified = counted.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = status.claims.filter(isUnavailable).length;
-  const noFile = status.claims.filter(hasNoFile).length;
+  const unavailable = counted.filter(isUnavailable).length;
+  const noFile = counted.filter(hasNoFile).length;
   const counts = { value: verified.length - source, source, unavailable, noFile,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile };
+    unchecked: counted.filter((c) => c.status === "unchecked").length - unavailable - noFile };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable"
+  line.dataset.checked = unavailable + noFile === counted.length ? "unavailable"
     : counts.source || counts.unchecked || unavailable ? "partly" : "value";
-  line.hidden = broken || updates || !status.claims.length;
+  line.hidden = broken || updates || !counted.length;
   if (!line.hidden) {
     line.textContent = t.intact(counts, clock(status.checked_at));
   }
