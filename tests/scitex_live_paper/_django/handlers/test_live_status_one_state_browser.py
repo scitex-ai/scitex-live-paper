@@ -371,3 +371,28 @@ def test_a_declared_number_whose_file_changed_reads_changed(served, mounted_brow
     # Assert
     assert (seen["rows"]["DIFF"], seen["marks"]["DIFF"], seen["pane"], "DIFF" in seen["named"], seen["green"]) == (
         "changed", "changed", "changed", True, 0), seen
+
+
+@pytest.mark.parametrize(("locale", "said", "counted"), [
+    ("en-US", "The author's reason: It names other users.", "of all these, 2 rest on files that are not published"),
+    ("ja-JP", "著者の理由：It names other users.", "このうち2件は、公開していないファイルに基づいています"),
+])
+def test_a_file_that_is_not_published_is_said_and_counted(served, mounted_browser, locale, said, counted):  # noqa: F811
+    # Arrange
+    project, serve = served
+    (project / TABLE).unlink()
+    settings = project / ".scitex" / "live-paper" / "config.yaml"
+    settings.parent.mkdir(parents=True)
+    settings.write_text(f"not_published:\n  - path: {TABLE}\n    reason: It names other users.\n")
+    # Act
+    with serve(), _reader(mounted_browser, 1_440, 900, locale=locale) as page:
+        _open(page)
+        _settled(page, "recorded")
+        seen = page.evaluate(SEEN)
+        line = page.locator("#live-paper-live-checked").text_content()
+        _shot(page, f"one-state-not-published-{locale}")
+        page.locator("#lp-all-claims-tab").click()
+        _shot(page, f"one-state-not-published-all-{locale}")
+    # Assert
+    assert (seen["counts"], seen["green"], seen["chain"]["seedlings.csv"], said in seen["said"], counted in line) == (
+        {"verified": 2, "recorded": 2}, 0, "unchecked", True, True), (seen, line)

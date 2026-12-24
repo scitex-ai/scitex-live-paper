@@ -168,6 +168,16 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
         day = present.get("as_of")
         en = f"As of the record of {day}." if day else "As of the record."
         ja = f"{day} の記録のとおりです。" if day else "記録したときの状態です。"
+        kept = [f for f in files if f.get("reason") == "not_published"]
+        if kept:
+            names, names_ja = file_words(kept, named=False)
+            several = len({f["path"] for f in kept}) > 1
+            why = list(dict.fromkeys(f["why"] for f in kept if f.get("why")))[:_SHOWN]
+            return {
+                "en": f"{en} {names} {'are' if several else 'is'} not published, so it was not checked again now."
+                f" The author's reason: {' / '.join(why)}",
+                "ja": f"{ja}{names_ja} は公開していないため、いまは確認していません。著者の理由：{' / '.join(why)}",
+            }
         return {
             "en": en + " Files behind it cannot be read here, so it was not checked again now.",
             "ja": ja + "根拠のファイルをここでは読めないため、いまは確認していません。",

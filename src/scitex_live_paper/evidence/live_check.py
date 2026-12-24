@@ -286,6 +286,9 @@ def _check_one(claim, checker, upstream, reported, live=None) -> dict[str, Any]:
         # source is out of reach here, which is not evidence it is gone.
         return {**result, "status": "unchecked", "checked": "unavailable",
                 "reason": f"{source} is not shipped with the paper and the project is not available here."}
+    if why == "not_published":
+        return {**result, "status": "unchecked", "checked": "unavailable",
+                "reason": f"{source} is not published. The author's reason: {file['why']}"}
     if why == "missing":
         return {**result, "status": "source_missing", "reason": f"{source} cannot be found."}
     if state == NOT_CHECKED:

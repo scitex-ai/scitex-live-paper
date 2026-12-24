@@ -15,7 +15,8 @@ again (:mod:`._file_state`) and says, per claim, what holds now:
     The files are still being read. Ask again.
 ``as_recorded``
     The files do not travel with this copy of the paper and there is no
-    project here, or the record says that they lay outside the project: what the
+    project here, the record says that they lay outside the project, or the
+    author names them as not published (:mod:`._not_published`): what the
     record said on its day (``as_of``), and no more.
 ``not_checked``
     One of the files could not be checked, or the path is not known
@@ -391,6 +392,7 @@ _REASON_ORDER = (
     "no_hash",
     "external",
     "not_included",
+    "not_published",
 )
 
 
@@ -402,7 +404,7 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
     if state == NOT_CHECKED:
         reason = next((r for r in _REASON_ORDER if r in reasons), "no_path")
         # Files out of reach here, as the record knew: its own day, and no more.
-        if reasons <= {"not_included", "external"}:
+        if reasons <= {"not_included", "not_published", "external"}:
             state = "as_recorded"
     elif state == UNCHANGED and mine["mismatch"]:
         state = "mismatch"
@@ -418,13 +420,15 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
         "file_count": len(mine["files"]),
         "step_count": len(mine["steps"]),
         "files": [
-            {k: f[k] for k in ("path", "role", "state", "reason") if k in f}
+            {k: f[k] for k in ("path", "role", "state", "reason", "why") if k in f}
             for f in listed[:_MAX_LISTED]
         ],
         "as_of": _as_of(claim, entry, report),
     }
     if reason:
         present["reason"] = reason
+    if "not_published" in reasons:
+        present["not_published"] = True
     return {
         **present,
         "say": present_words({**present, "files": listed}, claim.claim_type),
