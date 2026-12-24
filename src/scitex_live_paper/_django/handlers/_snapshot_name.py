@@ -11,7 +11,7 @@ is a work in progress (``wip``); without a date, the day of the download
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from scitex_live_paper._paper_version import resolve_paper_version
 
@@ -38,7 +38,7 @@ def snapshot_name(request, extension: str, part: str = "", bundle=None) -> str:
         version = None
     date = version.day() if version is not None else ""
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
-        date = datetime.now(UTC).strftime("%Y-%m-%d")
+        date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     commit = version.short_commit if version is not None else None
     stated = getattr(getattr(bundle, "paper_state", None), "paper_version", None)
     if commit is None and version is not None and stated is not None and version.on_tag:

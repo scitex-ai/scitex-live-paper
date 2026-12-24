@@ -389,9 +389,9 @@
 
 .lp-chain-icon { inline-size: 1em; text-align: center; font-weight: 600; }
 .lp-chain-row[data-state="verified"] .lp-chain-icon { color: var(--lp-status-verified, #1a7f37); }
-.lp-chain-row[data-state="failed"] .lp-chain-icon { color: var(--lp-status-mismatch, #cf222e); }
-.lp-chain-row[data-state="missing"] .lp-chain-icon { color: var(--lp-status-suspect, #9a6700); }
-.lp-chain-row[data-state="pending"] .lp-chain-icon { color: var(--lp-muted); }
+.lp-chain-row:is([data-state="failed"], [data-state="changed"]) .lp-chain-icon { color: var(--lp-status-mismatch, #cf222e); }
+.lp-chain-row[data-state="suspect"] .lp-chain-icon { color: var(--lp-status-suspect, #9a6700); }
+.lp-chain-row:is([data-state="checking"], [data-state="recorded"], [data-state="unchecked"]) .lp-chain-icon { color: var(--lp-muted); }
 
 .lp-chain-kind {
   color: var(--lp-muted);

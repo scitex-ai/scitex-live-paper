@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -195,7 +196,7 @@ def test_a_member_opens_like_any_other_node(evidence_host, stack_browser):
     with _reader(browser, 1_400, 900, "#claim-value") as page:
         pane = _graph(page)
         pane.locator(RAW_STACK).click()
-        member = pane.get_by_role("button", name="Input data/raw/b.csv, verified")
+        member = pane.get_by_role("button", name=re.compile(r"^Input data.raw.b\.csv"))
         # Act
         member.click()
         state = (

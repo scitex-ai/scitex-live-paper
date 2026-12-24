@@ -67,7 +67,7 @@ def _statistics_reader():
         from scitex_stats.result_preview import preview_result
     except ImportError as error:
         log.warning(
-            "scitex-stats 1.4.0 or newer is needed to show a file of test results as a table of "
+            "scitex-stats 1.4.2 or newer is needed to show a file of test results as a table of "
             "tests with their effect sizes; until then such a file is shown as plain text (%s)", error,
         )
         return None

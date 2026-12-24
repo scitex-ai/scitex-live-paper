@@ -31,6 +31,7 @@
       data-graph-controls-url="{{ graph_controls_url }}"
       data-host-cover-url="{{ host_cover_url|default('') }}">
   {% if claim %}
+  {% include "_as_of.html.j2" %}
   {# One headline, one verdict sentence, the source file; the rest in Details. #}
   <section class="lp-claim-evidence" data-support="{{ claim.state }}" data-claim-id="{{ claim.claim_id }}" aria-label="{{ tr("Evidence state") }}">
     <p class="lp-claim-evidence-headline">{{ value.stated_display if value.stated_display is not none else (stated_text or claim.claim_id) }}{% if claim.location.file %} <span class="lp-claim-evidence-where" title="{{ claim.location.file }}">— {% if claim.location.line %}{{ tr("{file}, line {n}", file=claim.location.file.split('/')|last, n=claim.location.line) }}{% else %}{{ claim.location.file.split('/')|last }}{% endif %}</span>{% endif %}</p>
@@ -40,7 +41,7 @@
     <div class="lp-claim-evidence-broke" aria-label="{{ tr("Where the evidence broke:") }}">
       <p class="lp-claim-evidence-broke-title">{{ tr("Where the evidence broke:") }}</p>
       <ul class="lp-failing-nodes">
-        {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ f.failure_label }}</span> <code title="{{ f.label }}">{{ f.label.split('/')|last }}</code>{% if f.detail %} — {{ f.detail|plain }}{% endif %}</li>{% endfor %}
+        {% for f in claim.failing_nodes %}<li class="lp-failing-node" data-failure="{{ f.failure }}" data-node-id="{{ f.id }}"><span class="lp-failure-badge">⚠ {{ tr(f.failure_label) }}</span> <code title="{{ f.label }}">{{ f.label.split('/')|last }}</code>{% if f.detail %} — {{ f.detail|plain }}{% endif %}</li>{% endfor %}
       </ul>
     </div>
     {% endif %}
@@ -72,7 +73,7 @@
   {% elif claim and graph_nodes %}
   <p class="lp-dag-empty">{{ tr("No drawing of this graph is available. Its nodes:") }}</p>
   <ul class="lp-graph-node-list">
-    {% for n in graph_nodes %}<li><span class="lp-node-kind">{{ n.kind }}</span> <code>{{ n.text }}</code>{% if n.failure %} <span class="lp-failure-badge">⚠ {{ n.failure }}</span>{% endif %}</li>{% endfor %}
+    {% for n in graph_nodes %}<li><span class="lp-node-kind">{{ n.kind }}</span> <code>{{ n.text }}</code>{% if n.failure %} <span class="lp-failure-badge">⚠ {{ tr(n.failure) }}</span>{% endif %}</li>{% endfor %}
   </ul>
   {% elif claim %}
   <p class="lp-dag-empty">{{ tr("No evidence graph for this claim") }}{% if claim.graph_error %}: <code>{{ claim.graph_error }}</code>{% endif %}.</p>

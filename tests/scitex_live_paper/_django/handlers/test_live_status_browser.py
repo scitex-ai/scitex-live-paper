@@ -3,7 +3,7 @@
 A real mounted Django server, the real reader, real files: the banner says
 how far the numbers are checked; a newer project source turns it into "new numbers
 are available" with a Rebuild button that POSTs the changed claims to the
-host; a vanished bundle source then shows the broken chain and the claim's
+host; a changed bundle source then shows the broken chain and the claim's
 row chip -- each change seen when the tab comes back into view, without a
 reload.
 """
@@ -27,14 +27,20 @@ from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import _reader, _shot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
-from test_live_check import make_project, write_live_report  # noqa: E402
+from test_live_check import (  # noqa: E402
+    make_recorded_project,
+    write_live_report,
+    write_report,
+)
 
+ROWS = """() => [...document.querySelectorAll('.lp-claim[data-claim-id]')]
+  .map((row) => row.dataset.claimId + ':' + row.dataset.presentGroup)"""
 RECHECK = "() => document.dispatchEvent(new Event('visibilitychange'))"
 
 
 @pytest.fixture
 def live_host(tmp_path):
-    project, bundle = make_project(tmp_path)
+    project, bundle = make_recorded_project(tmp_path)
     requests = []
 
     @csrf_exempt
@@ -65,9 +71,8 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         page.wait_for_selector("#live-paper-live-checked")
         intact = page.locator("#live-paper-live-checked").inner_text()
         intact_banner_hidden = banner.is_hidden()
-        page.wait_for_selector('.lp-claim[data-claim-id="F01"] .lp-claim-live')
-        chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] .lp-claim-live')]
-          .map((c) => c.closest('.lp-claim').dataset.claimId + ':' + c.dataset.status)""")
+        page.wait_for_selector('.lp-claim[data-claim-id="F01"][data-present-group="verified"]')
+        chips = page.evaluate(ROWS)
         _shot(page, "live-status-intact")
         # Act 1: the project gets a newer source; the reader looks again.
         (project / "data" / "gdp.csv").write_text("year,gdp\n2025,102.0\n")
@@ -76,12 +81,17 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         page.wait_for_selector('#live-paper-live-status[data-state="update"]')
         update = banner.inner_text()
         _shot(page, "live-status-update")
+        page.evaluate("() => { location.hash = 'claim-F01'; }")
+        page.wait_for_selector(".lp-claim-detail .lp-present-newer")
+        newer = page.locator(".lp-claim-detail .lp-present").inner_text()
+        kept = page.locator(".lp-claim-detail .lp-present").get_attribute("data-group")
+        _shot(page, "live-status-newer-file")
         page.get_by_role("button", name="作り直す").click()
         page.wait_for_function(
             "document.querySelector('.lp-live-status-rebuild span').textContent !== ''")
         requested = page.locator(".lp-live-status-rebuild span").inner_text()
-        # Act 2: the paper's own copy of a source disappears.
-        (bundle / "sources" / "jobs.csv").unlink()
+        # Act 2: the paper's own copy of a source is written to.
+        (bundle / "sources" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
         page.evaluate(RECHECK)
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         broken = banner.inner_text()
@@ -91,16 +101,17 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
         errors = page.lp_errors
     # Assert
     assert (
-        "2: the source is unchanged, the number itself was not compared" in intact and intact_banner_hidden,
+        "All 2 claims: the files they rest on are unchanged since the record" in intact and intact_banner_hidden,
         sorted(set(chips)),
         "新しい数値があります" in update and "data/gdp.csv" in update and "F01" in update,
+        ("gdp.csv は、その後更新されました" in newer, kept),
         requests,
         "新しい版として作られ" in requested,
-        "根拠のつながりが切れています" in broken and "F02: 元資料がない" in broken,
+        "記録のあとに変わったファイル：jobs.csv" in broken and "F02: jobs.csv" in broken,
         still_requested,
         errors,
     ) == (
-        True, ["F01:verified", "F02:verified"], True,
+        True, ["F01:verified", "F02:verified"], True, (True, "verified"),
         [{"claim_ids": ["F01"], "sources": ["data/gdp.csv"]}],
         True, True, True, [],
     ), (intact, update, broken)
@@ -108,49 +119,47 @@ def test_the_open_reader_shows_new_numbers_and_a_broken_chain_live(live_host, mo
 
 def test_a_long_broken_list_leaves_the_paper_in_view(live_host, mounted_browser):
     # Arrange
-    # As on a real paper: hundreds of claims rest on one source, and it is gone.
-    _, bundle, _ = live_host
+    # As on a real paper: hundreds of claims rest on one source, and it has changed.
+    project, bundle, _ = live_host
     claims = json.loads((bundle / "claims.json").read_text())["claims"]
     many = [{**claims[1], "claim_id": f"G{n:03d}"} for n in range(300)]
     (bundle / "claims.json").write_text(json.dumps({"claims": claims + many}))
-    (bundle / "sources" / "jobs.csv").unlink()
+    write_report(project, bundle)
+    (bundle / "sources" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
     # Act
     with _reader(mounted_browser, 1_280, 800) as page:
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         page.wait_for_selector(".lp-pdf-page-slot")
-        lead = page.locator("#live-paper-live-status strong").first.inner_text()
+        lead = page.locator("#live-paper-live-status").inner_text()
         banner = page.locator("#live-paper-live-status").bounding_box()
         paper_top = page.locator(".lp-pdf-page-slot").first.bounding_box()["y"]
         _shot(page, "live-status-long-list")
     # Assert
-    assert ("301 claims" in lead, banner["height"] <= 200, paper_top < 500) == (True, True, True), (
+    assert ("Changed since the record: jobs.csv" in lead and "301 of 302 claims" in lead, banner["height"] <= 200, paper_top < 500) == (True, True, True), (
         lead, banner, paper_top)
 
 
 def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mounted_browser):
     # Arrange
     # One number compared, one the provider could not check.
-    _, bundle, _ = live_host
-    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
-        {"claim_id": "F01", "state": "supported", "reason": "Read again."},
-        {"claim_id": "F02", "state": "not_checkable", "reason": "Cannot be read."}]}))
+    project, bundle, _ = live_host
+    write_report(project, bundle, F02={"state": "not_checkable", "reason": "Cannot be read."})
     # Act
     with _reader(mounted_browser, 1_280, 800) as page:
         page.wait_for_selector("#live-paper-live-checked")
         line = page.locator("#live-paper-live-checked")
         text, checked = line.inner_text(), line.get_attribute("data-checked")
-        page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
-        chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] .lp-claim-live')]
-          .map((c) => c.closest('.lp-claim').dataset.claimId + ':' + c.textContent)""")
+        page.wait_for_selector('.lp-claim[data-claim-id="F02"][data-present-group="suspect"]')
+        chips = page.evaluate(ROWS)
         _shot(page, "live-status-partly-checked")
     # Assert
-    assert ("All" not in text and "1 claim checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
-        True, "partly", ["F01:Verified", "F02:Not checkable"]), text
+    assert ("All" not in text and "1 unchanged since the record; 1 not confirmed" in text, checked, sorted(set(chips))) == (
+        True, "partly", ["F01:verified", "F02:suspect"]), text
 
 
-def test_a_copy_without_its_sources_says_not_rechecked_instead_of_not_checkable(tmp_path, mounted_browser):
+def test_a_copy_without_its_sources_is_as_of_the_record(tmp_path, mounted_browser):
     # Arrange: the paper alone -- no project, and its sources are not shipped.
-    _project, bundle = make_project(tmp_path)
+    _project, bundle = make_recorded_project(tmp_path)
     (bundle / "provenance.yaml").unlink()
     for source in (bundle / "sources").iterdir():
         source.unlink()
@@ -160,43 +169,41 @@ def test_a_copy_without_its_sources_says_not_rechecked_instead_of_not_checkable(
     with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]):
         # Act
         with _reader(mounted_browser, 1_280, 800) as page:
-            page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
+            page.wait_for_selector('.lp-claim[data-claim-id="F02"][data-present-group="recorded"]')
             line = page.locator("#live-paper-live-checked")
             text, checked = line.inner_text(), line.get_attribute("data-checked")
-            chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] .lp-claim-live')]
+            chips = page.evaluate("""() => [...document.querySelectorAll('.lp-claim[data-claim-id] > .lp-claim-present')]
               .map((c) => c.textContent)""")
             _shot(page, "live-status-without-sources")
     # Assert
-    assert (set(chips), checked, "2 not re-checked here" in text, "not checkable" in text) == (
-        {"Not re-checked here"}, "unavailable", True, False), text
+    assert (set(chips), checked, "2 as of the record" in text, "For the authors" in text) == (
+        {"As of the record"}, "unavailable", True, True), text
 
 
-def test_a_claim_resting_on_other_claims_is_not_called_not_checkable(live_host, mounted_browser):
-    # Arrange: F02 cites no file; the provider supports it through F01.
-    _, bundle, _ = live_host
+def test_a_claim_resting_on_another_has_the_state_of_its_files(live_host, mounted_browser):
+    # Arrange: F02 cites no file; it rests on F01, whose copy has changed.
+    project, bundle, _ = live_host
     claims = json.loads((bundle / "claims.json").read_text())
     listed = claims["claims"] if isinstance(claims, dict) else claims
     second = next(c for c in listed if c["claim_id"] == "F02")
-    for key in ("source_file", "source_hash"):
+    for key in ("source_file", "source_hash", "project_source"):
         second.pop(key, None)
+    second["supports"] = ["F01"]
     (bundle / "claims.json").write_text(json.dumps(claims))
-    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
-        {"claim_id": "F01", "state": "supported", "reason": "Read again."},
-        {"claim_id": "F02", "state": "supported", "reason": "Its support verifies."}]}))
+    write_report(project, bundle)
+    (bundle / "sources" / "gdp.csv").write_text("other\n")
     # Act
     with _reader(mounted_browser, 1_280, 800) as page:
-        page.wait_for_selector('.lp-claim[data-claim-id="F02"] .lp-claim-live')
-        text = page.locator("#live-paper-live-checked").inner_text()
-        chip = page.locator('.lp-claim[data-claim-id="F02"] .lp-claim-live').first.inner_text()
+        page.wait_for_selector('.lp-claim[data-claim-id="F02"][data-present-group="changed"]')
+        rows = page.evaluate(ROWS)
     # Assert
-    assert ("1 cite no file of their own" in text, "not checkable" in text, chip) == (
-        True, False, "No file to re-check"), text
+    assert sorted(rows) == ["F01:changed", "F02:changed"]
 
 
 @pytest.fixture
 def provider_host(tmp_path):
     """A host whose provider re-reads the values on GET live_url (writes the live report)."""
-    project, bundle = make_project(tmp_path)
+    project, bundle = make_recorded_project(tmp_path)
     calls = []
 
     def live(request):
@@ -230,7 +237,7 @@ def test_the_reader_shows_old_and_new_numbers_from_the_providers_live_report(
         page.evaluate(RECHECK)
         page.wait_for_selector('#live-paper-live-status[data-state="broken"]')
         text = page.locator("#live-paper-live-status").inner_text()
-        chip = page.locator('.lp-claim[data-claim-id="F01"] .lp-claim-live').first.inner_text()
+        chip = page.locator('.lp-claim[data-claim-id="F01"] > .lp-claim-present').first.inner_text()
         _shot(page, "live-status-provider-numbers")
         errors = page.lp_errors
     # Assert: 数値が一致しない with both numbers, and the new numbers offered.
@@ -240,13 +247,13 @@ def test_the_reader_shows_old_and_new_numbers_from_the_providers_live_report(
         chip,
         set(calls),
         errors,
-    ) == (True, True, "数値が一致しない", {"GET"}, []), text
+    ) == (True, True, "不一致", {"GET"}, []), text
 
 
 @pytest.fixture
 def button_only_host(tmp_path):
     """A host that lets the reader check only from its 再確認 button."""
-    project, bundle = make_project(tmp_path)
+    project, bundle = make_recorded_project(tmp_path)
     context = BundleContext(
         source=BundleSource.from_directory(bundle),
         resource_root=project,
@@ -268,7 +275,8 @@ def test_with_only_the_button_trigger_the_reader_checks_when_asked(button_only_h
         page.evaluate(RECHECK)  # not a trigger here: nothing is checked
         page.wait_for_timeout(500)
         before = page.locator("#live-paper-live-checked").count()
-        (bundle / "sources" / "jobs.csv").unlink()
+        rows = page.evaluate(ROWS)
+        (bundle / "sources" / "jobs.csv").write_text("month,ratio\n2026-10,1.19\n")
         # Act
         page.evaluate("() => { document.getElementById('live-paper-root').lang = 'ja'; }")
         page.get_by_role("button", name="Re-check").click()
@@ -278,8 +286,8 @@ def test_with_only_the_button_trigger_the_reader_checks_when_asked(button_only_h
         _shot(page, "live-status-recheck-button")
         errors = page.lp_errors
     # Assert
-    assert (before, "F02: 元資料がない" in broken, when.startswith("最終確認"), errors) == (
-        0, True, True, []), (broken, when)
+    assert (before, sorted(rows), "F02: jobs.csv" in broken, when.startswith("最終確認"), errors) == (
+        0, ["F01:recorded", "F02:recorded"], True, True, []), (broken, when)
 
 
 UNANSWERED = "#live-paper-live-unanswered"
@@ -288,7 +296,7 @@ UNANSWERED = "#live-paper-live-unanswered"
 @pytest.fixture
 def silent_host(tmp_path):
     """A host whose live check never answers: the server refuses it."""
-    project, bundle = make_project(tmp_path)
+    project, bundle = make_recorded_project(tmp_path)
     context = BundleContext(
         source=BundleSource.from_directory(bundle), resource_root=project, api_base="/mounted/paper/api/"
     )
@@ -356,24 +364,3 @@ def test_the_canvas_pdf_js_measures_with_is_not_shown(live_host, mounted_browser
         _shot(page, "no-black-box")
     # Assert
     assert not shown
-
-
-@pytest.mark.parametrize("locale, said", [
-    ("en-US", "1 claim checked against the source; 1: the source is unchanged, the number itself was not compared ("),
-    ("ja-JP", "1件を元資料で確認済み、1件は元資料が変わっていないことだけを確認（数値は照合していません）（"),
-])
-def test_the_sum_names_no_level_a_claim_did_not_reach(live_host, mounted_browser, locale, said):  # noqa: F811
-    # Arrange: the provider supports both; F02 (say, a figure) reached the first level only.
-    _, bundle, _ = live_host
-    (bundle / "evidence-report.json").write_text(json.dumps({"claims": [
-        {"claim_id": name, "state": "supported", "reason": "Read again.",
-         "verification": {"verdict": "verified", "achieved_level": level}}
-        for name, level in (("F01", 2), ("F02", 1))]}))
-    # Act
-    with _reader(mounted_browser, 1_280, 800, locale=locale) as page:
-        page.wait_for_selector("#live-paper-live-checked", state="attached")
-        page.locator("#lp-all-claims-tab").click()
-        line = page.locator("#live-paper-live-checked").inner_text()
-        _shot(page, f"live-status-mixed-levels-{locale}")
-    # Assert
-    assert line.startswith(said), line

@@ -31,7 +31,9 @@
 <nav id="lp-viewer-nav" class="lp-viewer-nav" aria-label="Pages and bookmarks" hidden></nav>
 
 <main class="live-paper-viewer-shell">
-  <p class="live-paper-subtitle">PDF.js viewer · claim anchors overlay</p>
+  {# Which page this is, for tests and tools; the reader is told whose day it shows. #}
+  <p class="live-paper-subtitle" hidden>PDF.js viewer · claim anchors overlay</p>
+  {% include "_as_of.html.j2" %}
   <div id="live-paper-pdf-host"
        data-pdf-url="{{ pdf_url }}"
        data-claims-url="{{ claims_url }}"

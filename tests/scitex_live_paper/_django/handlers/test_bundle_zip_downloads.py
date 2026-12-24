@@ -100,6 +100,21 @@ def test_the_evidence_bundle_holds_the_papers_files_and_its_supplement(evidence_
     ) == (200, "application/zip", True, True), names
 
 
+def test_the_evidence_bundle_opens_with_the_reader_itself(evidence_host):
+    # Arrange
+    _with_supplement(evidence_host)
+    page = get(evidence_host, "single-file.html").getvalue()
+    # Act
+    body = b"".join(get(evidence_host, "bundle.zip").streaming_content)
+    archive = zipfile.ZipFile(io.BytesIO(body))
+    first = archive.namelist()[0]
+    # Assert
+    assert (first, archive.read(first) == page) == (
+        f"alice_{TODAY}_wip/index.html",
+        True,
+    )
+
+
 def test_the_one_file_reader_carries_the_supplement(evidence_host):
     # Arrange
     _with_supplement(evidence_host)

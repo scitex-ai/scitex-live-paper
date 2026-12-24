@@ -40,7 +40,9 @@ from scitex_live_paper.bundle import Bundle, Claim
 from scitex_live_paper.evidence import SYMBOLS, iter_entries
 
 from .._paper_version import resolve_paper_version
+from ..evidence._present_packet import bundle_day
 from ._sdk_header import copy_sdk_header_assets, header_context
+from ._words import translator
 
 __all__ = [
     "ClaimsArtifacts",
@@ -200,6 +202,8 @@ def render_claims_sidebar(
         file_url_notice_js_url="assets/file-url-notice.js",
         total_claims=sum(not row["gone"] for row in rows),
         review=review,
+        record_day=bundle_day(bundle, review),
+        tr=translator("en"),
         paper_url=paper_url,
         symbols=SYMBOLS,
         support_by_id=(

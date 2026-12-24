@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import TWELVE_PAGES, _reader, _shot
 
@@ -54,6 +54,7 @@ def _sentence_paper(host, extra_supports=0):
             claim_id=cid,
             claim_type="text" if cid == "conclusion" else "value",
             claim_value="We conclude it." if cid == "conclusion" else "0.5",
+            status="verified",
         )
         for cid in anchors
     ]
@@ -84,6 +85,7 @@ def _sentence_paper(host, extra_supports=0):
             "graph": {"nodes": nodes, "edges": edges},
         }
     ]
+    with_files(host, "fig2")
     return root
 
 

@@ -64,7 +64,7 @@ export function bindPdfDownloads(root, claims, original) {
 
 /** The mark's colour in the reader (claim-marks.css), as 0-1 red, green, blue. */
 function pdfColor(style, status) {
-  const group = status === "sentence" ? status : markMeaning(status);
+  const group = ["sentence", "neutral"].includes(status) ? "sentence" : status === "changed" ? "failed" : markMeaning(status);
   const hex = style.getPropertyValue("--lp-group-" + group).trim();
   const digits = /^#[\da-f]{6}$/i.test(hex) ? hex.slice(1) : "6e7681";
   return digits.match(/../g).map(value => parseInt(value, 16) / 255);

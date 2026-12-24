@@ -17,7 +17,7 @@ import shutil
 
 import pytest
 
-from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host fixture
+from .test_evidence_pages import evidence_host, with_files  # noqa: F401 - shared real host fixture
 from .test_evidence_pages_browser import mounted_browser  # noqa: F401
 from .test_pdf_reader_pages_browser import TWELVE_PAGES, _reader, _shot
 
@@ -77,13 +77,14 @@ def _figure_paper(host, *, bar_x):
             }
         )
     )
+    with_files(host)
 
 
 @pytest.fixture
 def bar(evidence_host, mounted_browser):  # noqa: F811
     _figure_paper(evidence_host, bar_x=BAR_X)
     with _reader(mounted_browser, 1280, 900) as page:
-        page.wait_for_selector('.lp-rich-overlay[data-overlay-id="fig:bar"]')
+        page.wait_for_selector('.lp-rich-overlay[data-overlay-id="fig:bar"][data-status="verified"]')
         _shot(page, "figure-bar")
         yield page.evaluate(OVERLAY, "fig:bar")
 

@@ -130,7 +130,7 @@ def new_comment(stored: Mapping[str, Any]) -> dict[str, Any]:
     """``stored`` (from :func:`validate_comment`) with its id and time."""
     return {
         "id": f"c_{uuid.uuid4().hex[:8]}",
-        "created_at": datetime.datetime.now(datetime.UTC).isoformat(),
+        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         **stored,
     }
 

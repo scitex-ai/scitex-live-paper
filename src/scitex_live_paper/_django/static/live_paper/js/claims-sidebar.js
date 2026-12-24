@@ -7,7 +7,8 @@ import { withBundleContext } from "./_utils.js";
 import { ensureClaimsSidebar } from "./_utils.js";
 import { renderReverifyAllButton } from "./reverify-all.js";
 import { claimText, shortStateLabel } from "./claim-order.js";
-import { changedGroup, citationStats, claimGroup, claimKind, kindStats } from "./claim-summary.js";
+import { citationStats, claimKind, kindStats, markMeaning } from "./claim-summary.js";
+import { groupName, presentGroup, presentSentence } from "./present.js";
 import { claimsInText, inTextNotes } from "./claims-in-text.js";
 import { t } from "./i18n.js";
 import { verificationChip } from "./verification.js";
@@ -106,11 +107,11 @@ function bindClaimFilters(panel, claims, setFilter, legend, citations) {
     labelClaimTabs(tabList, claims, legend, citations);
     const byId = new Map(claims.map((claim) => [claim.claim_id, claim]));
     for (const row of feed?.querySelectorAll(".lp-claim[data-claim-id]") ?? []) {
-      markChangedRow(row, byId.get(row.dataset.claimId), legend);
+      markPresent(row, byId.get(row.dataset.claimId));
     }
   };
   relabel();
-  // The live check may move claims out of "verified" (viewer.js).
+  // What the check found (viewer.js).
   panel.addEventListener("live-paper:claims-changed", relabel);
   let type = "all";
   bindTabs(tabList, (tab) => {
@@ -249,31 +250,26 @@ const BADGE_GROUPS = {
   "verification-unverifiable": "suspect", not_checkable: "suspect", no_evidence_graph: "suspect",
 };
 
-/** Whether the row's stored badge says what the counters say of its claim. */
-function badgeHolds(badge, claim, group) {
-  const status = badge?.dataset.status;
-  if (!claim.live || !status) return true;
-  // "Registered" tells less than the check that was just made.
-  if (status === "registered" && claim.live.status === "verified") return false;
-  return (BADGE_GROUPS[status] ?? group) === group;
-}
-
-/** A row shows one badge: the stored one where it still holds, else the live one (css/live-status.css). */
-function markChangedRow(row, claim, legend) {
-  const group = changedGroup(claim, legend?.display_groups);
-  if (group) row.dataset.liveGroup = group;
-  else delete row.dataset.liveGroup;
-  if (claim?.live) {
-    const holds = !group && badgeHolds(row.querySelector(":scope > .lp-claim-status"), claim,
-      claimGroup(claim, legend?.display_groups));
-    row.dataset.badge = holds ? "stored" : "live";
+/** The row in the colour of its present state, with one badge (css/live-status.css): the
+ * stored one where it says the same, else the state's own name. */
+function markPresent(row, claim) {
+  if (!claim) return;
+  const group = presentGroup(claim);
+  row.dataset.presentGroup = group;
+  row.dataset.presentState = claim.present?.state ?? "";
+  const stored = row.querySelector(":scope > .lp-claim-status")?.dataset.status;
+  // "Registered" tells less than a state that was found.
+  const holds = Boolean(stored) && stored !== "registered" && (BADGE_GROUPS[stored] ?? markMeaning(stored)) === group;
+  row.dataset.badge = holds ? "stored" : "present";
+  let chip = row.querySelector(":scope > .lp-claim-present");
+  if (!chip) {
+    chip = document.createElement("span");
+    chip.className = "lp-claim-present";
+    row.append(chip);
   }
-  row.querySelector(":scope > .lp-claim-rests")?.remove();
-  if (!group || !claim.rests_on_broken) return;
-  const note = document.createElement("span");
-  note.className = "lp-claim-rests";
-  note.textContent = t("Rests on a changed number", {}, row);
-  row.append(note);
+  chip.dataset.group = group;
+  chip.textContent = groupName(group, row);
+  chip.title = presentSentence(claim, row);
 }
 
 export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry, legend) {
@@ -336,7 +332,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
     });
     li.appendChild(btn);
   }
-  markChangedRow(li, claim, legend);
+  markPresent(li, claim);
 
   return li;
 }

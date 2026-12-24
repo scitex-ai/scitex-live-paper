@@ -48,7 +48,7 @@ import { fetchComments, showComments } from "./comments.js";
 import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
-import { applyLiveStatus } from "./claim-summary.js";
+import { applyPresent, startPresent } from "./present.js";
 import { claimsInText, isGone, numbersInText } from "./claims-in-text.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
@@ -218,6 +218,7 @@ async function boot(rootEl) {
   // navigates. The claims list shows claims needing inspection first.
   const { packet, failure: packetFailure } = bundleInfo
     ? await loadReviewPacket(apiBase) : { packet: null, failure: null };
+  startPresent(claimsPayload?.claims);
   let shownPacket = [packet, packetFailure];
   const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
   showSummary();
@@ -241,10 +242,21 @@ async function boot(rootEl) {
     }
   }
 
+  /** The claim whose pane is on view, or undefined (another tab: it is drawn anew when it is opened). */
+  function shownDetail() {
+    return rootEl.querySelector("#lp-selection-panel:not([hidden]) .lp-claim-detail")?.dataset.claimId;
+  }
+
   // What the live check finds goes into the counts, the tabs and the PDF marks alike.
   let paintMarks = null; // once the PDF viewer is there
   rootEl.addEventListener("live-paper:live-status", (event) => {
-    applyLiveStatus(claimsPayload?.claims, event.detail);
+    const claims = claimsPayload?.claims ?? [];
+    const open = shownDetail();
+    const before = JSON.stringify(claims.find((claim) => claim.claim_id === open)?.present);
+    applyPresent(claims, event.detail);
+    const claim = claims.find((entry) => entry.claim_id === open);
+    // The open pane says the same as the rest (its chain too, which has its files' own states).
+    if (claim && (event.detail || JSON.stringify(claim.present) !== before)) showClaim(ensureClaimsSidebar(rootEl), claim, true);
     showSummary();
     rootEl.querySelector("#lp-all-claims-panel")?.dispatchEvent(new CustomEvent("live-paper:claims-changed"));
     paintMarks?.();
@@ -257,16 +269,19 @@ async function boot(rootEl) {
       triggers: bundleInfo.live_check_triggers,
       levels: bundleInfo.live_check_levels,
       nothingToCheck: numbersInText(claimsPayload) === 0,
-      claims: claimsPayload?.claims ?? [],
-      displayGroups: claimsPayload?.legend?.display_groups,
     });
   }
 
   rootEl.addEventListener("live-paper:evidence-updated", async () => {
     invalidateEvidenceGraphs();
-    closeClaimDetail(ensureClaimsSidebar(rootEl));
+    // The HTML view was drawn on the server: drawn anew, it says what holds now.
+    rootEl.querySelector("#lp-format-panel-html iframe[src]")?.contentWindow?.location.reload();
     const { packet: next, failure } = await loadReviewPacket(apiBase);
     if (next) evidence.update(next);
+    // The open pane stays open, with what holds now.
+    const open = claimsPayload?.claims?.find((claim) => claim.claim_id === shownDetail());
+    if (open) showClaim(ensureClaimsSidebar(rootEl), open, true);
+    else closeClaimDetail(ensureClaimsSidebar(rootEl));
     if (next || failure) {
       shownPacket = [next, failure];
       showSummary();

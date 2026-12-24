@@ -16,6 +16,56 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.71] - 2026-12-25
+
+### Added
+- The extra `stats` (`pip install scitex-live-paper[stats]`, also in `all`) brings SciTeX
+  Stats 1.4.2, with which a file of test results is shown as a table of tests.
+- **The evidence bundle (.zip) opens by double-click.** It now holds `index.html`, the reader
+  with the paper in it, beside the files for verification. Before, it held only those files,
+  and nothing in it could be read without another program.
+- `present` per claim, `files` (each file's own state) and `pending` in `api/live-status`;
+  `?full=1` reads every file again and trusts no remembered hash (the re-check button asks so),
+  at most once in 15 seconds.
+- Large files are read in the background, in pieces: the reader opens at once and says
+  "Checking…", which is not green. Limits, as Django settings:
+  `SCITEX_LIVE_PAPER_MAX_CHECK_FILE_BYTES` (256 MiB) and
+  `SCITEX_LIVE_PAPER_MAX_CHECK_TOTAL_BYTES` (1 GiB for one paper).
+- Evidence report: the optional top-level `checked_at`, the moment the provider compared the
+  files with their record.
+- A number that rests on the paper's own copy of a source says so in its pane when the
+  project's file has been updated since.
+
+### Changed
+- `chain` in `api/live-status` is `"broken"` only for a file that was read and differs, or a
+  value that no longer agrees. A missing file is `source_missing` as before, but proves nothing
+  and breaks no chain.
+
+### Fixed
+- On Python 3.10 comments, the names of downloads and the self-proof failed: they used a name
+  that came with Python 3.11.
+- **A number is "unchanged since the record" only when every file on its path is.** The live
+  check read the cited file alone: with the table behind a result changed, every number
+  stayed green; with the result changed, the banner said so while the selected number's pane
+  and the ticks of its chain stayed green. Every script, input and output the evidence report
+  names for a number is now read again, and the server says ONE present state per number
+  (`present` in `api/live-status`). The banner (which names the changed files), the counts, the
+  tabs, the rows, the marks on the PDF, the pane, the ticks of the chain, the HTML view, the
+  large graph page and `review.txt` all show that state, and the browser computes none.
+- **Never green by absence.** A file that is missing, too large, not readable, outside the
+  project or recorded without a hash is "not checked", with the reason, in grey. So is a number
+  whose path the report does not name, a paper without a report, and one whose report belongs to
+  another version. A copy without its files says "As of the record of <day>". Papers made without
+  this record are therefore no longer green: build them again, or add the files. Red is only a
+  file that was read and differs.
+- Files the record itself marks as outside the project leave the number "as of the record of
+  <day>", in grey, with that reason; a file inside the project that differs still makes it red.
+- A step of the graph without the field `script` names no file, so it does not change the
+  colour; the sentence says that its program was not checked. A step whose `script` names no
+  file is a run with an unknown script, and stays "not checked".
+- A site of files and an offline copy say that they show the day of the record, and their
+  "supported" is grey.
+
 ## [0.5.70] - 2026-12-25
 
 ### Added

@@ -1,0 +1,13 @@
+{# A page made from the record alone (a site of files, an offline copy) says so; its green is grey. #}
+{% if not present_now %}
+<style>
+  /* What was so on that day is not the green of files that were read again. */
+  body:has(.lp-as-of) {
+    --lp-support-supported: #59636e; --lp-support-supported-bg: #eff1f3;
+    --lp-status-verified: #59636e;
+    --lp-overlay-verified: rgba(110, 119, 129, 0.25); --lp-overlay-border-verified: #6e7781;
+  }
+  .lp-as-of { margin: 2px 0; padding: 0 8px; border-left: 4px solid #6e7781; font-size: 12px; line-height: 1.35; }
+</style>
+<p class="lp-as-of" data-lp-as-of="{{ record_day or '' }}">{% if record_day %}{{ tr("As of the record of {day}. The files were not read again for this page.", day=record_day) }}{% else %}{{ tr("As of the record. The files were not read again for this page.") }}{% endif %}</p>
+{% endif %}

@@ -2,8 +2,10 @@
 
 The bundle's ``claims.json`` states, per claim, the file the value came from
 (``source_file``) and that file's SHA-256 when the paper was built
-(``source_hash``). :func:`check_claims` re-reads those files NOW and answers,
-per claim, one of four states:
+(``source_hash``). :func:`check_claims` re-reads those files NOW. What a
+reader is shown of a claim is its ONE ``present`` state, from every file on the
+claim's path (:mod:`._present`). Beside it, ``status`` tells what was found of
+the cited file and the value alone:
 
 ``verified``
     The cited file is there and has the cited hash (and the provider's
@@ -38,27 +40,32 @@ itself stays as it was: a newer version is built as a new paper version,
 never written over this one.
 
 Hashes are SHA-256 hex; a registry's shortened form (a prefix of at least
-16 characters, e.g. 32) is accepted as a prefix of the full digest. Every file is opened through
-the descriptor-rooted :class:`~._django._evidence_files.ResourceReader`
-beneath its authorized root, and each digest is kept per worker under the
-opened file's device, inode, size and modification time, so a periodic
-re-check reads only the files that changed.
+16 characters, e.g. 32) is accepted as a prefix of the full digest. How files
+are found, read and remembered: :mod:`._file_state`.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
-import threading
-from collections import OrderedDict
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from .._django._evidence_files import ResourceError, ResourceReader
+from ._file_state import (
+    CHANGED,
+    CHECKING,
+    MAX_FILE_BYTES,
+    MAX_TOTAL_BYTES,
+    NOT_CHECKED,
+    UNCHANGED,
+    FileChecker,
+    FileRef,
+)
 from ._packet import verification_block
+from ._present import path_files, present_states
+from ._present_words import newer_words
 from ._states import NOT_CHECKABLE, SUPPORTED
 
 __all__ = [
@@ -140,59 +147,18 @@ def normalize_triggers(triggers) -> list[str]:
             found.append(name)
     return found
 
-#: Per-claim states, in the order the reader counts them.
+_WHY = {"too_large": "the file is too large to be read here.", "unreadable": "the file cannot be read.",
+        "outside": "the file lies outside the project.", "external": "the file lies outside the project.", "no_hash": "the paper keeps no usable hash of the file."}
+
+#: What was found of each claim's own cited file and value, in the order they are counted.
 STATES = ("verified", "source_changed", "source_missing", "value_mismatch", "unchecked")
 
-#: The states that break the chain from a paper to its sources.
-_BROKEN = frozenset({"source_changed", "source_missing", "value_mismatch"})
+#: What breaks the chain from a paper to its sources: a file that was read and differs, or
+#: another value. A file that is not there was not checked, which proves nothing.
+_BROKEN = frozenset({"source_changed", "value_mismatch"})
 
 #: The report state that contradicts the stated value.
 _CONTRADICTED = "not_supported"
-
-#: The shortest hash accepted as a prefix of the full digest (shortened forms are often 32).
-_MIN_HASH_CHARS = 16
-
-_DIGESTS: OrderedDict = OrderedDict()
-_DIGESTS_LOCK = threading.Lock()
-_MAX_DIGESTS = 4096
-
-
-class _Absent(Exception):
-    """The file is not beneath the root (404)."""
-
-
-def _file_digest(reader: ResourceReader, name: str) -> str:
-    """SHA-256 hex of *name* beneath the reader's root; :class:`_Absent` if absent."""
-    try:
-        with reader.open_regular_file(name) as stream:
-            info = os.fstat(stream.fileno())
-            key = (str(reader.root), name, info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns)
-            with _DIGESTS_LOCK:
-                if key in _DIGESTS:
-                    _DIGESTS.move_to_end(key)
-                    return _DIGESTS[key]
-            digest = hashlib.sha256()
-            for chunk in iter(lambda: stream.read(1 << 20), b""):
-                digest.update(chunk)
-    except ResourceError as error:
-        if error.status == 404:
-            raise _Absent(name) from None
-        raise
-    value = digest.hexdigest()
-    with _DIGESTS_LOCK:
-        _DIGESTS[key] = value
-        while len(_DIGESTS) > _MAX_DIGESTS:
-            _DIGESTS.popitem(last=False)
-    return value
-
-
-def _same_hash(cited: str, current: str) -> bool:
-    """True when *cited* is the full digest or a shortened prefix of it."""
-    cited = cited.strip().lower()
-    if cited.startswith("sha256:"):
-        cited = cited[len("sha256:"):]
-    return len(cited) >= _MIN_HASH_CHARS and current.startswith(cited)
-
 
 def _relative(name: Any) -> str | None:
     """A non-empty relative path, else None (absolute paths cite no root)."""
@@ -201,16 +167,6 @@ def _relative(name: Any) -> str | None:
     if Path(name).is_absolute():
         return None
     return name
-
-
-def _locate(readers: Iterable[ResourceReader], name: str) -> str:
-    """The digest of *name* under the first root that holds it."""
-    for reader in readers:
-        try:
-            return _file_digest(reader, name)
-        except _Absent:
-            continue
-    raise _Absent(name)
 
 
 def _report_states(report: Mapping[str, Any] | None) -> dict[str, Mapping[str, Any]]:
@@ -295,7 +251,8 @@ def _apply_live(result: dict[str, Any], entry: Mapping[str, Any], claim) -> dict
     return result
 
 
-def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None) -> dict[str, Any]:
+def _check_one(claim, checker, upstream, reported, live=None) -> dict[str, Any]:
+    """What was found of the claim's own cited file, and of its value."""
     live = live or {}
     source = _relative(claim.source_file)
     cited = claim.source_hash
@@ -319,19 +276,22 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
             return {**result, "status": "unchecked", "checked": "no_file",
                     "reason": "The claim cites no file of its own; it rests on other claims."}
         return {**result, "status": "unchecked", "reason": "The claim cites no source file and hash."}
-    try:
-        current = _locate(readers, source)
-    except _Absent:
-        if project is None and source not in shipped:
-            # Neither shipped with the paper nor a project to look in: the
-            # source is out of reach here, which is not evidence it is gone.
-            return {**result, "status": "unchecked", "checked": "unavailable",
-                    "reason": f"{source} is not shipped with the paper and the project is not available here."}
+    ref = FileRef(source, cited, "cited")
+    file = checker.states([ref])[ref.key]
+    state, why = file["state"], file.get("reason")
+    if state == CHECKING:
+        return {**result, "status": "unchecked", "checked": "checking", "reason": f"{source} is being read."}
+    if why == "not_included":
+        # Neither shipped with the paper nor a project to look in: the
+        # source is out of reach here, which is not evidence it is gone.
+        return {**result, "status": "unchecked", "checked": "unavailable",
+                "reason": f"{source} is not shipped with the paper and the project is not available here."}
+    if why == "missing":
         return {**result, "status": "source_missing", "reason": f"{source} cannot be found."}
-    except ResourceError as error:
-        return {**result, "status": "unchecked", "reason": f"{source} cannot be read ({error})."}
-    result["current_hash"] = current
-    if not _same_hash(cited, current):
+    if state == NOT_CHECKED:
+        return {**result, "status": "unchecked", "reason": f"{source}: {_WHY[why]}"}
+    result["current_hash"] = file["current_hash"]
+    if state == CHANGED:
         return {**result, "status": "source_changed",
                 "reason": f"{source} has changed since the paper was built."}
     live_entry = live.get(claim.claim_id)
@@ -354,26 +314,24 @@ def _check_one(claim, readers, project, reported, shipped=frozenset(), live=None
                                                          else "The source file has the cited hash.")))
     else:
         result.update(status="verified", checked="source", reason="The source file has the cited hash.")
-    update = _upstream(claim, cited, project)
+    update = _upstream(claim, cited, upstream)
     if update is not None:
         result["update"] = update
     return result
 
 
-def _upstream(claim, cited: str, project: ResourceReader | None) -> dict[str, Any] | None:
+def _upstream(claim, cited: str, upstream: FileChecker | None) -> dict[str, Any] | None:
     """The project file the bundle copy came from, when it is no longer the same."""
     name = _relative(claim.extras.get("project_source"))
-    if project is None or name is None:
+    if upstream is None or name is None:
         return None
-    try:
-        current = _file_digest(project, name)
-    except _Absent:
+    ref = FileRef(name, cited, "cited")
+    file = upstream.states([ref])[ref.key]
+    if file.get("reason") in ("missing", "not_included"):
         return {"source": name, "state": "missing"}
-    except ResourceError:
+    if file["state"] != CHANGED:
         return None
-    if _same_hash(cited, current):
-        return None
-    return {"source": name, "state": "changed", "cited_hash": cited, "current_hash": current}
+    return {"source": name, "state": "changed", "cited_hash": cited, "current_hash": file["current_hash"]}
 
 
 def _concerning_the_paper(claims) -> set[str]:
@@ -402,6 +360,11 @@ def check_claims(
     project_root: str | Path | None = None,
     report: Mapping[str, Any] | None = None,
     live: Mapping[str, Any] | None = None,
+    display_groups: Mapping[str, str] | None = None,
+    since: float | None = None,
+    wait: float = 0.4,
+    max_file: int = MAX_FILE_BYTES,
+    max_total: int = MAX_TOTAL_BYTES,
 ) -> dict[str, Any]:
     """Re-check every claim of *bundle* against its cited source, now.
 
@@ -424,13 +387,26 @@ def check_claims(
         claim whose shipped copy is intact, it decides that claim's state
         and update (see :func:`_apply_live`), in place of *report* and of
         the ``project_source`` hash check.
+    display_groups
+        The registry's status -> Key group map (claims.json ``display_groups``).
+    since
+        Accept only hashes taken after this moment (``time.time()``): the
+        full re-check, which trusts no remembered hash.
+    wait, max_file, max_total
+        Seconds to wait for the background hashing before a file is
+        ``checking``, and the most bytes read per file and per paper.
 
     Returns
     -------
     dict
         ``{"schema", "checked_at", "digest", "chain", "counts", "updates",
-        "claims": [...]}``. ``chain`` is ``"broken"`` when any claim is not
-        ``verified`` or ``unchecked``. Claims known not to stand in this version
+        "claims": [...], "files": {...}, "pending", "as_of"}``. Each claim's
+        ``present`` is its ONE present state (:mod:`._present`), from every
+        file on its path; ``files`` holds each of those files' own state
+        (:func:`._present.file_key`); ``pending``: some are still being read,
+        ask again. ``status`` and ``counts`` tell of the cited file alone.
+        ``chain`` is ``"broken"`` when a file on a path was read and differs,
+        or a value no longer agrees. Claims known not to stand in this version
         of the paper (``in_text`` false) are listed but not counted, and break
         the chain only when a claim in the text rests on them
         (``concerns_paper``). ``digest`` changes exactly when a
@@ -439,22 +415,38 @@ def check_claims(
     """
     bundle_root = Path(bundle.root)
     project = Path(project_root) if project_root is not None else None
-    if project is not None and project.resolve() == bundle_root.resolve():
+    is_project = project is not None and project.resolve() == bundle_root.resolve()
+    if is_project:
         project = None
     reported = _report_states(report)
     live_states = _report_states(live)
-    shipped = _shipped(getattr(bundle, "provenance", None))
-    with ResourceReader(bundle_root) as bundle_reader:
-        if project is None:
-            claims = [_check_one(c, [bundle_reader], None, reported, shipped, live_states)
-                      for c in bundle.claims]
-        else:
-            with ResourceReader(project) as project_reader:
-                claims = [
-                    _check_one(c, [bundle_reader, project_reader], project_reader,
-                               reported, shipped, live_states)
-                    for c in bundle.claims
-                ]
+    limits = {"since": since, "wait": wait, "max_file": max_file, "max_total": max_total}
+    checker = FileChecker(
+        bundle_root,
+        project,
+        copies={
+            c.extras["project_source"]: c.source_file
+            for c in bundle.claims
+            if _relative(c.extras.get("project_source")) and _relative(c.source_file)
+        },
+        shipped=_shipped(getattr(bundle, "provenance", None)),
+        is_project=is_project,
+        **limits,
+    )
+    upstream = FileChecker(project, **limits) if project is not None else None
+    # Every file is asked for at once: one wait for all of them.
+    checker.states(path_files(bundle.claims, report))
+    if upstream is not None:
+        names = [(_relative(c.extras.get("project_source")), c.source_hash) for c in bundle.claims]
+        upstream.states(FileRef(name, cited, "cited") for name, cited in names if name)
+    claims = [_check_one(c, checker, upstream, reported, live_states) for c in bundle.claims]
+    present, files = present_states(
+        bundle.claims, report, {c["claim_id"]: c for c in claims}, checker, display_groups
+    )
+    for record in claims:
+        record["present"] = present[record["claim_id"]]
+        if "update" in record and record["present"]["state"] == UNCHANGED:
+            record["present"]["newer"] = newer_words(record["update"])
     concerned = _concerning_the_paper(bundle.claims)
     for claim, record in zip(bundle.claims, claims):
         record["in_text"] = claim.in_text
@@ -464,10 +456,11 @@ def check_claims(
         if claim["in_text"] is not False:
             counts[claim["status"]] += 1
     of_the_paper = [c for c in claims if c["concerns_paper"]]
-    broken = any(c["status"] in _BROKEN for c in of_the_paper)
+    broken = any(c["status"] in _BROKEN or c["present"]["state"] == CHANGED for c in of_the_paper)
+    pending = any(f["state"] == CHECKING for f in files.values())
     updates = sum(1 for c in of_the_paper if c.get("update", {}).get("state") == "changed")
     digest = hashlib.sha256(
-        json.dumps(claims, sort_keys=True, ensure_ascii=False, default=str).encode()
+        json.dumps([claims, files], sort_keys=True, ensure_ascii=False, default=str).encode()
     ).hexdigest()
     return {
         "schema": LIVE_STATUS_SCHEMA,
@@ -478,5 +471,7 @@ def check_claims(
         "updates": updates,
         # When the provider last re-read the values (its live report), if it did.
         "values_checked_at": live.get("checked_at") if isinstance(live, Mapping) else None,
+        "pending": pending,
+        "files": {key: {k: v for k, v in f.items() if k in ("state", "reason")} for key, f in files.items()},
         "claims": claims,
     }
