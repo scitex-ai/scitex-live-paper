@@ -45,6 +45,7 @@ except ImportError as exc:  # django absent — the [server]-gated GUI capabilit
     ) from exc
 
 from scitex_sdk.host import AccessError, CapabilityUnavailable
+from scitex_sdk.turns import PdfBusy, pdf_busy_body
 
 from scitex_live_paper.ports._registry import PortNotFound
 
@@ -364,6 +365,12 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         return JsonResponse({"error": str(exc)}, status=403)
     except ResourceError as exc:
         return JsonResponse(exc.payload(), status=exc.status)
+    except PdfBusy as exc:
+        return JsonResponse(
+            pdf_busy_body(exc),
+            status=exc.status,
+            headers={"Cache-Control": "private, no-store"},
+        )
     except AccessError as exc:
         return JsonResponse({"error": str(exc)}, status=exc.status)
     except CapabilityUnavailable as exc:

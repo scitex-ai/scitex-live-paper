@@ -16,6 +16,21 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.67] - 2026-12-24
+
+### Fixed
+
+- PDFs are read one at a time in a process (`scitex_sdk.turns`). PyMuPDF does not
+  support threads, and a site answers its readers in threads of one process. This is a
+  precaution: no crash was seen.
+  The coverage check takes a few pages per turn, so a long paper does not keep
+  others waiting. Who waits longer than 10 seconds reads that other PDFs are being
+  read and can try again (503).
+
+### Changed
+
+- Needs scitex-sdk 0.5.38 (`scitex_sdk.turns`).
+
 ## [0.5.66] - 2026-12-24
 
 ### Fixed
