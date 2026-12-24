@@ -34,8 +34,8 @@ record in a paper others can read**: naming it publishes it to them.
 
 ## What readers see
 
-- The line "Written by an AI on behalf of the authors. No outside person has
-  reviewed this paper.", on the page and above every record. It cannot be
+- The line "Written by an AI on behalf of the authors. This is not a review by
+  an outside person.", on the page and above every record. It cannot be
   switched off. Never call these records peer review.
 - Exactly those who may read the paper may read the page. Without a record to
   show it answers 404.
@@ -45,7 +45,7 @@ record in a paper others can read**: naming it publishes it to them.
 
 - A file name with a folder, "..", a leading dot, control characters or another
   ending than `.md`; a symbolic link, also as the folder.
-- More than 512 KiB per record, 2 MiB together, 50 records; text that is not UTF-8.
+- More than 128 KiB per record, 512 KiB together, 50 records; text that is not UTF-8.
 - In the text: raw HTML, pictures, and links other than `http(s)` and `mailto`.
   They are shown as plain text.
 

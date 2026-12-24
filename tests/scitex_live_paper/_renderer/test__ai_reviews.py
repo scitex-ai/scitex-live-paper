@@ -116,7 +116,7 @@ def test_a_record_that_cannot_be_shown_says_why(project, content, said):
     # Act
     records, problems = read_ai_reviews(project)
     # Assert
-    assert (records, said in problems[0]) == ([], True)
+    assert (records, said in problems[0], shows_ai_reviews(project)) == ([], True, False)
 
 
 def test_the_records_together_have_a_limit(project):
@@ -211,3 +211,13 @@ def test_tables_are_shown_as_tables():
     html = to_html(text)
     # Assert
     assert "<td>1</td>" in html
+
+
+def test_a_text_is_rendered_once_for_all_visits():
+    # Arrange
+    text = "a text no other test renders"
+    first, before = to_html(text), to_html.cache_info().hits
+    # Act
+    second = to_html(text)
+    # Assert
+    assert (second, to_html.cache_info().hits - before) == (first, 1)

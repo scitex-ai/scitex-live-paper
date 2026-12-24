@@ -22,6 +22,7 @@ import datetime
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -46,14 +47,16 @@ __all__ = [
 
 FOLDER = ".scitex/live-paper/reviews"
 MAX_RECORDS = 50
-MAX_RECORD_BYTES = 512 * 1024
-MAX_TOTAL_BYTES = 2 * 1024 * 1024
+# Hostile Markdown takes long to render (512 KiB of "![": 9.5 s); these keep a visit short.
+MAX_RECORD_BYTES = 128 * 1024
+MAX_TOTAL_BYTES = 512 * 1024
 _MAX_TEXT = 200
 
-#: Stands on the page and above every record. Never called peer review.
+#: Stands on the page and above every record: what the record is, nothing about
+#: the paper, which a journal may have reviewed. Never called peer review.
 WRITTEN_BY_AI = {
-    "en": "Written by an AI on behalf of the authors. No outside person has reviewed this paper.",
-    "ja": "著者の依頼でAIが書いたものです。外部の人は、この論文を確認していません。",
+    "en": "Written by an AI on behalf of the authors. This is not a review by an outside person.",
+    "ja": "著者の依頼でAIが書いたものです。外部の人による確認ではありません。",
 }
 
 _FILE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,120}\.md")
@@ -129,21 +132,22 @@ def _lower_headings(state) -> None:
             token.tag = f"h{min(int(token.tag[1]) + 2, 6)}"
 
 
+@lru_cache(maxsize=32)
 def to_html(text: str) -> str:
     """Markdown *text* as HTML that carries nothing but text, structure and outside links."""
     return _markdown().render(text)
 
 
 def shows_ai_reviews(root: Path) -> bool:
-    """Whether a record is named and there: asked on every load of the reader, so no text is read."""
+    """Whether the page has a record to show: asked on every load of the reader, so nothing is rendered."""
     for item in read_list(root, "ai_reviews")[:MAX_RECORDS]:
         named = _named(item)
         if named is None:
             continue
         try:
             with ResourceReader(root) as reader:
-                reader.check_regular_file(f"{FOLDER}/{named[0]}")
-        except ResourceError:
+                reader.read(f"{FOLDER}/{named[0]}", limit=MAX_RECORD_BYTES).decode("utf-8")
+        except (ResourceError, UnicodeDecodeError):
             continue
         return True
     return False

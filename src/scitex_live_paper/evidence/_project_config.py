@@ -32,7 +32,7 @@ def read_config(root: Path) -> Mapping[str, Any]:
         if error.status != 404:
             _log.warning("%s could not be read: %s", CONFIG, error)
         return {}
-    except (UnicodeError, ValueError, yaml.YAMLError):
+    except (UnicodeError, ValueError, yaml.YAMLError, RecursionError):  # the last: nested too deeply
         _log.warning("%s is not valid YAML", CONFIG)
         return {}
     return config if isinstance(config, Mapping) else {}

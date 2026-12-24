@@ -15,8 +15,6 @@ try:
 except ImportError as exc:
     raise ImportError("The AI reviews page requires scitex-live-paper[server]") from exc
 
-import scitex_logging as slogging
-
 from scitex_live_paper._renderer._ai_reviews import WRITTEN_BY_AI, read_ai_reviews, shows_ai_reviews
 from scitex_live_paper._renderer._sdk_header import header_context
 from scitex_live_paper._renderer.index import _jinja_env
@@ -30,8 +28,6 @@ from .evidence_pages import _paper_version, _response
 __all__ = ["AI_REVIEWS_ENDPOINT", "ai_reviews_url", "handle_ai_reviews"]
 
 AI_REVIEWS_ENDPOINT = "ai-reviews.html"
-
-log = slogging.getLogger(__name__)
 
 _WORDS = {
     "en": {"title": "AI reviews", "back": "Back to the paper", "date": "Date", "model": "Model",
@@ -68,8 +64,6 @@ def handle_ai_reviews(request):
         return response
     root = _root(request)
     records, problems = read_ai_reviews(root) if root is not None else ([], [])
-    for problem in problems:
-        log.warning("AI reviews: %s", problem)
     if getattr(settings, "SCITEX_APP_MODE", "hub") != "standalone":
         problems = []
     if not records and not problems:
