@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.69] - 2026-12-25
+
 ### Fixed
 
 - **A paper without a registered number no longer looks checked.** The line above the
