@@ -228,8 +228,10 @@
 /* The selected claim reads as a few sentences: the value and where it
  * appears, the verdict, the source file, the graph. The rest is in one
  * collapsed "Details" (claim-details.js). */
+/* One column as wide as the pane: a long path or a wide file must not widen it. */
 .lp-claim-detail {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   font-size: 0.9rem;
   line-height: 1.45;
