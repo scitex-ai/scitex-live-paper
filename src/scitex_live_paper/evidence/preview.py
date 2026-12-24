@@ -10,6 +10,8 @@ import zipfile
 import zlib
 from pathlib import Path, PurePosixPath
 
+from scitex_sdk import turns
+
 __all__ = ["PreviewError", "preview_byte_limit", "preview_file"]
 
 
@@ -124,6 +126,8 @@ def _pdf_page(content, page):
     No region is marked: a page is the only location a PDF citation carries.
     ``text_layer`` is false for a scanned page, whose numbers were read by
     someone or something and cannot be re-read from the file.
+
+    Call it inside ``turns.pdf()``: it uses PyMuPDF and returns plain data.
     """
     import pymupdf
 
@@ -245,7 +249,8 @@ def preview_file(
     ``member`` selects an ID from a ZIP or uncompressed TAR listing. Gzip files
     are shown as files. ``page`` selects a 1-based PDF page and is ignored for
     other formats. Callers provide the original filename and verify access
-    and provenance before supplying bytes.
+    and provenance before supplying bytes. A PDF waits for its turn and raises
+    ``scitex_sdk.turns.PdfBusy`` (503) when that is not free in time.
     """
     if type(start) is not int or start < 0 or type(page) is not int or page < 1 or (
         member is not None and (type(member) is not int or member < 0)
@@ -262,7 +267,8 @@ def preview_file(
             with io.BytesIO(content) as stream:
                 return _zip(stream, member) if _has(name, {".zip"}) else _tar(stream, member)
         if _has(name, _PDF):
-            return _pdf_page(content, page)
+            with turns.pdf():
+                return _pdf_page(content, page)
         return _regular(name, content)
     except (OSError, EOFError, RuntimeError, struct.error, tarfile.TarError, zipfile.BadZipFile, zlib.error):
         raise PreviewError("The recorded file could not be decoded for preview.", "cannot_decode") from None
