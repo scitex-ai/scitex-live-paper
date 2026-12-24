@@ -183,7 +183,7 @@ def _compiled_marks(project: Path, roots: set[Path]) -> dict[str, set[str]]:
     A document is left out when its file is absent, a link, too large or in no
     known place: its claims then stay unknown, which the reader says.
     """
-    from ._django._evidence_files import ResourceError, ResourceReader
+    from .._django._evidence_files import ResourceError, ResourceReader
 
     if len(roots) != 1:
         return {}
