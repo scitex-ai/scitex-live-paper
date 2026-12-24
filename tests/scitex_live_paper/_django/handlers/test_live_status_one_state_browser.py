@@ -22,7 +22,7 @@ from .test_live_status_browser import RECHECK
 from .test_pdf_reader_pages_browser import _reader, _shot
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "evidence"))
-from test__present import FILES, RESULT, SCRIPT, TABLE, make_paper  # noqa: E402
+from test__present import FILES, RESULT, SCRIPT, TABLE, make_article, make_paper  # noqa: E402
 
 LANGUAGES = {"en-US": "en", "ja-JP": "ja"}
 
@@ -182,6 +182,25 @@ def test_a_changed_file_shows_in_every_place_and_only_for_what_rests_on_it(
     ), seen
 
 
+def test_the_chip_of_changed_numbers_has_the_red_of_the_failed_ones(served, mounted_browser):  # noqa: F811
+    # Arrange
+    project, serve = served
+    (project / TABLE).write_text("other\n")
+    with serve(), _reader(mounted_browser, 1_440, 900) as page:
+        _open(page)
+        _settled(page, "changed")
+        # Act
+        red, chip = page.evaluate("""() => {
+          const chip = document.querySelector('.lp-claim-summary-state[data-group="changed"]');
+          const probe = document.createElement('i');
+          probe.style.color = 'var(--lp-group-failed)';
+          chip.append(probe);
+          return [getComputedStyle(probe).color, getComputedStyle(chip).borderTopColor];
+        }""")
+    # Assert
+    assert chip == red
+
+
 def test_changed_back_is_green_again(served, mounted_browser):  # noqa: F811
     # Arrange
     project, serve = served
@@ -285,3 +304,27 @@ def test_the_button_reads_every_file_again(served, mounted_browser):  # noqa: F8
         url = asked.value.url
     # Assert
     assert "full=1" in url
+
+
+@pytest.mark.parametrize("locale", list(LANGUAGES))
+def test_a_step_without_a_file_carries_no_mark_and_the_articles_copy_is_shown(served, mounted_browser, tmp_path, locale):  # noqa: F811
+    # Arrange: an article whose number is calculated in two steps.
+    project, article = make_article(tmp_path)
+    context = BundleContext(source=BundleSource.from_directory(article), resource_root=project,
+                            api_base="/mounted/paper/api/")
+    urlconf = type("ArticleURLConf", (), {"urlpatterns": [
+        path("mounted/paper/", include(mount(resolver=lambda request, **_: context)))]})
+    # Act
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]), \
+            _reader(mounted_browser, 1_440, 900, locale=locale) as page:
+        _open(page, "jobs")
+        _settled(page, "verified", "jobs")
+        page.wait_for_selector(".lp-claim-detail >> text=/^month/")
+        seen = page.evaluate(SEEN)
+        icons = page.evaluate("""() => [...document.querySelectorAll('.lp-chain-row[data-state="step"]')]
+          .map((row) => row.querySelector('.lp-chain-icon').textContent)""")
+        _shot(page, f"one-state-steps-{locale}")
+    # Assert
+    assert (seen["counts"], sorted(seen["chain"].values()), set(icons),
+            "SERI calculates 4.5% = (a - b) / b" in seen["chain"]) == (
+        {"verified": 3}, ["step", "step", "verified", "verified"], {""}, True), seen

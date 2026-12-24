@@ -123,7 +123,7 @@
 
 .lp-claim-summary-state[data-group="verified"] { --swatch: var(--lp-group-verified); }
 .lp-claim-summary-state[data-group="suspect"] { --swatch: var(--lp-group-suspect); }
-.lp-claim-summary-state[data-group="changed"] { --swatch: var(--lp-group-suspect); }
+.lp-claim-summary-state[data-group="changed"] { --swatch: var(--lp-group-failed); }
 .lp-claim-summary-state[data-group="failed"] { --swatch: var(--lp-group-failed); }
 .lp-claim-summary-state[data-group="exception"] { --swatch: var(--lp-group-exception); }
 

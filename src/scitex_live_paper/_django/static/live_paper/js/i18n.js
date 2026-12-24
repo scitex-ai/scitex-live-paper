@@ -42,7 +42,7 @@ const JA = {
   "As of the record": "記録のとおり",
   "Not checked": "確認できていません",
   "unchanged since the record": "記録と同じ", "changed since the record": "記録のあとに変更",
-  "not confirmed": "未確認", "outside the check": "対象外", "being checked": "確認中", "as of the record": "記録のとおり",
+  "not confirmed": "未確認", "outside the check": "対象外", "being checked": "確認中", "a step: the record names no file for it": "処理の段階（ファイルの記録なし）", "as of the record": "記録のとおり",
   "When the paper was made: {verdict}": "論文を作ったとき：{verdict}",
   "For the authors: build the paper again with the present version, or add the files, and it can be checked.":
     "著者の方へ：いまの版で論文を作り直すか、ファイルを加えると、確認できます。",

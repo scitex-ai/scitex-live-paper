@@ -636,6 +636,7 @@ var JA = {
   "not confirmed": "\u672A\u78BA\u8A8D",
   "outside the check": "\u5BFE\u8C61\u5916",
   "being checked": "\u78BA\u8A8D\u4E2D",
+  "a step: the record names no file for it": "\u51E6\u7406\u306E\u6BB5\u968E\uFF08\u30D5\u30A1\u30A4\u30EB\u306E\u8A18\u9332\u306A\u3057\uFF09",
   "as of the record": "\u8A18\u9332\u306E\u3068\u304A\u308A",
   "When the paper was made: {verdict}": "\u8AD6\u6587\u3092\u4F5C\u3063\u305F\u3068\u304D\uFF1A{verdict}",
   "For the authors: build the paper again with the present version, or add the files, and it can be checked.": "\u8457\u8005\u306E\u65B9\u3078\uFF1A\u3044\u307E\u306E\u7248\u3067\u8AD6\u6587\u3092\u4F5C\u308A\u76F4\u3059\u304B\u3001\u30D5\u30A1\u30A4\u30EB\u3092\u52A0\u3048\u308B\u3068\u3001\u78BA\u8A8D\u3067\u304D\u307E\u3059\u3002",
@@ -2791,7 +2792,8 @@ var ICONS = {
   changed: "\u2717",
   checking: "\u2026",
   recorded: "\u25CB",
-  unchecked: "\u25CB"
+  unchecked: "\u25CB",
+  step: ""
 };
 var files = null;
 var states = /* @__PURE__ */ new Map();
@@ -4193,7 +4195,7 @@ var ORDER = { claim: 0, output: 1, process: 2, input: 3 };
 var KIND2 = { claim: "claim", output: "output", process: "run", input: "input" };
 var SHOWN = 8;
 var GROUP = 3;
-var WORST = ["failed", "changed", "checking", "unchecked", "recorded", "suspect", "exception", "verified"];
+var WORST = ["failed", "changed", "checking", "unchecked", "recorded", "suspect", "exception", "verified", "step"];
 var openStacks = /* @__PURE__ */ new Map();
 function el5(tag, className, text2) {
   const node = document.createElement(tag);
@@ -4209,6 +4211,7 @@ function nodeState(node, claimId) {
     const now2 = groupOf(node.label) ?? (node.starts ? groupOf(claimId) : null) ?? "recorded";
     return node.state === "not_supported" && now2 !== "changed" ? "failed" : now2;
   }
+  if (!node.file_key && !node.failure) return "step";
   const now = fileGroup(node.file_key);
   return node.failure && now !== "changed" ? now === "unchecked" ? now : "failed" : now;
 }
@@ -4220,7 +4223,8 @@ var WORD = {
   exception: "outside the check",
   checking: "being checked",
   recorded: "as of the record",
-  unchecked: "not checked"
+  unchecked: "not checked",
+  step: "a step: the record names no file for it"
 };
 var NAME = { claim: "Claim", output: "Output", process: "Run", input: "Input" };
 function buildChain(body, { stateKey } = {}) {
@@ -4251,7 +4255,8 @@ function buildChain(body, { stateKey } = {}) {
     button.dataset.state = state;
     button.setAttribute("aria-pressed", "false");
     const path = node.kind === "process" && node.file ? node.file : node.label;
-    const name = node.kind === "claim" ? node.label ?? "claim" : baseName(path);
+    const words2 = state === "step" && /\s/.test(String(path ?? ""));
+    const name = node.kind === "claim" ? node.label ?? "claim" : words2 ? String(path) : baseName(path);
     button.title = path ?? "";
     button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}` + (node.failure_label ? ` (${t(node.failure_label)})` : ""));
     button.append(

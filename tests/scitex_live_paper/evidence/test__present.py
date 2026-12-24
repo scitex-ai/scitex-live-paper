@@ -692,3 +692,130 @@ def test_a_registered_number_is_as_good_as_its_comparison(paper, entry, group):
     # Assert
     assert found == group
 
+
+# -- an article whose steps are no files (as SERI's articles are written) ----------------
+
+TABLES = {"cpi": ".scitex/seri/runs/2026-10-a/cpi.csv", "jobs": ".scitex/seri/runs/2026-10-b/jobs.csv"}
+
+
+def make_article(root: Path) -> tuple[Path, Path]:
+    """``(project, article)``: an article with its own copies of tables kept under ``.scitex/seri/runs``.
+
+    One number read from a table, one calculated from a table in two steps, and a figure
+    drawn from a summary and a recipe that lie in the article. No step names a script.
+    """
+    project = root / "seri-project"
+    article = project / "articles" / "2026-10" / "monthly" / "v1"
+    claims, entries = [], []
+
+    def claim(name, value, kind, source, **more):
+        claims.append({"claim_id": name, "file_path": "manuscript.pdf", "claim_type": kind, "claim_value": value,
+                       "status": "verified", "source_file": source, "source_hash": sha(article / source),
+                       "anchor": {"page": 1, "bbox": [72, 640 - 40 * len(claims), 200, 655 - 40 * len(claims)]}, **more})
+
+    def entry(name, kind, value, nodes, edges):
+        entries.append({"claim_id": name, "claim_type": kind, "location": {"file": "manuscript.pdf", "page": 1},
+                        "stated_text": value, "stated_value": value, "source": {"file": claims[-1]["source_file"]},
+                        "state": "supported", "reason": "元の資料の同じ場所を読み直しました。",
+                        "verification": {"verdict": "verified", "achieved_level": 2, "checked_at": "2026-12-24T01:00:00Z"},
+                        "graph": {"nodes": [*nodes, {"id": name, "kind": "claim", "label": value}],
+                                  "edges": [{"source": a, "target": b} for a, b in edges]}})
+
+    def file_node(name, kind="input"):
+        return {"id": name, "kind": kind, "label": name, "hash": sha(article / name)}
+
+    for name, table in TABLES.items():
+        copy = article / "sources" / Path(table).parent.name / Path(table).name
+        for place in (project / table, copy):
+            place.parent.mkdir(parents=True, exist_ok=True)
+            place.write_text(f"month,value\n2026-10,{len(name)}.5\n")
+        source = copy.relative_to(article).as_posix()
+        steps = [{"id": "extract", "kind": "process", "label": 'seri.public-sources.extract {"cell": "B2"}'}]
+        edges = [(source, "extract"), ("extract", name)]
+        if name == "jobs":
+            steps.append({"id": "calculate", "kind": "process", "label": "SERI calculates 4.5% = (a - b) / b"})
+            edges += [("extract", "calculate"), ("calculate", name)]
+        claim(name, f"{len(name)}.5", "statistic", source, project_source=table)
+        entry(name, "statistic", f"{len(name)}.5", [file_node(source), *steps], edges)
+    for name in ("figures/fig1.png", "figures/fig1.csv", "figures/fig1.yaml"):
+        (article / name).parent.mkdir(exist_ok=True)
+        (article / name).write_text(name)
+    shutil.copyfile(FIXTURE_PDF, article / "manuscript.pdf")
+    claim("figure", "図1", "figure", "figures/fig1.png")
+    entry("figure", "figure", "図1", [
+        file_node("figures/fig1.csv"), file_node("figures/fig1.yaml"),
+        {"id": "figrecipe", "kind": "process", "label": "FigRecipe"}, file_node("figures/fig1.png", "output")],
+        [("figures/fig1.csv", "figrecipe"), ("figures/fig1.yaml", "figrecipe"), ("figrecipe", "figures/fig1.png"),
+         ("figures/fig1.png", "figure")])
+    (article / "claims.json").write_text(json.dumps({"claims": claims}))
+    (article / "evidence-report.json").write_text(json.dumps({
+        "schema": "scitex-live-paper.evidence-report", "schema_version": "1.4.0",
+        "provider": {"name": "seri", "version": "1"}, "project_name": "SERI", "claims": entries}))
+    return project, article
+
+
+@pytest.fixture
+def article(tmp_path):
+    return make_article(tmp_path)
+
+
+@pytest.mark.parametrize("alone", [False, True])
+def test_steps_that_are_no_files_leave_an_untouched_article_green(article, alone):
+    # Arrange: with its project, and as a copy that carries its own tables.
+    project, folder = article
+    # Act
+    status = check(project, bundle=folder, alone=alone)
+    # Assert
+    assert (states(status), set(states(status, "group").values()), status["claims"][1]["present"]["say"]["en"]) == (
+        dict.fromkeys(("cpi", "jobs", "figure"), "unchanged"), {"verified"},
+        "The file it rests on is unchanged since the record. 2 steps name no program, so their programs were not checked.")
+
+
+@pytest.mark.parametrize(("changed", "red"), [
+    ("sources/2026-10-b/jobs.csv", "jobs"), ("figures/fig1.csv", "figure"), ("figures/fig1.png", "figure")])
+def test_a_changed_file_beside_a_step_is_red(article, changed, red):
+    # Arrange
+    project, folder = article
+    (folder / changed).write_text("other")
+    # Act
+    found = states(check(project, bundle=folder))
+    # Assert
+    assert found == {**dict.fromkeys(("cpi", "jobs", "figure"), "unchanged"), red: "changed"}
+
+
+def test_a_table_updated_in_the_project_leaves_the_article_as_it_is(article):
+    # Arrange
+    project, folder = article
+    (project / TABLES["cpi"]).write_text("month,value\n2026-10,9.9\n")
+    # Act
+    present = {c["claim_id"]: c["present"] for c in check(project, bundle=folder)["claims"]}
+    # Assert
+    assert (present["cpi"]["state"], "cpi.csv" in present["cpi"]["newer"]["ja"], "newer" in present["jobs"]) == (
+        "unchanged", True, False)
+
+
+def _cpi(folder, change) -> None:
+    path = folder / "evidence-report.json"
+    report = json.loads(path.read_text())
+    change(report["claims"][0]["graph"]["nodes"])
+    path.write_text(json.dumps(report))
+
+
+@pytest.mark.parametrize(("change", "reason"), [
+    # a step names a script, but its content was not recorded: a file that should be checked
+    (lambda nodes: nodes[1].update(script={"file": "scripts/extract.py"}), "no_hash"),
+    # a script is recorded with its hash and is not there
+    (lambda nodes: nodes[1].update(script={"file": "scripts/extract.py", "hash": "a" * 64}), "missing"),
+    # a table of the path without a hash
+    (lambda nodes: nodes.insert(0, {"id": "x", "kind": "input", "label": "data/other.csv"}), "no_hash"),
+    # only steps: the record names no file at all
+    (lambda nodes: nodes.__delitem__(0), "no_path"),
+])
+def test_a_file_that_should_be_there_still_makes_the_number_grey(article, change, reason):
+    # Arrange
+    project, folder = article
+    _cpi(folder, change)
+    # Act
+    present = check(project, bundle=folder)["claims"][0]["present"]
+    # Assert
+    assert (present["state"], present["reason"], present["group"]) == ("not_checked", reason, "unchecked")
