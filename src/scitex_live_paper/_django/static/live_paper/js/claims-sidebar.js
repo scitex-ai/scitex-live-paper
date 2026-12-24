@@ -248,6 +248,7 @@ const BADGE_GROUPS = {
   "verification-verified": "verified", supported: "verified",
   "verification-contradicted": "failed", not_supported: "failed",
   "verification-unverifiable": "suspect", not_checkable: "suspect", no_evidence_graph: "suspect",
+  declared_exception: "exception",
 };
 
 /** The row in the colour of its present state, with one badge (css/live-status.css): the
@@ -309,7 +310,7 @@ export function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, en
     // The list is narrow: a short state name, the full label on hover.
     // "✓ Supported" -> "✓ 根拠あり" in a Japanese reader (claim-order.js stays DOM-free).
     statusBadge.textContent = shortStateLabel(entry)
-      .replace(/(Not supported|Not checkable|No graph|Supported)$/, (name) => t(name));
+      .replace(/(Not supported|Not checkable|No graph|Declared by hand|Supported)$/, (name) => t(name));
     const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
     statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {

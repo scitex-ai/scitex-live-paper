@@ -148,7 +148,7 @@ def export_review_cmd(
         return
     target = Path(out_path)
     if dry_run:
-        n = len(packet["needs_inspection"]) + len(packet["supported"])
+        n = sum(packet["counts"].values())
         click.echo(f"DRY RUN — would write {target} ({n} registered claims, {fmt})")
         return
     if target.exists() and not yes:

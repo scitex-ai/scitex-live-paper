@@ -1,7 +1,8 @@
 /* scitex-live-paper / evidence-support states of REGISTERED claims.
  *
- * Four states (scitex_live_paper.evidence), one selector each:
+ * Five states (scitex_live_paper.evidence), one selector each:
  *   supported          the provider checked the value and its sources
+ *   declared_exception a step behind the value was declared by hand, not re-run
  *   not_supported      something the provider checked does not hold
  *   not_checkable      VALUE_UNCHECKED — registered, value has no locator
  *   no_evidence_graph  no recorded computation connects it to a source
@@ -20,6 +21,8 @@
   --lp-support-not_checkable-bg: #fdf0c8;
   --lp-support-no_evidence_graph: #4d4d4d;  /* grey, dotted            ∅ */
   --lp-support-no_evidence_graph-bg: #ececec;
+  --lp-support-declared_exception: #8250df;  /* purple, double          † */
+  --lp-support-declared_exception-bg: #f3ecfd;
 }
 
 .lp-support-badge {
@@ -53,6 +56,11 @@ mark.lp-claim-span[data-support="no_evidence_graph"] {
   color: var(--lp-support-no_evidence_graph);
   background: var(--lp-support-no_evidence_graph-bg);
 }
+[data-support="declared_exception"].lp-support-badge,
+mark.lp-claim-span[data-support="declared_exception"] {
+  color: var(--lp-support-declared_exception);
+  background: var(--lp-support-declared_exception-bg);
+}
 
 mark.lp-claim-span {
   padding: 0 2px;
@@ -65,6 +73,7 @@ mark.lp-claim-span[data-support="supported"] { text-decoration-style: solid; }
 mark.lp-claim-span[data-support="not_supported"] { text-decoration-style: wavy; }
 mark.lp-claim-span[data-support="not_checkable"] { text-decoration-style: dashed; }
 mark.lp-claim-span[data-support="no_evidence_graph"] { text-decoration-style: dotted; }
+mark.lp-claim-span[data-support="declared_exception"] { text-decoration-style: double; }
 mark.lp-claim-span a {
   color: inherit;
   text-decoration: none;
@@ -133,6 +142,7 @@ mark.lp-claim-span sup {
 .lp-claim-evidence[data-support="not_supported"] { border-left-color: var(--lp-support-not_supported); }
 .lp-claim-evidence[data-support="not_checkable"] { border-left-color: var(--lp-support-not_checkable); }
 .lp-claim-evidence[data-support="no_evidence_graph"] { border-left-color: var(--lp-support-no_evidence_graph); }
+.lp-claim-evidence[data-support="declared_exception"] { border-left-color: var(--lp-support-declared_exception); }
 .lp-claim-evidence p { margin: 4px 0; }
 .lp-claim-evidence-details { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #57606a; }
 
@@ -191,6 +201,7 @@ mark.lp-claim-span sup {
 .lp-claim-verdict[data-support="supported"] { color: var(--lp-support-supported, #1a7f37); }
 .lp-claim-verdict[data-support="not_supported"] { color: var(--lp-support-not_supported, #cf222e); }
 .lp-claim-verdict[data-support="not_checkable"] { color: var(--lp-support-not_checkable, #9a6700); }
+.lp-claim-verdict[data-support="declared_exception"] { color: var(--lp-support-declared_exception, #8250df); }
 
 .lp-claim-panel-more,
 .lp-claim-evidence-more { margin-top: 10px; font-size: 13px; }

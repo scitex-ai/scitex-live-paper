@@ -35,6 +35,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import escape
 
 from scitex_live_paper.evidence import (
+    DECLARED,
+    LABELS,
+    SUPPORTED,
     SYMBOLS,
     claim_drawing,
     iter_entries,
@@ -324,7 +327,8 @@ def render_paper(
         claims_url=claims_url,
         nav_groups=[
             ("Needs inspection", [e for e in entries if e["needs_inspection"]]),
-            ("Supported", [e for e in entries if not e["needs_inspection"]]),
+            (LABELS[DECLARED], [e for e in entries if e["state"] == DECLARED]),
+            ("Supported", [e for e in entries if e["state"] == SUPPORTED]),
         ],
         claims_data=[] if inline else claims_data(review, figure_claims),
         figure_claims=figure_claims,

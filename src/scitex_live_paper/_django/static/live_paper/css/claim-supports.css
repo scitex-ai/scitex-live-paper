@@ -7,6 +7,7 @@
   --lp-support-supported: var(--lp-mark-verified, #2da44e);
   --lp-support-not_supported: var(--lp-mark-failed, #cf222e);
   --lp-support-not_checkable: var(--lp-mark-suspect, #d29922);
+  --lp-support-declared_exception: var(--lp-status-exception, #8250df);
   --lp-support-unknown: color-mix(in srgb, currentColor 45%, transparent);
 }
 
@@ -39,6 +40,7 @@
 .lp-support-spines line[data-state="supported"] { stroke: var(--lp-support-supported); }
 .lp-support-spines line[data-state="not_supported"] { stroke: var(--lp-support-not_supported); stroke-width: 2.5; }
 .lp-support-spines line[data-state="not_checkable"] { stroke: var(--lp-support-not_checkable); }
+.lp-support-spines line[data-state="declared_exception"] { stroke: var(--lp-support-declared_exception); }
 .lp-support-spines line.lp-support-away { stroke-dasharray: 4 4; }
 
 /* A lit support: an outline and a soft glow in its state's colour. Scoped as
@@ -53,6 +55,7 @@
 .pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="supported"] { --lp-support-glow: var(--lp-support-supported); }
 .pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="not_supported"] { --lp-support-glow: var(--lp-support-not_supported); }
 .pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="not_checkable"] { --lp-support-glow: var(--lp-support-not_checkable); }
+.pdf-viewer-host .lp-rich-overlay.lp-support-lit[data-support-state="declared_exception"] { --lp-support-glow: var(--lp-support-declared_exception); }
 
 .lp-support-chip {
   position: absolute;

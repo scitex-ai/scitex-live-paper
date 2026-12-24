@@ -477,6 +477,7 @@
   --lp-status-not_supported: #b34700;
   --lp-status-not_checkable: #7a5400;
   --lp-status-no_evidence_graph: #4d4d4d;
+  --lp-status-declared_exception: var(--lp-status-exception);
   --lp-status-unassessed: #6e7681;
   /* Transient client-side UI states (NOT claims.json statuses). */
   --lp-status-error: #f85149;
@@ -647,6 +648,9 @@
 .lp-claim[data-status="no_evidence_graph"] {
   border-left-color: var(--lp-status-no_evidence_graph);
 }
+.lp-claim[data-status="declared_exception"] {
+  border-left-color: var(--lp-status-declared_exception);
+}
 .lp-claim[data-status="unassessed"] {
   border-left-color: var(--lp-status-unassessed);
 }
@@ -719,6 +723,9 @@
 }
 .lp-claim-status[data-status="no_evidence_graph"] {
   background: var(--lp-status-no_evidence_graph);
+}
+.lp-claim-status[data-status="declared_exception"] {
+  background: var(--lp-status-declared_exception);
 }
 .lp-claim-status[data-status="unassessed"] {
   background: var(--lp-status-unassessed);
@@ -1297,6 +1304,7 @@
   margin-block-start: 12px;
   border-block-start: 1px solid var(--border-color, #a4afbd);
   padding-block-start: 8px;
+  overflow-wrap: anywhere; /* a path has no spaces */
 }
 
 .lp-source-preview-status {

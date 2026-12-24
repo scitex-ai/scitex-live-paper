@@ -113,7 +113,7 @@ export function presentElement(claim, node) {
   // The sentences of what was not checked say the state themselves.
   if (!NEUTRAL.includes(group)) words.append(name, " ");
   words.append(presentSentence(claim, node));
-  if (group === "recorded" || group === "unchecked") {
+  if ((group === "recorded" || group === "unchecked") && !claim?.present?.not_published) {
     const hint = document.createElement("small");
     hint.textContent = authorHint(node);
     words.append(" ", hint);

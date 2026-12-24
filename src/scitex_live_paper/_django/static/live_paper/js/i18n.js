@@ -113,6 +113,7 @@ const JA = {
   "Supported": "根拠あり",
   "Not checkable": "確かめられない",
   "No graph": "経路の記録なし",
+  "Declared by hand": "手で申告",
   // How far a passed check reaches (check-scope.js)
   "Checked up to this value. What the sentence concludes is up to the authors.":
     "確認したのは、この数値までです。文の解釈は著者によるものです。",
@@ -225,6 +226,7 @@ const JA = {
   "Not supported": "根拠と一致しない",
   "Registered, not checkable": "登録済み・確認できない",
   "No evidence graph": "根拠の経路なし",
+  "Declared by hand, not re-run": "手で申告・再実行なし",
   "Details": "詳細",
   "Printed in: {places}": "掲載場所：{places}",
   "Not marked in the PDFs": "PDF 上に印なし",
@@ -292,7 +294,7 @@ const JA = {
   "Rests on {n} claim": "根拠の数値 {n}件",
   "fails: {names}": "不一致：{names}",
   "not marked in the paper: {names}": "本文に印のない根拠：{names}",
-  "holds": "根拠あり", "fails": "不一致", "cannot be checked": "確かめられない", "has no evidence": "経路の記録なし",
+  "holds": "根拠あり", "fails": "不一致", "cannot be checked": "確かめられない", "has no evidence": "経路の記録なし", "declared by hand": "手で申告",
   "Inspect reference {key} ({state})": "文献 {key} を見る（{state}）",
   "Inspect citation {key} ({state})": "引用 {key} を見る（{state}）",
   "Copy full hash: {hash}": "指紋（ハッシュ）全体をコピー：{hash}",

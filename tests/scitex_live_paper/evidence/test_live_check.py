@@ -17,9 +17,15 @@ import yaml
 
 from scitex_live_paper import bundle as bundle_module
 from scitex_live_paper.evidence import _file_state
-from scitex_live_paper.evidence.live_check import LIVE_STATUS_SCHEMA, check_claims
+from scitex_live_paper.evidence.live_check import LIVE_STATUS_SCHEMA
+from scitex_live_paper.evidence.live_check import check_claims as _check_claims
 
 FIXTURE_PDF = Path(__file__).resolve().parents[1] / "fixtures" / "bundle-min" / "manuscript.pdf"
+
+
+def check_claims(*given, **options):
+    """The check with time to read the files: on a busy machine the reader's 0.4 s are not enough."""
+    return _check_claims(*given, **{"wait": 20.0, **options})
 
 
 def _sha(path: Path) -> str:

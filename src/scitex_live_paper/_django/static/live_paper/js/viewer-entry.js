@@ -703,6 +703,7 @@ var JA = {
   "Supported": "\u6839\u62E0\u3042\u308A",
   "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
   "No graph": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  "Declared by hand": "\u624B\u3067\u7533\u544A",
   // How far a passed check reaches (check-scope.js)
   "Checked up to this value. What the sentence concludes is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u6570\u5024\u307E\u3067\u3067\u3059\u3002\u6587\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
   "Checked up to this figure. What the text concludes from it is up to the authors.": "\u78BA\u8A8D\u3057\u305F\u306E\u306F\u3001\u3053\u306E\u56F3\u307E\u3067\u3067\u3059\u3002\u56F3\u306E\u89E3\u91C8\u306F\u8457\u8005\u306B\u3088\u308B\u3082\u306E\u3067\u3059\u3002",
@@ -802,6 +803,7 @@ var JA = {
   "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
   "Registered, not checkable": "\u767B\u9332\u6E08\u307F\u30FB\u78BA\u8A8D\u3067\u304D\u306A\u3044",
   "No evidence graph": "\u6839\u62E0\u306E\u7D4C\u8DEF\u306A\u3057",
+  "Declared by hand, not re-run": "\u624B\u3067\u7533\u544A\u30FB\u518D\u5B9F\u884C\u306A\u3057",
   "Details": "\u8A73\u7D30",
   "Printed in: {places}": "\u63B2\u8F09\u5834\u6240\uFF1A{places}",
   "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
@@ -891,6 +893,7 @@ var JA = {
   "fails": "\u4E0D\u4E00\u81F4",
   "cannot be checked": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
   "has no evidence": "\u7D4C\u8DEF\u306E\u8A18\u9332\u306A\u3057",
+  "declared by hand": "\u624B\u3067\u7533\u544A",
   "Inspect reference {key} ({state})": "\u6587\u732E {key} \u3092\u898B\u308B\uFF08{state}\uFF09",
   "Inspect citation {key} ({state})": "\u5F15\u7528 {key} \u3092\u898B\u308B\uFF08{state}\uFF09",
   "Copy full hash: {hash}": "\u6307\u7D0B\uFF08\u30CF\u30C3\u30B7\u30E5\uFF09\u5168\u4F53\u3092\u30B3\u30D4\u30FC\uFF1A{hash}",
@@ -2606,10 +2609,10 @@ function bindEvidencePane(container) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/claim-order.js
-var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "supported"];
+var STATE_ORDER = ["not_supported", "not_checkable", "no_evidence_graph", "declared_exception", "supported"];
 function evidenceIndex(packet) {
   const index = /* @__PURE__ */ new Map();
-  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.supported ?? []]) {
+  for (const entry of [...packet?.needs_inspection ?? [], ...packet?.declared ?? [], ...packet?.supported ?? []]) {
     if (entry && typeof entry.claim_id === "string") index.set(entry.claim_id, entry);
   }
   return index;
@@ -2682,7 +2685,8 @@ var SHORT_STATE = {
   supported: "Supported",
   not_supported: "Not supported",
   not_checkable: "Not checkable",
-  no_evidence_graph: "No graph"
+  no_evidence_graph: "No graph",
+  declared_exception: "Declared by hand"
 };
 function shortStateLabel(entry) {
   const name = SHORT_STATE[entry?.state] ?? entry?.label ?? entry?.state ?? "";
@@ -2856,7 +2860,7 @@ function presentElement(claim, node) {
   name.textContent = groupName(group, node);
   if (!NEUTRAL.includes(group)) words2.append(name, " ");
   words2.append(presentSentence(claim, node));
-  if (group === "recorded" || group === "unchecked") {
+  if ((group === "recorded" || group === "unchecked") && !claim?.present?.not_published) {
     const hint = document.createElement("small");
     hint.textContent = authorHint(node);
     words2.append(" ", hint);
@@ -3910,6 +3914,7 @@ function levelName(n, node) {
   return t(LEVEL_NAMES[n - 1] ?? "Verified", {}, node);
 }
 function verificationChip(entry, node) {
+  if (entry?.state === "declared_exception") return null;
   const block = entry?.verification;
   const verdict = block?.verdict;
   if (!["verified", "unverifiable", "contradicted"].includes(verdict)) return null;
@@ -6273,7 +6278,8 @@ var BADGE_GROUPS = {
   not_supported: "failed",
   "verification-unverifiable": "suspect",
   not_checkable: "suspect",
-  no_evidence_graph: "suspect"
+  no_evidence_graph: "suspect",
+  declared_exception: "exception"
 };
 function markPresent(row, claim) {
   if (!claim) return;
@@ -6322,7 +6328,7 @@ function renderClaimRow(claim, apiBase, reVerifyEnabled, pinnedCommit, entry, le
   } else if (entry) {
     li.dataset.evidenceState = entry.state;
     statusBadge.dataset.status = entry.state;
-    statusBadge.textContent = shortStateLabel(entry).replace(/(Not supported|Not checkable|No graph|Supported)$/, (name) => t(name));
+    statusBadge.textContent = shortStateLabel(entry).replace(/(Not supported|Not checkable|No graph|Declared by hand|Supported)$/, (name) => t(name));
     const full = (entry.symbol ? entry.symbol + " " : "") + (entry.label || entry.state);
     statusBadge.title = entry.reason ? `${full}: ${String(entry.reason).slice(0, 240)}` : full;
   } else {
@@ -7826,9 +7832,15 @@ var STATE_WORD = {
   supported: "holds",
   not_supported: "fails",
   not_checkable: "cannot be checked",
-  no_evidence_graph: "has no evidence"
+  no_evidence_graph: "has no evidence",
+  declared_exception: "declared by hand"
 };
-var NOW = { verified: "supported", changed: "not_supported", failed: "not_supported" };
+var NOW = {
+  verified: "supported",
+  changed: "not_supported",
+  failed: "not_supported",
+  exception: "declared_exception"
+};
 function withPresent(list) {
   return list.map((support) => {
     if (support.state === "not_supported") return support;
@@ -8359,6 +8371,7 @@ var MESSAGES2 = {
       suspect: (n) => `${n} not confirmed when the paper was made`,
       exception: (n) => `${n} declared by the author as outside the check`
     },
+    notPublished: (n) => `of all these, ${n} ${n === 1 ? "rests" : "rest"} on files that are not published`,
     why: {
       missing: "a file is missing",
       too_large: "a file is too large",
@@ -8398,6 +8411,7 @@ var MESSAGES2 = {
       suspect: (n) => `${n}\u4EF6\u306F\u3001\u8AD6\u6587\u3092\u4F5C\u3063\u305F\u3068\u304D\u306B\u78BA\u304B\u3081\u3089\u308C\u3066\u3044\u307E\u305B\u3093`,
       exception: (n) => `${n}\u4EF6\u306F\u3001\u8457\u8005\u306E\u7533\u544A\u306B\u3088\u308A\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059`
     },
+    notPublished: (n) => `\u3053\u306E\u3046\u3061${n}\u4EF6\u306F\u3001\u516C\u958B\u3057\u3066\u3044\u306A\u3044\u30D5\u30A1\u30A4\u30EB\u306B\u57FA\u3065\u3044\u3066\u3044\u307E\u3059`,
     why: {
       missing: "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
       too_large: "\u30D5\u30A1\u30A4\u30EB\u304C\u5927\u304D\u3059\u304E\u307E\u3059",
@@ -8602,7 +8616,10 @@ function sayStates(rootEl, status, t2) {
     recorded: groups.get("recorded")?.map((claim) => claim.present.as_of).filter(Boolean).sort().at(-1),
     unchecked: [...new Set((groups.get("unchecked") ?? []).map((claim) => t2.why[claim.present.reason]).filter(Boolean))].slice(0, 2).join(t2 === MESSAGES2.ja ? "\u3001" : ", ")
   };
-  line.textContent = t2.line(ORDER2.filter(count).map((group) => t2.parts[group](count(group), detail[group])), time);
+  const said = ORDER2.filter(count).map((group) => t2.parts[group](count(group), detail[group]));
+  const kept = counted2.filter((claim) => claim.present?.not_published).length;
+  if (kept) said.push(t2.notPublished(kept));
+  line.textContent = t2.line(said, time);
   if (!neutral) return;
   const hint = document.createElement("small");
   hint.textContent = authorHint(rootEl);

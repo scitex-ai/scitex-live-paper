@@ -16,10 +16,11 @@ from ._file_state import CHANGED
 from ._packet import failing_nodes, iter_entries
 from ._present import file_key
 from ._states import (
-    INSPECTION_ORDER,
+    DECLARED,
     NO_EVIDENCE_GRAPH,
     NOT_CHECKABLE,
     NOT_SUPPORTED,
+    PACKET_ORDER,
     SUPPORTED,
     SYMBOLS,
 )
@@ -86,7 +87,11 @@ def _entry(
 ) -> dict[str, Any]:
     shown = _SHOWN.get(present["state"])
     # Nothing to take back: what the record could not support is not supported now either.
-    if shown is None or (entry["state"] != SUPPORTED and present["state"] != "changed"):
+    # A declared step stays declared, read again or not; only a finding against the value counts.
+    kept = entry["state"] != SUPPORTED and present["state"] != "changed"
+    if entry["state"] == DECLARED and present["state"] in ("mismatch", "rests_on_mismatch"):
+        kept = False
+    if shown is None or kept:
         return {**entry, "present": present["state"]}
     state, label, symbol = shown
     graph = _graph(entry.get("graph"), files, present["state"])
@@ -114,12 +119,12 @@ def with_present(
         _entry(e, known.get(e["claim_id"], _UNKNOWN), files, language)
         for e in iter_entries(packet)
     ]
-    rank = {state: i for i, state in enumerate(INSPECTION_ORDER)}
+    rank = {state: i for i, state in enumerate(PACKET_ORDER)}
     needs = sorted(
         (e for e in entries if e["needs_inspection"]), key=lambda e: rank[e["state"]]
     )
     counts = {
-        state: sum(e["state"] == state for e in entries) for state in INSPECTION_ORDER
+        state: sum(e["state"] == state for e in entries) for state in PACKET_ORDER
     }
     return {
         **packet,
@@ -127,5 +132,6 @@ def with_present(
         "counts": counts,
         "states": {**packet["states"], NO_EVIDENCE_GRAPH: "Not checked, or no evidence graph"},
         "needs_inspection": needs,
-        "supported": [e for e in entries if not e["needs_inspection"]],
+        "declared": [e for e in entries if e["state"] == DECLARED],
+        "supported": [e for e in entries if e["state"] == SUPPORTED],
     }

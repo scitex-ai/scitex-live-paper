@@ -21,6 +21,8 @@ export function levelName(n, node) {
 
 /** {status, text, title} for a chip, or null when the entry has no usable block. */
 export function verificationChip(entry, node) {
+  // A step declared by hand and not re-run: "verified" would say more than was checked.
+  if (entry?.state === "declared_exception") return null;
   const block = entry?.verification;
   const verdict = block?.verdict;
   if (!["verified", "unverifiable", "contradicted"].includes(verdict)) return null;
