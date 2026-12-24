@@ -58,6 +58,12 @@ server = [
 mcp = [
     "fastmcp>=2.0",
 ]
+# A file of SciTeX Stats results is shown as a table of tests (evidence/preview.py).
+# 1.4.2 is the first version on PyPI with result_preview, and the first with right
+# p-values for several tests.
+stats = [
+    "scitex-stats>=1.4.2",
+]
 docs = [
     # Generated CLI docs use sphinx-click's pre-9 autodoc mock API.
     "sphinx>=7.0,<9",
@@ -80,7 +86,7 @@ test = [
 # `pip install scitex-live-paper[all]` must pull EVERYTHING public (PS-221).
 # PS-221: public extras are closed under `[all]` — CI installs `.[all,dev]`.
 all = [
-    "scitex-live-paper[django,server,mcp,test,docs]",
+    "scitex-live-paper[django,server,mcp,stats,test,docs]",
 ]
 # `dev` toolchain extra — the org pytest-matrix reusable installs
 # `.[all,dev]`; without a `dev` extra the chain falls back to a bare
