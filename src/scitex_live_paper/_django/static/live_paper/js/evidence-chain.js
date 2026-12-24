@@ -88,8 +88,9 @@ export function buildChain(body, { stateKey } = {}) {
     button.dataset.state = state;
     button.setAttribute("aria-pressed", "false");
     const path = node.kind === "process" && node.file ? node.file : node.label;
-    // A step's name is words ("a / b"), not a path to shorten.
-    const name = node.kind === "claim" ? (node.label ?? "claim") : state === "step" ? String(path ?? "") : baseName(path);
+    // A step may be named in words ("a / b"): only what reads as a path is shortened.
+    const words = state === "step" && /\s/.test(String(path ?? ""));
+    const name = node.kind === "claim" ? (node.label ?? "claim") : words ? String(path) : baseName(path);
     button.title = path ?? "";
     button.setAttribute("aria-label", `${t(NAME[node.kind] ?? node.kind)} ${path ?? name}, ${t(WORD[state])}`
       + (node.failure_label ? ` (${t(node.failure_label)})` : ""));
