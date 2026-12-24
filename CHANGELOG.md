@@ -20,6 +20,9 @@ may change without a changelog entry.
 
 - The extra `stats` (`pip install scitex-live-paper[stats]`, also in `all`) brings SciTeX
   Stats 1.4.2, with which a file of test results is shown as a table of tests.
+- **The evidence bundle (.zip) opens by double-click.** It now holds `index.html`, the reader
+  with the paper in it, beside the files for verification. Before, it held only those files,
+  and nothing in it could be read without another program.
 
 ## [0.5.70] - 2026-12-25
 
