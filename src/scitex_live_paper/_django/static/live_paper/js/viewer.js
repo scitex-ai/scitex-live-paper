@@ -49,6 +49,7 @@ import { isMissingPaper, renderEmptyState } from "./empty-state.js";
 import { hideLoading } from "./_utils.js";
 import { loadReviewPacket, renderTraceSummary } from "./trace-banner.js";
 import { applyLiveStatus } from "./claim-summary.js";
+import { claimsInText, isGone } from "./claims-in-text.js";
 import { bindClaimDeepLinks, createClaimEvidence } from "./claim-navigation.js";
 import { applyClaimLegend } from "./claim-legend.js";
 import {
@@ -217,9 +218,11 @@ async function boot(rootEl) {
   let shownPacket = [packet, packetFailure];
   const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
   showSummary();
-  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
-  if (claimsPayload) claimsPayload.claims = evidence.ordered;
-  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+  const evidence = createClaimEvidence(claimsInText(claimsPayload?.claims), packet);
+  // Claims no longer in the text come last: they are shown apart (claims-in-text.js).
+  const gone = (claimsPayload?.claims ?? []).filter(isGone);
+  if (claimsPayload) claimsPayload.claims = [...evidence.ordered, ...gone];
+  const links = bindClaimDeepLinks([...evidence.reading, ...gone.map((claim) => claim.claim_id)], (id) => {
     navigateToClaim(id);
     showEvidenceDrawer(rootEl);
   });
@@ -379,7 +382,7 @@ async function boot(rootEl) {
   // Overlay regions paint from the same claims payload as the
   // sidebar, so sidebar rows and PDF regions never disagree.
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
-    paintMarks = () => viewer.setClaims(claimsPayload.claims);
+    paintMarks = () => viewer.setClaims(claimsInText(claimsPayload.claims));
     paintMarks();
   }
   bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);

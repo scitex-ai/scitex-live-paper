@@ -11,6 +11,7 @@ except ImportError as exc:  # pragma: no cover - defensive
     ) from exc
 
 from scitex_live_paper import bundle as bundle_module
+from scitex_live_paper._coverage._in_text import claims_in_text
 from .spec import spec_command_kwargs
 
 __all__ = ["info_cmd", "_bundle_info_summary", "_print_human_summary", "register"]
@@ -78,13 +79,16 @@ def _bundle_info_summary(bundle: "bundle_module.Bundle") -> dict:
     """Build the payload both the human + JSON branches render."""
     from collections import Counter
 
-    palette = Counter(c.status for c in bundle.claims)
+    # Only what stands in this version of the paper is counted for it.
+    claims = claims_in_text(bundle.claims)
+    palette = Counter(c.status for c in claims)
     ps = bundle.paper_state
     return {
         "bundle_path": str(bundle.root),
         "manuscript": bundle.manuscript_path.name if bundle.manuscript_path else None,
         "schema_version": bundle.schema_version,
-        "claim_count": len(bundle.claims),
+        "claim_count": len(claims),
+        "claims_not_in_text": len(bundle.claims) - len(claims),
         "status_palette": dict(palette),
         "dag_present": bool(bundle.dag and bundle.dag.strip()),
         "paper_state": {
@@ -112,6 +116,11 @@ def _print_human_summary(payload: dict) -> None:
         items = sorted(payload["status_palette"].items())
         chips = " · ".join(f"{count} {status}" for status, count in items)
         click.echo(f"            {chips}")
+    if payload["claims_not_in_text"]:
+        click.echo(
+            f"            {payload['claims_not_in_text']} more registered, "
+            "but not in this version of the text"
+        )
     click.echo(f"dag       : {'embedded' if payload['dag_present'] else 'absent'}")
     ps = payload["paper_state"]
     click.echo("paper_state")

@@ -81,6 +81,13 @@ mark.lp-claim-span sup {
   gap: 12px;
   margin: 12px 0 20px;
 }
+/* These cards are white in both themes, so everything in them takes the light
+   theme's colours; the page's own dark-theme text was nearly white on white. */
+.lp-support-summary section,
+.lp-claim-evidence {
+  color-scheme: light;
+  color: var(--lp-fg, #111);
+}
 .lp-needs-inspection { border-left: 4px solid var(--lp-support-not_supported) !important; }
 .lp-support-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; margin: 0 0 12px; }
 /* The bundle's optional reproduction receipt (self-proof.json). */
@@ -199,16 +206,6 @@ mark.lp-claim-span sup {
 /* The graph fits its pane (graph-figure.js): no taller than this. */
 .lp-claim-graph { --lp-graph-max-height: 42vh; margin: 8px 0; }
 .lp-dag-figure { --lp-graph-max-height: 68vh; }
-
-@media (prefers-color-scheme: dark) {
-  .lp-claim-panel-where,
-  .lp-claim-evidence-where,
-  .lp-claim-panel-source,
-  .lp-claim-evidence-source,
-  .lp-claim-panel-more > summary,
-  .lp-claim-evidence-more > summary,
-  .lp-claim-panel-more h4 { color: #8b949e; }
-}
 
 /* A tall graph scrolls inside its capped pane (graph-figure.js). */
 .lp-claim-graph { max-height: var(--lp-graph-max-height); overflow: auto; }

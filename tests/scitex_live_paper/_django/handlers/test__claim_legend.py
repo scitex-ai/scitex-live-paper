@@ -126,6 +126,7 @@ def test_the_registry_attribution_passes_through_when_present(tmp_path):
         "text": "Provenance marks provided by Tool v1.2.3",
         "url": "https://example.org/tool",
         "icon": None,
+        "address": None,
     }
 
 
@@ -152,7 +153,41 @@ def test_a_non_https_attribution_link_is_dropped_but_the_text_stays(tmp_path):
     # Act
     attribution = read_claim_legend(bundle)["attribution"]
     # Assert
-    assert attribution == {"text": "Provided by X", "url": None, "icon": None}
+    assert attribution == {"text": "Provided by X", "url": None, "icon": None, "address": None}
+
+
+def test_the_short_address_passes_through_for_the_key(tmp_path):
+    # Arrange: the registry's project page in its short written form.
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {"text": "Provided by X", "address": "github.com/org/tool"},
+            }
+        },
+    )
+    # Act
+    address = read_claim_legend(bundle)["attribution"]["address"]
+    # Assert
+    assert address == "github.com/org/tool"
+
+
+def test_an_address_that_is_not_host_and_path_is_dropped(tmp_path):
+    # Arrange: markup in place of an address.
+    bundle = _bundle(
+        tmp_path,
+        {
+            "legend": {
+                "statuses": [_STATUS],
+                "attribution": {"text": "Provided by X", "address": "<b>x</b>"},
+            }
+        },
+    )
+    # Act
+    address = read_claim_legend(bundle)["attribution"]["address"]
+    # Assert
+    assert address is None
 
 
 def test_an_attribution_without_text_is_not_shown(tmp_path):

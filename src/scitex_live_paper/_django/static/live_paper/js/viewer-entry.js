@@ -667,7 +667,7 @@ var JA = {
   "Checking for unregistered claims\u2026": "\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u6570\u5024\u3092\u63A2\u3057\u3066\u3044\u307E\u3059\u2026",
   "Coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D",
   "Partial coverage check": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\uFF08\u4E00\u90E8\uFF09",
-  "{scope} \xB7 No unregistered items detected": "{scope}\uFF1A\u3082\u308C\u306F\u3042\u308A\u307E\u305B\u3093",
+  "{scope} \xB7 No unregistered items found (numbers written as words are not checked)": "{scope}\uFF1A\u3082\u308C\u306F\u898B\u3064\u304B\u308A\u307E\u305B\u3093\uFF08\u6587\u5B57\u3067\u66F8\u304B\u308C\u305F\u6570\u306F\u5BFE\u8C61\u5916\uFF09",
   "{scope} \xB7 {n} unregistered items to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
   "{scope} \xB7 {n} unregistered item to review (dashed amber marks)": "{scope}\uFF1A\u767B\u9332\u3055\u308C\u3066\u3044\u306A\u3044\u7B87\u6240 {n}\u4EF6\uFF08\u958B\u304F\u3068\u70B9\u7DDA\u306E\u67A0\u3067\u8868\u793A\uFF09",
   "Coverage check unavailable": "\u767B\u9332\u3082\u308C\u306E\u78BA\u8A8D\u306F\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F",
@@ -680,6 +680,13 @@ var JA = {
   "Supplementary": "\u88DC\u8DB3\u8CC7\u6599",
   "p. ": "p. ",
   "No claims yet. Register a claim to link a number to its data and code.": "\u307E\u3060\u6570\u5024\u304C\u767B\u9332\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u6570\u5024\u3092\u767B\u9332\u3059\u308B\u3068\u3001\u305D\u306E\u5143\u30C7\u30FC\u30BF\u3068\u30B3\u30FC\u30C9\u306B\u3064\u306A\u304C\u308A\u307E\u3059\u3002",
+  // Claims registered once, but gone from the text (claims-in-text.js)
+  "No claim is registered in this version of the text.": "\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u306F\u3001\u767B\u9332\u3055\u308C\u305F\u6570\u5024\u304C\u3042\u308A\u307E\u305B\u3093\u3002",
+  "{n} registered claim is not in this version of the text (not counted)": "\u767B\u9332\u6E08\u307F\u306E {n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308A\u307E\u305B\u3093\uFF08\u4EF6\u6570\u306B\u542B\u3081\u3066\u3044\u307E\u305B\u3093\uFF09",
+  "{n} registered claims are not in this version of the text (not counted)": "\u767B\u9332\u6E08\u307F\u306E {n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308A\u307E\u305B\u3093\uFF08\u4EF6\u6570\u306B\u542B\u3081\u3066\u3044\u307E\u305B\u3093\uFF09",
+  "It could not be checked whether {n} claim stands in this version of the text.": "{n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308B\u304B\u3069\u3046\u304B\u3092\u78BA\u304B\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "It could not be checked whether {n} claims stand in this version of the text.": "{n}\u4EF6\u306F\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u3042\u308B\u304B\u3069\u3046\u304B\u3092\u78BA\u304B\u3081\u3089\u308C\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+  "Registered, but not in this version of the text": "\u767B\u9332\u6E08\u307F\u3067\u3059\u304C\u3001\u3053\u306E\u7248\u306E\u672C\u6587\u306B\u306F\u3042\u308A\u307E\u305B\u3093",
   "{shown} of {total} claims": "{total}\u4EF6\u4E2D {shown}\u4EF6",
   // Toolbar, downloads
   "Loading manuscript\u2026": "\u8A18\u4E8B\u3092\u8AAD\u307F\u8FBC\u3093\u3067\u3044\u307E\u3059\u2026",
@@ -2987,6 +2994,100 @@ function markCitationLinks(surface, annotations, mark, select) {
   }
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/request-errors.js
+var MESSAGES = {
+  en: {
+    tooLargeSized: (limit, size) => `This paper's evidence data is too large to show (limit ${limit}, this file ${size}).`,
+    tooLargeLimit: (limit) => `This paper's evidence data is too large to show (limit ${limit}).`,
+    tooLarge: () => "This paper's evidence data is too large to show.",
+    busy: () => "The server is busy. Try again in a moment.",
+    failed: () => "This could not be loaded.",
+    retry: () => "Try again"
+  },
+  ja: {
+    tooLargeSized: (limit, size) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\u3001\u3053\u306E\u30D5\u30A1\u30A4\u30EB ${size}\uFF09`,
+    tooLargeLimit: (limit) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\uFF09`,
+    tooLarge: () => "\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093",
+    busy: () => "\u30B5\u30FC\u30D0\u30FC\u304C\u6DF7\u307F\u5408\u3063\u3066\u3044\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+    failed: () => "\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+    retry: () => "\u518D\u8A66\u884C"
+  }
+};
+function language(node) {
+  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
+  return lang.toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+function text(node) {
+  return MESSAGES[language(node ?? document.getElementById("live-paper-root"))];
+}
+function retryLabel(node) {
+  return text(node).retry();
+}
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`;
+  return `${bytes} bytes`;
+}
+function tooLargeMessage(body, node) {
+  if (body?.code !== "too_large") return null;
+  const words2 = text(node);
+  const limit = Number.isFinite(body.limit_bytes) ? formatBytes(body.limit_bytes) : null;
+  const size = Number.isFinite(body.size_bytes) ? formatBytes(body.size_bytes) : null;
+  if (limit && size) return words2.tooLargeSized(limit, size);
+  if (limit) return words2.tooLargeLimit(limit);
+  return words2.tooLarge();
+}
+async function requestError(response, node) {
+  const raw = await response.text().catch(() => "");
+  let body = null;
+  try {
+    body = raw ? JSON.parse(raw) : null;
+  } catch {
+  }
+  return failure(response.status, body, node);
+}
+function failure(status, body, node) {
+  const words2 = text(node);
+  const limit = tooLargeMessage(body, node);
+  let message;
+  let retry = false;
+  if (limit) {
+    message = limit;
+  } else if (status === 413) {
+    message = words2.tooLarge();
+  } else if (!body && [502, 503, 504].includes(status)) {
+    message = words2.busy();
+    retry = true;
+  } else if (typeof body?.error === "string" && body.error) {
+    message = body.error;
+    retry = status >= 500;
+  } else {
+    message = words2.failed();
+    retry = status >= 500 || status === 0;
+  }
+  const error = new Error(message);
+  error.status = status;
+  error.retry = retry;
+  error.body = body;
+  return error;
+}
+function showRequestError(container, error, retry, className = "lp-request-error") {
+  const line = document.createElement("p");
+  line.className = className;
+  line.setAttribute("role", "status");
+  line.textContent = error?.message || text(container).failed();
+  if (error?.retry && typeof retry === "function") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "stx-button lp-request-retry";
+    button.textContent = text(container).retry();
+    button.addEventListener("click", retry, { once: true });
+    line.append(" ", button);
+  }
+  container.replaceChildren(line);
+  return line;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-coverage.js
 var KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
 var DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
@@ -3002,6 +3103,14 @@ async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
     const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
       credentials: "same-origin"
     });
+    if (response.status === 503) {
+      showRequestError(
+        status,
+        await requestError(response, status),
+        () => showClaimCoverage(apiBase, viewer, status, { locate })
+      );
+      return;
+    }
     if (!response.ok) throw new Error("Coverage request failed");
     const { findings, state } = await response.json();
     if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
@@ -3010,7 +3119,7 @@ async function showClaimCoverage(apiBase, viewer, status, { locate } = {}) {
     viewer.setCoverage(findings);
     const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = t("{scope} \xB7 No unregistered items detected", { scope });
+      status.textContent = t("{scope} \xB7 No unregistered items found (numbers written as words are not checked)", { scope });
       return;
     }
     const details = document.createElement("details");
@@ -3189,100 +3298,6 @@ function showComments(panel, { apiBase, page, note: note2, claimId, onComments, 
       return t("Quoted passage");
     }
   });
-}
-
-// src/scitex_live_paper/_django/static/live_paper/js/request-errors.js
-var MESSAGES = {
-  en: {
-    tooLargeSized: (limit, size) => `This paper's evidence data is too large to show (limit ${limit}, this file ${size}).`,
-    tooLargeLimit: (limit) => `This paper's evidence data is too large to show (limit ${limit}).`,
-    tooLarge: () => "This paper's evidence data is too large to show.",
-    busy: () => "The server is busy. Try again in a moment.",
-    failed: () => "This could not be loaded.",
-    retry: () => "Try again"
-  },
-  ja: {
-    tooLargeSized: (limit, size) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\u3001\u3053\u306E\u30D5\u30A1\u30A4\u30EB ${size}\uFF09`,
-    tooLargeLimit: (limit) => `\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093\uFF08\u4E0A\u9650 ${limit}\uFF09`,
-    tooLarge: () => "\u3053\u306E\u8AD6\u6587\u306E\u6839\u62E0\u30C7\u30FC\u30BF\u304C\u5927\u304D\u3059\u304E\u3066\u8868\u793A\u3067\u304D\u307E\u305B\u3093",
-    busy: () => "\u30B5\u30FC\u30D0\u30FC\u304C\u6DF7\u307F\u5408\u3063\u3066\u3044\u307E\u3059\u3002\u5C11\u3057\u5F85\u3063\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
-    failed: () => "\u8AAD\u307F\u8FBC\u3081\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
-    retry: () => "\u518D\u8A66\u884C"
-  }
-};
-function language(node) {
-  const lang = node?.closest?.("[lang]")?.getAttribute("lang") || document.documentElement.lang || navigator.language || "en";
-  return lang.toLowerCase().startsWith("ja") ? "ja" : "en";
-}
-function text(node) {
-  return MESSAGES[language(node ?? document.getElementById("live-paper-root"))];
-}
-function retryLabel(node) {
-  return text(node).retry();
-}
-function formatBytes(bytes) {
-  if (bytes >= 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)} kB`;
-  return `${bytes} bytes`;
-}
-function tooLargeMessage(body, node) {
-  if (body?.code !== "too_large") return null;
-  const words2 = text(node);
-  const limit = Number.isFinite(body.limit_bytes) ? formatBytes(body.limit_bytes) : null;
-  const size = Number.isFinite(body.size_bytes) ? formatBytes(body.size_bytes) : null;
-  if (limit && size) return words2.tooLargeSized(limit, size);
-  if (limit) return words2.tooLargeLimit(limit);
-  return words2.tooLarge();
-}
-async function requestError(response, node) {
-  const raw = await response.text().catch(() => "");
-  let body = null;
-  try {
-    body = raw ? JSON.parse(raw) : null;
-  } catch {
-  }
-  return failure(response.status, body, node);
-}
-function failure(status, body, node) {
-  const words2 = text(node);
-  const limit = tooLargeMessage(body, node);
-  let message;
-  let retry = false;
-  if (limit) {
-    message = limit;
-  } else if (status === 413) {
-    message = words2.tooLarge();
-  } else if (!body && [502, 503, 504].includes(status)) {
-    message = words2.busy();
-    retry = true;
-  } else if (typeof body?.error === "string" && body.error) {
-    message = body.error;
-    retry = status >= 500;
-  } else {
-    message = words2.failed();
-    retry = status >= 500 || status === 0;
-  }
-  const error = new Error(message);
-  error.status = status;
-  error.retry = retry;
-  error.body = body;
-  return error;
-}
-function showRequestError(container, error, retry, className = "lp-request-error") {
-  const line = document.createElement("p");
-  line.className = className;
-  line.setAttribute("role", "status");
-  line.textContent = error?.message || text(container).failed();
-  if (error?.retry && typeof retry === "function") {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "stx-button lp-request-retry";
-    button.textContent = text(container).retry();
-    button.addEventListener("click", retry, { once: true });
-    line.append(" ", button);
-  }
-  container.replaceChildren(line);
-  return line;
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/host-links.js
@@ -5192,6 +5207,68 @@ function citationSourceElement(item, meanings = {}) {
   return box;
 }
 
+// src/scitex_live_paper/_django/static/live_paper/js/claims-in-text.js
+function isGone(claim) {
+  return claim?.in_text === false;
+}
+function claimsInText(claims) {
+  return (claims ?? []).filter((claim) => !isGone(claim));
+}
+function counted(n, one, many) {
+  return t(n === 1 ? one : many, { n });
+}
+function goneList(claims) {
+  const details = document.createElement("details");
+  details.className = "lp-claims-gone";
+  details.dataset.count = String(claims.length);
+  const summary = document.createElement("summary");
+  summary.textContent = counted(
+    claims.length,
+    "{n} registered claim is not in this version of the text (not counted)",
+    "{n} registered claims are not in this version of the text (not counted)"
+  );
+  const list = document.createElement("ul");
+  for (const claim of claims) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.claimId = claim.claim_id;
+    const value = displayValue(claim.claim_value, claim.label) || claimText(claim) || claim.claim_id;
+    const about = withoutTags(claim.label);
+    button.textContent = about && about !== value ? `${value} \xB7 ${about}` : value;
+    button.addEventListener("click", () => button.dispatchEvent(new CustomEvent(
+      "live-paper:claim",
+      { bubbles: true, detail: { id: claim.claim_id } }
+    )));
+    item.append(button);
+    list.append(item);
+  }
+  details.append(summary, list);
+  return details;
+}
+function inTextNotes(claims) {
+  const gone = (claims ?? []).filter(isGone);
+  const unknown = (claims ?? []).filter((claim) => claim?.in_text === null).length;
+  const notes = [];
+  if (gone.length) notes.push(goneList(gone));
+  if (unknown) {
+    const line = document.createElement("p");
+    line.className = "lp-claims-unplaced";
+    line.dataset.count = String(unknown);
+    line.textContent = counted(
+      unknown,
+      "It could not be checked whether {n} claim stands in this version of the text.",
+      "It could not be checked whether {n} claims stand in this version of the text."
+    );
+    notes.push(line);
+  }
+  if (!notes.length) return null;
+  const box = document.createElement("div");
+  box.className = "lp-in-text-notes";
+  box.append(...notes);
+  return box;
+}
+
 // src/scitex_live_paper/_django/static/live_paper/js/claim-details.js
 var detailRequests = /* @__PURE__ */ new WeakMap();
 function el8(tag, className, text2) {
@@ -5201,6 +5278,7 @@ function el8(tag, className, text2) {
   return node;
 }
 function whereText(claim, entry) {
+  if (isGone(claim)) return null;
   if (claim.figure || claim.figure_id || claim.extras?.figure_id) return null;
   const location2 = entry?.location;
   const file = location2?.file ?? claim.file_path;
@@ -5219,7 +5297,8 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   pane.dataset.claimId = claim.claim_id;
   pane.setAttribute("role", "region");
   pane.setAttribute("aria-label", t("Claim detail"));
-  const entry = evidence?.entry;
+  const gone = isGone(claim);
+  const entry = gone ? null : evidence?.entry;
   const figureId = claim.figure_id ?? claim.extras?.figure_id;
   const figureClaim = Boolean(claim.figure?.label);
   const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
@@ -5232,7 +5311,9 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (where) value.append(el8("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
   const placement = documents ? placementText(claim) : null;
-  if (documents) {
+  if (gone) {
+    pane.append(el8("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
+  } else if (documents) {
     const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
@@ -5254,7 +5335,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
   if (entry) {
     const links2 = claim.source_file === entry.source?.file ? claim.links?.source_file : void 0;
     renderEvidenceSummary(pane, entry, { ...evidence, sourceLinks: links2, figure: claim.figure, scope: scopeText(claim, entry), more });
-  } else {
+  } else if (!gone) {
     const status = el8("p", "lp-claim-detail-status", t("Status: {status}", { status: t(claim.status || "registered") }));
     status.dataset.status = claim.status || "registered";
     pane.appendChild(status);
@@ -5274,7 +5355,7 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     ["script", claim.producing_script],
     ["hash", claim.source_hash],
     ["session", claim.source_session],
-    ["location", claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
+    ["location", gone ? null : claim.file_path && claim.line_number != null ? claim.file_path + ":" + claim.line_number : claim.file_path, links.file_path]
   ];
   for (const [label, value2, fileLinks] of rows) {
     if (!value2) continue;
@@ -5714,12 +5795,15 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
   sidebar.hidden = false;
   bindClaimTabs(sidebar);
   const allClaims = sidebar.querySelector("#lp-all-claims-panel");
-  const count = claimsPayload.claims.length;
+  const claims = claimsInText(claimsPayload.claims);
+  const count = claims.length;
+  const notes = inTextNotes(claimsPayload.claims);
+  if (notes) allClaims.querySelector("#live-paper-trace-status").after(notes);
   sidebar.querySelector("#lp-all-claims-tab").textContent = t("All claims ({n})", { n: count });
   if (!count) {
     const message = document.createElement("p");
     message.className = "lp-no-claims";
-    message.textContent = t("No claims yet. Register a claim to link a number to its data and code.");
+    message.textContent = claimsPayload.claims.length ? t("No claim is registered in this version of the text.") : t("No claims yet. Register a claim to link a number to its data and code.");
     allClaims.append(message);
   }
   const reVerifyEnabled = !!claimsPayload.re_verify_enabled;
@@ -5734,7 +5818,7 @@ function renderClaimsSidebar(rootEl, claimsPayload, apiBase, evidence = /* @__PU
     feedContainer: container,
     bindClaimFilters: (setFilter) => bindClaimFilters(
       allClaims,
-      claimsPayload.claims,
+      claims,
       setFilter,
       claimsPayload.legend,
       claimsPayload.citations
@@ -7298,7 +7382,7 @@ function providerLink(apiBase, packet) {
   if (!packet?.counts) return null;
   const link2 = document.createElement("a");
   link2.className = "lp-trace-summary";
-  link2.href = withBundleContext(reviewPacketUrl(apiBase));
+  link2.href = withBundleContext(reviewPacketUrl(apiBase).replace(/review\.json$/, "review.txt"));
   const provider = packet.provider?.name;
   link2.textContent = typeof provider === "string" && provider ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` }) : t("Calculation traces");
   return link2;
@@ -7307,7 +7391,7 @@ function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failure2 = n
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
   const summary = claimSummaryElement(
-    claimsPayload?.claims,
+    claimsPayload && claimsInText(claimsPayload.claims),
     claimsPayload?.legend,
     claimsPayload?.citations
   );
@@ -7420,6 +7504,13 @@ function applyAttribution(listEl, attribution) {
     label.rel = "noopener noreferrer";
   }
   item.append(label);
+  const address = typeof attribution.address === "string" ? attribution.address.trim() : "";
+  if (address) {
+    const small = document.createElement("span");
+    small.className = "lp-claim-legend-attribution-address";
+    small.textContent = address;
+    item.append(" ", small);
+  }
   listEl.append(item);
 }
 
@@ -7939,12 +8030,12 @@ var MESSAGES2 = {
     no_file: "No file to re-check",
     broken: (n) => `The evidence chain is broken (${n} claim${n === 1 ? "" : "s"}):`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
-      value && `${value} number${value === 1 ? "" : "s"} checked against the source`,
+      value && `${value} claim${value === 1 ? "" : "s"} checked against the source`,
       source && `${source}: the source is unchanged, the number itself was not compared`,
       unchecked && `${unchecked} not checkable`,
       unavailable && `${unavailable} not re-checked here, because the source files are not included in this copy`,
       noFile && `${noFile} cite no file of their own (they rest on other claims)`
-    ].filter(Boolean).join("; ") + ` (${time}).` : `All ${value} numbers checked against their sources (${time}).`,
+    ].filter(Boolean).join("; ") + ` (${time}).` : `All ${value} claims checked against their sources (${time}).`,
     update: (n) => `New numbers are available: ${n} source${n === 1 ? "" : "s"} changed in the project.`,
     hash: (from, to) => `content ${from} \u2192 ${to}`,
     removed: "removed from the project",
@@ -7952,7 +8043,8 @@ var MESSAGES2 = {
     rebuild: "Rebuild",
     rebuilding: "Requesting\u2026",
     requested: "Rebuild requested. It is made as a new version; this one stays as it is.",
-    failed: "The rebuild could not be requested."
+    failed: "The rebuild could not be requested.",
+    unanswered: (time) => time ? `The re-check gave no answer. These are the states of ${time}.` : "The live check gave no answer. These are the states of the time of writing."
   },
   ja: {
     verified: "\u78BA\u8A8D\u6E08\u307F",
@@ -7965,12 +8057,12 @@ var MESSAGES2 = {
     no_file: "\u518D\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916",
     broken: (n) => `\u6839\u62E0\u306E\u3064\u306A\u304C\u308A\u304C\u5207\u308C\u3066\u3044\u307E\u3059\uFF08${n}\u4EF6\uFF09\uFF1A`,
     intact: ({ value, source, unchecked, unavailable, noFile }, time) => source || unchecked || unavailable || noFile ? [
-      value && `${value}\u4EF6\u306E\u6570\u5024\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
+      value && `${value}\u4EF6\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F`,
       source && `${source}\u4EF6\u306F\u5143\u8CC7\u6599\u304C\u5909\u308F\u3063\u3066\u3044\u306A\u3044\u3053\u3068\u3060\u3051\u3092\u78BA\u8A8D\uFF08\u6570\u5024\u306F\u7167\u5408\u3057\u3066\u3044\u307E\u305B\u3093\uFF09`,
       unchecked && `${unchecked}\u4EF6\u306F\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093`,
       unavailable && `${unavailable}\u4EF6\u306F\u3001\u5143\u8CC7\u6599\u304C\u3053\u306E\u914D\u5E03\u7248\u306B\u542B\u307E\u308C\u306A\u3044\u305F\u3081\u3001\u3053\u3053\u3067\u306F\u518D\u78BA\u8A8D\u3057\u3066\u3044\u307E\u305B\u3093`,
       noFile && `${noFile}\u4EF6\u306F\u3001\u307B\u304B\u306E\u6570\u5024\u306A\u3069\u3092\u6839\u62E0\u3068\u3057\u3001\u76F4\u63A5\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u306A\u3044\u305F\u3081\u5BFE\u8C61\u5916\u3067\u3059`
-    ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09` : `${value}\u4EF6\u306E\u6570\u5024\u3092\u3059\u3079\u3066\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
+    ].filter(Boolean).join("\u3001") + `\uFF08${time}\uFF09` : `${value}\u4EF6\u3059\u3079\u3066\u3092\u5143\u8CC7\u6599\u3067\u78BA\u8A8D\u6E08\u307F\uFF08${time}\uFF09`,
     update: (n) => `\u65B0\u3057\u3044\u6570\u5024\u304C\u3042\u308A\u307E\u3059\uFF08\u5143\u8CC7\u6599 ${n}\u4EF6\u304C\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\uFF09`,
     hash: (from, to) => `\u5185\u5BB9 ${from} \u2192 ${to}`,
     removed: "\u30D7\u30ED\u30B8\u30A7\u30AF\u30C8\u304B\u3089\u524A\u9664\u3055\u308C\u307E\u3057\u305F",
@@ -7978,7 +8070,8 @@ var MESSAGES2 = {
     rebuild: "\u4F5C\u308A\u76F4\u3059",
     rebuilding: "\u4F9D\u983C\u4E2D\u2026",
     requested: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3057\u307E\u3057\u305F\u3002\u65B0\u3057\u3044\u7248\u3068\u3057\u3066\u4F5C\u3089\u308C\u3001\u3053\u306E\u7248\u306F\u305D\u306E\u307E\u307E\u6B8B\u308A\u307E\u3059\u3002",
-    failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002"
+    failed: "\u4F5C\u308A\u76F4\u3057\u3092\u4F9D\u983C\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002",
+    unanswered: (time) => time ? `\u518D\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002${time} \u6642\u70B9\u306E\u72B6\u614B\u3067\u3059\u3002` : "\u518D\u78BA\u8A8D\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\u3002\u8A18\u4E8B\u3092\u4F5C\u3063\u305F\u6642\u70B9\u306E\u72B6\u614B\u3067\u3059\u3002"
   }
 };
 var BROKEN2 = ["source_changed", "source_missing", "value_mismatch"];
@@ -7994,6 +8087,7 @@ function stateWords(claim, t2) {
   if (claim.status === "verified" && claim.checked === "source") return t2.unchanged;
   return t2[claim.status] ?? claim.status;
 }
+var concerningThePaper = (status) => status.claims.filter((claim) => claim.concerns_paper !== false);
 var short = (hash) => typeof hash === "string" ? hash.slice(0, 8) : "?";
 function bannerHost(rootEl) {
   let banner = rootEl.querySelector("#live-paper-live-status");
@@ -8021,6 +8115,20 @@ function intactLine(rootEl) {
   }
   return line;
 }
+var clock = (at) => new Date(at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function sayUnanswered(rootEl, since) {
+  let line = rootEl.querySelector("#live-paper-live-unanswered");
+  if (!line) {
+    line = document.createElement("p");
+    line.id = "live-paper-live-unanswered";
+    line.className = "lp-live-status lp-live-unanswered";
+    line.setAttribute("role", "status");
+    const panel = rootEl.querySelector("#lp-all-claims-panel");
+    if (panel) panel.insertBefore(line, panel.firstChild);
+    else bannerHost(rootEl).after(line);
+  }
+  line.textContent = words(rootEl).unanswered(since && clock(since));
+}
 function claimButton(claim, text2) {
   const button = document.createElement("button");
   button.type = "button";
@@ -8037,7 +8145,7 @@ function brokenSection(status, t2) {
   const section = document.createElement("div");
   section.className = "lp-live-status-broken";
   const lead = document.createElement("strong");
-  const claims = status.claims.filter((c) => BROKEN2.includes(c.status));
+  const claims = concerningThePaper(status).filter((c) => BROKEN2.includes(c.status));
   lead.textContent = t2.broken(claims.length);
   section.append(lead);
   const list = document.createElement("ul");
@@ -8057,7 +8165,7 @@ function brokenSection(status, t2) {
   return section;
 }
 function updateSection(status, t2, rebuildUrl) {
-  const changed = status.claims.filter((c) => c.update);
+  const changed = concerningThePaper(status).filter((c) => c.update);
   const sources = /* @__PURE__ */ new Map();
   for (const claim of changed) {
     const entry = sources.get(claim.update.source) ?? { update: claim.update, claims: [] };
@@ -8127,7 +8235,7 @@ function renderLiveStatus(rootEl, status) {
   const t2 = words(rootEl);
   const banner = bannerHost(rootEl);
   const broken = status.chain === "broken";
-  const updates = status.claims.some((c) => c.update);
+  const updates = concerningThePaper(status).some((c) => c.update);
   banner.dataset.state = broken ? "broken" : updates ? "update" : "intact";
   const parts = [];
   if (broken) parts.push(brokenSection(status, t2));
@@ -8135,23 +8243,23 @@ function renderLiveStatus(rootEl, status) {
   banner.replaceChildren(...parts);
   banner.hidden = parts.length === 0;
   const line = intactLine(rootEl);
-  const verified = status.claims.filter((c) => c.status === "verified");
+  const counted2 = status.claims.filter((c) => c.in_text !== false);
+  const verified = counted2.filter((c) => c.status === "verified");
   const source = verified.filter((c) => c.checked === "source").length;
-  const unavailable = status.claims.filter(isUnavailable).length;
-  const noFile = status.claims.filter(hasNoFile).length;
+  const unavailable = counted2.filter(isUnavailable).length;
+  const noFile = counted2.filter(hasNoFile).length;
   const counts = {
     value: verified.length - source,
     source,
     unavailable,
     noFile,
-    unchecked: status.claims.filter((c) => c.status === "unchecked").length - unavailable - noFile
+    unchecked: counted2.filter((c) => c.status === "unchecked").length - unavailable - noFile
   };
   line.dataset.state = banner.dataset.state;
-  line.dataset.checked = unavailable + noFile === status.claims.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
-  line.hidden = broken || updates || !status.claims.length;
+  line.dataset.checked = unavailable + noFile === counted2.length ? "unavailable" : counts.source || counts.unchecked || unavailable ? "partly" : "value";
+  line.hidden = broken || updates || !counted2.length;
   if (!line.hidden) {
-    const time = new Date(status.checked_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    line.textContent = t2.intact(counts, time);
+    line.textContent = t2.intact(counts, clock(status.checked_at));
   }
   rootEl._livePaperLiveStatus = status;
   markRows(rootEl, rootEl);
@@ -8216,19 +8324,25 @@ function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
   chosen.levels = Array.isArray(levels) && levels.length ? levels : [1, 2];
   let level = Math.max(...chosen.levels.filter((n) => n <= 2), 1);
   let digest = null;
+  let answeredAt = null;
   let stopped = false;
   let inFlight = null;
   let liveUrl = null;
   async function fetchStatus() {
-    const response = await fetch(
-      withBundleContext(`${apiBase}live-status?level=${level}`),
-      { headers: { Accept: "application/json" }, cache: "no-store" }
-    );
-    if (response.status === 404) {
-      stop();
+    try {
+      const response = await fetch(
+        withBundleContext(`${apiBase}live-status?level=${level}`),
+        { headers: { Accept: "application/json" }, cache: "no-store" }
+      );
+      if (response.status === 404) {
+        stop();
+        return null;
+      }
+      return response.ok ? await response.json() : null;
+    } catch (error) {
+      console.warn("[live-paper] live status check got no answer", error);
       return null;
     }
-    return response.ok ? response.json() : null;
   }
   async function check(options = {}) {
     if (stopped) return null;
@@ -8243,7 +8357,12 @@ function bindLiveStatus(rootEl, apiBase, { triggers, levels } = {}) {
           await refreshLiveReport(withLevel(liveUrl, level));
           status = await fetchStatus();
         }
-        if (!status) return null;
+        if (!status) {
+          if (!stopped) sayUnanswered(rootEl, answeredAt);
+          return null;
+        }
+        answeredAt = status.checked_at;
+        rootEl.querySelector("#live-paper-live-unanswered")?.remove();
         markChecked(rootEl, status.checked_at);
         if (status.digest !== digest) {
           const first = digest === null;
@@ -8405,9 +8524,10 @@ async function boot(rootEl) {
   let shownPacket = [packet, packetFailure];
   const showSummary = () => renderTraceSummary(rootEl, apiBase, shownPacket[0], claimsPayload, shownPacket[1]);
   showSummary();
-  const evidence = createClaimEvidence(claimsPayload?.claims ?? [], packet);
-  if (claimsPayload) claimsPayload.claims = evidence.ordered;
-  const links = bindClaimDeepLinks(evidence.reading, (id) => {
+  const evidence = createClaimEvidence(claimsInText(claimsPayload?.claims), packet);
+  const gone = (claimsPayload?.claims ?? []).filter(isGone);
+  if (claimsPayload) claimsPayload.claims = [...evidence.ordered, ...gone];
+  const links = bindClaimDeepLinks([...evidence.reading, ...gone.map((claim) => claim.claim_id)], (id) => {
     navigateToClaim(id);
     showEvidenceDrawer(rootEl);
   });
@@ -8535,7 +8655,7 @@ async function boot(rootEl) {
     apiBase
   });
   if (claimsPayload && Array.isArray(claimsPayload.claims)) {
-    paintMarks = () => viewer.setClaims(claimsPayload.claims);
+    paintMarks = () => viewer.setClaims(claimsInText(claimsPayload.claims));
     paintMarks();
   }
   bindDocumentSwitch(rootEl, pdfContainer, viewer, documents);

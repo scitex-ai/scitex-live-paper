@@ -8,14 +8,16 @@ scan first sets aside what the page's own structure marks as something else:
 
 * line numbers: numbers printed outside the text column (``lineno`` margins);
 * page furniture: page numbers and running headers or footers, recognised as
-  lines that recur at the same height on several pages, or a lone number in
-  the top or bottom band of a page;
+  lines that recur at the same height on several pages, a lone number in
+  the top or bottom band of a page, or one that opens or closes a page, set
+  apart from its text;
 * the provenance legend: the box that explains the marks and the line that
   credits the tool that drew them, located from the bundle's own legend text;
 * links: text under an internal link (a cross-reference or a citation) or an
   external one (a URL or DOI);
 * code: text set in a monospaced font;
-* labels: section and list numbers, equation tags, ``Figure 2`` / ``Table 1``
+* labels: section and list numbers (also a section number that the PDF holds
+  as a line of its own beside its title), equation tags, ``Figure 2`` / ``Table 1``
   / ``Section 3.1`` style cross-references, citation markers, dates, version
   strings, identifiers such as ``E2-1`` or ``SHA-256``, and addresses;
 * conventions: the confidence level of an interval (the ``95%`` of ``95% CI``);
@@ -42,7 +44,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from collections import defaultdict
+
+from scitex_sdk import turns
 
 from ._coverage._layout import (
     _affiliation_blocks,
@@ -56,8 +61,10 @@ from ._coverage._layout import (
     _legend_phrases,
     _legend_regions,
     _page_lines,
+    _page_number_lines,
     _pdf_box,
     _raised,
+    _section_number_lines,
 )
 from ._coverage._text import (
     _BOLD_LEAD,
@@ -81,6 +88,8 @@ from ._pdf_anchors import _valid_anchor
 MAX_PDF_BYTES = 32 * 1_024 * 1_024
 _MAX_PAGES = 150
 _MAX_FINDINGS = 2_000
+#: How long the scan keeps others from reading PDFs before it lets them in.
+_TURN_SECONDS = 0.5
 
 
 def _table_box(table):
@@ -128,8 +137,13 @@ def _text_candidates(context):
     column = context["column"]
     height = page.rect.height
     addresses = _affiliation_blocks(lines, page.number + 1, context["front_end"])
+    labels_apart = _section_number_lines(lines) | _page_number_lines(
+        lines, height, column
+    )
     previous = ""
     for position, line in enumerate(lines):
+        if position in labels_apart:
+            continue  # a section number apart from its title, or a page number
         text, chars = line["text"], line["chars"]
         # The text line before this one (margin numbers have no letters).
         before = previous
@@ -268,9 +282,131 @@ def _not_a_claim(box, regions):
     return any(_intersection_fraction(box, region) >= 0.65 for region in regions)
 
 
-def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
+def _some_pages(pdf, first, stop, work):
+    """Call ``work(paper, index)`` from page *first* on; the page to go on with.
+
+    One turn (:func:`scitex_sdk.turns.pdf`) is at least one page and then goes on
+    for :data:`_TURN_SECONDS`, or as long as opening took: a damaged file is
+    repaired each time it is opened. ``work`` returns plain data only, and so
+    does this function: no PyMuPDF object may outlive the turn.
+    """
     import pymupdf
 
+    begun = time.monotonic()
+    with pymupdf.open(stream=pdf, filetype="pdf") as paper:
+        opened = time.monotonic()
+        until = opened + max(_TURN_SECONDS, opened - begun)
+        for index in range(first, stop):
+            if work(paper, index) is False:
+                return stop
+            if time.monotonic() >= until:
+                return index + 1
+    return stop
+
+
+def _in_turns(pdf, stop, work):
+    """:func:`_some_pages` for all pages, with room for others between two turns."""
+    index = 0
+    while index < stop:
+        with turns.pdf():
+            index = _some_pages(pdf, index, stop, work)
+
+
+def _page_count(pdf):
+    import pymupdf
+
+    with pymupdf.open(stream=pdf, filetype="pdf") as paper:
+        return len(paper)
+
+
+def _lines_of(paper, index):
+    import pymupdf
+
+    return _page_lines(paper[index], pymupdf)
+
+
+def _page_findings(paper, index, lines, context, anchors, unclaimed, citation_keys):
+    """``(findings, readable, refs)`` of one page.
+
+    ``readable`` is false for a page that is only a picture. ``refs`` is whether
+    the bibliography goes on after this page.
+    """
+    import pymupdf
+
+    page = paper[index]
+    images = page.get_image_info()
+    candidates = list(_figure_candidates(images, page.rect.get_area()))
+    readable = bool("".join(line["text"] for line in lines).strip() or not images)
+    links = [
+        (link, _link_name(paper, link))
+        for link in page.get_links()
+        if link.get("kind") in (1, 2, 3, 4, 5)
+    ]
+    # A context of its own: the shared one must not keep the page.
+    context = {
+        **context,
+        "page": page,
+        "lines": lines,
+        "legend": _legend_regions(page, lines, context["phrases"]),
+    }
+    text_candidates = list(_text_candidates(context))
+    tables = (
+        [_table_box(table) for table in page.find_tables().tables]
+        if _needs_tables(text_candidates, page, pymupdf, anchors, unclaimed)
+        else []
+    )
+    table_numbers = defaultdict(list)
+    for kind, label, rect in text_candidates:
+        if kind != "number":
+            continue
+        for number, table in enumerate(tables):
+            if _intersection_fraction(rect, table) >= 0.65:
+                table_numbers[number].append(rect)
+    regions = [("table", "Table", table) for table in tables]
+    regions += candidates
+    for kind, label, rect in text_candidates:
+        if kind in {"figure", "table"} and _caption_has_region(kind, regions):
+            continue
+        if any(_intersection_fraction(rect, link["from"]) >= 0.5 for link, _ in links):
+            continue  # a cross-reference, citation, URL or DOI
+        if kind == "number" and any(
+            _intersection_fraction(rect, table) >= 0.65 for table in tables
+        ):
+            continue  # judged with its table below
+        candidates.append((kind, label, rect))
+    for number, table in enumerate(tables):
+        cells = [
+            rect
+            for rect in table_numbers[number]
+            if not _covered_by_claim("number", _pdf_box(rect, page, pymupdf), anchors)
+            and not _not_a_claim(_pdf_box(rect, page, pymupdf), unclaimed)
+        ]
+        if cells:  # a table with values no claim marks
+            candidates.append(("table", "Table", table))
+    if citation_keys:
+        candidates.extend(
+            ("reference", name.removeprefix("cite."), link["from"])
+            for link, name in links
+            if isinstance(name, str)
+            and name.startswith("cite.")
+            and name not in citation_keys
+        )
+    findings = []
+    for kind, label, rect in candidates:
+        box = _pdf_box(rect, page, pymupdf)
+        if not _valid_anchor({"page": index + 1, "bbox": box}):
+            continue
+        if _covered_by_claim(kind, box, anchors):
+            continue
+        if _not_a_claim(box, unclaimed):
+            continue
+        findings.append(
+            {"kind": kind, "page": index + 1, "bbox": box, "label": label[:160]}
+        )
+    return findings, readable, context["refs"]
+
+
+def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
     by_page = defaultdict(list)
     for page, kind, box in anchors:
         by_page[page].append((kind, box))
@@ -278,107 +414,49 @@ def _scan(pdf, anchors, citation_keys, legend, noclaim=()):
     for region in noclaim:
         if _valid_anchor(region):
             unclaimed[region["page"]].append(tuple(region["bbox"]))
-    phrases = _legend_phrases(legend)
-    findings = []
-    with pymupdf.open(stream=pdf, filetype="pdf") as paper:
-        checked_pages = min(len(paper), _MAX_PAGES)
-        complete = checked_pages == len(paper)
-        pages = [
-            (page.number + 1, _page_lines(page, pymupdf))
-            for page in paper.pages(stop=checked_pages)
-        ]
-        context = {
-            "column": _body_column(pages),
-            "furniture": _furniture_keys(pages),
-            "front_end": _front_matter_end(pages),
-            "refs": False,
-        }
-        for page, (number, lines) in zip(paper.pages(stop=checked_pages), pages):
-            images = page.get_image_info()
-            candidates = list(_figure_candidates(images, page.rect.get_area()))
-            if not "".join(line["text"] for line in lines).strip() and images:
-                complete = False
-            links = [
-                (link, _link_name(paper, link))
-                for link in page.get_links()
-                if link.get("kind") in (1, 2, 3, 4, 5)
-            ]
-            context.update(
-                page=page, lines=lines, legend=_legend_regions(page, lines, phrases)
-            )
-            text_candidates = list(_text_candidates(context))
-            tables = (
-                [_table_box(table) for table in page.find_tables().tables]
-                if _needs_tables(
-                    text_candidates, page, pymupdf, by_page[number], unclaimed[number]
-                )
-                else []
-            )
-            table_numbers = defaultdict(list)
-            for kind, label, rect in text_candidates:
-                if kind != "number":
-                    continue
-                for index, table in enumerate(tables):
-                    if _intersection_fraction(rect, table) >= 0.65:
-                        table_numbers[index].append(rect)
-            regions = [("table", "Table", table) for table in tables]
-            regions += candidates
-            for kind, label, rect in text_candidates:
-                if kind in {"figure", "table"} and _caption_has_region(kind, regions):
-                    continue
-                if any(
-                    _intersection_fraction(rect, link["from"]) >= 0.5
-                    for link, _ in links
-                ):
-                    continue  # a cross-reference, citation, URL or DOI
-                if kind == "number" and any(
-                    _intersection_fraction(rect, table) >= 0.65 for table in tables
-                ):
-                    continue  # judged with its table below
-                candidates.append((kind, label, rect))
-            for index, table in enumerate(tables):
-                cells = [
-                    rect
-                    for rect in table_numbers[index]
-                    if not _covered_by_claim(
-                        "number", _pdf_box(rect, page, pymupdf), by_page[number]
-                    )
-                    and not _not_a_claim(
-                        _pdf_box(rect, page, pymupdf), unclaimed[number]
-                    )
-                ]
-                if cells:  # a table with values no claim marks
-                    candidates.append(("table", "Table", table))
-            if citation_keys:
-                candidates.extend(
-                    ("reference", name.removeprefix("cite."), link["from"])
-                    for link, name in links
-                    if isinstance(name, str)
-                    and name.startswith("cite.")
-                    and name not in citation_keys
-                )
-            for kind, label, rect in candidates:
-                box = _pdf_box(rect, page, pymupdf)
-                if not _valid_anchor({"page": number, "bbox": box}):
-                    continue
-                if _covered_by_claim(kind, box, by_page[number]):
-                    continue
-                if _not_a_claim(box, unclaimed[number]):
-                    continue
-                findings.append(
-                    {"kind": kind, "page": number, "bbox": box, "label": label[:160]}
-                )
-                if len(findings) >= _MAX_FINDINGS:
-                    return {
-                        "state": "partial",
-                        "pages_checked": number,
-                        "findings": findings,
-                    }
-    return {
-        "state": "complete" if complete else "partial",
-        "pages_checked": checked_pages,
-        "findings": findings,
+    with turns.pdf():
+        page_count = _page_count(pdf)
+    checked_pages = min(page_count, _MAX_PAGES)
+    pages = []
+    _in_turns(
+        pdf,
+        checked_pages,
+        lambda paper, index: pages.append((index + 1, _lines_of(paper, index))),
+    )
+    context = {
+        "column": _body_column(pages),
+        "furniture": _furniture_keys(pages),
+        "front_end": _front_matter_end(pages),
+        "phrases": _legend_phrases(legend),
+        "refs": False,
     }
+    result = {
+        "state": "complete" if checked_pages == page_count else "partial",
+        "pages_checked": checked_pages,
+        "findings": [],
+    }
+
+    def scan_page(paper, index):
+        number, lines = pages[index]
+        findings, readable, context["refs"] = _page_findings(
+            paper,
+            index,
+            lines,
+            context,
+            by_page[number],
+            unclaimed[number],
+            citation_keys,
+        )
+        result["findings"] += findings
+        if not readable:
+            result["state"] = "partial"
+        if len(result["findings"]) >= _MAX_FINDINGS:
+            del result["findings"][_MAX_FINDINGS:]
+            result.update(state="partial", pages_checked=number)
+            return False
+
+    _in_turns(pdf, checked_pages, scan_page)
+    return result
 
 
 def scan_coverage(
@@ -396,6 +474,10 @@ def scan_coverage(
     the PDF are not manuscript content. ``noclaim`` are the regions the author
     marked as not claims (``Bundle.pdf_noclaim``: ``[{"page", "bbox"}]`` in
     PDF points from the bottom-left corner); nothing inside them is reported.
+
+    PyMuPDF does not support threads, so the scan takes the process's turn for
+    PDFs, a few pages at a time. Raises ``scitex_sdk.turns.PdfBusy`` (503) when
+    the turn is not free in time.
     """
     if not pdf or len(pdf) > MAX_PDF_BYTES:
         return {"state": "unavailable", "findings": []}

@@ -1,3 +1,4 @@
+import { claimsInText } from "./claims-in-text.js";
 import { withBundleContext } from "./_utils.js";
 import { claimSummaryElement } from "./claim-summary.js";
 import { requestError, showRequestError } from "./request-errors.js";
@@ -37,12 +38,15 @@ export async function fetchReviewPacket(apiBase) {
   return (await loadReviewPacket(apiBase)).packet;
 }
 
-/** The provider's name as a link to its review packet, or null without a packet. */
+/**
+ * The provider's name as a link to its records as text (`review.txt`: the
+ * packet's content for people to read), or null without a packet.
+ */
 function providerLink(apiBase, packet) {
   if (!packet?.counts) return null;
   const link = document.createElement("a");
   link.className = "lp-trace-summary";
-  link.href = withBundleContext(reviewPacketUrl(apiBase));
+  link.href = withBundleContext(reviewPacketUrl(apiBase).replace(/review\.json$/, "review.txt"));
   const provider = packet.provider?.name;
   link.textContent = typeof provider === "string" && provider
     ? t("{provider} calculation traces", { provider: `${provider[0].toUpperCase()}${provider.slice(1)}` })
@@ -61,7 +65,7 @@ export function renderTraceSummary(rootEl, apiBase, packet, claimsPayload, failu
   const banner = rootEl.querySelector("#live-paper-trace-status");
   if (!banner) return;
   const summary = claimSummaryElement(
-    claimsPayload?.claims, claimsPayload?.legend, claimsPayload?.citations);
+    claimsPayload && claimsInText(claimsPayload.claims), claimsPayload?.legend, claimsPayload?.citations);
   if (!summary) return;
   const extras = [providerLink(apiBase, packet), selfProofElement(packet?.self_proof)];
   if (failure) {

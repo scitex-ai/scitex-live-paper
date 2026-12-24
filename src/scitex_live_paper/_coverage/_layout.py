@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 
 from ._text import (
+    _ABSTRACT_RUN_IN,
     _AFFILIATION,
     _BODY_HEADING,
     _BOLD,
@@ -13,6 +14,7 @@ from ._text import (
     _MONOSPACED,
     _NUMBER_ONLY,
     _SECTION_NUMBER,
+    _SECTION_NUMBER_ONLY,
 )
 
 
@@ -93,8 +95,10 @@ def _front_matter_end(pages):
     """
     for number, lines in pages:
         for line in lines:
-            if _BODY_HEADING.fullmatch(line["text"]) or (
-                _is_heading(line) and _SECTION_NUMBER.match(line["text"])
+            if (
+                _BODY_HEADING.fullmatch(line["text"])
+                or _ABSTRACT_RUN_IN.match(line["text"])
+                or (_is_heading(line) and _SECTION_NUMBER.match(line["text"]))
             ):
                 return number, line["bbox"][1]
     return 2, 0.0
@@ -168,6 +172,62 @@ def _is_furniture(line, page_height, furniture):
     )
 
 
+def _section_number_lines(lines):
+    """Indexes of section numbers a PDF holds as a line of their own.
+
+    LaTeX sets a wide space between "3" and "Results", and a PDF reader then
+    returns two lines. The number is bold like its title and stands left of it on
+    the same baseline.
+    """
+    headings = [line["bbox"] for line in lines if _is_heading(line)]
+    found = set()
+    for index, line in enumerate(lines):
+        if not _SECTION_NUMBER_ONLY.fullmatch(line["text"]):
+            continue
+        if not all(char["bold"] for char in line["chars"] if char["c"].strip()):
+            continue
+        x1, top, bottom = line["bbox"][2], line["bbox"][1], line["bbox"][3]
+        height = bottom - top
+        if any(
+            0 <= title[0] - x1 <= 4 * height
+            and abs(title[1] - top) <= 0.3 * height
+            and abs(title[3] - bottom) <= 0.3 * height
+            for title in headings
+        ):
+            found.add(index)
+    return found
+
+
+def _page_number_lines(lines, page_height, column):
+    """Indexes of lone numbers that open or close a page: its page number.
+
+    A short paper has too few pages for a page number to recur
+    (:func:`_furniture_keys`). It is the outermost line of the page's text, in the
+    outer fifth, and set apart from the text by more than its own height.
+    """
+
+    def in_column(line):
+        left, right = line["bbox"][0], line["bbox"][2]
+        return column is None or (right > column[0] and left < column[1])
+
+    printed = [
+        (line["bbox"][1], line["bbox"][3], index)
+        for index, line in enumerate(lines)
+        if line["text"].strip() and in_column(line)
+    ]
+    found = set()
+    for top, bottom, index in printed:
+        if not _NUMBER_ONLY.fullmatch(lines[index]["text"]):
+            continue
+        others = [(t, b) for t, b, other in printed if other != index]
+        gap = 1.5 * (bottom - top)
+        if top > 0.8 * page_height and all(b <= top - gap for _t, b in others):
+            found.add(index)
+        elif bottom < 0.2 * page_height and all(t >= bottom + gap for t, _b in others):
+            found.add(index)
+    return found
+
+
 def _legend_phrases(legend):
     """Normalized wording of the marks' legend and credit line, from the bundle."""
     phrases = set()
@@ -201,10 +261,13 @@ def _legend_regions(page, lines, phrases):
     if not matched:
         return []
     regions = list(matched)
+    page_area = page.rect.width * page.rect.height
     for drawing in page.get_drawings():
         frame = drawing.get("rect")
         if frame is None or frame.width < 40 or frame.height < 20:
             continue
+        if frame.width * frame.height > 0.8 * page_area:
+            continue  # the page's own background (a dark PDF), not the legend's box
         frame = tuple(frame)
         inside = [box for box in matched if _intersection_fraction(box, frame) >= 0.9]
         if len(inside) >= 2 and frame not in regions:

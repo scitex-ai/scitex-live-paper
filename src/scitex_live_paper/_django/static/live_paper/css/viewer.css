@@ -1605,7 +1605,7 @@
 
 .live-paper-pdf .lp-bibliography-highlight,
 .live-paper-pdf [data-stx-pdf-layer="links"] > a[data-citation-key] {
-  background: color-mix(in srgb, var(--lp-citation-mark) 30%, transparent);
+  background: color-mix(in srgb, var(--lp-citation-mark) var(--lp-mark-tint), transparent);
   box-shadow: inset 0 -2px var(--lp-citation-mark);
 }
 

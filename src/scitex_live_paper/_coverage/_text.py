@@ -24,9 +24,15 @@ _NUMBER_ONLY = re.compile(r"\s*\d{1,5}\s*")
 # The headings that open the body; everything above the first one is front matter.
 _BODY_HEADING = re.compile(
     r"^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:abstract|summary|introduction|background|"
-    r"要旨|概要|はじめに|序論)\s*$",
+    r"要旨|概要|はじめに|序論)\s*[.:：]?\s*$",
     re.IGNORECASE,
 )
+# "Abstract. We measured ...": the heading runs into the text.
+_ABSTRACT_RUN_IN = re.compile(
+    r"^\s*(?:abstract|summary|要旨|概要)\s*[.:：—–]", re.IGNORECASE
+)
+# A section number printed apart from its title: "3", "3.1", "A.2".
+_SECTION_NUMBER_ONLY = re.compile(r"\s*(?:[A-Z]|\d+)(?:\.\d+)*\.?\s*")
 # "1. Methods", "3.2 Results": a numbered section heading.
 _SECTION_NUMBER = re.compile(r"^\s*\d+(?:\.\d+)*\.?\s+[A-Z]")
 _AFFILIATION = re.compile(

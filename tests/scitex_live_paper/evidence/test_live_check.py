@@ -416,3 +416,48 @@ def test_the_hosts_levels_are_read_as_1_to_4(given, expected):
     found = normalize_levels(given)
     # Assert
     assert found == expected
+
+
+def _take_out_of_the_text(bundle: Path, gone: str, **more) -> None:
+    """Record the numbers printed in the PDF, *gone* not being one of them."""
+    record = json.loads((bundle / "claims.json").read_text())
+    printed = [c for c in record["claims"] if c["claim_id"] != gone]
+    printed[0].update(more)
+    (bundle / "claims.json").write_text(json.dumps(record))
+    place = {"page": 1, "bbox": [100, 100, 120, 112]}
+    (bundle / "manuscript.pdf-anchors.json").write_text(json.dumps({
+        "schema": "scitex-writer.pdf-anchors/v1",
+        "pdf_sha256": _sha(bundle / "manuscript.pdf"),
+        "anchors": {c["claim_id"]: place for c in printed}}))
+
+
+def test_a_number_gone_from_the_text_is_not_counted_as_verified(project):
+    # Arrange
+    root, bundle = project
+    _take_out_of_the_text(bundle, "F02")
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert (status["counts"]["verified"], by_id(status)["F02"]["in_text"]) == (1, False)
+
+
+def test_the_source_of_a_number_gone_from_the_text_does_not_break_the_paper(project):
+    # Arrange
+    root, bundle = project
+    _take_out_of_the_text(bundle, "F02")
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert status["chain"] == "intact"
+
+
+def test_a_number_the_text_still_rests_on_breaks_the_chain(project):
+    # Arrange: F01 stands in the text and rests on F02, which does not.
+    root, bundle = project
+    _take_out_of_the_text(bundle, "F02", supports=["F02"])
+    (bundle / "sources" / "jobs.csv").unlink()
+    # Act
+    status = check_claims(bundle_module.load(bundle), project_root=root)
+    # Assert
+    assert status["chain"] == "broken"

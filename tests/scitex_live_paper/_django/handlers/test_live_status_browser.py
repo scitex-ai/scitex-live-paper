@@ -11,11 +11,12 @@ reload.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 import pytest
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.test import override_settings
 from django.urls import include, path
 from django.views.decorators.csrf import csrf_exempt
@@ -143,7 +144,7 @@ def test_the_line_and_the_chips_claim_no_more_than_was_compared(live_host, mount
           .map((c) => c.closest('.lp-claim').dataset.claimId + ':' + c.textContent)""")
         _shot(page, "live-status-partly-checked")
     # Assert
-    assert ("All" not in text and "1 number checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
+    assert ("All" not in text and "1 claim checked" in text and "1 not checkable" in text, checked, sorted(set(chips))) == (
         True, "partly", ["F01:Verified", "F02:Not checkable"]), text
 
 
@@ -279,3 +280,79 @@ def test_with_only_the_button_trigger_the_reader_checks_when_asked(button_only_h
     # Assert
     assert (before, "F02: 元資料がない" in broken, when.startswith("最終確認"), errors) == (
         0, True, True, []), (broken, when)
+
+
+UNANSWERED = "#live-paper-live-unanswered"
+
+
+@pytest.fixture
+def silent_host(tmp_path):
+    """A host whose live check never answers: the server refuses it."""
+    project, bundle = make_project(tmp_path)
+    context = BundleContext(
+        source=BundleSource.from_directory(bundle), resource_root=project, api_base="/mounted/paper/api/"
+    )
+    urlconf = type("SilentLiveURLConf", (), {"urlpatterns": [
+        path("mounted/paper/api/live-status", lambda request: HttpResponse(status=503)),
+        path("mounted/paper/", include(mount(resolver=lambda request, **_: context))),
+    ]})
+    with override_settings(ROOT_URLCONF=urlconf, ALLOWED_HOSTS=["testserver", "127.0.0.1"]):
+        yield
+
+
+def _all_claims(page):
+    page.locator("#lp-all-claims-tab").click()
+    return page.locator(UNANSWERED)
+
+
+def test_a_reader_never_checked_says_its_states_are_those_of_the_writing(silent_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector(UNANSWERED, state="attached")
+        # Act
+        shown = _all_claims(page).inner_text()
+        _shot(page, "live-status-unanswered")
+    # Assert
+    assert shown == "The live check gave no answer. These are the states of the time of writing."
+
+
+def test_a_check_that_fails_later_names_the_time_of_the_last_answer(live_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector("#live-paper-live-checked", state="attached")
+        page.evaluate("() => { document.getElementById('live-paper-root').lang = 'ja'; }")
+        page.route("**/api/live-status*", lambda route: route.abort())
+        # Act
+        page.evaluate(RECHECK)
+        page.wait_for_selector(UNANSWERED, state="attached")
+        shown = _all_claims(page).inner_text()
+        _shot(page, "live-status-unanswered-later")
+    # Assert
+    assert re.fullmatch(r"再確認できませんでした。.*\d+:\d+.* 時点の状態です。", shown), shown
+
+
+def test_the_line_goes_away_when_a_check_answers_again(live_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_280, 800) as page:
+        page.wait_for_selector("#live-paper-live-checked", state="attached")
+        page.route("**/api/live-status*", lambda route: route.abort())
+        page.evaluate(RECHECK)
+        page.wait_for_selector(UNANSWERED, state="attached")
+        page.unroute("**/api/live-status*")
+        # Act
+        page.evaluate(RECHECK)
+        page.wait_for_selector(UNANSWERED, state="detached")
+        left = page.locator(UNANSWERED).count()
+    # Assert
+    assert left == 0
+
+
+def test_the_canvas_pdf_js_measures_with_is_not_shown(live_host, mounted_browser):  # noqa: F811
+    # Arrange
+    with _reader(mounted_browser, 1_280, 800) as page:
+        # Act
+        page.wait_for_selector(".hiddenCanvasElement", state="attached")
+        shown = page.locator(".hiddenCanvasElement").first.is_visible()
+        _shot(page, "no-black-box")
+    # Assert
+    assert not shown

@@ -1,5 +1,6 @@
 import { withBundleContext } from "./_utils.js";
 import { t } from "./i18n.js";
+import { requestError, showRequestError } from "./request-errors.js";
 
 const KIND = { number: "Number", figure: "Figure", table: "Table", reference: "Citation" };
 const DOCUMENT = { manuscript: "Main", supplementary: "Supplementary" };
@@ -27,6 +28,12 @@ export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}
     const response = await fetch(withBundleContext(apiBase + "claim-coverage"), {
       credentials: "same-origin",
     });
+    if (response.status === 503) {
+      // Others are reading PDFs: say so, and let the reader ask again.
+      showRequestError(status, await requestError(response, status),
+        () => showClaimCoverage(apiBase, viewer, status, { locate }));
+      return;
+    }
     if (!response.ok) throw new Error("Coverage request failed");
     const { findings, state } = await response.json();
     if (!Array.isArray(findings) || !["complete", "partial"].includes(state)) {
@@ -35,7 +42,7 @@ export async function showClaimCoverage(apiBase, viewer, status, { locate } = {}
     viewer.setCoverage(findings);
     const scope = t(state === "partial" ? "Partial coverage check" : "Coverage check");
     if (!findings.length) {
-      status.textContent = t("{scope} · No unregistered items detected", { scope });
+      status.textContent = t("{scope} · No unregistered items found (numbers written as words are not checked)", { scope });
       return;
     }
     const details = document.createElement("details");

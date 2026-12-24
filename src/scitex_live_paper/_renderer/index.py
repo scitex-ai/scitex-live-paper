@@ -28,6 +28,7 @@ except ImportError as exc:  # pragma: no cover - defensive
 
 from scitex_live_paper.bundle import Bundle
 
+from .._coverage._in_text import claims_in_text
 from .._paper_version import resolve_paper_version
 from ._sdk_header import copy_sdk_header_assets, header_context
 
@@ -118,7 +119,7 @@ def render_index(
         claims_url=claims_url,
         dag_url=dag_url,
         css_url="assets/index.css",
-        total_claims=len(bundle.claims),
+        total_claims=len(claims_in_text(bundle.claims)),
         review=review,
         paper_url=paper_url,
         manuscript_filename=bundle.manuscript_path.name,

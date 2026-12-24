@@ -16,6 +16,55 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.68] - 2026-12-24
+
+### Added
+
+- **The Key names the credit's short address** (`github.com/…`) in small text beside
+  it, when the bundle carries one, so it can be read on a screenshot or in print.
+
+### Fixed
+
+- **Numbers that are not in the paper no longer count as checked.** A claim registry
+  keeps every number a project registered; the reader counted them all ("2 numbers, all
+  checked") and named the line each was once registered at, also after the author had
+  removed them. Each claim is now looked up in the paper: its place in the main or
+  supplementary PDF, or its mark in the LaTeX the paper was compiled from. One that is
+  gone is listed apart, without a place, and is in no count; where the paper cannot be
+  read the reader says so. `api/claims` and the web API give `in_text` (true, false, or
+  null for "not known"); `claim_count` of the web API and of `info` counts the claims in
+  this version, with `claims_not_in_text` beside it.
+- **The coverage check reads the abstract of a dark PDF.** The page background was taken
+  for the frame of the marks' legend, so everything on that page was skipped.
+- The coverage check leaves out section numbers set apart from their titles, and the page
+  numbers of a paper too short for them to recur.
+- **The reader says when the live check gave no answer.** The states then shown are
+  those of the time of writing, or of the last check that answered; a line at the top
+  of the claims says which. It goes away with the next check that answers (#347).
+- "Calculation traces" opens the records as readable text, not as raw JSON.
+- Dark theme: the marked numbers are readable. A tint lay over digits of the same colour.
+- An entry of the reference list has the same light tint as every other mark.
+- Dark theme: the card on a claim's graph page no longer shows the value nearly white on
+  white.
+- "All 3 claims checked", not "All 3 numbers": figures are counted too.
+- The coverage line says what it does not look for: numbers written as words.
+- The black box below the reader is gone. It was the canvas pdf.js measures text with.
+
+## [0.5.67] - 2026-12-24
+
+### Fixed
+
+- PDFs are read one at a time in a process (`scitex_sdk.turns`). PyMuPDF does not
+  support threads, and a site answers its readers in threads of one process. This is a
+  precaution: no crash was seen.
+  The coverage check takes a few pages per turn, so a long paper does not keep
+  others waiting. Who waits longer than 10 seconds reads that other PDFs are being
+  read and can try again (503).
+
+### Changed
+
+- Needs scitex-sdk 0.5.38 (`scitex_sdk.turns`).
+
 ## [0.5.66] - 2026-12-24
 
 ### Fixed
