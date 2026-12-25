@@ -1,6 +1,6 @@
 """The page of an app where a claim's number was made (claim field ``source_page``).
 
-``"source_page": {"url": "/apps/seri/runs/4f/?answer=q1:up", "label": "…"}`` lets a
+``"source_page": {"url": "/apps/forms/runs/4f/?answer=q1:up", "label": "…"}`` lets a
 reader go on from the evidence to what the app shows of it, for example the scanned
 forms behind a count. It names an address and grants nothing: the app decides who
 may read its page. Live Paper has not checked what stands there, and the page says so
