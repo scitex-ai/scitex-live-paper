@@ -232,6 +232,7 @@ const JA = {
   "Not marked in the PDFs": "PDF 上に印なし",
   "Main text": "本文",
   "{document}, page {n}": "{document} {n}ページ",
+  "{document}, pages {n}": "{document} {n}ページ",
   "; ": "、",
   "Source: ": "元資料：",
   "← Previous claim": "← 前の数値",

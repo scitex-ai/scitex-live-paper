@@ -809,6 +809,7 @@ var JA = {
   "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
   "Main text": "\u672C\u6587",
   "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
+  "{document}, pages {n}": "{document} {n}\u30DA\u30FC\u30B8",
   "; ": "\u3001",
   "Source: ": "\u5143\u8CC7\u6599\uFF1A",
   "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
@@ -2770,9 +2771,21 @@ function claimDocument(claim, preferred) {
   const documents = claimDocuments(claim);
   return documents.includes(preferred) ? preferred : documents[0] ?? null;
 }
+function claimPages(claim, document2) {
+  const anchor = anchorIn(claim, document2);
+  const places = [anchor, ...Array.isArray(anchor?.occurrences) ? anchor.occurrences : []];
+  const pages = places.map((place) => place?.page).filter(Number.isInteger);
+  return [...new Set(pages)].sort((a, b) => a - b);
+}
 function placementText(claim) {
   const names = { manuscript: "Main text", supplementary: "Supplementary" };
-  const places = claimDocuments(claim).map((document2) => t("{document}, page {n}", { document: t(names[document2]), n: anchorIn(claim, document2).page }));
+  const places = claimDocuments(claim).map((document2) => {
+    const pages = claimPages(claim, document2);
+    return t(
+      pages.length > 1 ? "{document}, pages {n}" : "{document}, page {n}",
+      { document: t(names[document2]), n: pages.join(", ") }
+    );
+  });
   return places.length ? places.join(t("; ")) : null;
 }
 
@@ -5661,13 +5674,14 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     "lp-claim-detail-value",
     stated || claimText(claim) || claim.file_path || "(no value)"
   );
-  const where = whereText(claim, entry);
+  const severalPages = !gone && claimDocuments(claim).some((document2) => claimPages(claim, document2).length > 1);
+  const where = severalPages ? null : whereText(claim, entry);
   if (where) value.append(el8("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
-  const placement = documents ? placementText(claim) : null;
+  const placement = documents || severalPages ? placementText(claim) : null;
   if (gone) {
     pane.append(el8("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
-  } else if (documents) {
+  } else if (documents || severalPages) {
     const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);

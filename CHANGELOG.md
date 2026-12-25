@@ -16,6 +16,9 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Fixed
+- A number printed on several pages: its panel names every page ("Main text, pages 1, 8"). It named the first place only, also when a later one was pressed.
+
 ## [0.5.77] - 2026-12-25
 
 ### Changed

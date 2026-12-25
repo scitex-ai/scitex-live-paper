@@ -94,11 +94,22 @@ export function claimDocument(claim, preferred) {
   return documents.includes(preferred) ? preferred : documents[0] ?? null;
 }
 
-/** "Main text, page 3", "Supplementary, page 2", both joined by "; ", or null. */
+/** The pages of *document* the claim is printed on, in order, each once. */
+export function claimPages(claim, document) {
+  const anchor = anchorIn(claim, document);
+  const places = [anchor, ...(Array.isArray(anchor?.occurrences) ? anchor.occurrences : [])];
+  const pages = places.map((place) => place?.page).filter(Number.isInteger);
+  return [...new Set(pages)].sort((a, b) => a - b);
+}
+
+/** "Main text, pages 3, 8", "Supplementary, page 2", both joined by "; ", or null. */
 export function placementText(claim) {
   const names = { manuscript: "Main text", supplementary: "Supplementary" };
-  const places = claimDocuments(claim).map((document) =>
-    t("{document}, page {n}", { document: t(names[document]), n: anchorIn(claim, document).page }));
+  const places = claimDocuments(claim).map((document) => {
+    const pages = claimPages(claim, document);
+    return t(pages.length > 1 ? "{document}, pages {n}" : "{document}, page {n}",
+      { document: t(names[document]), n: pages.join(", ") });
+  });
   return places.length ? places.join(t("; ")) : null;
 }
 
