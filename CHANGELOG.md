@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.79] - 2026-12-25
+
 ### Added
 
 - `outside_not_published: <reason>` in `.scitex/live-paper/config.yaml`: the author's reason for files outside the project, shown on every number that rests on them.
