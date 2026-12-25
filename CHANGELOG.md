@@ -16,6 +16,20 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.75] - 2026-12-25
+
+### Fixed
+
+- **Who reads the HTML manuscript stays in it.** A click on a file of the evidence path, or on a claim in the list,
+  went back to the PDF. The number is marked in the HTML; the PDF opens only for another claim that the HTML
+  does not print.
+- File names in the evidence pane are written in the font of the text around them.
+- **A press on a number opens that number, also where the lines are close.** On a narrow page the press areas of
+  two lines overlapped, and the middle of a number could open the number of the next line. An area now ends
+  at the middle of the space between two neighbours.
+- **A number inside a marked sentence can be opened.** The mark of the sentence could lie over it, also on a
+  wide screen; a click on the number opened the sentence.
+
 ## [0.5.74] - 2026-12-25
 
 ### Added
@@ -28,15 +42,6 @@ may change without a changelog entry.
 
 - A project whose own settings file is nested too deeply to be read is shown without these settings;
   its page failed.
-- **Who reads the HTML manuscript stays in it.** A click on a file of the evidence path, or on a claim in the list,
-  went back to the PDF. The number is marked in the HTML; the PDF opens only for another claim that the HTML
-  does not print.
-- File names in the evidence pane are written in the font of the text around them.
-- **A press on a number opens that number, also where the lines are close.** On a narrow page the press areas of
-  two lines overlapped, and the middle of a number could open the number of the next line. An area now ends
-  at the middle of the space between two neighbours.
-- **A number inside a marked sentence can be opened.** The mark of the sentence could lie over it, also on a
-  wide screen; a click on the number opened the sentence.
 
 ## [0.5.73] - 2026-12-25
 
