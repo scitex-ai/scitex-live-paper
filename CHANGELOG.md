@@ -20,6 +20,10 @@ may change without a changelog entry.
 
 - `scitex-live-paper serve BUNDLE --project-root DIR` shows a paper as a host with the whole project shows it: result files, `.scitex/live-paper/config.yaml` and AI reviews of the project are read. Without the option only the bundle is read, as before, so numbers whose files lie in the project stayed "as of the record" in an author's own look at the page.
 
+### Fixed
+
+- The AI reviews and the evidence pages allow a frame of the same site (`frame-src 'self'`). A host's own panel in them, such as a chat, showed as a broken page. What is not a page (JSON, text, assets) keeps the stricter policy.
+
 ## [0.5.80] - 2026-12-25
 
 ### Fixed

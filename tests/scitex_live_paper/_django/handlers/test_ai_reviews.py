@@ -110,3 +110,17 @@ def test_the_download_for_verifiers_holds_no_record(evidence_host):  # noqa: F81
     body = b"".join(response.streaming_content) if response.streaming else response.content
     # Assert
     assert (response.status_code, b"round-1.md" in body) == (200, False)
+
+
+@pytest.mark.parametrize(("endpoint", "frames"), [
+    (PAGE, ["frame-src 'self'"]), ("paper.html", ["frame-src 'self'"]), ("review.json", []), ("review.txt", []),
+])
+def test_only_pages_allow_a_frame_and_only_of_the_same_site(evidence_host, endpoint, frames):  # noqa: F811
+    # Arrange
+    name_records(evidence_host.roots["alice"], RECORD)
+    # Act
+    response = get(evidence_host, endpoint)
+    rules = [rule.strip() for rule in response["Content-Security-Policy"].split(";")]
+    # Assert: everything not named stays closed.
+    assert (response.status_code, "default-src 'none'" in rules, [r for r in rules if r.startswith("frame-src")]) == (
+        200, True, frames)
