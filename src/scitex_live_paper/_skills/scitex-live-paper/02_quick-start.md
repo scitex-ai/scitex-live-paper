@@ -34,7 +34,7 @@ as each claim's producing script (`source_file` is the data file it was read fro
 A claim may name the page of the app where its number was made:
 
 ```json
-"source_page": {"url": "/apps/seri/runs/4f/?answer=q1:up", "label": "See the forms"}
+"source_page": {"url": "/apps/forms/runs/4f/?answer=q1:up", "label": "See the forms"}
 ```
 
 `url` is a page below `/apps/<app>/` on the same site, in ASCII, without `..`, a
