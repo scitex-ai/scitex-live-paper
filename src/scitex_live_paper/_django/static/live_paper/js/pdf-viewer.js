@@ -154,8 +154,20 @@ export class PDFViewer {
     // Always through the switch queue: a jump made while another document is
     // still loading would be measured on the outgoing pages.
     if (!(await this.showDocument(overlay.document ?? "manuscript"))) return;
+    // A number printed in several places was perhaps pressed in a later one:
+    // while one of its marks is on view, the page stays.
+    const stays = this.isOnView(overlay.id);
     this.provider.selectOverlay(overlay.id);
-    this.navigation.goTo(overlay);
+    if (!stays) this.navigation.goTo(overlay);
+  }
+  /** Whether a mark of claim *id* is wholly on view in the reader. */
+  isOnView(id) {
+    const view = (this.container.closest(".lp-reader-document") || this.container).getBoundingClientRect();
+    return [...this.container.querySelectorAll(".lp-rich-overlay")].some((mark) => {
+      const box = mark.getBoundingClientRect();
+      return mark.dataset.overlayId === id && box.height > 0 && box.top >= Math.max(view.top, 0) &&
+        box.bottom <= Math.min(view.bottom, window.innerHeight);
+    });
   }
   /** Bring *target* ({document?, page, bbox?}) into view, in its document. */
   async goTo(target) {
