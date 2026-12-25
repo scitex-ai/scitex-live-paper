@@ -39,6 +39,15 @@ def test_equal_names_with_other_tags_are_said_once_with_their_count():
     assert (en, ja) == ("endpoint.json (5 files)", "endpoint.json (5 件)")
 
 
+def test_a_source_and_its_copy_beside_the_paper_are_one_file_to_a_reader():
+    # Arrange
+    files = [{"path": f"{folder}/jobs.csv", "role": "source"} for folder in ("data", "sources")]
+    # Act
+    en, ja = file_words(files)
+    # Assert
+    assert (en, ja) == ("The source table jobs.csv", "元の表 jobs.csv")
+
+
 def test_and_n_more_counts_the_names_that_differ():
     # Arrange: five names, two of them recorded under several tags
     files = [_outside("endpoint.json", tag) for tag in TAGS]

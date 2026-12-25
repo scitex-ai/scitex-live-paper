@@ -112,16 +112,21 @@ def file_words(
 ) -> tuple[str, str]:
     """``("The source table a.csv", "元の表 a.csv")`` for one or several files."""
     files = list(files)
-    names: dict[str, set[str]] = {}  # each shown name with the files that bear it
+    # Each shown name with the outside files that bear it. A file of the project and its
+    # copy beside the paper bear one name too, and they are one file to a reader.
+    names: dict[str, set[str]] = {}
     for file in files:
-        names.setdefault(_shown_name(file.get("path")), set()).add(str(file.get("path")))
+        path = str(file.get("path") or "?")
+        outside = names.setdefault(_shown_name(path), set())
+        if path.startswith(_EXTERNAL):
+            outside.add(path)
     more = len(names) - _SHOWN
     first = [(name, len(paths)) for name, paths in names.items()][:_SHOWN]
     en = ", ".join(f"{name} ({n} files)" if n > 1 else name for name, n in first)
     ja = "、".join(f"{name} ({n} 件)" if n > 1 else name for name, n in first)
     if more > 0:
         en, ja = f"{en} and {more} more", f"{ja} ほか {more} 件"
-    if named and len(names) == 1 and first[0][1] == 1:
+    if named and len(names) == 1 and first[0][1] <= 1:
         what = _WHAT[_role(files[0])]
         return f"{what[0]} {en}", f"{what[1]} {ja}"
     return en, ja
@@ -153,7 +158,7 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
     state, files = present["state"], present.get("files") or []
     if state == "changed":
         changed = [f for f in files if f["state"] == "changed"]
-        many = len({f["path"] for f in changed}) > 1
+        many = len({PurePosixPath(str(f["path"])).name for f in changed}) > 1
         en, ja = file_words(changed)
         again = _AGAIN[_kind(claim_type)]
         if many:
