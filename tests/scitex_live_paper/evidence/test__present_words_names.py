@@ -30,13 +30,13 @@ def test_one_file_with_a_tag_is_still_named_by_what_it_is():
     assert (en, ja) == ("The source table counts.csv", "元の表 counts.csv")
 
 
-def test_equal_names_with_other_tags_are_said_once():
+def test_equal_names_with_other_tags_are_said_once_with_their_count():
     # Arrange
     files = [_outside("endpoint.json", tag) for tag in TAGS]
     # Act
     en, ja = file_words(files, named=False)
     # Assert
-    assert (en, ja) == ("endpoint.json", "endpoint.json")
+    assert (en, ja) == ("endpoint.json (5 files)", "endpoint.json (5 件)")
 
 
 def test_and_n_more_counts_the_names_that_differ():
@@ -48,8 +48,8 @@ def test_and_n_more_counts_the_names_that_differ():
     en, ja = file_words(files, named=False)
     # Assert
     assert (en, ja) == (
-        "endpoint.json, job.json, a.csv and 2 more",
-        "endpoint.json、job.json、a.csv ほか 2 件",
+        "endpoint.json (5 files), job.json (2 files), a.csv and 2 more",
+        "endpoint.json (5 件)、job.json (2 件)、a.csv ほか 2 件",
     )
 
 
@@ -59,13 +59,15 @@ def test_the_first_time_a_name_is_met_decides_its_place():
     # Act
     en, _ = file_words(files, named=False)
     # Assert
-    assert en == "b.json, a.json"
+    assert en == "b.json (2 files), a.json"
 
 
 @pytest.mark.parametrize(
     "path, shown",
     [
         ("data/plain.csv", "plain.csv"),
+        ("data/notes [20261225]", "notes [20261225]"),  # in the project: part of the name
+        ("<external>/notes [2024]", "notes [2024]"),  # too short for a tag
         ("data/notes [draft].txt", "notes [draft].txt"),  # not hex: part of the name
         ("data/run [4f4314c2].csv", "run [4f4314c2].csv"),  # not at the end: part of the name
         ("data/list[0]", "list[0]"),  # too short for a tag
@@ -122,7 +124,7 @@ def test_the_sentence_on_files_kept_back_starts_with_the_day_and_the_name():
     # Act
     say = present_words(present, "number")
     # Assert
-    assert say["en"].startswith("As of the record of 2026-12-25. endpoint.json are not published")
+    assert say["en"].startswith("As of the record of 2026-12-25. endpoint.json (5 files) are not published")
 
 
 def test_the_japanese_sentence_on_files_kept_back_names_the_file_once():
@@ -131,7 +133,7 @@ def test_the_japanese_sentence_on_files_kept_back_names_the_file_once():
     # Act
     say = present_words(present, "number")
     # Assert
-    assert "endpoint.json は公開していない" in say["ja"]
+    assert "endpoint.json (5 件) は公開していない" in say["ja"]
 
 
 def test_the_sentence_on_files_outside_the_project_shows_no_tag():
@@ -142,6 +144,6 @@ def test_the_sentence_on_files_outside_the_project_shows_no_tag():
     say = present_words(present, "number")
     # Assert
     assert (say["en"], say["ja"]) == (
-        "endpoint.json lie outside the project, so this was not checked.",
-        "endpoint.json がプロジェクトの外にあるため、確認していません。",
+        "endpoint.json (2 files) lie outside the project, so this was not checked.",
+        "endpoint.json (2 件) がプロジェクトの外にあるため、確認していません。",
     )

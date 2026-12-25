@@ -17,7 +17,9 @@ _TABLES = {".csv", ".tsv", ".xlsx", ".xls", ".ods", ".parquet"}
 _SHOWN = 3
 #: The short content hash that tells apart files recorded outside the project:
 #: ``<external>/endpoint.json [4f4314c2]``. It is for the record, not for a reader.
-_TAG = re.compile(r"\s*\[[0-9a-fA-F]{4,64}\]$")
+#: Only such a path carries one: brackets at the end of any other name belong to the name.
+_TAG = re.compile(r" \[[0-9a-f]{8}\]$")
+_EXTERNAL = "<external>/"
 
 _WHAT = {
     "script": ("The script", "計算のプログラム"),
@@ -100,8 +102,9 @@ def _role(file: Mapping[str, Any]) -> str:
 
 def _shown_name(path: Any) -> str:
     """The file name a reader is shown: without the folder and without the content tag."""
-    name = PurePosixPath(str(path or "?")).name
-    return _TAG.sub("", name) or name
+    text = str(path or "?")
+    name = PurePosixPath(text).name
+    return _TAG.sub("", name) if text.startswith(_EXTERNAL) else name
 
 
 def file_words(
@@ -109,12 +112,16 @@ def file_words(
 ) -> tuple[str, str]:
     """``("The source table a.csv", "元の表 a.csv")`` for one or several files."""
     files = list(files)
-    names = list(dict.fromkeys(_shown_name(f.get("path")) for f in files))
+    names: dict[str, set[str]] = {}  # each shown name with the files that bear it
+    for file in files:
+        names.setdefault(_shown_name(file.get("path")), set()).add(str(file.get("path")))
     more = len(names) - _SHOWN
-    en, ja = ", ".join(names[:_SHOWN]), "、".join(names[:_SHOWN])
+    first = [(name, len(paths)) for name, paths in names.items()][:_SHOWN]
+    en = ", ".join(f"{name} ({n} files)" if n > 1 else name for name, n in first)
+    ja = "、".join(f"{name} ({n} 件)" if n > 1 else name for name, n in first)
     if more > 0:
         en, ja = f"{en} and {more} more", f"{ja} ほか {more} 件"
-    if named and len(names) == 1:
+    if named and len(names) == 1 and first[0][1] == 1:
         what = _WHAT[_role(files[0])]
         return f"{what[0]} {en}", f"{what[1]} {ja}"
     return en, ja
@@ -146,7 +153,7 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
     state, files = present["state"], present.get("files") or []
     if state == "changed":
         changed = [f for f in files if f["state"] == "changed"]
-        many = len({PurePosixPath(str(f["path"])).name for f in changed}) > 1
+        many = len({f["path"] for f in changed}) > 1
         en, ja = file_words(changed)
         again = _AGAIN[_kind(claim_type)]
         if many:
