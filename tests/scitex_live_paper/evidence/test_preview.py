@@ -272,3 +272,39 @@ def test_the_statistics_readers_own_answer_is_passed_on():
     # Assert
     assert preview == {"kind": "statistics", "statistics": {
         "comparisons": {"age": {"results": [row]}}, "missing_effect_sizes": []}}
+
+
+def test_the_first_rows_of_a_compressed_table_are_shown():
+    # Arrange
+    import gzip
+
+    rows = "id,value\n1,0.5\n2,0.7\n"
+    # Act
+    shown = preview_file("data/table.csv.gz", gzip.compress(rows.encode()))
+    # Assert
+    assert (shown["kind"], shown["text"], shown["truncated"]) == ("text", rows, False)
+
+
+def test_a_compressed_text_is_unpacked_only_as_far_as_it_is_shown():
+    # Arrange: 30 MB of rows in a small file, with a letter of three bytes in each row.
+    import gzip
+    import tracemalloc
+
+    packed = gzip.compress("あ,1\n".encode() * 5_000_000, compresslevel=1)
+    # Act
+    tracemalloc.start()
+    shown = preview_file("table.csv.gz", packed)
+    most = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    # Assert
+    assert (len(shown["text"]), shown["truncated"], most < 2_000_000) == (16_000, True, True)
+
+
+def test_a_compressed_archive_is_named_only():
+    # Arrange
+    import gzip
+
+    # Act
+    shown = preview_file("data.tar.gz", gzip.compress(b"any"))
+    # Assert
+    assert shown == {"kind": "metadata", "description": "Gzip-compressed file."}

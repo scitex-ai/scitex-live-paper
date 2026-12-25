@@ -40,4 +40,4 @@ preview recorded bytes in Python without Django. The same module provides
 file access after checking the recorded hash. In a mounted app,
 `preview.json` resolves the claim and graph node and applies those checks
 before it calls the library. Archive listings reuse the recorded filename and require no preview registration.
-Gzip files show their recorded file metadata.
+A compressed text or table (`x.csv.gz`) shows its first lines, other gzip files their metadata.
