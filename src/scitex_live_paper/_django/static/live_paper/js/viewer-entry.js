@@ -8487,7 +8487,7 @@ var MESSAGES2 = {
       exception: (n) => `${n} declared by the author as outside the check`
     },
     notPublished: (n) => `of all these, ${n} ${n === 1 ? "rests" : "rest"} on files that are not published`,
-    held: (n) => `for ${n} as of the record, the result file was read again now and agrees`,
+    held: (n) => `for ${n} as of the record, the result file was read again now and holds the value`,
     why: {
       missing: "a file is missing",
       too_large: "a file is too large",
@@ -8528,7 +8528,7 @@ var MESSAGES2 = {
       exception: (n) => `${n}\u4EF6\u306F\u3001\u8457\u8005\u306E\u7533\u544A\u306B\u3088\u308A\u78BA\u8A8D\u306E\u5BFE\u8C61\u5916\u3067\u3059`
     },
     notPublished: (n) => `\u3053\u306E\u3046\u3061${n}\u4EF6\u306F\u3001\u516C\u958B\u3057\u3066\u3044\u306A\u3044\u30D5\u30A1\u30A4\u30EB\u306B\u57FA\u3065\u3044\u3066\u3044\u307E\u3059`,
-    held: (n) => `\u8A18\u9332\u306E\u3068\u304A\u308A\u3068\u3057\u305F\u3046\u3061${n}\u4EF6\u306F\u3001\u7D50\u679C\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u3044\u307E\u8AAD\u307F\u76F4\u3057\u3066\u4E00\u81F4\u3057\u307E\u3057\u305F`,
+    held: (n) => `\u8A18\u9332\u306E\u3068\u304A\u308A\u3068\u3057\u305F\u3046\u3061${n}\u4EF6\u306F\u3001\u7D50\u679C\u306E\u30D5\u30A1\u30A4\u30EB\u3092\u3044\u307E\u8AAD\u307F\u76F4\u3057\u3001\u5024\u3068\u4E00\u81F4\u3057\u307E\u3057\u305F`,
     why: {
       missing: "\u30D5\u30A1\u30A4\u30EB\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093",
       too_large: "\u30D5\u30A1\u30A4\u30EB\u304C\u5927\u304D\u3059\u304E\u307E\u3059",

@@ -416,7 +416,9 @@ so and names that file only; in `api/live-status` the claim's `present` then has
 `held_in`, the file's name. The author can say why inputs marked `external` are
 not published, with one optional line in `.scitex/live-paper/config.yaml`:
 `outside_not_published: <reason>` (at most 200 characters, shown to every
-reader). Without that line no reason is shown.
+reader). It speaks for every file recorded outside the project, a system or
+library file too: use it only when the one reason is true for all of them.
+Without that line no reason is shown.
 
 ## Manuscript HTML and statistics previews
 

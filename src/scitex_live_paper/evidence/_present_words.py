@@ -170,8 +170,10 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
         ja = f"{day} の記録のとおりです。" if day else "記録したときの状態です。"
         held = present.get("held_in")
         if held:
-            en += f" The result file {held} was read again now and agrees; not every file behind it can be read here."
-            ja += f"結果のファイル {held} は、いま読み直して一致しました。その元のファイルには、ここで読めないものがあります。"
+            number = _kind(claim_type) == "number"
+            said = ("holds this value", "この値") if number else ("agrees with this", "この記載")
+            en += f" The result file {held} was read again now and {said[0]}; not every file behind it can be read here."
+            ja += f"結果のファイル {held} をいま読み直し、{said[1]}と一致しました。その元のファイルには、ここで読めないものがあります。"
         kept = [f for f in files if f.get("reason") == "not_published"]
         if kept:
             names, names_ja = file_words(kept, named=False)

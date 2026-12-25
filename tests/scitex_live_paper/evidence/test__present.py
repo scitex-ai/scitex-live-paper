@@ -411,7 +411,7 @@ def test_a_file_the_record_itself_puts_outside_the_project_leaves_the_record_sta
     assert (present["state"], present["group"], present["say"]["en"]) == (
         "as_recorded",
         "recorded",
-        "As of the record of 2026-12-20. The result file comparison.json was read again now and agrees;"
+        "As of the record of 2026-12-20. The result file comparison.json was read again now and holds this value;"
         " not every file behind it can be read here.",
     )
 

@@ -39,7 +39,7 @@ def test_an_absent_listed_file_leaves_the_record_standing_with_the_reason(paper,
     assert (present["state"], present["group"], present["say"]["en"]) == (
         "as_recorded",
         "recorded",
-        "As of the record of 2026-12-20. The result file comparison.json was read again now and agrees;"
+        "As of the record of 2026-12-20. The result file comparison.json was read again now and holds this value;"
         " not every file behind it can be read here. seedlings.csv is not published."
         f" The author's reason: {WHY}",
     )
@@ -250,7 +250,7 @@ def test_the_agreeing_result_file_is_named_in_japanese_too(outside):
     present = _present(outside)
     # Assert
     assert present["say"]["ja"] == (
-        "2026-12-20 の記録のとおりです。結果のファイル comparison.json は、いま読み直して一致しました。"
+        "2026-12-20 の記録のとおりです。結果のファイル comparison.json をいま読み直し、この値と一致しました。"
         "その元のファイルには、ここで読めないものがあります。seedlings.csv は公開していないファイルです。"
         "著者の理由：機械の名前を含む"
     )
