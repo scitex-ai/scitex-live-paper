@@ -698,7 +698,7 @@ var JA = {
   "Comparing with the source": "\u5143\u8CC7\u6599\u3068\u7167\u5408\u3059\u308B",
   "Running it again": "\u8A08\u7B97\u3057\u76F4\u3059",
   "Running it again in a clean environment": "\u9694\u96E2\u74B0\u5883\u3067\u8A08\u7B97\u3057\u76F4\u3059",
-  "(premium)": "\uFF08\u6709\u6599\u30D7\u30E9\u30F3\uFF09",
+  "(coming soon)": "\uFF08\u8FD1\u65E5\u63D0\u4F9B\uFF09",
   // Evidence states (the provider's verdict per claim)
   "Supported": "\u6839\u62E0\u3042\u308A",
   "Not checkable": "\u78BA\u304B\u3081\u3089\u308C\u306A\u3044",
@@ -8384,7 +8384,7 @@ function levelSelect(rootEl, allowed) {
     option.value = String(level);
     const open = allowed.includes(level);
     option.disabled = !open;
-    option.textContent = t(CHOICES[level - 1], {}, rootEl) + (open ? "" : " " + t("(premium)", {}, rootEl));
+    option.textContent = t(CHOICES[level - 1], {}, rootEl) + (open ? "" : " " + t("(coming soon)", {}, rootEl));
     select.append(option);
   }
   select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));

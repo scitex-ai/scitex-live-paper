@@ -28,6 +28,14 @@ may change without a changelog entry.
 - One-file viewer on a phone: the folded list of pages kept its two tabs on the screen, over the line that says when
   the evidence was recorded. Folded, it is one button beside the paper.
 
+## [0.5.76] - 2026-12-25
+
+### Changed
+
+- The check levels a server does not offer (running a step again, rebuilding it) read "(coming soon)";
+  they read "(premium)", which nobody could buy.
+- The quick-start skill uses a neutral example address.
+
 ## [0.5.75] - 2026-12-25
 
 ### Fixed
