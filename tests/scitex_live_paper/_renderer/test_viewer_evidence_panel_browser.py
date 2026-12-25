@@ -198,6 +198,33 @@ def test_the_one_file_viewer_has_the_pages_and_bookmarks_rail(browser, ref_site,
     }
 
 
+def test_on_a_phone_the_folded_rail_covers_nothing_of_the_paper(browser, ref_site, tmp_path):
+    # Arrange
+    out, _result, _packet = ref_site
+    packed = pack_viewer(out / "viewer.html", tmp_path / "phone.html")
+    ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    pg = ctx.new_page()
+    pg.goto(packed.path.as_uri())
+    pg.wait_for_selector(".lp-viewer-nav[data-collapsed]")
+    # Act: what the folded list still shows, and where it lies over the paper's column.
+    observed = pg.evaluate(
+        """() => {
+          const rail = document.querySelector('.lp-viewer-nav');
+          const box = rail.getBoundingClientRect();
+          const shown = [...rail.querySelectorAll('button')].filter((b) => b.offsetParent || b.getClientRects().length);
+          const shell = document.querySelector('.live-paper-viewer-shell');
+          const under = [...shell.children].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && r.left < box.right && r.top < box.bottom && r.bottom > box.top;
+          });
+          return { buttons: shown.length, under: under.map((e) => e.className || e.tagName) };
+        }"""
+    )
+    ctx.close()
+    # Assert
+    assert observed == {"buttons": 1, "under": []}
+
+
 def test_without_evidence_the_viewer_keeps_the_claim_fields_panel(ref_site, ref_bundle):
     # Arrange
     from scitex_live_paper import bundle as bundle_module
