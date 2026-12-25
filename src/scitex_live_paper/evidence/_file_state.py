@@ -32,7 +32,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .._django._evidence_files import ResourceError, ResourceReader
-from ._not_published import read_not_published, reason_for
+from ._not_published import read_not_published, read_outside_reason, reason_for
 
 __all__ = [
     "CHANGED",
@@ -251,6 +251,7 @@ class FileChecker:
         #: The bundle is said to be the project itself: true when it holds any of the files.
         self.is_project = is_project
         self.not_published = read_not_published(self.roots)
+        self.outside_reason = read_outside_reason(self.roots)
         self.since = min(since, time.time()) if since else 0.0
         self.wait = wait
         self.max_file = max_file
@@ -397,6 +398,8 @@ class FileChecker:
     ) -> dict[str, Any]:
         out: dict[str, Any] = {"path": self.shown(ref.path), "role": ref.role}
         if ref.external:
+            if self.outside_reason:
+                return {**out, "state": NOT_CHECKED, "reason": "not_published", "why": self.outside_reason}
             return {**out, "state": NOT_CHECKED, "reason": "external"}
         if (
             not usable_hash(ref.recorded)

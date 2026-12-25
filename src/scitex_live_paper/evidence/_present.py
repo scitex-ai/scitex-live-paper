@@ -32,6 +32,7 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Iterable, Mapping
+from pathlib import PurePosixPath
 from typing import Any
 
 from ._file_state import (
@@ -429,6 +430,13 @@ def _present(claim, mine, result, entry, report, display_groups) -> dict[str, An
         present["reason"] = reason
     if "not_published" in reasons:
         present["not_published"] = True
+    if (
+        state == "as_recorded"
+        and (result.get("status"), result.get("checked")) == ("verified", "value")
+        and isinstance(claim.source_file, str)
+    ):
+        # The file it cites is here and agrees; what lies behind that file is not.
+        present["held_in"] = PurePosixPath(claim.source_file).name
     return {
         **present,
         "say": present_words({**present, "files": listed}, claim.claim_type),

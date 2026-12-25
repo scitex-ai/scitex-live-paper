@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.79] - 2026-12-25
+
+### Added
+
+- `outside_not_published: <reason>` in `.scitex/live-paper/config.yaml`: the author's reason for files outside the project, shown on every number that rests on them.
+- A number whose cited result file was read again and agrees says so, also where the files behind that file are not here. Its state stays "as of the record".
+
+### Fixed
+
+- The advice to add files is no longer given when every number not checked rests on files the author keeps back.
+
 ## [0.5.78] - 2026-12-25
 
 ### Fixed
