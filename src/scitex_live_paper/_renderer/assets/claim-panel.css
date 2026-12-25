@@ -1,6 +1,6 @@
 /* scitex-live-paper / the claim evidence panel, shared by the annotated
  * paper page (paper.html) and the PDF viewer (viewer.html): state, stated vs
- * source value, where the evidence broke, and the minimal evidence graph
+ * source value, where the evidence broke, and the claim graph
  * (paper-panel.js + graph-figure.js). Needs support.css (state colours). */
 
 :root {
@@ -126,7 +126,7 @@
   .lp-claim-nav-item { min-height: 44px; }
 }
 
-/* The inline minimal evidence graph. */
+/* The inline claim graph. */
 .lp-claim-graph {
   border: 1px solid #d0d7de;
   border-radius: 6px;

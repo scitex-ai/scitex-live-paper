@@ -14,7 +14,7 @@ the highlights agree with the claims page and the machine adapter.
 Navigation (``assets/paper.js``, a classic script so it also runs from
 ``file://``): selecting a mark (click, tap, Enter) opens an in-page evidence
 panel with the claim's state, reason, stated vs source value, source and
-locator, and its minimal evidence graph shown inline (the evidence provider's
+locator, and its claim graph shown inline (the evidence provider's
 drawing, the same one the claim's graph page shows; live-paper draws no claim
 graph itself). A claims
 navigator lists the claims needing inspection first; ``#claim-<id>`` deep

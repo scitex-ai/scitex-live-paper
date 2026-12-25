@@ -372,7 +372,7 @@ def review_text(packet: Mapping[str, Any]) -> str:
             graph = e["graph"]
             if graph is None:
                 out.append(
-                    f"    minimal graph: none ({e['graph_error'] or 'not supplied'})"
+                    f"    claim graph: none ({e['graph_error'] or 'not supplied'})"
                 )
                 continue
             names = {n["id"]: _text_node_name(n) for n in graph["nodes"]}
