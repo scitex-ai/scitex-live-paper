@@ -47,7 +47,7 @@ export function parseTriggers(list) {
 
 /**
  * How deep a 再確認 goes: levels 1-4, those the host allows (*allowed*) to
- * choose, the others shown as premium and disabled. Default: the deepest
+ * choose, the others shown as coming soon and disabled. Default: the deepest
  * allowed of 1 and 2.
  */
 function levelSelect(rootEl, allowed) {
@@ -58,7 +58,7 @@ function levelSelect(rootEl, allowed) {
     option.value = String(level);
     const open = allowed.includes(level);
     option.disabled = !open;
-    option.textContent = tr(CHOICES[level - 1], {}, rootEl) + (open ? "" : " " + tr("(premium)", {}, rootEl));
+    option.textContent = tr(CHOICES[level - 1], {}, rootEl) + (open ? "" : " " + tr("(coming soon)", {}, rootEl));
     select.append(option);
   }
   select.value = String(Math.max(...allowed.filter((n) => n <= 2), 1));
