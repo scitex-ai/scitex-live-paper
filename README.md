@@ -167,7 +167,9 @@ loaded = bundle.load("./bundle/")
 
 `scitex-live-paper render ./bundle/ --out ./site/` emits the static
 site; `scitex-live-paper serve ./bundle/` boots the standalone SDK
-GUI app pinned to a bundle (requires the `[server]` extra); `python -m
+GUI app pinned to a bundle (requires the `[server]` extra; add
+`--project-root DIR` to see the page as a host with the whole project shows
+it); `python -m
 scitex_live_paper` works too. Agent-facing surfaces: `scitex-live-paper mcp`
 (FastMCP tools projecting the Python API, `[mcp]` extra) and the
 `scitex.livepaper.renderers` entry-point group + conformance kit for
