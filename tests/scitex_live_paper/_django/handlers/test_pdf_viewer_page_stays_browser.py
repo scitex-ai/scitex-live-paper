@@ -40,3 +40,20 @@ def test_choosing_the_open_claim_leaves_the_page_where_it_was_pressed(evidence_h
         after = page.evaluate(PAGE_AT_TOP)
     # Assert
     assert (before, after) == (6, 6)
+
+
+def test_the_panel_names_every_page_the_number_is_printed_on(evidence_host, mounted_browser):  # noqa: F811
+    # Arrange
+    _printed_twice(evidence_host)
+    with _reader(mounted_browser, width=1400, height=900) as page:
+        page.evaluate(
+            """() => document.querySelectorAll('#live-paper-pdf > *')[5].scrollIntoView({behavior: 'instant'})"""
+        )
+        page.wait_for_function("() => document.querySelectorAll('#live-paper-pdf > *')[5].querySelector('.lp-rich-overlay')")
+        # Act: the number on page 6 is pressed.
+        page.locator(LATER).click()
+        page.wait_for_selector(".lp-claim-detail")
+        pages = page.locator(".lp-claim-detail-document").all_inner_texts()
+        source_line = page.locator(".lp-claim-detail-where").count()
+    # Assert
+    assert (pages, source_line) == (["Printed in: Main text, pages 1, 6"], 0)

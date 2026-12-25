@@ -17,7 +17,7 @@ import { sourcePageElement } from "./source-page.js";
 import { fileNameElement, hostUrl } from "./host-links.js";
 import { previewButton, renderDagPane } from "./evidence-graph.js";
 import { failure, retryLabel } from "./request-errors.js";
-import { claimDocuments, placementText } from "./claim-overlays.js";
+import { claimDocuments, claimPages, placementText } from "./claim-overlays.js";
 import { citationSourceElement } from "./citation-source.js";
 import { isGone } from "./claims-in-text.js";
 import { t } from "./i18n.js";
@@ -77,14 +77,17 @@ export function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, 
   const stated = figureClaim ? null : displayValue(claim.claim_value, claim.label);
   const value = el("p", "lp-claim-detail-value",
     stated || claimText(claim) || claim.file_path || "(no value)");
-  const where = whereText(claim, entry);
+  // Printed on several pages: the pages are named below. One line of the
+  // source would name the first place, also when a later one was pressed.
+  const severalPages = !gone && claimDocuments(claim).some((document) => claimPages(claim, document).length > 1);
+  const where = severalPages ? null : whereText(claim, entry);
   if (where) value.append(el("span", "lp-claim-detail-where", " — " + where));
   pane.appendChild(value);
   // With a supplement: which document (and page) the claim is printed in.
-  const placement = documents ? placementText(claim) : null;
+  const placement = documents || severalPages ? placementText(claim) : null;
   if (gone) {
     pane.append(el("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
-  } else if (documents) {
+  } else if (documents || severalPages) {
     const line = el("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
