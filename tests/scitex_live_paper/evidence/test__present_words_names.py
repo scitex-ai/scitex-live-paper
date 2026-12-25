@@ -47,8 +47,10 @@ def test_and_n_more_counts_the_names_that_differ():
     # Act
     en, ja = file_words(files, named=False)
     # Assert
-    assert en == "endpoint.json, job.json, a.csv and 2 more"
-    assert ja == "endpoint.json、job.json、a.csv ほか 2 件"
+    assert (en, ja) == (
+        "endpoint.json, job.json, a.csv and 2 more",
+        "endpoint.json、job.json、a.csv ほか 2 件",
+    )
 
 
 def test_the_first_time_a_name_is_met_decides_its_place():
@@ -79,20 +81,56 @@ def test_a_name_that_carries_no_tag_is_shown_as_it_is(path, shown):
     assert (en, ja) == (shown, shown)
 
 
-def test_the_sentence_on_files_kept_back_shows_no_tag():
-    # Arrange
+def _kept_back():
     kept = [
         _outside("endpoint.json", tag, state="missing", reason="not_published", why="Site policy.")
         for tag in TAGS
     ]
-    present = {"state": "as_recorded", "as_of": "2026-12-25", "files": kept}
+    return {"state": "as_recorded", "as_of": "2026-12-25", "files": kept}
+
+
+def test_the_sentence_on_files_kept_back_shows_no_tag():
+    # Arrange
+    present = _kept_back()
     # Act
     say = present_words(present, "number")
     # Assert
     assert "[" not in say["en"].split("The author's reason")[0]
+
+
+def test_the_sentence_on_files_kept_back_says_an_equal_name_once():
+    # Arrange
+    present = _kept_back()
+    # Act
+    say = present_words(present, "number")
+    # Assert
     assert "endpoint.json, endpoint.json" not in say["en"]
+
+
+def test_the_sentence_on_files_kept_back_counts_no_equal_name_as_more():
+    # Arrange
+    present = _kept_back()
+    # Act
+    say = present_words(present, "number")
+    # Assert
     assert " more " not in say["en"]
+
+
+def test_the_sentence_on_files_kept_back_starts_with_the_day_and_the_name():
+    # Arrange
+    present = _kept_back()
+    # Act
+    say = present_words(present, "number")
+    # Assert
     assert say["en"].startswith("As of the record of 2026-12-25. endpoint.json are not published")
+
+
+def test_the_japanese_sentence_on_files_kept_back_names_the_file_once():
+    # Arrange
+    present = _kept_back()
+    # Act
+    say = present_words(present, "number")
+    # Assert
     assert "endpoint.json は公開していない" in say["ja"]
 
 
@@ -103,5 +141,7 @@ def test_the_sentence_on_files_outside_the_project_shows_no_tag():
     # Act
     say = present_words(present, "number")
     # Assert
-    assert say["en"] == "endpoint.json lie outside the project, so this was not checked."
-    assert say["ja"] == "endpoint.json がプロジェクトの外にあるため、確認していません。"
+    assert (say["en"], say["ja"]) == (
+        "endpoint.json lie outside the project, so this was not checked.",
+        "endpoint.json がプロジェクトの外にあるため、確認していません。",
+    )
