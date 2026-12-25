@@ -6846,8 +6846,17 @@ var PDFViewer = class {
   /** Show the claim's mark: in its document (switching to it first), then select it. */
   async goToClaim(overlay) {
     if (!await this.showDocument(overlay.document ?? "manuscript")) return;
+    const stays = this.isOnView(overlay.id);
     this.provider.selectOverlay(overlay.id);
-    this.navigation.goTo(overlay);
+    if (!stays) this.navigation.goTo(overlay);
+  }
+  /** Whether a mark of claim *id* is wholly on view in the reader. */
+  isOnView(id) {
+    const view = (this.container.closest(".lp-reader-document") || this.container).getBoundingClientRect();
+    return [...this.container.querySelectorAll(".lp-rich-overlay")].some((mark) => {
+      const box = mark.getBoundingClientRect();
+      return mark.dataset.overlayId === id && box.height > 0 && box.top >= Math.max(view.top, 0) && box.bottom <= Math.min(view.bottom, window.innerHeight);
+    });
   }
   /** Bring *target* ({document?, page, bbox?}) into view, in its document. */
   async goTo(target) {

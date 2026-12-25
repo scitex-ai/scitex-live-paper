@@ -16,8 +16,15 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+### Changed
+
+- A program behind a number is shown whole (up to 200,000 characters; before, its first 16,000): the line that made
+  the number may stand at its end.
+
 ### Fixed
 
+- A number that is printed in several places: choosing its claim in the pane moved the paper to the first place, away
+  from the one that was pressed. While one of its marks is on view, the page stays.
 - One-file viewer on a phone: the folded list of pages kept its two tabs on the screen, over the line that says when
   the evidence was recorded. Folded, it is one button beside the paper.
 

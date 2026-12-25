@@ -30,6 +30,9 @@ MAX_INLINE_BYTES = 512 * 1024
 MAX_CONTAINER_BYTES = 16 * 1024 * 1024
 _MAX_DECODED = 64 * 1024 * 1024
 _MAX_TEXT = 16_000
+#: A program is shown whole: the line that made a number may stand at its end.
+_MAX_PROGRAM = 200_000
+_PROGRAMS = frozenset({".py", ".r", ".sh"})
 _MAX_MEMBERS = 32
 _TEXT = frozenset({
     ".csv", ".ini", ".ipynb", ".json", ".jsonl", ".md", ".py", ".r", ".sh",
@@ -126,7 +129,8 @@ def _regular(name, content):
         text, encoding = _decoded(content, japanese=suffix in _PUBLISHED_TEXT)
         if suffix == ".json" and (statistics := _statistics(text)) is not None:
             return {"kind": "statistics", "statistics": statistics}
-        result = {"kind": "text", "text": text[:_MAX_TEXT], "truncated": len(text) > _MAX_TEXT}
+        longest = _MAX_PROGRAM if suffix in _PROGRAMS else _MAX_TEXT
+        result = {"kind": "text", "text": text[:longest], "truncated": len(text) > longest}
         if encoding:
             result["encoding"] = encoding
         if language := _CODE_LANGUAGE.get(suffix):
