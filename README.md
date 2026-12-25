@@ -119,7 +119,7 @@ flowchart TD
 | Concern | Owner | This package's role |
 |---------|-------|---------------------|
 | `Claim` data model, `claims.json` statuses, DAG | the upstream claim registry | reads only — never defines, never mutates |
-| Evidence state + minimal evidence graph per claim | any evidence provider | renders the contract's report (`scitex_live_paper.evidence`) |
+| Evidence state + claim graph per claim | any evidence provider | renders the contract's report (`scitex_live_paper.evidence`) |
 | Manuscript bundle layout | `scitex-writer` | ingests the bundle as-is |
 | Acceptance + re-review verdicts | `scitex-agentic-journal` | receives accepted bundle, surfaces badge |
 | Auth / Django app surface | `scitex-hub` | mounted on `/apps/live-paper/` (M3 shipped) |

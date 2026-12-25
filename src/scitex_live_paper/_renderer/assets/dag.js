@@ -51,7 +51,7 @@ const JA = {
   'Node': '経路の項目', 'Claim': '数値', 'Source script': '元のスクリプト', 'Processing script': '処理のスクリプト',
   'Processing run': '処理', 'Input file': '入力ファイル', 'Output file': '出力ファイル',
   'Script': 'スクリプト', 'Script or run': 'スクリプトか処理', 'File': 'ファイル', 'Label': '名前', 'Hash': '指紋（ハッシュ）',
-  'Evidence broke here': '根拠が途切れた場所', 'Minimal evidence graph': '根拠の経路',
+  'Evidence broke here': '根拠が途切れた場所', 'Claim graph': '根拠の経路',
   '(unknown)': '（不明）', '(no hash recorded)': '（指紋の記録なし）', '(unlabeled)': '（名前なし）',
   'Evidence graph viewport': '根拠の経路の図', 'Zoom in': '拡大', 'Zoom out': '縮小', 'Fit': '全体を表示',
   'Ctrl + / − / 0 to zoom · right-click for more': 'Ctrl と +・−・0 で拡大と縮小。右クリックでほかの操作',
@@ -210,7 +210,7 @@ const NODE_TITLES = {
 function mountDrawing(holder, drawing, nodes) {
   const byId = new Map((nodes || []).map((n) => [n.id, n]));
   const figure = window.LivePaperGraphFigure.build(drawing, {
-    alt: word('Minimal evidence graph'),
+    alt: word('Claim graph'),
     onSelect(node, button) {
       window.LivePaperGraphFigure.press(figure.buttons, button);
       const info = byId.get(node.id) || {};

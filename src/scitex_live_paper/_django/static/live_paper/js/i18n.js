@@ -220,7 +220,7 @@ const JA = {
   "In the text": "本文の場所",
   "Provider verdict": "提供元の判定",
   "Stated vs source": "記事と元資料の比較",
-  "Runs and files in the minimal graph": "経路に含まれる処理とファイル",
+  "Runs and files in the claim graph": "経路に含まれる処理とファイル",
   // The selected claim's pane
   "Supported by evidence": "根拠あり",
   "Not supported": "根拠と一致しない",
@@ -232,6 +232,7 @@ const JA = {
   "Not marked in the PDFs": "PDF 上に印なし",
   "Main text": "本文",
   "{document}, page {n}": "{document} {n}ページ",
+  "{document}, pages {n}": "{document} {n}ページ",
   "; ": "、",
   "Source: ": "元資料：",
   "← Previous claim": "← 前の数値",

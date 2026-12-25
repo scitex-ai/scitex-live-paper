@@ -228,12 +228,12 @@ export function renderEvidenceSummary(pane, entry, ctx) {
   return box;
 }
 
-/** Append the minimal graph's runs and files (or why there is no graph) to *container*. */
+/** Append the claim graph's runs and files (or why there is no graph) to *container*. */
 export function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el("section", "lp-graph-nodes");
   box.setAttribute("aria-label", t("Evidence graph nodes"));
-  box.append(el("h4", null, t("Runs and files in the minimal graph")));
+  box.append(el("h4", null, t("Runs and files in the claim graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;

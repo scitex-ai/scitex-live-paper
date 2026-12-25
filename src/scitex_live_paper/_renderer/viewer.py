@@ -150,7 +150,7 @@ def render_viewer(
     review
         The evidence packet, when an evidence report exists. A click on a
         claim anchor then opens the shared evidence panel (state, stated vs
-        source value, where the evidence broke, the minimal evidence graph),
+        source value, where the evidence broke, the claim graph),
         the same as on the annotated paper page; without it, the claim's
         fields from ``claims.json``.
     figures

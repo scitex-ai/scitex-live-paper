@@ -13,7 +13,7 @@
  * packet (#lp-claims-data) and the shared panel script (paper-panel.js,
  * window.LivePaperPanel): the same panel as the annotated paper page and the
  * hub reader -- state, stated vs source value, where the evidence broke and
- * the minimal evidence graph. Returns the same setter as bindClaimPanel, or
+ * the claim graph. Returns the same setter as bindClaimPanel, or
  * null when the page has no evidence.
  */
 function bind() {

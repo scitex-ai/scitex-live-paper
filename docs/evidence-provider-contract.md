@@ -2,7 +2,7 @@
 
 scitex-live-paper shows a reviewer, at a glance, which **registered claims** in
 a manuscript are supported by evidence and which need inspection, and gives each
-claim its minimal evidence graph. It does not compute any of this itself. An
+claim its graph. It does not compute any of this itself. An
 **evidence provider** computes it, and live-paper renders whatever a conforming
 provider supplies. live-paper imports no provider and depends on none. With no
 provider it renders the claims without a state, and that is not an error.
@@ -25,7 +25,7 @@ majors with a clear error.
 
 | version | adds |
 |---|---|
-| 1.0.0 | states, reasons, sources, minimal graph |
+| 1.0.0 | states, reasons, sources, claim graph |
 | 1.1.0 | optional per-node `failure` (where the evidence broke); packet `failing_nodes` |
 | 1.2.0 | optional `source.value` (the value the provider read at the locator); packet `source.value` + `source.value_reported` |
 | 1.3.0 | `project_root` deprecated (providers SHOULD omit it); optional `project_name`; optional `external` on `location` and `source`; paths, including those inside `details`, are project-relative ([Paths](#paths-130)); packet 1.4.0 `project_name` + `location.external` / `source.external` |
@@ -98,7 +98,7 @@ so colour is never the only cue. "Needs inspection" means every state except
 
 Required per claim: `claim_id`, `location`, `state`, `reason`. Everything else is
 optional. `provider_status` is the provider's raw verdict. It is opaque to
-live-paper and shown verbatim. `graph` is the minimal evidence graph: the nodes
+live-paper and shown verbatim. `graph` is the claim graph: the nodes
 and edges the claim rests on, and nothing else. Node `kind` is one of `claim`,
 `process`, `input`, `output`, `other`. If the key is **omitted**, live-paper
 asks the provider for the graph on demand. If it is `null`, the claim has no
@@ -229,7 +229,7 @@ The rendered site adds `paper.html`, the manuscript with each registered claim
 marked by its state. Hovering a mark shows the reason. Selecting it (click,
 tap, or Enter) opens the claim's **evidence panel** in place: state and reason,
 stated vs source value, source and locator, where the evidence broke, and the
-minimal evidence graph drawn inline (the graph page's mermaid source, failing
+claim graph drawn inline (the graph page's mermaid source, failing
 nodes marked the same way). Selecting a graph node shows its file, hash, run
 and failure mark. The panel steps to the previous/next claim or the next claim
 needing inspection and links to the full graph page. A **claims navigator**
@@ -314,7 +314,8 @@ manifest. Live Paper marks it as **Author-registered source**. To preview a
 file the authorized host can still read, send
 `GET preview.json?claim_id=<id>&node_id=<graph-node-id>`.
 The response gives the recorded file, stored size, and hash. Its `kind` can be
-`text`, `image`, `archive`, or `metadata`. Gzip files return metadata.
+`text`, `image`, `archive`, or `metadata`. A compressed text or table (`x.csv.gz`)
+returns the start of its text; other gzip files return metadata.
 ZIP and uncompressed TAR files can be listed or browsed with a returned
 integer `member` ID. Small UTF-8, PNG, and JPEG content uses the same file
 preview rules inside supported archives. Preview limits apply to the

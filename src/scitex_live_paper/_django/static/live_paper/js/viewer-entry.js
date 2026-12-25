@@ -797,7 +797,7 @@ var JA = {
   "In the text": "\u672C\u6587\u306E\u5834\u6240",
   "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
   "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
-  "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  "Runs and files in the claim graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
   // The selected claim's pane
   "Supported by evidence": "\u6839\u62E0\u3042\u308A",
   "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
@@ -809,6 +809,7 @@ var JA = {
   "Not marked in the PDFs": "PDF \u4E0A\u306B\u5370\u306A\u3057",
   "Main text": "\u672C\u6587",
   "{document}, page {n}": "{document} {n}\u30DA\u30FC\u30B8",
+  "{document}, pages {n}": "{document} {n}\u30DA\u30FC\u30B8",
   "; ": "\u3001",
   "Source: ": "\u5143\u8CC7\u6599\uFF1A",
   "\u2190 Previous claim": "\u2190 \u524D\u306E\u6570\u5024",
@@ -2770,9 +2771,21 @@ function claimDocument(claim, preferred) {
   const documents = claimDocuments(claim);
   return documents.includes(preferred) ? preferred : documents[0] ?? null;
 }
+function claimPages(claim, document2) {
+  const anchor = anchorIn(claim, document2);
+  const places = [anchor, ...Array.isArray(anchor?.occurrences) ? anchor.occurrences : []];
+  const pages = places.map((place) => place?.page).filter(Number.isInteger);
+  return [...new Set(pages)].sort((a, b) => a - b);
+}
 function placementText(claim) {
   const names = { manuscript: "Main text", supplementary: "Supplementary" };
-  const places = claimDocuments(claim).map((document2) => t("{document}, page {n}", { document: t(names[document2]), n: anchorIn(claim, document2).page }));
+  const places = claimDocuments(claim).map((document2) => {
+    const pages = claimPages(claim, document2);
+    return t(
+      pages.length > 1 ? "{document}, pages {n}" : "{document}, page {n}",
+      { document: t(names[document2]), n: pages.join(", ") }
+    );
+  });
   return places.length ? places.join(t("; ")) : null;
 }
 
@@ -4224,7 +4237,7 @@ function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el4("section", "lp-graph-nodes");
   box.setAttribute("aria-label", t("Evidence graph nodes"));
-  box.append(el4("h4", null, t("Runs and files in the minimal graph")));
+  box.append(el4("h4", null, t("Runs and files in the claim graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;
@@ -4511,7 +4524,7 @@ function pattern(path) {
     var img = document.createElement("img");
     img.className = "lp-graph-image";
     img.src = drawing.src;
-    img.alt = opts.alt || "Minimal evidence graph";
+    img.alt = opts.alt || "Claim graph";
     img.width = Math.round(drawing.width);
     img.height = Math.round(drawing.height);
     img.style.display = "block";
@@ -5661,13 +5674,14 @@ function renderClaimDetail(sidebarEl, claim, apiBase, { refresh = false, evidenc
     "lp-claim-detail-value",
     stated || claimText(claim) || claim.file_path || "(no value)"
   );
-  const where = whereText(claim, entry);
+  const severalPages = !gone && claimDocuments(claim).some((document2) => claimPages(claim, document2).length > 1);
+  const where = severalPages ? null : whereText(claim, entry);
   if (where) value.append(el8("span", "lp-claim-detail-where", " \u2014 " + where));
   pane.appendChild(value);
-  const placement = documents ? placementText(claim) : null;
+  const placement = documents || severalPages ? placementText(claim) : null;
   if (gone) {
     pane.append(el8("p", "lp-claim-detail-gone", t("Registered, but not in this version of the text")));
-  } else if (documents) {
+  } else if (documents || severalPages) {
     const line = el8("p", "lp-claim-detail-document", t(placement ? "Printed in: {places}" : "Not marked in the PDFs", { places: placement }));
     line.dataset.documents = claimDocuments(claim).join(" ");
     pane.appendChild(line);
