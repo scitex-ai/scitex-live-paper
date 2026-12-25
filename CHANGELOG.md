@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.80] - 2026-12-25
+
 ### Fixed
 
 - Sentences name a file recorded outside the project without its content tag (`endpoint.json`, not `endpoint.json [4f4314c2]`), say equal names once with their count (`endpoint.json (5 files)`), and count the distinct names in "and N more".
