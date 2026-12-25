@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.74] - 2026-12-25
+
 ### Added
 
 - **A page for AI review records.** Records in `<project>/.scitex/live-paper/reviews/` are shown on a page of their own,
