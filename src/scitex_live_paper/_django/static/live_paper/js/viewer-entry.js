@@ -797,7 +797,7 @@ var JA = {
   "In the text": "\u672C\u6587\u306E\u5834\u6240",
   "Provider verdict": "\u63D0\u4F9B\u5143\u306E\u5224\u5B9A",
   "Stated vs source": "\u8A18\u4E8B\u3068\u5143\u8CC7\u6599\u306E\u6BD4\u8F03",
-  "Runs and files in the minimal graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
+  "Runs and files in the claim graph": "\u7D4C\u8DEF\u306B\u542B\u307E\u308C\u308B\u51E6\u7406\u3068\u30D5\u30A1\u30A4\u30EB",
   // The selected claim's pane
   "Supported by evidence": "\u6839\u62E0\u3042\u308A",
   "Not supported": "\u6839\u62E0\u3068\u4E00\u81F4\u3057\u306A\u3044",
@@ -4237,7 +4237,7 @@ function renderGraphNodes(container, entry) {
   const nodes = nodeList(entry.graph);
   const box = el4("section", "lp-graph-nodes");
   box.setAttribute("aria-label", t("Evidence graph nodes"));
-  box.append(el4("h4", null, t("Runs and files in the minimal graph")));
+  box.append(el4("h4", null, t("Runs and files in the claim graph")));
   if (nodes) box.append(nodes);
   else if (entry.graph_error) box.append(el4("p", "lp-claim-dag-empty", t("No evidence graph: {reason}", { reason: plainText(entry.graph_error) })));
   else return null;
@@ -4524,7 +4524,7 @@ function pattern(path) {
     var img = document.createElement("img");
     img.className = "lp-graph-image";
     img.src = drawing.src;
-    img.alt = opts.alt || "Minimal evidence graph";
+    img.alt = opts.alt || "Claim graph";
     img.width = Math.round(drawing.width);
     img.height = Math.round(drawing.height);
     img.style.display = "block";

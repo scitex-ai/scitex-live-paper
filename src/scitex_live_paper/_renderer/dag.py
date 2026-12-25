@@ -11,7 +11,7 @@ Boundary
 The DAG structure and the node-class taxonomy are **owned upstream by
 whoever produced** ``dag.mmd``. This renderer just paints what the
 bundle's ``dag.mmd`` already encodes — it does not add, rewrite, or
-normalise nodes. Per-claim minimal evidence graphs
+normalise nodes. Claim graphs
 (:func:`render_claim_graph`) are not drawn here at all: the page shows the
 evidence provider's drawing (contract 1.4.0) and lays a control over each
 node.
@@ -199,14 +199,14 @@ def _copy_dag_assets(out_dir: Path) -> tuple[Path, Path, Path]:
 
 
 # ---------------------------------------------------------------------------
-# Per-claim minimal evidence graph (from the evidence provider)
+# Claim graph (from the evidence provider)
 # ---------------------------------------------------------------------------
 
 _SAFE_ID = re.compile(r"[^A-Za-z0-9_.-]+")
 
 
 def claim_graph_filename(claim_id: str) -> str:
-    """Site-relative file name of a claim's minimal-graph page.
+    """Site-relative file name of a claim-graph page.
 
     Claim ids are author-chosen strings; the name keeps a readable slug and
     adds a short digest so two ids that slug alike never collide.
@@ -250,7 +250,7 @@ def render_claim_graph(
     stated_display: str | None = None,
     language: str = "en",
 ) -> Path:
-    """Render one claim's minimal evidence graph page (``claim-graph-*.html``).
+    """Render one claim graph page (``claim-graph-*.html``).
 
     *entry* is the claim's review-packet entry
     (:func:`scitex_live_paper.evidence.build_review_packet`). The graph is
@@ -286,7 +286,7 @@ def render_claim_graph(
             else "Live Paper — " + tr("Evidence graph of {name}", name=claim_id)
         ),
         subtitle=(
-            f"Minimal evidence graph of claim {claim_id}"
+            f"Claim graph of {claim_id}"
             + (f" · {summary}" if summary else "")
             + (
                 f" · drawn by {drawing['engine']}"

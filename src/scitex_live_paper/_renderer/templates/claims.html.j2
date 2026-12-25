@@ -46,7 +46,7 @@
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
           <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
-          {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
+          {% if e.graph_url %}· <a href="{{ e.graph_url }}">claim graph</a>{% endif %}
         </li>
         {% endfor %}
       </ol>
@@ -62,7 +62,7 @@
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
           <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
-          {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
+          {% if e.graph_url %}· <a href="{{ e.graph_url }}">claim graph</a>{% endif %}
         </li>
         {% endfor %}
       </ol>
@@ -77,7 +77,7 @@
           <span class="lp-support-badge" data-support="{{ e.state }}">{{ e.symbol }} {{ e.label }}</span>
           <q>{{ e.stated_text }}</q> <code>{{ e.location.file }}{% if e.location.line %}:{{ e.location.line }}{% endif %}</code>
           — <span class="lp-support-reason">{{ e.reason }}</span>
-          {% if e.graph_url %}· <a href="{{ e.graph_url }}">minimal graph</a>{% endif %}
+          {% if e.graph_url %}· <a href="{{ e.graph_url }}">claim graph</a>{% endif %}
         </li>
         {% endfor %}
       </ol>
@@ -116,7 +116,7 @@
           {% if c.verified_at %}<dt>Verified</dt><dd><time datetime="{{ c.verified_at }}">{{ c.verified_text }}</time></dd>{% endif %}
           {% if e %}
           <dt>Evidence</dt><dd data-support="{{ e.state }}">{{ e.label }} — {{ e.reason }}</dd>
-          {% if e.graph_url %}<dt>Minimal graph</dt><dd><a href="{{ e.graph_url }}">minimal evidence graph of {{ c.claim_id }}</a></dd>{% endif %}
+          {% if e.graph_url %}<dt>Claim graph</dt><dd><a href="{{ e.graph_url }}">claim graph of {{ c.claim_id }}</a></dd>{% endif %}
           {% endif %}
         </dl>
 

@@ -1,7 +1,7 @@
 """Evidence states of registered claims — the provider-neutral contract.
 
 live-paper shows which REGISTERED claims are supported by evidence and which
-need inspection, with each claim's minimal evidence graph. It computes none
+need inspection, with each claim graph. It computes none
 of this: an evidence provider does, through the contract documented in
 ``docs/evidence-provider-contract.md`` (report schema
 ``scitex-live-paper.evidence-report`` v1,

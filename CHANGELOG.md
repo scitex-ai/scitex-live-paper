@@ -17,6 +17,7 @@ may change without a changelog entry.
 ## [Unreleased]
 
 ### Fixed
+- One word for one thing: the graph behind a number is the "claim graph" everywhere (it was also called "minimal graph").
 - A number printed on several pages: its panel names every page ("Main text, pages 1, 8"). It named the first place only, also when a later one was pressed.
 
 ## [0.5.77] - 2026-12-25

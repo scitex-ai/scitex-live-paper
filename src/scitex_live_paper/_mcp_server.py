@@ -209,7 +209,7 @@ def live_paper_evidence_review(
     (``scitex-live-paper.review-packet`` v1) lists claims needing inspection
     first (not supported, not checkable, no evidence graph), then the
     supported ones; each entry carries state, plain-language reason, source
-    + locator and the minimal evidence graph (nodes/edges). Evidence comes
+    + locator and the claim graph (nodes/edges). Evidence comes
     from a provider's report file (``evidence_report``) or an installed
     provider assessing ``evidence_root``. Text that is not a registered
     claim is not assessed.
@@ -226,7 +226,7 @@ def live_paper_evidence_claim(
     evidence_provider: str | None = None,
     evidence_root: str | None = None,
 ) -> dict:
-    """Return one registered claim's state, reason, source and minimal graph.
+    """Return one registered claim's state, reason, source and claim graph.
 
     Projects ``evidence_find_claim`` (``scitex_live_paper.evidence.find_claim``)
     over the same review packet as ``live_paper_evidence_review``.

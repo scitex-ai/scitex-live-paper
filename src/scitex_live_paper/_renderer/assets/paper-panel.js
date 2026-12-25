@@ -4,7 +4,7 @@
  * window.LivePaperPanel.render(ctx, claim), used by paper.js. It fills the
  * panel with: state + reason, stated vs source value, source + locator,
  * where the evidence broke, previous / next / next-needing-inspection
- * buttons, and the claim's minimal evidence graph: the evidence provider's
+ * buttons, and the claim's claim graph: the evidence provider's
  * drawing (the one the graph page shows; live-paper draws no claim graph),
  * shown by graph-figure.js as an image with one button per node. Selecting a
  * graph node (click, Enter, Space, or the node list) shows its file, hash,
@@ -219,7 +219,7 @@
       return;
     }
     var built = figure.build(drawing, {
-      alt: 'Minimal evidence graph of claim ' + c.claim_id,
+      alt: 'Claim graph of ' + c.claim_id,
       stateKey: c.claim_id,
       onSelect: function (node) { select(node.index, false); },
     });
@@ -316,7 +316,7 @@
     if (c.graph) {
       refs.graph = el('div', {
         class: 'lp-claim-graph', role: 'group',
-        'aria-label': 'Minimal evidence graph (Details lists the same nodes)',
+        'aria-label': 'Claim graph (Details lists the same nodes)',
       });
       body.append(refs.graph);
       drawGraph(ctx, c, refs.graph, select);

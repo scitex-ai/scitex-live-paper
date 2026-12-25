@@ -50,7 +50,7 @@ def evidence_options(fn):
         description=(
             "Builds the review packet (scitex-live-paper.review-packet v1) — "
             "every registered claim with its evidence state, reason, source, "
-            "locator and minimal evidence graph, needs-inspection first — from "
+            "locator and claim graph, needs-inspection first — from "
             "an evidence report or an installed evidence provider. The same "
             "packet the rendered site is built from.",
         ),

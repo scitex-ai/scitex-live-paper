@@ -79,7 +79,7 @@
     var img = document.createElement('img');
     img.className = 'lp-graph-image';
     img.src = drawing.src;
-    img.alt = opts.alt || 'Minimal evidence graph';
+    img.alt = opts.alt || 'Claim graph';
     img.width = Math.round(drawing.width);
     img.height = Math.round(drawing.height);
     img.style.display = 'block';
