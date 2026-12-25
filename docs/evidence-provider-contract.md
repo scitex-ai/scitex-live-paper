@@ -314,7 +314,8 @@ manifest. Live Paper marks it as **Author-registered source**. To preview a
 file the authorized host can still read, send
 `GET preview.json?claim_id=<id>&node_id=<graph-node-id>`.
 The response gives the recorded file, stored size, and hash. Its `kind` can be
-`text`, `image`, `archive`, or `metadata`. Gzip files return metadata.
+`text`, `image`, `archive`, or `metadata`. A compressed text or table (`x.csv.gz`)
+returns the start of its text; other gzip files return metadata.
 ZIP and uncompressed TAR files can be listed or browsed with a returned
 integer `member` ID. Small UTF-8, PNG, and JPEG content uses the same file
 preview rules inside supported archives. Preview limits apply to the

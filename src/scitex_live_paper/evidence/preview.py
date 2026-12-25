@@ -2,6 +2,7 @@
 
 import base64
 import functools
+import gzip
 import io
 import re
 import stat
@@ -30,6 +31,8 @@ MAX_INLINE_BYTES = 512 * 1024
 MAX_CONTAINER_BYTES = 16 * 1024 * 1024
 _MAX_DECODED = 64 * 1024 * 1024
 _MAX_TEXT = 16_000
+#: Bytes unpacked of a compressed text: its shown start, also with four bytes per character.
+_MAX_GZIP_TEXT = 4 * _MAX_TEXT
 #: A program is shown whole: the line that made a number may stand at its end.
 _MAX_PROGRAM = 200_000
 _PROGRAMS = frozenset({".py", ".r", ".sh"})
@@ -119,7 +122,7 @@ def _decoded(content, *, japanese):
 def _regular(name, content):
     suffix = Path(name).suffix.lower()
     if suffix in {".gz", ".tgz"} or content.startswith(b"\x1f\x8b"):
-        return {"kind": "metadata", "description": "Gzip-compressed file."}
+        return _gzip(name, content)
     if suffix in _IMAGES:
         return {
             "kind": "image", "media_type": _IMAGES[suffix],
@@ -137,6 +140,27 @@ def _regular(name, content):
             result["language"] = language
         return result
     return {"kind": "metadata", "description": "Inline preview is unavailable for this format."}
+
+
+def _gzip(name, content):
+    """The first lines of one compressed text or table (``x.csv.gz``); other gzip files by name only.
+
+    Never more than ``_MAX_GZIP_TEXT`` bytes are unpacked, whatever the file says about its size. A longer
+    file ends after its last whole line, so that no character is cut in two.
+    """
+    inner = Path(name).stem if _has(name, {".gz"}) else ""
+    if not _has(inner, _TEXT):
+        return {"kind": "metadata", "description": "Gzip-compressed file."}
+    with gzip.GzipFile(fileobj=io.BytesIO(content)) as stream:
+        data = stream.read(_MAX_GZIP_TEXT + 1)
+    if len(data) <= _MAX_GZIP_TEXT:
+        return _regular(inner, data)
+    whole = data.rfind(b"\n") + 1
+    if not whole:
+        return {"kind": "metadata", "description": "Gzip-compressed file."}
+    text, encoding = _decoded(data[:whole], japanese=_has(inner, _PUBLISHED_TEXT))
+    result = {"kind": "text", "text": text[:_MAX_TEXT], "truncated": True}
+    return {**result, "encoding": encoding} if encoding else result
 
 
 def _pdf_page(content, page):
@@ -265,7 +289,8 @@ def preview_file(
 ) -> dict:
     """Preview a known file format or report its metadata as JSON-safe data.
 
-    ``member`` selects an ID from a ZIP or uncompressed TAR listing. Gzip files
+    ``member`` selects an ID from a ZIP or uncompressed TAR listing. Of a
+    compressed text or table (``x.csv.gz``) the start is shown; other gzip files
     are shown as files. ``page`` selects a 1-based PDF page and is ignored for
     other formats. Callers provide the original filename and verify access
     and provenance before supplying bytes. A PDF waits for its turn and raises

@@ -40,7 +40,8 @@ the recorded bytes and file type and generates previews at request time. The
 viewer uses the filename from the graph. It accepts no per-article thumbnail
 or display-name manifest. An unknown format still has a file identity.
 
-Gzip files show their original name, size, and recorded hash. The viewer
+A compressed text or table (`x.csv.gz`) opens with its first lines. Other gzip
+files show their original name, size, and recorded hash. The viewer
 displays native image files and known text formats directly. ZIP and
 uncompressed TAR views list stored member names and let readers open one
 bounded member. Members remain in the archive.
