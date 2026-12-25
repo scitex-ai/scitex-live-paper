@@ -184,13 +184,15 @@
 }
 
 /* Touch: a one-line mark's hit area reaches past it, so a finger finds it;
-   the visible mark keeps its size. */
+   the visible mark keeps its size. Never past the middle of the space to the next
+   mark (press-areas.js). */
 @media (pointer: coarse) {
   .pdf-viewer-host .lp-rich-overlay[data-appearance="highlight"]::before,
   .pdf-viewer-host [data-stx-pdf-layer="links"] > a[data-citation-key]::before {
     content: "";
     position: absolute;
-    inset: -8px -4px;
+    inset: max(-8px, -1 * var(--lp-room-top, 8px)) max(-4px, -1 * var(--lp-room-right, 4px))
+      max(-8px, -1 * var(--lp-room-bottom, 8px)) max(-4px, -1 * var(--lp-room-left, 4px));
   }
 }
 
