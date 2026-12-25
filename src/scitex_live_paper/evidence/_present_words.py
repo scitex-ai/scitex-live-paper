@@ -6,6 +6,7 @@ the review pages all show these sentences (:mod:`._present`).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 from typing import Any
@@ -14,6 +15,9 @@ __all__ = ["file_words", "newer_words", "present_words"]
 
 _TABLES = {".csv", ".tsv", ".xlsx", ".xls", ".ods", ".parquet"}
 _SHOWN = 3
+#: The short content hash that tells apart files recorded outside the project:
+#: ``<external>/endpoint.json [4f4314c2]``. It is for the record, not for a reader.
+_TAG = re.compile(r"\s*\[[0-9a-fA-F]{4,64}\]$")
 
 _WHAT = {
     "script": ("The script", "計算のプログラム"),
@@ -94,14 +98,18 @@ def _role(file: Mapping[str, Any]) -> str:
     return "cited" if file.get("role") == "cited" else "file"
 
 
+def _shown_name(path: Any) -> str:
+    """The file name a reader is shown: without the folder and without the content tag."""
+    name = PurePosixPath(str(path or "?")).name
+    return _TAG.sub("", name) or name
+
+
 def file_words(
     files: Iterable[Mapping[str, Any]], *, named: bool = True
 ) -> tuple[str, str]:
     """``("The source table a.csv", "元の表 a.csv")`` for one or several files."""
     files = list(files)
-    names = list(
-        dict.fromkeys(PurePosixPath(str(f.get("path") or "?")).name for f in files)
-    )
+    names = list(dict.fromkeys(_shown_name(f.get("path")) for f in files))
     more = len(names) - _SHOWN
     en, ja = ", ".join(names[:_SHOWN]), "、".join(names[:_SHOWN])
     if more > 0:
