@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.78] - 2026-12-25
+
 ### Fixed
 - A compressed table or text (`x.csv.gz`) opens with its first rows. It showed only its type and size.
 - One word for one thing: the graph behind a number is the "claim graph" everywhere (it was also called "minimal graph").
