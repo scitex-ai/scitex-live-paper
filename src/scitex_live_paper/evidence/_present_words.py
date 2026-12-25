@@ -6,6 +6,7 @@ the review pages all show these sentences (:mod:`._present`).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 from typing import Any
@@ -14,6 +15,11 @@ __all__ = ["file_words", "newer_words", "present_words"]
 
 _TABLES = {".csv", ".tsv", ".xlsx", ".xls", ".ods", ".parquet"}
 _SHOWN = 3
+#: The short content hash that tells apart files recorded outside the project:
+#: ``<external>/endpoint.json [4f4314c2]``. It is for the record, not for a reader.
+#: Only such a path carries one: brackets at the end of any other name belong to the name.
+_TAG = re.compile(r" \[[0-9a-f]{8}\]$")
+_EXTERNAL = "<external>/"
 
 _WHAT = {
     "script": ("The script", "計算のプログラム"),
@@ -89,9 +95,16 @@ _AGAIN = {
 def _role(file: Mapping[str, Any]) -> str:
     if file.get("role") == "script":
         return "script"
-    if PurePosixPath(str(file.get("path") or "")).suffix.lower() in _TABLES:
+    if PurePosixPath(_shown_name(file.get("path"))).suffix.lower() in _TABLES:
         return "table"
     return "cited" if file.get("role") == "cited" else "file"
+
+
+def _shown_name(path: Any) -> str:
+    """The file name a reader is shown: without the folder and without the content tag."""
+    text = str(path or "?")
+    name = PurePosixPath(text).name
+    return _TAG.sub("", name) if text.startswith(_EXTERNAL) else name
 
 
 def file_words(
@@ -99,14 +112,21 @@ def file_words(
 ) -> tuple[str, str]:
     """``("The source table a.csv", "元の表 a.csv")`` for one or several files."""
     files = list(files)
-    names = list(
-        dict.fromkeys(PurePosixPath(str(f.get("path") or "?")).name for f in files)
-    )
+    # Each shown name with the outside files that bear it. A file of the project and its
+    # copy beside the paper bear one name too, and they are one file to a reader.
+    names: dict[str, set[str]] = {}
+    for file in files:
+        path = str(file.get("path") or "?")
+        outside = names.setdefault(_shown_name(path), set())
+        if path.startswith(_EXTERNAL):
+            outside.add(path)
     more = len(names) - _SHOWN
-    en, ja = ", ".join(names[:_SHOWN]), "、".join(names[:_SHOWN])
+    first = [(name, len(paths)) for name, paths in names.items()][:_SHOWN]
+    en = ", ".join(f"{name} ({n} files)" if n > 1 else name for name, n in first)
+    ja = "、".join(f"{name} ({n} 件)" if n > 1 else name for name, n in first)
     if more > 0:
         en, ja = f"{en} and {more} more", f"{ja} ほか {more} 件"
-    if named and len(names) == 1:
+    if named and len(names) == 1 and first[0][1] <= 1:
         what = _WHAT[_role(files[0])]
         return f"{what[0]} {en}", f"{what[1]} {ja}"
     return en, ja
