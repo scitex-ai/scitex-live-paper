@@ -59,6 +59,7 @@ from ._reader_style import hosted_theme, standalone_theme
 from .handlers import HANDLERS
 from .handlers.ai_reviews import ai_reviews_url
 from .handlers.ports import handle_port
+from .serve_context import attach_project_context
 
 
 def _package_version() -> str:
@@ -142,6 +143,8 @@ def viewer_page(request) -> HttpResponse:
     element, and the SPA shows the friendly empty state instead of
     booting RPCs against a bundle that isn't there.
     """
+    if not getattr(request, "live_paper_empty_reason", None):
+        attach_project_context(request)
     context = getattr(request, "live_paper_context", None)
     embed = _is_embed_mode(request) or (
         context is not None and context.options.embed_mode
@@ -324,6 +327,7 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
     registries, and unknown targets all 404 via
     :class:`PortNotFound`.
     """
+    attach_project_context(request)
     if endpoint == "api/port" or endpoint.startswith("api/port/"):
         rest = endpoint[len("api/port/") :]
         parts = rest.split("/", 1)
@@ -426,6 +430,7 @@ def doi_landing(request, doi: str) -> HttpResponse:
     ``BundleContext`` plumbing all work unchanged — the DOI URL is
     purely an alternate entry point.
     """
+    attach_project_context(request)
     try:
         state = services.get_request_bundle_state(request)
     except (RuntimeError, BundleOutsideProjectError):

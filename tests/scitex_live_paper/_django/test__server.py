@@ -297,3 +297,27 @@ def test_serve_resolves_str_input_same_as_path_input(bundle_dir, env_snapshot):
         assert os.environ["SCITEX_LIVE_PAPER_BUNDLE"] == str(bundle_dir.resolve())
     finally:
         _restore_launcher(previous)
+
+
+@pytest.mark.parametrize("named", [True, False])
+def test_serve_pins_the_project_or_clears_an_old_pin(env_snapshot, bundle_dir, named):
+    # Arrange
+    os.environ["SCITEX_LIVE_PAPER_PROJECT"] = "/left/from/elsewhere"
+    previous = _swap_launcher(_LauncherSpy())
+    # Act
+    try:
+        server_module.serve(bundle_dir, project_root=bundle_dir.parent if named else None)
+    finally:
+        _restore_launcher(previous)
+    # Assert
+    assert os.environ.get("SCITEX_LIVE_PAPER_PROJECT") == (str(bundle_dir.parent.resolve()) if named else None)
+
+
+def test_serve_refuses_a_project_that_does_not_hold_the_bundle(env_snapshot, bundle_dir, tmp_path):
+    # Arrange
+    other = tmp_path / "other"
+    other.mkdir()
+    # Act
+    # Assert
+    with pytest.raises(ValueError, match="not inside the project"):
+        server_module.serve(bundle_dir, project_root=other)
