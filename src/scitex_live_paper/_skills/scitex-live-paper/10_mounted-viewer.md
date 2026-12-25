@@ -42,7 +42,10 @@ copy. Files the author keeps out of the published project stand in
 `<project>/.scitex/live-paper/config.yaml` as `not_published`, a list of
 `{path, reason}` (a file or a folder; readers see both). Absent, they leave
 the record standing (`as_recorded`, with the reason); present, they are
-compared as any other file. The line above all claims counts the numbers that
+compared as any other file. `outside_not_published: <reason>` in the same file
+gives the reason for all inputs the record found outside the project. Where the
+cited result file was read again and agrees, `present.held_in` names it; the
+state stays `as_recorded`. The line above all claims counts the numbers that
 rest on such files.
 Limits: `SCITEX_LIVE_PAPER_MAX_CHECK_FILE_BYTES` (256 MiB),
 `SCITEX_LIVE_PAPER_MAX_CHECK_TOTAL_BYTES` (1 GiB). The reader asks on

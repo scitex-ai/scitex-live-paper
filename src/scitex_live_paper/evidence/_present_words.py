@@ -168,16 +168,25 @@ def present_words(present: Mapping[str, Any], claim_type: Any = None) -> dict[st
         day = present.get("as_of")
         en = f"As of the record of {day}." if day else "As of the record."
         ja = f"{day} の記録のとおりです。" if day else "記録したときの状態です。"
+        held = present.get("held_in")
+        if held:
+            en += f" The result file {held} was read again now and agrees; not every file behind it can be read here."
+            ja += f"結果のファイル {held} は、いま読み直して一致しました。その元のファイルには、ここで読めないものがあります。"
         kept = [f for f in files if f.get("reason") == "not_published"]
         if kept:
             names, names_ja = file_words(kept, named=False)
             several = len({f["path"] for f in kept}) > 1
             why = list(dict.fromkeys(f["why"] for f in kept if f.get("why")))[:_SHOWN]
+            en += f" {names} {'are' if several else 'is'} not published"
+            ja += f"{names_ja} は公開していない"
+            en += "." if held else ", so it was not checked again now."
+            ja += "ファイルです。" if held else "ため、いまは確認していません。"
             return {
-                "en": f"{en} {names} {'are' if several else 'is'} not published, so it was not checked again now."
-                f" The author's reason: {' / '.join(why)}",
-                "ja": f"{ja}{names_ja} は公開していないため、いまは確認していません。著者の理由：{' / '.join(why)}",
+                "en": f"{en} The author's reason: {' / '.join(why)}",
+                "ja": f"{ja}著者の理由：{' / '.join(why)}",
             }
+        if held:
+            return {"en": en, "ja": ja}
         return {
             "en": en + " Files behind it cannot be read here, so it was not checked again now.",
             "ja": ja + "根拠のファイルをここでは読めないため、いまは確認していません。",

@@ -5,9 +5,9 @@ from __future__ import annotations
 import json
 
 import pytest
-from scitex_live_paper.evidence._not_published import MAX_REASON, read_not_published, reason_for
+from scitex_live_paper.evidence._not_published import MAX_REASON, read_not_published, read_outside_reason, reason_for
 
-from test__present import RESULT, SCRIPT, TABLE, check, make_paper, states
+from test__present import RESULT, SCRIPT, TABLE, check, make_paper, node_of, rewrite_report, states
 
 WHY = "It names other users of the machine."
 
@@ -39,7 +39,8 @@ def test_an_absent_listed_file_leaves_the_record_standing_with_the_reason(paper,
     assert (present["state"], present["group"], present["say"]["en"]) == (
         "as_recorded",
         "recorded",
-        "As of the record of 2026-12-20. seedlings.csv is not published, so it was not checked again now."
+        "As of the record of 2026-12-20. The result file comparison.json was read again now and agrees;"
+        " not every file behind it can be read here. seedlings.csv is not published."
         f" The author's reason: {WHY}",
     )
 
@@ -201,3 +202,85 @@ def test_the_nearest_entry_gives_the_reason():
     found = [reason_for(p, listed) for p in ("data/raw/a", "data/b", "database/c", "data/../x")]
     # Assert
     assert found == ["raw", "all", None, None]
+
+
+@pytest.fixture
+def outside(paper):
+    """The paper, its table recorded outside the project."""
+    rewrite_report(
+        paper, lambda report: node_of(report, "DIFF", TABLE).update(label="<external>/seedlings.csv", external=True)
+    )
+    return paper
+
+
+def _say_outside(project, reason):
+    _list(project, text=json.dumps({"outside_not_published": reason}))
+
+
+def test_a_file_outside_the_project_carries_the_reason_given_for_all_of_them(outside):
+    # Arrange
+    _say_outside(outside, WHY)
+    # Act
+    present = _present(outside)
+    # Assert
+    assert (present["state"], present["group"], present["not_published"], WHY in present["say"]["en"]) == (
+        "as_recorded",
+        "recorded",
+        True,
+        True,
+    )
+
+
+def test_a_file_outside_the_project_without_a_reason_is_not_said_to_be_kept_back(outside):
+    # Arrange: no settings
+    # Act
+    present = _present(outside)
+    # Assert
+    assert (present["state"], "not_published" in present, present["held_in"]) == (
+        "as_recorded",
+        False,
+        "comparison.json",
+    )
+
+
+def test_the_agreeing_result_file_is_named_in_japanese_too(outside):
+    # Arrange
+    _say_outside(outside, "機械の名前を含む")
+    # Act
+    present = _present(outside)
+    # Assert
+    assert present["say"]["ja"] == (
+        "2026-12-20 の記録のとおりです。結果のファイル comparison.json は、いま読み直して一致しました。"
+        "その元のファイルには、ここで読めないものがあります。seedlings.csv は公開していないファイルです。"
+        "著者の理由：機械の名前を含む"
+    )
+
+
+def test_a_changed_result_file_is_changed_whatever_lies_outside(outside):
+    # Arrange
+    _say_outside(outside, WHY)
+    (outside / RESULT).write_text("{}\n")
+    # Act
+    present = _present(outside)
+    # Assert
+    assert (present["state"], "held_in" in present) == ("changed", False)
+
+
+def test_an_absent_result_file_is_not_said_to_agree(outside):
+    # Arrange
+    (outside / RESULT).unlink()
+    _list(outside, text=json.dumps({"outside_not_published": WHY, "not_published": [{"path": RESULT, "reason": WHY}]}))
+    # Act
+    present = _present(outside)
+    # Assert
+    assert (present["state"], "held_in" in present) == ("as_recorded", False)
+
+
+@pytest.mark.parametrize("reason", ["", "  ", 7, True, ["a"], "x" * (MAX_REASON + 1)])
+def test_a_reason_that_cannot_be_shown_counts_for_nothing(paper, reason):
+    # Arrange
+    _say_outside(paper, reason)
+    # Act
+    found = read_outside_reason([paper])
+    # Assert
+    assert found is None

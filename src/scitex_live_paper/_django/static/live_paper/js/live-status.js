@@ -33,6 +33,7 @@ const MESSAGES = {
       exception: (n) => `${n} declared by the author as outside the check`,
     },
     notPublished: (n) => `of all these, ${n} ${n === 1 ? "rests" : "rest"} on files that are not published`,
+    held: (n) => `for ${n} as of the record, the result file was read again now and agrees`,
     why: { missing: "a file is missing", too_large: "a file is too large", unreadable: "a file cannot be read",
       outside: "a file lies outside the project", external: "a file lies outside the project", no_hash: "the record holds no hash of a file",
       not_included: "a file is not included in this copy", no_report: "the paper holds no record of the files",
@@ -67,6 +68,7 @@ const MESSAGES = {
       exception: (n) => `${n}件は、著者の申告により確認の対象外です`,
     },
     notPublished: (n) => `このうち${n}件は、公開していないファイルに基づいています`,
+    held: (n) => `記録のとおりとしたうち${n}件は、結果のファイルをいま読み直して一致しました`,
     why: { missing: "ファイルが見つかりません", too_large: "ファイルが大きすぎます", unreadable: "ファイルを読めません",
       outside: "ファイルがプロジェクトの外にあります", external: "ファイルがプロジェクトの外にあります", no_hash: "ファイルの中身の記録がありません",
       not_included: "ファイルがこの公開版に含まれません", no_report: "根拠のファイルの記録が論文にありません",
@@ -298,11 +300,16 @@ function sayStates(rootEl, status, t) {
       .slice(0, 2).join(t === MESSAGES.ja ? "、" : ", "),
   };
   const said = ORDER.filter(count).map((group) => t.parts[group](count(group), detail[group]));
+  const held = (groups.get("recorded") ?? []).filter((claim) => claim.present.held_in).length;
+  if (held) said.push(t.held(held));
   // Whatever their state: a reader must see when much of the paper is listed.
   const kept = counted.filter((claim) => claim.present?.not_published).length;
   if (kept) said.push(t.notPublished(kept));
   line.textContent = t.line(said, time);
-  if (!neutral) return;
+  // Adding files is no advice for what the author keeps back on purpose.
+  const open = [...(groups.get("recorded") ?? []), ...(groups.get("unchecked") ?? [])]
+    .filter((claim) => !claim.present?.not_published);
+  if (!open.length) return;
   const hint = document.createElement("small");
   hint.textContent = authorHint(rootEl);
   line.append(" ", hint);
