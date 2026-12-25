@@ -10,6 +10,8 @@
             aria-selected="false" aria-controls="lp-format-panel-html" tabindex="-1">HTML</button>
   </div>
   {% endif %}
+  {# Not among the actions: the links there are folded into the menu of the PDF. #}
+  {% if ai_reviews_url %}<a class="lp-ai-reviews-link" href="{{ ai_reviews_url }}" data-lp-t>AI reviews</a>{% endif %}
   <div class="lp-reader-actions">
     {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false" data-lp-t>Claim evidence</button>{% endif %}
     {% if not empty_reason %}

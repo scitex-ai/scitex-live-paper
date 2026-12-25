@@ -106,6 +106,14 @@
   margin-block-end: 4px;
 }
 
+/* Beside the format tabs; the actions stay at the other end. */
+.lp-ai-reviews-link {
+  margin-inline-end: auto;
+  padding-block: 6px;
+  color: var(--lp-accent);
+  font-size: 0.875rem;
+}
+
 .lp-reader-actions {
   --button-height: 32px;
   --input-height: var(--button-height);

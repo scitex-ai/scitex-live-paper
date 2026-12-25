@@ -16,6 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.74] - 2026-12-25
+
+### Added
+
+- **A page for AI review records.** Records in `<project>/.scitex/live-paper/reviews/` are shown on a page of their own,
+  each marked as written by an AI on behalf of the authors, not by an outside person. A project
+  without records shows no page.
+
+### Fixed
+
+- A project whose own settings file is nested too deeply to be read is shown without these settings;
+  its page failed.
+
 ## [0.5.73] - 2026-12-25
 
 ### Added

@@ -11,6 +11,7 @@ The ``HANDLERS`` mapping is the *single source of truth* for what the
 - ``api/pdf``          — bundle manuscript PDF bytes (ported from
                          ``scitex_writer/_django/handlers/compile.py:handle_pdf``;
                          see ``docs/research/writer-pdf-viewer-findings.md``)
+- ``ai-reviews.html``  — the reviews an AI wrote, when the authors name them
 - ``claim.json``       — one claim from the versioned review packet
 - ``api/dag``          — bundle ``dag.mmd`` mermaid source for the SPA
                          DAG pane (JSON 404 when the bundle ships none)
@@ -37,6 +38,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Dict
 
+from .ai_reviews import handle_ai_reviews
 from .claims import handle_claims
 from .comments import handle_comments
 from .core import bundle_info, ping
@@ -66,6 +68,7 @@ HandlerFn = Callable[..., object]
 # fmt: off
 HANDLERS: dict[str, HandlerFn] = {
     "paper.html":         handle_paper,
+    "ai-reviews.html":    handle_ai_reviews,
     "single-file.html":   handle_single_file,
     "bundle.zip":         handle_bundle_zip,
     "graph.html":         handle_graph,

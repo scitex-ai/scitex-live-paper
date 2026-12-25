@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ words.title }}{{ paper_version_suffix }}</title>
+<meta name="generator" content="scitex-live-paper">
+<link rel="stylesheet" href="{{ sdk_header_css_url }}">
+<link rel="stylesheet" href="{{ css_url }}">
+</head>
+<body class="live-paper">
+<div data-stx-app-header data-app-title="SciTeX Live Paper" data-app-version="{{ app_version }}">
+  <p class="lp-static-header-fallback">SciTeX Live Paper{{ paper_version_suffix }}</p>
+  {% include "_paper_version.html.j2" %}
+</div>
+<main class="lp-ai-reviews">
+  <p><a href="{{ paper_url }}">← {{ words.back }}</a></p>
+  <h1>{{ words.title }}</h1>
+  <p class="lp-ai-written" role="note">{{ written_by_ai }}</p>
+  {% if problems %}
+  <section class="lp-ai-problems" role="status">
+    <strong>{{ words.problems }}</strong>
+    <ul>{% for problem in problems %}<li>{{ problem }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if records|length > 1 %}
+  <ol class="lp-ai-contents">{% for record in records %}<li><a href="#record-{{ loop.index }}">{{ record.title }}</a> <time datetime="{{ record.date }}">{{ record.date }}</time></li>{% endfor %}</ol>
+  {% endif %}
+  {% for record in records %}
+  <article id="record-{{ loop.index }}" class="lp-ai-record">
+    <h2>{{ record.title }}</h2>
+    <p class="lp-ai-written">{{ written_by_ai }}</p>
+    <p class="lp-ai-facts">{{ words.date }}: <time datetime="{{ record.date }}">{{ record.date }}</time> · {{ words.model }}: {{ record.model }}</p>
+    {# Safe HTML: made by scitex_live_paper._renderer._ai_reviews.to_html, which lets no HTML of the text through. #}
+    <div class="lp-ai-text">{{ record.html|safe }}</div>
+  </article>
+  {% endfor %}
+</main>
+<script type="module" src="{{ sdk_header_js_url }}"></script>
+<script type="module" src="{{ sdk_header_slot_js_url }}"></script>
+</body>
+</html>
