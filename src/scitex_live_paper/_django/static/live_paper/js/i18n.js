@@ -108,7 +108,7 @@ const JA = {
   "Comparing with the source": "元資料と照合する",
   "Running it again": "計算し直す",
   "Running it again in a clean environment": "隔離環境で計算し直す",
-  "(premium)": "（有料プラン）",
+  "(coming soon)": "（近日提供）",
   // Evidence states (the provider's verdict per claim)
   "Supported": "根拠あり",
   "Not checkable": "確かめられない",

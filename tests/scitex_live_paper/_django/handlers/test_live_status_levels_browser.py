@@ -6,7 +6,7 @@ source changed), contradicted -- and a ``source-version.json``. A Japanese
 reader sees 元資料一致 / つながりを確認できません / 食い違いあり on the
 chips (the unverifiable one never as a pass or as wrong), the source-version
 sentence with its history link in the header, and a 再確認 level selector
-whose level 3 the host enabled and level 4 stays premium; checking at level 3
+whose level 3 the host enabled and level 4 is not offered yet; checking at level 3
 asks the server for level 3.
 """
 
@@ -110,7 +110,7 @@ def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(ve
     assert (
         verified[:2], unverifiable[:2], "結果が誤りとは限りません" in unverifiable[2], contradicted[:2],
         header.startswith("この記事は 2026-12-17 版"), history,
-        [(v, d) for v, d, _ in levels], "有料" in levels[3][2],
+        [(v, d) for v, d, _ in levels], "近日提供" in levels[3][2],
         "level=3" in level_url, errors,
     ) == (
         ["元資料一致", "verification-verified"],
@@ -126,9 +126,9 @@ def test_a_japanese_reader_sees_honest_verdicts_the_source_version_and_levels(ve
     ("locale", "said"),
     [
         ("en-US", ["Check by", "Comparing the records", "Comparing with the source", "Running it again",
-                   "Running it again in a clean environment (premium)"]),
+                   "Running it again in a clean environment (coming soon)"]),
         ("ja-JP", ["確認のしかた", "記録と照合する", "元資料と照合する", "計算し直す",
-                   "隔離環境で計算し直す （有料プラン）"]),
+                   "隔離環境で計算し直す （近日提供）"]),
     ],
 )
 def test_the_kind_of_check_reads_as_a_choice_and_not_as_a_result(verdict_host, mounted_browser, locale, said):

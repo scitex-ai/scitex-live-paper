@@ -180,6 +180,16 @@ def test_a_japanese_table_reads_as_published_and_says_its_encoding(encoding):
     assert (shown["text"], shown["encoding"]) == (TABLE, encoding)
 
 
+@pytest.mark.parametrize(("name", "whole"), [("summarise.py", True), ("table.csv", False)])
+def test_a_long_program_is_shown_whole_and_a_long_table_is_not(name, whole):
+    # Arrange
+    published = ("x = 1\n" * 5000).encode()
+    # Act
+    shown = preview_file(name, published)
+    # Assert
+    assert (len(shown["text"]) == len(published), shown["truncated"]) == (whole, not whole)
+
+
 def test_utf8_stays_as_it_was():
     # Arrange
     published = TABLE.encode()
