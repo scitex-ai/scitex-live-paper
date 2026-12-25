@@ -16,6 +16,8 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.5.77] - 2026-12-25
+
 ### Changed
 
 - A program behind a number is shown whole (up to 200,000 characters; before, its first 16,000): the line that made
