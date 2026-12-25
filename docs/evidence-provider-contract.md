@@ -410,6 +410,14 @@ optional top-level `checked_at` (UTC, ISO-8601) is the moment the provider
 compared the files with their record for this report: a copy of the paper
 without its files is shown "as of" that day.
 
+A number "as of the record" keeps that state and its neutral colour. Where the
+result file it cites was read again, is unchanged and agrees, the sentence says
+so and names that file only; in `api/live-status` the claim's `present` then has
+`held_in`, the file's name. The author can say why inputs marked `external` are
+not published, with one optional line in `.scitex/live-paper/config.yaml`:
+`outside_not_published: <reason>` (at most 200 characters, shown to every
+reader). Without that line no reason is shown.
+
 ## Manuscript HTML and statistics previews
 
 The hosted reader accepts a UTF-8 `manuscript-html.json` sidecar with schema
