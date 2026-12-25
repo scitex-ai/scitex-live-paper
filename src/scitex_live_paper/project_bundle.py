@@ -29,7 +29,7 @@ from scitex_sdk.host import AccessError
 #: the project root itself.
 PROJECT_BUNDLE_LOCATIONS = ("data/live_paper/bundle", ".scitex/live_paper/bundle", ".")
 
-#: DEPRECATED: where Writer and SERI used to publish into a shared folder.
+#: DEPRECATED: where Writer and other apps used to publish into a shared folder.
 #: Still found (before the locations above, as hosts have opened it since
 #: 2026-12-16), with a DeprecationWarning: apps call :func:`register_bundle`.
 LEGACY_WRITER_BUNDLE = ".scitex/writer/live-paper/bundle"

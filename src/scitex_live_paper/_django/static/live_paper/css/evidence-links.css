@@ -10,6 +10,22 @@
   color: var(--lp-link, var(--color-accent, currentColor));
 }
 
+/* A file's name is read like the words around it, as in the evidence path. */
+.lp-claim-source code,
+.lp-host-file-link code,
+.lp-source-preview > code,
+.lp-source-preview :not(pre) > code {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* A file's content keeps its columns, without the typewriter face (Courier and
+   its likes) that a host's own list of fonts can end in. */
+.lp-source-preview :is(pre, pre code) {
+  font-family:
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Noto Sans Mono", monospace;
+}
+
 /* The figure port's image, in its popup and in the Selected claim pane. */
 .lp-evidence-popup .lp-figure-image,
 .lp-claim-figure .lp-figure-image {

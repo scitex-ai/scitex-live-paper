@@ -169,13 +169,14 @@ def test_others_get_their_turn_while_a_long_paper_is_scanned(paper, turn_seconds
             somebody.start()
             while not turns._pdf_queue._waiting:
                 time.sleep(0.001)
-        time.sleep(0.02)  # longer than opening the file: one page is a turn
+        time.sleep(0.1)  # a turn lasts at least as long as opening the file took
 
     # Act
     coverage._in_turns(paper, 4, work)
     somebody.join(PATIENCE)
-    # Assert
-    assert order == [0, "other", 1, 2, 3]
+    # Assert: before the last page. A machine slow to open the file may read two
+    # pages in the first turn, so the exact place is not fixed.
+    assert (order[0], order[-1], "other" in order) == (0, 3, True)
 
 
 def test_many_readers_at_once_get_the_same_answers(paper, patient):

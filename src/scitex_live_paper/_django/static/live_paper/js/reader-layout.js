@@ -30,9 +30,34 @@ export function hideEvidenceDrawer(rootEl) {
   return toggle;
 }
 
+/**
+ * Mark a claim in the HTML manuscript and bring it into sight (left where it
+ * is when one of its places is in sight already); false when it is not printed there.
+ */
+function markInHtml(frame, id) {
+  const doc = frame.contentDocument;
+  const marks = [...(doc?.querySelectorAll("mark.lp-claim-span[data-claim-id]") ?? [])];
+  const places = marks.filter((mark) => mark.dataset.claimId === id);
+  if (!places.length) return false;
+  for (const mark of marks) mark.toggleAttribute("data-lp-active", mark.dataset.claimId === id);
+  const view = frame.contentWindow;
+  const inSight = places.some((mark) => {
+    const box = mark.getBoundingClientRect();
+    return box.top >= 0 && box.bottom <= view.innerHeight;
+  });
+  // Not scrollIntoView: it would move the page around the reader, too.
+  if (!inSight) view.scrollBy({ top: places[0].getBoundingClientRect().top - view.innerHeight / 2 });
+  return true;
+}
+
+/**
+ * The PDF and HTML tabs. `showPdf` opens the PDF; `showInHtml(id)` shows a
+ * claim in the HTML manuscript when that is the open one: null when it is not
+ * open, false when the claim is not printed in it.
+ */
 export function bindManuscriptFormats(rootEl, navigation) {
   const tabs = rootEl.querySelector(".lp-format-tabs");
-  if (!tabs) return () => {};
+  if (!tabs) return { showPdf: () => {}, showInHtml: () => null };
   const pdfTab = tabs.querySelector("#lp-format-pdf");
   const pdf = rootEl.querySelector("#lp-format-panel-pdf");
   const html = rootEl.querySelector("#lp-format-panel-html");
@@ -60,7 +85,10 @@ export function bindManuscriptFormats(rootEl, navigation) {
       }));
     }
   });
-  return () => { if (pdf.hidden) pdfTab.click(); };
+  return {
+    showPdf: () => { if (pdf.hidden) pdfTab.click(); },
+    showInHtml: (id) => (html.hidden ? null : markInHtml(frame, id)),
+  };
 }
 
 export function bindPdfTheme(rootEl) {
