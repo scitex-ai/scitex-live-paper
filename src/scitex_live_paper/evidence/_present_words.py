@@ -93,7 +93,7 @@ _AGAIN = {
 def _role(file: Mapping[str, Any]) -> str:
     if file.get("role") == "script":
         return "script"
-    if PurePosixPath(str(file.get("path") or "")).suffix.lower() in _TABLES:
+    if PurePosixPath(_shown_name(file.get("path"))).suffix.lower() in _TABLES:
         return "table"
     return "cited" if file.get("role") == "cited" else "file"
 
