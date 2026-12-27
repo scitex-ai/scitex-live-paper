@@ -23,6 +23,7 @@ may change without a changelog entry.
 ### Fixed
 
 - The AI reviews and the evidence pages allow a frame of the same site (`frame-src 'self'`). A host's own panel in them, such as a chat, showed as a broken page. What is not a page (JSON, text, assets) keeps the stricter policy.
+- On phones, the paper uses the full available width while the page list is closed. Open it with the Pages & bookmarks button above the paper. On wider screens, the page list stays at the side.
 
 ## [0.5.80] - 2026-12-25
 
