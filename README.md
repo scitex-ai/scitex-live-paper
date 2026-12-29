@@ -36,6 +36,46 @@
 
 ## Quick Start
 
+### Try it first
+
+Load a miniature paper bundle from local files. The example creates the manuscript and an empty claim list.
+
+```bash
+pip install scitex-live-paper
+```
+
+Copy this into `example.py` and run `python example.py`.
+
+```python
+from pathlib import Path
+
+from scitex_live_paper.bundle import load
+
+folder = Path("example-paper")
+folder.mkdir()
+(folder / "manuscript.tex").write_text(
+    "\\section{Measurements}\nExample with two readings.\n", encoding="utf-8"
+)
+(folder / "claims.json").write_text("[]", encoding="utf-8")
+
+bundle = load(folder)
+print(bundle.manuscript_path.name)
+print(f"{len(bundle.claims)} claims")
+```
+
+It prints:
+
+```text
+manuscript.tex
+0 claims
+```
+
+Tested with 0.5.80.
+
+### Your own bundle
+
+Here, `./bundle/` is a folder containing an existing manuscript and its claim file.
+
 ```python
 from scitex_live_paper import bundle
 
