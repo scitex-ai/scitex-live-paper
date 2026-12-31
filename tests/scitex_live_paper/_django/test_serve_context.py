@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ from scitex_live_paper import BundleContext, BundleSource
 from scitex_live_paper._django import views
 from scitex_live_paper._django.serve_context import (
     LivePaperServeContextMiddleware,
+    attach_project_context,
 )
 
 FIXTURE_BUNDLE = Path(__file__).resolve().parents[1] / "fixtures" / "bundle-min"
@@ -104,3 +106,62 @@ def test_explicit_host_figure_adapter_is_never_overridden():
         200,
         "<svg>host</svg>",
     )
+
+
+PROJECT_VAR = "SCITEX_LIVE_PAPER_PROJECT"
+REVIEW_SETTINGS = """ai_reviews:
+  - {file: one.md, title: Round 1, date: 2026-12-25, model: Some Model}
+"""
+
+
+@pytest.fixture
+def pinned_environment():
+    """Set the pins of a preview, and put the environment back afterwards."""
+    before = {name: os.environ.get(name) for name in (ENV_VAR, PROJECT_VAR)}
+
+    def pin(bundle, project=None):
+        for name, value in ((ENV_VAR, bundle), (PROJECT_VAR, project)):
+            os.environ.pop(name, None)
+            if value is not None:
+                os.environ[name] = str(value)
+
+    yield pin
+    pin(before[ENV_VAR], before[PROJECT_VAR])
+
+
+def _project_with_a_review(tmp_path):
+    """A project: the bundle, and one AI review its settings name."""
+    project = tmp_path / "project"
+    bundle = project / "data" / "live_paper" / "bundle"
+    shutil.copytree(FIXTURE_BUNDLE, bundle)
+    settings = project / ".scitex" / "live-paper"
+    (settings / "reviews").mkdir(parents=True)
+    (settings / "reviews" / "one.md").write_text("# Round 1\n\nThe first review.\n")
+    (settings / "config.yaml").write_text(REVIEW_SETTINGS)
+    return project, bundle
+
+
+@pytest.mark.parametrize(("with_project", "status"), [(True, 200), (False, 404)])
+def test_the_page_of_a_preview_reads_the_project_only_when_named(
+    tmp_path, pinned_environment, with_project, status
+):
+    # Arrange
+    project, bundle = _project_with_a_review(tmp_path)
+    pinned_environment(bundle, project if with_project else None)
+    # Act: the views alone, as under the SDK launcher (no middleware of ours).
+    response = views.api_dispatch(RequestFactory().get("/ai-reviews.html"), "ai-reviews.html")
+    # Assert
+    assert response.status_code == status
+
+
+def test_a_host_context_is_kept_beside_a_pinned_project(tmp_path, pinned_environment):
+    # Arrange
+    project, bundle = _project_with_a_review(tmp_path)
+    pinned_environment(bundle, project)
+    sentinel = SimpleNamespace()
+    request = RequestFactory().get("/")
+    request.live_paper_context = sentinel
+    # Act
+    attach_project_context(request)
+    # Assert
+    assert request.live_paper_context is sentinel

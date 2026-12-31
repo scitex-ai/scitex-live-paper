@@ -18,9 +18,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  public-wheel-quickstart:
+    name: Public PyPI wheel quick start
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the public wheel and render the example bundle
+        working-directory: ${{ runner.temp }}
+        run: |
+          quickstart=$(mktemp -d)
+          cd "$quickstart"
+          python -m venv .venv
+          .venv/bin/python -m pip --isolated install --only-binary=scitex-live-paper scitex-live-paper
+          .venv/bin/scitex-live-paper --version
+          cp -R "$GITHUB_WORKSPACE/tests/scitex_live_paper/fixtures/bundle-min" bundle
+          .venv/bin/scitex-live-paper render ./bundle/ --out ./site/
+          test -s ./site/index.html
+          cmp ./bundle/manuscript.pdf ./site/manuscript.pdf
+
   pytest:
     name: pytest (py${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -58,7 +82,7 @@ jobs:
   # LP_REQUIRE_BROWSER=1 makes a missing browser a failure instead.
   browser:
     name: browser (chromium, py3.12)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4

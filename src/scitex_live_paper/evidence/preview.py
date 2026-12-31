@@ -172,7 +172,13 @@ def _pdf_page(content, page):
 
     Call it inside ``turns.pdf()``: it uses PyMuPDF and returns plain data.
     """
-    import pymupdf
+    try:
+        import pymupdf
+    except ImportError as error:
+        raise PreviewError(
+            "Install scitex-live-paper[pdf] to preview PDF evidence.",
+            "preview_unavailable",
+        ) from error
 
     try:
         with pymupdf.open(stream=content, filetype="pdf") as document:

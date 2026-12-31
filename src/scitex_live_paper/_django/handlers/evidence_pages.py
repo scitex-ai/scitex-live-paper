@@ -40,6 +40,9 @@ _CSP = (
     "connect-src 'self'; img-src 'self' data: blob:; font-src 'self'; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 )
+#: For pages only (HTML): a host puts its own panel, such as a chat, into them as
+#: a frame of the same site. What is not a page (JSON, text, assets) gets no frame.
+_PAGE_CSP = f"{_CSP}; frame-src 'self'"
 
 
 def _shown_value(request, claim_id):
@@ -82,9 +85,12 @@ def _paper_version(request):
 
 
 def _response(body, *, status=200, content_type="text/html; charset=utf-8"):
-    return _private_response(
+    response = _private_response(
         HttpResponse(body, status=status, content_type=content_type)
     )
+    if content_type.startswith("text/html"):
+        response["Content-Security-Policy"] = _PAGE_CSP
+    return response
 
 
 def _private_response(response):

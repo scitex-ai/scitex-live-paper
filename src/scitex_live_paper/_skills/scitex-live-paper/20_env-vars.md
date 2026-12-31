@@ -13,6 +13,7 @@ Django configuration and per-request resolver instead.
 | Variable | Source behavior |
 | --- | --- |
 | `SCITEX_LIVE_PAPER_BUNDLE` | Bundle directory pinned for standalone requests; `serve` sets it from its argument. |
+| `SCITEX_LIVE_PAPER_PROJECT` | Project the pinned bundle lies in; `serve --project-root` sets it, `serve` without it clears it. |
 | `SCITEX_LIVE_PAPER_ALLOWED_HOSTS` | Additional comma-separated allowed host names for standalone Django. |
 | `SCITEX_LIVE_PAPER_DJANGO_SECRET` | Optional stable Django secret; absent uses a random process-local value. |
 | `SCITEX_LIVE_PAPER_APP_MODE` | Standalone settings mode; defaults to `standalone`. |

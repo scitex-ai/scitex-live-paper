@@ -282,6 +282,14 @@ def _not_a_claim(box, regions):
     return any(_intersection_fraction(box, region) >= 0.65 for region in regions)
 
 
+def _pdf_engine():
+    try:
+        import pymupdf
+    except ImportError as error:
+        raise ImportError("Install scitex-live-paper[pdf] to scan PDF coverage.") from error
+    return pymupdf
+
+
 def _some_pages(pdf, first, stop, work):
     """Call ``work(paper, index)`` from page *first* on; the page to go on with.
 
@@ -290,7 +298,7 @@ def _some_pages(pdf, first, stop, work):
     repaired each time it is opened. ``work`` returns plain data only, and so
     does this function: no PyMuPDF object may outlive the turn.
     """
-    import pymupdf
+    pymupdf = _pdf_engine()
 
     begun = time.monotonic()
     with pymupdf.open(stream=pdf, filetype="pdf") as paper:
@@ -313,14 +321,14 @@ def _in_turns(pdf, stop, work):
 
 
 def _page_count(pdf):
-    import pymupdf
+    pymupdf = _pdf_engine()
 
     with pymupdf.open(stream=pdf, filetype="pdf") as paper:
         return len(paper)
 
 
 def _lines_of(paper, index):
-    import pymupdf
+    pymupdf = _pdf_engine()
 
     return _page_lines(paper[index], pymupdf)
 
@@ -331,7 +339,7 @@ def _page_findings(paper, index, lines, context, anchors, unclaimed, citation_ke
     ``readable`` is false for a page that is only a picture. ``refs`` is whether
     the bibliography goes on after this page.
     """
-    import pymupdf
+    pymupdf = _pdf_engine()
 
     page = paper[index]
     images = page.get_image_info()

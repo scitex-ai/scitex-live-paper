@@ -19,8 +19,8 @@
   <a href="https://scitex-live-paper.readthedocs.io/"><img src="https://img.shields.io/readthedocs/scitex-live-paper?label=docs" alt="docs"></a>
 </p>
 <p align="center">
-  <a href="https://github.com/ywatanabe1989/scitex-live-paper/actions/workflows/pytest.yml"><img src="https://img.shields.io/github/actions/workflow/status/ywatanabe1989/scitex-live-paper/pytest.yml?branch=develop&label=tests" alt="tests"></a>
-  <a href="https://codecov.io/gh/ywatanabe1989/scitex-live-paper"><img src="https://img.shields.io/codecov/c/github/ywatanabe1989/scitex-live-paper/develop?label=cov" alt="cov"></a>
+  <a href="https://github.com/scitex-ai/scitex-live-paper/actions/workflows/pytest.yml"><img src="https://img.shields.io/github/actions/workflow/status/scitex-ai/scitex-live-paper/pytest.yml?branch=develop&label=tests" alt="tests"></a>
+  <a href="https://codecov.io/gh/scitex-ai/scitex-live-paper"><img src="https://img.shields.io/codecov/c/github/scitex-ai/scitex-live-paper/develop?label=cov" alt="cov"></a>
 </p>
 <!-- scitex-badges:end -->
 
@@ -69,8 +69,6 @@ It prints:
 manuscript.tex
 0 claims
 ```
-
-Tested with 0.5.80.
 
 ### Your own bundle
 
@@ -187,7 +185,7 @@ The report continues to display its bundled figure until a new bundle is publish
 
 <sub><b>Table 3.</b> Milestone roadmap.</sub>
 
-Issues for M1 are filed in this repo — see [open issues](https://github.com/ywatanabe1989/scitex-live-paper/issues).
+Issues for M1 are filed in this repo — see [open issues](https://github.com/scitex-ai/scitex-live-paper/issues).
 
 ## 3 Interfaces
 
@@ -207,7 +205,10 @@ loaded = bundle.load("./bundle/")
 
 `scitex-live-paper render ./bundle/ --out ./site/` emits the static
 site; `scitex-live-paper serve ./bundle/` boots the standalone SDK
-GUI app pinned to a bundle (requires the `[server]` extra); `python -m
+GUI app pinned to a bundle (requires the `[server]` extra; add
+`--project-root DIR` to see the page as a host with the whole project shows
+it). Install `scitex-live-paper[pdf]` for coverage scans and inline PDF
+evidence previews. `python -m
 scitex_live_paper` works too. Agent-facing surfaces: `scitex-live-paper mcp`
 (FastMCP tools projecting the Python API, `[mcp]` extra) and the
 `scitex.livepaper.renderers` entry-point group + conformance kit for

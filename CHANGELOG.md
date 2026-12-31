@@ -16,6 +16,21 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+### Added
+
+- Preview project results, settings, and AI reviews with `serve BUNDLE --project-root DIR`.
+
+### Changed
+
+- Install `scitex-live-paper[pdf]` to enable coverage scans and inline PDF evidence previews.
+
+### Fixed
+
+- AI review and evidence pages can display panels from the same site in frames.
+- On phones, the paper uses the full available width while the page list is closed. Open it with the Pages & bookmarks button above the paper. On wider screens, the page list stays at the side.
+
 ## [0.5.80] - 2026-12-25
 
 ### Fixed
@@ -1930,13 +1945,13 @@ CLI (`render` / `serve` / `info` / `validate`).
 This package is a **thin consumer**:
 
 - `Claim` model + `VerificationStatus` + DAG: owned by
-  [`scitex-clew`](https://github.com/ywatanabe1989/scitex-clew).
+  [`scitex-clew`](https://github.com/scitex-ai/scitex-clew).
 - Bundle layout / `\vclaim` macros / `figz`-`pltz` blobs: owned by
-  [`scitex-writer`](https://github.com/ywatanabe1989/scitex-writer).
+  [`scitex-writer`](https://github.com/scitex-ai/scitex-writer).
 - Re-review verdicts: owned by `scitex-agentic-journal` (M4
   contract documented; not yet shipped on their side).
 - Auth / hub mount: owned by
-  [`scitex-hub`](https://github.com/ywatanabe1989/scitex-hub).
+  [`scitex-hub`](https://github.com/scitex-ai/scitex-hub).
 
 If a feature requires a new claim field, open the upstream issue
 against `scitex-clew` — never invent fields here.

@@ -369,34 +369,44 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
             "the stage notice is readable in the toolbar",
         )
         # Few toolbar buttons: theme and share are in the PDF's menu; the
-        # download button shows on a desktop, the evidence toggle on a phone.
+        # download button shows on a desktop, the toggles of the evidence and
+        # of the page list on a phone.
         shown = toolbar.locator(".lp-reader-actions .stx-button:visible").evaluate_all(
             "nodes => nodes.map((node) => node.closest('.lp-pdf-download') ? 'download' : node.className)"
         )
         check(
             all(
-                name == "download" or "lp-reader-evidence-toggle" in name
+                name == "download"
+                or "lp-reader-evidence-toggle" in name
+                or ("lp-reader-pages-toggle" in name and width <= 750)
                 for name in shown
             ),
-            f"no toolbar buttons but the download button and the evidence toggle: {shown}",
+            f"no toolbar buttons but the download button and the two toggles: {shown}",
         )
         check(
             toolbar.locator(".lp-claim-legend").count() == 0,
             "the claim key no longer occupies the reader toolbar",
         )
         navigation = page.get_by_role("navigation", name="PDF navigation")
-        navigation_toggle = navigation.locator(".rpdf-nav-toggle")
-        # The page rail starts open beside the paper, minimized on a phone.
-        rail_open = "true" if width > 750 else "false"
-        check(
-            navigation_toggle.get_attribute("aria-expanded") == rail_open,
-            "navigation_toggle.get_attribute('aria-expanded') == rail_open",
+        # The page rail starts open beside the paper; a phone has none until
+        # the button in the bar above opens it.
+        wide = width > 750
+        navigation_toggle = (
+            navigation.locator(".rpdf-nav-toggle")
+            if wide
+            else toolbar.locator(".lp-reader-pages-toggle")
         )
-        check(navigation.is_visible(), "navigation.is_visible()")
         check(
-            navigation.bounding_box()["x"] < document.bounding_box()["x"],
-            "navigation.bounding_box()['x'] < document.bounding_box()['x']",
+            navigation_toggle.get_attribute("aria-expanded") == str(wide).lower(),
+            "the page list starts open on a wide screen, closed on a phone",
         )
+        if wide:
+            check(
+                navigation.bounding_box()["x"] < document.bounding_box()["x"],
+                "navigation.bounding_box()['x'] < document.bounding_box()['x']",
+            )
+        else:
+            check(not navigation.is_visible(), "not navigation.is_visible()")
         check(
             not page.get_by_text("Bundle diagnostics", exact=True).count(),
             "not page.get_by_text('Bundle diagnostics', exact=True).count()",
@@ -890,7 +900,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         docked_width = document.bounding_box()["width"]
         navigation_toggle.click()
         bookmarks_work = (
-            navigation.is_visible()
+            navigation.is_visible() == wide
             and navigation_toggle.get_attribute("aria-expanded") == "false"
         )
         if not embed:
@@ -907,9 +917,9 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         )
         navigation.get_by_role("button", name="References", exact=True).press("Escape")
         check(
-            navigation.is_visible()
+            navigation.is_visible() == wide
             and navigation_toggle.get_attribute("aria-expanded") == "false",
-            "navigation.is_visible() and navigation_toggle.get_attribute('aria-expanded') == 'false'",
+            "navigation.is_visible() == wide and navigation_toggle.get_attribute('aria-expanded') == 'false'",
         )
         check(
             navigation_toggle.evaluate("node => node === document.activeElement"),

@@ -140,7 +140,7 @@
   color: var(--lp-accent);
 }
 
-.lp-reader-actions .lp-reader-evidence-toggle {
+.lp-reader-actions :is(.lp-reader-evidence-toggle, .lp-reader-pages-toggle) {
   display: none;
 }
 
@@ -154,6 +154,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  #live-paper-root:has(#live-paper-navigation:not([hidden])) .lp-reader-pages-toggle,
   #live-paper-root:has(.live-paper-claims:not([hidden])) .lp-reader-evidence-toggle {
     display: inline-flex;
   }
@@ -1566,11 +1567,16 @@
     gap: 8px;
   }
 
-  .lp-reader-workspace:has(> #live-paper-navigation[data-collapsed]) {
-    --lp-nav-width: 34px;
+  /* Closed, the list takes nothing from the paper: .lp-reader-pages-toggle opens it. */
+  #live-paper-navigation[data-collapsed] {
+    display: none;
   }
 
-  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden])) > .live-paper-claims {
+  .lp-reader-workspace:has(> #live-paper-navigation[data-collapsed]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-reader-workspace:has(> #live-paper-navigation:not([hidden], [data-collapsed])) > .live-paper-claims {
     inset-inline-start: calc(var(--lp-nav-width) + 8px);
   }
 }

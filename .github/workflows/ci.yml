@@ -16,7 +16,7 @@ name: ci
 # and same-repository PR author membership. Forks and unknown membership
 # run on GitHub-hosted hardware. Pass the repository/org CI_RUNS_ON preference
 # to the authoritative reusable admission workflow; the preference and labels
-# confer no authorization. An absent variable defaults to ubuntu-latest.
+# confer no authorization. An absent variable defaults to ubuntu-24.04.
 #
 # Required-status-check contexts (branch protection must reference these;
 # under workflow_call GitHub renders "<caller-job-id> / <reusable job name>"):
@@ -59,19 +59,19 @@ jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@8c646081e9f1352077d3d8674052cce7ec75a1b7
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
     uses: scitex-ai/.github/.github/workflows/import-smoke.yml@8c646081e9f1352077d3d8674052cce7ec75a1b7
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
 
   quality-audit:
     uses: scitex-ai/.github/.github/workflows/quality-audit.yml@8c646081e9f1352077d3d8674052cce7ec75a1b7
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
 
   rtd-sphinx-build:
     permissions:
@@ -79,12 +79,11 @@ jobs:
       pull-requests: write
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@e6007ec2dbb842ec1f969a9844d7cea27d757620
     with:
-      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || '["ubuntu-24.04"]' }}
       required: true
       fail_on_warning: true
       python_version: '3.11'
-      # No bundle_dir: the release builds the documentation into the wheel
-      # (.github/ci/build-docs-bundle.sh), so no bot PR after every push.
+      # The wheel ships the checked-in HTML refreshed by build-docs-bundle.sh.
 
   publish-documentation:
     needs: rtd-sphinx-build

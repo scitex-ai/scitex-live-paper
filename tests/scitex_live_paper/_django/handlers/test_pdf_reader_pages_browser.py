@@ -4,7 +4,7 @@ A real mounted Django server and the real reader over a real 12-page PDF:
 only the pages near the viewport are rendered (and released again when the
 reader scrolls away); a refit keeps the reader's place instead of jumping
 back to page 1; the page rail reaches a page that is not rendered yet; on a
-phone the rail starts minimized and the claim sheet sits below the paper
+phone the page list starts closed and the claim sheet sits below the paper
 instead of covering it; the bundle graph is drawn with readable labels and
 its 3 MB mermaid bundle is fetched only when a graph is first drawn.
 """
@@ -28,6 +28,15 @@ from .test_evidence_pages import evidence_host  # noqa: F401 - shared real host 
 from .test_evidence_pages_browser import PatientServer, QuietHandler, mounted_browser  # noqa: F401
 
 TWELVE_PAGES = Path(__file__).resolve().parents[2] / "fixtures" / "twelve-pages.pdf"
+
+PAGE_LIST = "#live-paper-navigation"
+PAGE_LIST_BUTTON = ".lp-reader-pages-toggle"
+PAGE_LIST_WIDTH = """() => {
+  const all = document.querySelector('.lp-reader-workspace').getBoundingClientRect();
+  const paper = document.querySelector('.lp-reader-document').getBoundingClientRect();
+  return Math.round(all.width - paper.width);
+}"""
+
 
 #: The page box (rendered or not) nearest the top of the reader's scroller.
 PAGE_AT_TOP = """() => {
@@ -339,3 +348,78 @@ def test_bundle_graph_has_readable_labels_and_loads_mermaid_on_demand(
         {"foreignObjects": 0, "labelled": True, "contrast": True},
         [],
     )
+
+
+def _wait_for_page_list(page):
+    page.locator(f"{PAGE_LIST}:not([hidden])").wait_for(state="attached")
+    page.wait_for_timeout(400)
+
+
+def test_on_a_phone_the_closed_list_takes_no_width(evidence_host, mounted_browser):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 390, 844) as page:
+        # Act
+        _wait_for_page_list(page)
+        _shot(page, "phone-page-list-closed-390x844")
+        taken = page.evaluate(PAGE_LIST_WIDTH)
+    # Assert
+    assert taken <= 2
+
+
+def test_on_a_phone_the_button_opens_the_list(evidence_host, mounted_browser):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 390, 844) as page:
+        _wait_for_page_list(page)
+        # Act
+        page.locator(PAGE_LIST_BUTTON).click(timeout=5_000)
+        page.wait_for_timeout(300)
+        _shot(page, "phone-page-list-open-390x844")
+        pages = page.locator(f"{PAGE_LIST} .rpdf-nav-pages button").first.is_visible()
+    # Assert
+    assert pages
+
+
+def test_on_a_phone_the_button_says_whether_the_list_is_open(evidence_host, mounted_browser):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 390, 844) as page:
+        _wait_for_page_list(page)
+        button = page.locator(PAGE_LIST_BUTTON)
+        said = [button.get_attribute("aria-expanded", timeout=5_000)]
+        # Act: open by the button, close by the list's own
+        button.click()
+        page.wait_for_timeout(200)
+        said.append(button.get_attribute("aria-expanded"))
+        page.locator(f"{PAGE_LIST} .rpdf-nav-toggle").click()
+        page.wait_for_timeout(200)
+        said.append(button.get_attribute("aria-expanded"))
+    # Assert
+    assert said == ["false", "true", "false"]
+
+
+def test_on_a_phone_closing_the_list_gives_the_keys_back_to_the_button(evidence_host, mounted_browser):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 390, 844) as page:
+        _wait_for_page_list(page)
+        page.locator(PAGE_LIST_BUTTON).click(timeout=5_000)
+        page.locator(f"{PAGE_LIST} .rpdf-nav-toggle").focus()
+        # Act
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        there = page.evaluate(f"document.activeElement.matches('{PAGE_LIST_BUTTON}')")
+    # Assert
+    assert there
+
+
+def test_a_wide_screen_has_the_rail_and_no_button(evidence_host, mounted_browser):
+    # Arrange
+    _twelve_page_paper(evidence_host)
+    with _reader(mounted_browser, 1_280, 800) as page:
+        # Act
+        _wait_for_page_list(page)
+        seen = (page.locator(PAGE_LIST).is_visible(), page.locator(PAGE_LIST_BUTTON).is_visible())
+    # Assert
+    assert seen == (True, False)

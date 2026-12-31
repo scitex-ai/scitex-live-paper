@@ -232,3 +232,14 @@ def test_main_returns_nonzero_on_bundle_error(tmp_path):
     code = main(argv=["render", str(bad), "--out", str(out)])
     # assert
     assert code != 0
+
+
+def test_serve_refuses_a_project_root_that_does_not_hold_the_bundle(tmp_path):
+    # Arrange
+    bundle, other = tmp_path / "bundle", tmp_path / "other"
+    bundle.mkdir()
+    other.mkdir()
+    # Act
+    result = CliRunner().invoke(cli, ["serve", str(bundle), "--project-root", str(other)])
+    # Assert
+    assert (result.exit_code != 0, "is not inside the project" in " ".join(result.output.split())) == (True, True)

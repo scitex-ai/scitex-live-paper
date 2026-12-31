@@ -23,6 +23,7 @@ _PREVIEW_STATUS = {
     "too_large": 413,
     "cannot_decode": 415,
     "outside_window": 416,
+    "preview_unavailable": 501,
 }
 _DIGEST = re.compile(r"(?:sha256:)?([0-9a-f]{32}|[0-9a-f]{64})", re.IGNORECASE)
 

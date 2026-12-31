@@ -50,6 +50,7 @@ except ImportError:  # scitex-sdk absent — the [server] capability only
 def serve(
     bundle_path: str | Path,
     *,
+    project_root: str | Path | None = None,
     host: str = _DEFAULT_HOST,
     port: int = _DEFAULT_PORT,
     open_browser: bool = False,
@@ -63,6 +64,10 @@ def serve(
     reached on it), then delegates to the SDK launcher. Blocks until
     the server is stopped (Ctrl-C).
 
+    ``project_root`` names the project the bundle lies in
+    (``SCITEX_LIVE_PAPER_PROJECT``): the page then reads the project's
+    result files, settings and AI reviews, as a host shows them.
+
     The ``run_standalone`` sentinel is read at CALL time (not import
     time) so tests can swap the module attribute with a real spy and
     restore it — no mocks, no runner kwarg.
@@ -73,6 +78,14 @@ def serve(
             f"bundle path is not a directory: {resolved}"
         )
 
+    project = None
+    if project_root is not None:
+        project = Path(project_root).expanduser().resolve()
+        if not project.is_dir():
+            raise NotADirectoryError(f"project root is not a directory: {project}")
+        if not resolved.is_relative_to(project):
+            raise ValueError(f"the bundle {resolved} is not inside the project {project}")
+
     # Refuse BEFORE touching the environment: without the SDK there
     # is no shell and no ALLOWED_HOSTS derivation.
     if run_standalone is None or hosts_to_allow is None:
@@ -82,6 +95,11 @@ def serve(
         )
 
     os.environ["SCITEX_LIVE_PAPER_BUNDLE"] = str(resolved)
+    # Always settled here: a project left from elsewhere is not this bundle's.
+    if project is None:
+        os.environ.pop("SCITEX_LIVE_PAPER_PROJECT", None)
+    else:
+        os.environ["SCITEX_LIVE_PAPER_PROJECT"] = str(project)
 
     _contributed = hosts_to_allow(host)
     if _contributed:

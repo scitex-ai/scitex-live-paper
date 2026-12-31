@@ -171,6 +171,8 @@ export function bindReaderLayout(rootEl) {
   // A wheel or touchpad scroll anywhere over the reader scrolls the paper.
   bindWheelToPaper(rootEl);
 
+  bindPagesToggle(rootEl);
+
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
   toggle.addEventListener("click", () => {
@@ -178,6 +180,21 @@ export function bindReaderLayout(rootEl) {
     const open = sidebar.toggleAttribute("data-drawer-open");
     toggle.setAttribute("aria-expanded", String(open));
   });
+}
+
+/** The phone's button for the page list: it presses the list's own button. */
+function bindPagesToggle(rootEl) {
+  const button = rootEl.querySelector(".lp-reader-pages-toggle");
+  const list = rootEl.querySelector("#live-paper-navigation");
+  if (!button || !list) return;
+  button.addEventListener("click", () => list.querySelector(".rpdf-nav-toggle")?.click());
+  new MutationObserver(() => {
+    const open = !list.hasAttribute("data-collapsed");
+    const closedNow = !open && button.getAttribute("aria-expanded") === "true";
+    button.setAttribute("aria-expanded", String(open));
+    // The list's own button is gone with the list: its keys come here.
+    if (closedNow && getComputedStyle(button).display !== "none") button.focus();
+  }).observe(list, { attributes: true, attributeFilter: ["data-collapsed", "hidden"] });
 }
 
 /**
