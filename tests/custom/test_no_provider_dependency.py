@@ -53,7 +53,7 @@ def test_pyproject_declares_no_provider_extra():
     # Act
     extras = set(_pyproject()["project"]["optional-dependencies"])
     # Assert
-    assert extras <= {"django", "server", "mcp", "stats", "test", "docs", "all", "dev"}
+    assert extras <= {"django", "server", "mcp", "stats", "test", "docs", "pdf", "all", "dev"}
 
 
 def test_pyproject_requirements_name_no_unknown_scitex_package():
@@ -87,7 +87,16 @@ def test_all_extra_is_closed_over_public_extras():
     # Act
     all_extra = _pyproject()["project"]["optional-dependencies"]["all"]
     # Assert
-    assert all_extra == ["scitex-live-paper[django,server,mcp,stats,test,docs]"]
+    assert all_extra == ["scitex-live-paper[django,server,mcp,stats,test,docs,pdf]"]
+
+
+def test_pymupdf_is_not_a_required_dependency():
+    # Arrange
+    dependencies = _pyproject()["project"]["dependencies"]
+    # Act
+    names = {_dist_name(requirement) for requirement in dependencies}
+    # Assert
+    assert "pymupdf" not in names
 
 
 def test_hub_manifest_requires_no_unknown_scitex_package():
