@@ -6693,6 +6693,7 @@ function bindReaderLayout(rootEl) {
   setTimeout(fitReader, 1500);
   setTimeout(fitReader, 4e3);
   bindWheelToPaper(rootEl);
+  bindPagesToggle(rootEl);
   const toggle = rootEl.querySelector(".lp-reader-evidence-toggle");
   const sidebar = rootEl.querySelector("#live-paper-claims");
   toggle.addEventListener("click", () => {
@@ -6700,6 +6701,18 @@ function bindReaderLayout(rootEl) {
     const open = sidebar.toggleAttribute("data-drawer-open");
     toggle.setAttribute("aria-expanded", String(open));
   });
+}
+function bindPagesToggle(rootEl) {
+  const button = rootEl.querySelector(".lp-reader-pages-toggle");
+  const list = rootEl.querySelector("#live-paper-navigation");
+  if (!button || !list) return;
+  button.addEventListener("click", () => list.querySelector(".rpdf-nav-toggle")?.click());
+  new MutationObserver(() => {
+    const open = !list.hasAttribute("data-collapsed");
+    const closedNow = !open && button.getAttribute("aria-expanded") === "true";
+    button.setAttribute("aria-expanded", String(open));
+    if (closedNow && getComputedStyle(button).display !== "none") button.focus();
+  }).observe(list, { attributes: true, attributeFilter: ["data-collapsed", "hidden"] });
 }
 function movePickerIntoHeaderSlot(rootEl) {
   const headerRoot = rootEl.previousElementSibling;

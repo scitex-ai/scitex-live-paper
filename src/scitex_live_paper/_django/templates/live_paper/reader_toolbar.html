@@ -13,6 +13,13 @@
   {# Not among the actions: the links there are folded into the menu of the PDF. #}
   {% if ai_reviews_url %}<a class="lp-ai-reviews-link" href="{{ ai_reviews_url }}" data-lp-t>AI reviews</a>{% endif %}
   <div class="lp-reader-actions">
+    {# A phone only: there the page list has no rail of its own at the side. #}
+    {% if not empty_reason %}<button type="button" class="stx-button lp-toolbar-icon-button lp-reader-pages-toggle" aria-controls="live-paper-navigation" aria-expanded="false" aria-label="Pages &amp; bookmarks" title="Pages &amp; bookmarks" data-lp-t-label data-lp-t-title>
+      <svg class="lp-toolbar-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>
+      </svg>
+    </button>{% endif %}
     {% if not empty_reason %}<button type="button" class="stx-button lp-reader-evidence-toggle" aria-controls="live-paper-claims" aria-expanded="false" data-lp-t>Claim evidence</button>{% endif %}
     {% if not empty_reason %}
     <label class="stx-button lp-toolbar-icon-button lp-pdf-theme-label" title="PDF theme" data-lp-t-title hidden>
