@@ -2,11 +2,13 @@ import base64
 import gzip
 import io
 import json
+import os
 import struct
 import subprocess
 import sys
 import tarfile
 import zipfile
+from pathlib import Path
 
 import pymupdf
 import pytest
@@ -308,3 +310,49 @@ def test_a_compressed_archive_is_named_only():
     shown = preview_file("data.tar.gz", gzip.compress(b"any"))
     # Assert
     assert shown == {"kind": "metadata", "description": "Gzip-compressed file."}
+
+
+
+def test_pdf_preview_reports_unavailable_without_optional_engine(tmp_path):
+    # Arrange
+    paths = [str(Path(__file__).resolve().parents[3] / "src")]
+    for index, entry in enumerate(sys.path):
+        directory = Path(entry)
+        if (directory / "pymupdf").is_dir():
+            # Expose the installed dependencies to a fresh interpreter without
+            # automatically loading site-packages or the optional PDF engine.
+            filtered = tmp_path / str(index)
+            filtered.mkdir()
+            for item in directory.iterdir():
+                if item.name not in {"pymupdf", "fitz"} and not item.name.lower().startswith("pymupdf-"):
+                    (filtered / item.name).symlink_to(item.resolve())
+            paths.append(str(filtered))
+        elif entry:
+            paths.append(entry)
+    script = """
+import json
+from importlib.util import find_spec
+from scitex_live_paper.coverage import scan_coverage
+from scitex_live_paper.evidence.preview import PreviewError, preview_file
+
+if find_spec("pymupdf") is not None:
+    raise RuntimeError("The optional PDF engine is still available")
+pdf = b"%PDF-1.4"
+coverage = scan_coverage(pdf, ())
+try:
+    preview_file("evidence.pdf", pdf)
+except PreviewError as error:
+    print(json.dumps([coverage, error.code]))
+"""
+
+    # Act
+    result = subprocess.run(
+        [sys.executable, "-S", "-c", script],
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(paths)},
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+
+    # Assert
+    assert json.loads(result.stdout) == [
+        {"state": "unavailable", "findings": []}, "preview_unavailable",
+    ]

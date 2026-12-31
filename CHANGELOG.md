@@ -16,13 +16,19 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
 ### Added
 
-- `scitex-live-paper serve BUNDLE --project-root DIR` shows a paper as a host with the whole project shows it: result files, `.scitex/live-paper/config.yaml` and AI reviews of the project are read. Without the option only the bundle is read, as before, so numbers whose files lie in the project stayed "as of the record" in an author's own look at the page.
+- Preview project results, settings, and AI reviews with `serve BUNDLE --project-root DIR`.
+
+### Changed
+
+- Install `scitex-live-paper[pdf]` to enable coverage scans and inline PDF evidence previews.
 
 ### Fixed
 
-- The AI reviews and the evidence pages allow a frame of the same site (`frame-src 'self'`). A host's own panel in them, such as a chat, showed as a broken page. What is not a page (JSON, text, assets) keeps the stricter policy.
+- AI review and evidence pages can display panels from the same site in frames.
 - On phones, the paper uses the full available width while the page list is closed. Open it with the Pages & bookmarks button above the paper. On wider screens, the page list stays at the side.
 
 ## [0.5.80] - 2026-12-25
@@ -1939,13 +1945,13 @@ CLI (`render` / `serve` / `info` / `validate`).
 This package is a **thin consumer**:
 
 - `Claim` model + `VerificationStatus` + DAG: owned by
-  [`scitex-clew`](https://github.com/ywatanabe1989/scitex-clew).
+  [`scitex-clew`](https://github.com/scitex-ai/scitex-clew).
 - Bundle layout / `\vclaim` macros / `figz`-`pltz` blobs: owned by
-  [`scitex-writer`](https://github.com/ywatanabe1989/scitex-writer).
+  [`scitex-writer`](https://github.com/scitex-ai/scitex-writer).
 - Re-review verdicts: owned by `scitex-agentic-journal` (M4
   contract documented; not yet shipped on their side).
 - Auth / hub mount: owned by
-  [`scitex-hub`](https://github.com/ywatanabe1989/scitex-hub).
+  [`scitex-hub`](https://github.com/scitex-ai/scitex-hub).
 
 If a feature requires a new claim field, open the upstream issue
 against `scitex-clew` — never invent fields here.

@@ -20,7 +20,7 @@ renderer running end-to-end.
 From a fresh checkout (Python ≥ 3.10):
 
 ```bash
-git clone https://github.com/ywatanabe1989/scitex-live-paper.git
+git clone https://github.com/scitex-ai/scitex-live-paper.git
 cd scitex-live-paper
 git switch develop
 python -m venv .venv && source .venv/bin/activate
@@ -149,7 +149,7 @@ bundle/
 | `claims.json`    | **bundle producer** (the provenance tool that exported the bundle) | that producer's own documentation — claim records and verification statuses |
 | `dag.mmd`        | **bundle producer**   | same as above — its provenance graph, mermaid-formatted                                             |
 | `dag-navigation.json` | **bundle producer** | Optional mapping from Mermaid flowchart node IDs to node types and anchored claim IDs. |
-| `figz/`          | **`scitex-writer`**   | [scitex-writer README](https://github.com/ywatanabe1989/scitex-writer#readme) — figure blob layout  |
+| `figz/`          | **`scitex-writer`**   | [scitex-writer README](https://github.com/scitex-ai/scitex-writer#readme) — figure blob layout  |
 | `provenance.yaml`| **bundle producer**   | session / file / hash graph backing each claim's source link                                        |
 
 For example, `{"Read": {"kind": "processing"}, "Plot": {"kind": "output",
@@ -183,7 +183,7 @@ do **not** extend the loader.
 M3 (mount on `scitex-hub` at `/apps/live-paper/`) is shipped, and the
 package directory is shaped for it. The Django pattern is
 mirrored from
-[`scitex_writer._django`](https://github.com/ywatanabe1989/scitex-writer/tree/main/src/scitex_writer/_django):
+[`scitex_writer._django`](https://github.com/scitex-ai/scitex-writer/tree/main/src/scitex_writer/_django):
 
 - single SPA-shell view (the `viewer_page` analog) + a
   `<path:endpoint>` `api_dispatch` that routes into a `HANDLERS`

@@ -16,7 +16,7 @@ See [CLA.md](CLA.md) for full details.
 
 ## Reporting Issues
 
-- Search [existing issues](https://github.com/ywatanabe1989/scitex-live-paper/issues)
+- Search [existing issues](https://github.com/scitex-ai/scitex-live-paper/issues)
   before opening a new one.
 - Include a minimal reproducible example when reporting bugs.
 - Specify your Python version, OS, and `scitex-live-paper` version.
@@ -24,7 +24,7 @@ See [CLA.md](CLA.md) for full details.
 ## Development Setup
 
 ```bash
-git clone git@github.com:ywatanabe1989/scitex-live-paper.git
+git clone git@github.com:scitex-ai/scitex-live-paper.git
 cd scitex-live-paper
 pip install -c scripts/constraints.txt -e ".[dev]"
 ```
