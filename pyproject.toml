@@ -1,16 +1,16 @@
 [build-system]
-requires = ["setuptools>=68", "setuptools-scm>=8"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "scitex-live-paper"
-version = "0.5.80"
+version = "0.6.0"
 description = "Interactive, AI-verifiable live rendering of research manuscripts (provider-neutral evidence states for registered claims). Part of SciTeX."
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
 authors = [
-    { name = "Yusuke Watanabe", email = "noreply@scitex.ai" },
+    { name = "SciTeX", email = "noreply@scitex.ai" },
 ]
 keywords = [
     "scitex",
@@ -44,10 +44,11 @@ dependencies = [
     # The records of AI reviews are Markdown (_ai_reviews.py).
     "markdown-it-py>=3.0",
     "pyyaml>=6.0",
-    "pymupdf>=1.24",
 ]
 
 [project.optional-dependencies]
+pdf = ["pymupdf>=1.24"]
+
 django = [
     "django>=4.2",
 ]
@@ -67,14 +68,11 @@ stats = [
     "scitex-stats>=1.4.2",
 ]
 docs = [
-    # Generated CLI docs use sphinx-click's pre-9 autodoc mock API.
-    "sphinx>=7.0,<9",
+    "sphinx>=7.0",
     "sphinx-rtd-theme>=2.0",
     "myst-parser>=2.0",
     "sphinx-copybutton>=0.5",
     "sphinx-autodoc-typehints>=1.25",
-    "sphinx-click>=6.0",
-    "sphinxcontrib-mermaid>=2.1.1",
 ]
 test = [
     "pytest>=8.0",
@@ -85,10 +83,8 @@ test = [
     # fragment (API-O002) in tests/scitex_live_paper/_rest/.
     "openapi-spec-validator>=0.7",
 ]
-# `pip install scitex-live-paper[all]` must pull EVERYTHING public (PS-221).
-# PS-221: public extras are closed under `[all]` — CI installs `.[all,dev]`.
 all = [
-    "scitex-live-paper[django,server,mcp,stats,test,docs]",
+    "scitex-live-paper[django,server,mcp,stats,test,docs,pdf]",
 ]
 # `dev` toolchain extra — the org pytest-matrix reusable installs
 # `.[all,dev]`; without a `dev` extra the chain falls back to a bare
@@ -104,6 +100,7 @@ dev = [
     # PS-210: the preview tests read a file of test results.
     "scitex-stats>=1.4.2",
     "scitex-live-paper[all]",
+    "pymupdf>=1.24",
 ]
 
 [project.scripts]
@@ -135,9 +132,9 @@ live-paper = "scitex_live_paper._django.apps:LivePaperConfig"
 
 [project.urls]
 Documentation = "https://scitex-live-paper.readthedocs.io"
-Homepage = "https://github.com/ywatanabe1989/scitex-live-paper"
-Repository = "https://github.com/ywatanabe1989/scitex-live-paper"
-Issues = "https://github.com/ywatanabe1989/scitex-live-paper/issues"
+Homepage = "https://github.com/scitex-ai/scitex-live-paper"
+Repository = "https://github.com/scitex-ai/scitex-live-paper"
+Issues = "https://github.com/scitex-ai/scitex-live-paper/issues"
 
 [tool.setuptools]
 package-dir = { "" = "src" }
@@ -148,7 +145,7 @@ scitex_live_paper = [
     "_skills/scitex-live-paper/references/*.md",
     "_sphinx_html/*",
     "_sphinx_html/**/*",
-    "_sphinx_html/.buildinfo",
+    "_sphinx_html/.nojekyll",
     "evidence/*.json",
     "package.json",
     "_django/manifest.json",
@@ -158,11 +155,14 @@ scitex_live_paper = [
     "_renderer/assets/*.js",
     "_django/static/live_paper/js/*.js",
     "_django/static/live_paper/js/*.d.ts",
+    "_django/static/live_paper/js/LICENSE-*",
     "_django/static/live_paper/css/*.css",
     "_django/static/live_paper/js/vendor/*.js",
     "_django/static/live_paper/js/vendor/*.md",
+    "_django/static/live_paper/js/vendor/LICENSE-*",
     "_django/static/live_paper/pdfjs/*.mjs",
     "_django/static/live_paper/pdfjs/*.md",
+    "_django/static/live_paper/pdfjs/LICENSE-*",
 ]
 
 [tool.setuptools.packages.find]

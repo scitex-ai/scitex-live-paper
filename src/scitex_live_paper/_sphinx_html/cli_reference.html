@@ -6,20 +6,22 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CLI Reference &mdash; SciTeX Live Paper 0.5.61 documentation</title>
+  <title>CLI Reference &mdash; SciTeX Live Paper 0.6.0 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+      <link rel="stylesheet" type="text/css" href="_static/sphinx_autodoc_typehints.css?v=057ac668" />
       <link rel="stylesheet" type="text/css" href="_static/architecture.css?v=f0b9be60" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b0849ddc"></script>
-      <script src="_static/doctools.js?v=9bcbadda"></script>
-      <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+      <script src="_static/documentation_options.js?v=8fa8b3e9"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
       <script src="_static/clipboard.min.js?v=a7894cd8"></script>
       <script src="_static/copybutton.js?v=f281be69"></script>
+      <script type="module" src="_static/mermaid-loader.mjs?v=7e2ddf1f"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
@@ -82,621 +84,462 @@
 <p>The reference below is generated from the installed command group.</p>
 <section id="scitex-live-paper">
 <h2>scitex-live-paper<a class="headerlink" href="#scitex-live-paper" title="Link to this heading"></a></h2>
-<p>scitex-live-paper (v0.5.61) — Emit a static live-paper site from an accepted bundle.</p>
-<p>The M1 end-to-end loop: load an accepted manuscript bundle and emit a self-contained static site (viewer + claims + DAG + landing page + vendored assets). Serve the folder with any static web server (e.g. python3 -m http.server in it); opened from <a class="reference external" href="file://">file://</a> the pages say how. All claim / DAG semantics come from the bundle and, optionally, an evidence provider (see docs/evidence-provider-contract.md); this CLI never invents or validates fields.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>COMMAND<span class="o">]</span><span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>scitex-live-paper (v0.5.73) — Emit a static live-paper site from an accepted
+bundle.
+
+The M1 end-to-end loop: load an accepted manuscript bundle and emit a self-
+contained static site (viewer + claims + DAG + landing page + vendored
+assets). Serve the folder with any static web server (e.g. python3 -m
+http.server in it); opened from file:// the pages say how. All claim / DAG
+semantics come from the bundle and, optionally, an evidence provider (see
+docs/evidence-provider-contract.md); this CLI never invents or validates
+fields.
+
+Usage: scitex-live-paper [OPTIONS] [COMMAND] [ARGS]...
+
+Options:
+  --help-recursive  Show help for every subcommand, flattened.
+  --json            Emit machine-readable JSON (the command tree for the top
+                    level).
+  -V, --version     Show the version and exit.
+  --help            Show this message and exit.
+
+Core:
+  render         Render a bundle into a self-contained static site.
+  export-review  Export the registered-claim review packet (JSON or text).
+  hub-manifest   Print the scitex-hub workspace manifest as JSON.
+
+Service:
+  serve  Run the standalone Django dev server pinned to a bundle.
+  mcp    Model Context Protocol server verbs.
+
+Diagnostics:
+  info      Print a one-screen sanity summary of a bundle.
+  validate  Run a fuller pre-flight check than info.
+
+Introspection:
+  list-python-apis  List the public Python API (scitex_live_paper.__all__).
+
+Shell:
+  install-shell-completion  Install the static completion drop-in script.
+  print-shell-completion    Print the click-generated completion script to
+                            stdout.
+
+Maintenance:
+  dev  Package developer maintenance.
+
+Config resolution:
+  &lt;project&gt;/.scitex/live-paper/config.yaml (viewer project theme)
+  $SCITEX_DIR/live-paper/config.yaml (standalone, default ~/.scitex)
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-help-recursive">
-<span class="sig-name descname"><span class="pre">--help-recursive</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-help-recursive" title="Link to this definition"></a></dt>
-<dd><p>Show help for every subcommand, flattened.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-json" title="Link to this definition"></a></dt>
-<dd><p>Emit machine-readable JSON (the command tree for the top level).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-V">
-<span id="cmdoption-scitex-live-paper-version"></span><span class="sig-name descname"><span class="pre">-V</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--version</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-V" title="Link to this definition"></a></dt>
-<dd><p>Show the version and exit.</p>
-</dd></dl>
-
-<p>Config resolution:
-&lt;project&gt;/.scitex/live-paper/config.yaml (viewer project theme)
-$SCITEX_DIR/live-paper/config.yaml (standalone, default ~/.scitex)</p>
 <section id="scitex-live-paper-dev">
-<h3>dev<a class="headerlink" href="#scitex-live-paper-dev" title="Link to this heading"></a></h3>
-<p>Package developer maintenance.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
+<h3>scitex-live-paper dev<a class="headerlink" href="#scitex-live-paper-dev" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">Package</span> <span class="n">developer</span> <span class="n">maintenance</span><span class="o">.</span>
+
+<span class="n">Usage</span><span class="p">:</span> <span class="n">scitex</span><span class="o">-</span><span class="n">live</span><span class="o">-</span><span class="n">paper</span> <span class="n">dev</span> <span class="p">[</span><span class="n">OPTIONS</span><span class="p">]</span> <span class="n">COMMAND</span> <span class="p">[</span><span class="n">ARGS</span><span class="p">]</span><span class="o">...</span>
+
+<span class="n">Options</span><span class="p">:</span>
+  <span class="o">--</span><span class="n">help</span>  <span class="n">Show</span> <span class="n">this</span> <span class="n">message</span> <span class="ow">and</span> <span class="n">exit</span><span class="o">.</span>
+
+<span class="n">Other</span><span class="p">:</span>
+  <span class="n">skills</span>  <span class="n">View</span> <span class="n">package</span> <span class="n">skills</span> <span class="p">(</span><span class="n">workflow</span><span class="o">-</span><span class="n">oriented</span> <span class="n">guides</span><span class="p">)</span><span class="o">.</span>
 </pre></div>
 </div>
 <section id="scitex-live-paper-dev-skills">
-<h4>skills<a class="headerlink" href="#scitex-live-paper-dev-skills" title="Link to this heading"></a></h4>
-<p>View package skills (workflow-oriented guides).</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span>skills<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>COMMAND<span class="o">]</span><span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
+<h4>scitex-live-paper dev skills<a class="headerlink" href="#scitex-live-paper-dev-skills" title="Link to this heading"></a></h4>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">View</span> <span class="n">package</span> <span class="n">skills</span> <span class="p">(</span><span class="n">workflow</span><span class="o">-</span><span class="n">oriented</span> <span class="n">guides</span><span class="p">)</span><span class="o">.</span>
+
+<span class="n">Usage</span><span class="p">:</span> <span class="n">scitex</span><span class="o">-</span><span class="n">live</span><span class="o">-</span><span class="n">paper</span> <span class="n">dev</span> <span class="n">skills</span> <span class="p">[</span><span class="n">OPTIONS</span><span class="p">]</span> <span class="p">[</span><span class="n">COMMAND</span><span class="p">]</span> <span class="p">[</span><span class="n">ARGS</span><span class="p">]</span><span class="o">...</span>
+
+<span class="n">Options</span><span class="p">:</span>
+  <span class="o">--</span><span class="n">help</span>  <span class="n">Show</span> <span class="n">this</span> <span class="n">message</span> <span class="ow">and</span> <span class="n">exit</span><span class="o">.</span>
+
+<span class="n">Other</span><span class="p">:</span>
+  <span class="n">export</span>   <span class="n">Export</span> <span class="n">this</span> <span class="n">package</span><span class="s1">'s skills to &lt;dest&gt;.</span>
+  <span class="n">get</span>      <span class="n">Show</span> <span class="n">a</span> <span class="n">specific</span> <span class="n">skill</span> <span class="n">page</span><span class="o">.</span>
+  <span class="n">install</span>  <span class="n">Export</span> <span class="n">this</span> <span class="n">package</span><span class="s1">'s skills to &lt;dest&gt;.</span>
+  <span class="nb">list</span>     <span class="n">List</span> <span class="n">available</span> <span class="n">skill</span> <span class="n">pages</span><span class="o">.</span>
 </pre></div>
 </div>
 <section id="scitex-live-paper-dev-skills-export">
-<h5>export<a class="headerlink" href="#scitex-live-paper-dev-skills-export" title="Link to this heading"></a></h5>
-<p>Export this package’s skills to &lt;dest&gt;.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span>skills<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h5>scitex-live-paper dev skills export<a class="headerlink" href="#scitex-live-paper-dev-skills-export" title="Link to this heading"></a></h5>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Export this package's skills to &lt;dest&gt;.
+
+Usage: scitex-live-paper dev skills export [OPTIONS]
+
+Options:
+  --dest TEXT                  Destination dir (default:
+                               ~/.claude/skills/scitex/).
+  --source [package|dev|auto]  Which source to export from.
+  --clean                      Delete pkg subdir first.
+  --dry-run                    Preview without writing.
+  -y, --yes                    Skip confirmation when overwriting.
+  --json                       JSON output
+  --help                       Show this message and exit.
+
+Examples:
+  $ scitex-live-paper skills export                     Export to the default dest.
+  $ scitex-live-paper skills export --dest /tmp/skills  Export to a custom dest.
+  $ scitex-live-paper skills export --dry-run --json    Preview as structured JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-dest">
-<span class="sig-name descname"><span class="pre">--dest</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;dest&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-dest" title="Link to this definition"></a></dt>
-<dd><p>Destination dir (default: ~/.claude/skills/scitex/).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-source">
-<span class="sig-name descname"><span class="pre">--source</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;source&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-source" title="Link to this definition"></a></dt>
-<dd><p>Which source to export from.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>package | dev | auto</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-clean">
-<span class="sig-name descname"><span class="pre">--clean</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-clean" title="Link to this definition"></a></dt>
-<dd><p>Delete pkg subdir first.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-dry-run">
-<span class="sig-name descname"><span class="pre">--dry-run</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-dry-run" title="Link to this definition"></a></dt>
-<dd><p>Preview without writing.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-y">
-<span id="cmdoption-scitex-live-paper-dev-skills-export-yes"></span><span class="sig-name descname"><span class="pre">-y</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--yes</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-y" title="Link to this definition"></a></dt>
-<dd><p>Skip confirmation when overwriting.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-export-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-export-json" title="Link to this definition"></a></dt>
-<dd><p>JSON output</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} skills export                     Export to the default dest.
-$ {prog} skills export –dest /tmp/skills  Export to a custom dest.
-$ {prog} skills export –dry-run –json    Preview as structured JSON.</p>
 </section>
 <section id="scitex-live-paper-dev-skills-get">
-<h5>get<a class="headerlink" href="#scitex-live-paper-dev-skills-get" title="Link to this heading"></a></h5>
-<p>Show a specific skill page.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span>skills<span class="w"> </span>get<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>SKILL_NAME<span class="o">]</span>
+<h5>scitex-live-paper dev skills get<a class="headerlink" href="#scitex-live-paper-dev-skills-get" title="Link to this heading"></a></h5>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Show a specific skill page.
+
+Usage: scitex-live-paper dev skills get [OPTIONS] [SKILL_NAME]
+
+Options:
+  --json        JSON output
+  --owner TEXT  Owning distribution from skill discovery
+  --help        Show this message and exit.
+
+Examples:
+  $ scitex-live-paper skills get                       List available skills.
+  $ scitex-live-paper skills get python-scitex         Show one skill.
+  $ scitex-live-paper skills get python-scitex --json  Skill as JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-get-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-get-json" title="Link to this definition"></a></dt>
-<dd><p>JSON output</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-get-owner">
-<span class="sig-name descname"><span class="pre">--owner</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;owner&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-get-owner" title="Link to this definition"></a></dt>
-<dd><p>Owning distribution from skill discovery</p>
-</dd></dl>
-
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-get-arg-SKILL_NAME">
-<span class="sig-name descname"><span class="pre">SKILL_NAME</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-get-arg-SKILL_NAME" title="Link to this definition"></a></dt>
-<dd><p>Optional argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} skills get                       List available skills.
-$ {prog} skills get python-scitex         Show one skill.
-$ {prog} skills get python-scitex –json  Skill as JSON.</p>
 </section>
 <section id="scitex-live-paper-dev-skills-install">
-<h5>install<a class="headerlink" href="#scitex-live-paper-dev-skills-install" title="Link to this heading"></a></h5>
-<p>Export this package’s skills to &lt;dest&gt;.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span>skills<span class="w"> </span>install<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h5>scitex-live-paper dev skills install<a class="headerlink" href="#scitex-live-paper-dev-skills-install" title="Link to this heading"></a></h5>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Export this package's skills to &lt;dest&gt;.
+
+Usage: scitex-live-paper dev skills install [OPTIONS]
+
+Options:
+  --dest TEXT                  Destination dir (default:
+                               ~/.claude/skills/scitex/).
+  --source [package|dev|auto]  Which source to export from.
+  --clean                      Delete pkg subdir first.
+  --dry-run                    Preview without writing.
+  -y, --yes                    Skip confirmation when overwriting.
+  --json                       JSON output
+  --help                       Show this message and exit.
+
+Examples:
+  $ scitex-live-paper skills export                     Export to the default dest.
+  $ scitex-live-paper skills export --dest /tmp/skills  Export to a custom dest.
+  $ scitex-live-paper skills export --dry-run --json    Preview as structured JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-dest">
-<span class="sig-name descname"><span class="pre">--dest</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;dest&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-dest" title="Link to this definition"></a></dt>
-<dd><p>Destination dir (default: ~/.claude/skills/scitex/).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-source">
-<span class="sig-name descname"><span class="pre">--source</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;source&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-source" title="Link to this definition"></a></dt>
-<dd><p>Which source to export from.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>package | dev | auto</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-clean">
-<span class="sig-name descname"><span class="pre">--clean</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-clean" title="Link to this definition"></a></dt>
-<dd><p>Delete pkg subdir first.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-dry-run">
-<span class="sig-name descname"><span class="pre">--dry-run</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-dry-run" title="Link to this definition"></a></dt>
-<dd><p>Preview without writing.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-y">
-<span id="cmdoption-scitex-live-paper-dev-skills-install-yes"></span><span class="sig-name descname"><span class="pre">-y</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--yes</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-y" title="Link to this definition"></a></dt>
-<dd><p>Skip confirmation when overwriting.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-install-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-install-json" title="Link to this definition"></a></dt>
-<dd><p>JSON output</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} skills export                     Export to the default dest.
-$ {prog} skills export –dest /tmp/skills  Export to a custom dest.
-$ {prog} skills export –dry-run –json    Preview as structured JSON.</p>
 </section>
 <section id="scitex-live-paper-dev-skills-list">
-<h5>list<a class="headerlink" href="#scitex-live-paper-dev-skills-list" title="Link to this heading"></a></h5>
-<p>List available skill pages.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>dev<span class="w"> </span>skills<span class="w"> </span>list<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h5>scitex-live-paper dev skills list<a class="headerlink" href="#scitex-live-paper-dev-skills-list" title="Link to this heading"></a></h5>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>List available skill pages.
+
+Usage: scitex-live-paper dev skills list [OPTIONS]
+
+Options:
+  --json  JSON output
+  --help  Show this message and exit.
+
+Examples:
+  $ scitex-live-paper skills list         Human-readable list.
+  $ scitex-live-paper skills list --json  Structured JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-dev-skills-list-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-dev-skills-list-json" title="Link to this definition"></a></dt>
-<dd><p>JSON output</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} skills list         Human-readable list.
-$ {prog} skills list –json  Structured JSON.</p>
 </section>
 </section>
 </section>
 <section id="scitex-live-paper-export-review">
-<h3>export-review<a class="headerlink" href="#scitex-live-paper-export-review" title="Link to this heading"></a></h3>
-<p>Export the registered-claim review packet (JSON or text).</p>
-<p>Builds the review packet (scitex-live-paper.review-packet v1) — every registered claim with its evidence state, reason, source, locator and minimal evidence graph, needs-inspection first — from an evidence report or an installed evidence provider. The same packet the rendered site is built from.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>export-review<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span><span class="o">[</span>BUNDLE_PATH<span class="o">]</span>
+<h3>scitex-live-paper export-review<a class="headerlink" href="#scitex-live-paper-export-review" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Export the registered-claim review packet (JSON or text).
+
+Builds the review packet (scitex-live-paper.review-packet v1) — every
+registered claim with its evidence state, reason, source, locator and claim
+graph, needs-inspection first — from an evidence report or an installed
+evidence provider. The same packet the rendered site is built from.
+
+Usage: scitex-live-paper export-review [OPTIONS] [BUNDLE_PATH]
+
+Options:
+  --evidence-report FILE     Evidence report JSON a provider produced
+                             (contract scitex-live-paper.evidence-report v1).
+  --evidence-provider TEXT   Installed evidence provider (entry-point name,
+                             port 'evidence'). Omit with --evidence-root to
+                             use the only installed one.
+  --evidence-root DIRECTORY  Project the evidence provider assesses, and where
+                             render reads the manuscript text (default: the
+                             bundle directory).
+  --format [json|text]
+  --out FILE                 Write here instead of stdout.
+  --dry-run                  Build the packet and report what would be
+                             written; write nothing.
+  -y, --yes                  Overwrite an existing --out file without asking.
+  --help                     Show this message and exit.
+
+Examples:
+  $ scitex-live-paper export-review --evidence-report report.json --out review.json  Packet from a provider's report file.
+  $ scitex-live-paper export-review bundle/ --evidence-root proj/ --format text      Plain-text packet from the installed provider.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-evidence-report">
-<span class="sig-name descname"><span class="pre">--evidence-report</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_report&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-evidence-report" title="Link to this definition"></a></dt>
-<dd><p>Evidence report JSON a provider produced (contract scitex-live-paper.evidence-report v1).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-evidence-provider">
-<span class="sig-name descname"><span class="pre">--evidence-provider</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_provider&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-evidence-provider" title="Link to this definition"></a></dt>
-<dd><p>Installed evidence provider (entry-point name, port ‘evidence’). Omit with –evidence-root to use the only installed one.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-evidence-root">
-<span class="sig-name descname"><span class="pre">--evidence-root</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_root&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-evidence-root" title="Link to this definition"></a></dt>
-<dd><p>Project the evidence provider assesses, and where render reads the manuscript text (default: the bundle directory).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-format">
-<span class="sig-name descname"><span class="pre">--format</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;fmt&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-format" title="Link to this definition"></a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Options<span class="colon">:</span></dt>
-<dd class="field-odd"><p>json | text</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-out">
-<span class="sig-name descname"><span class="pre">--out</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;out_path&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-out" title="Link to this definition"></a></dt>
-<dd><p>Write here instead of stdout.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-dry-run">
-<span class="sig-name descname"><span class="pre">--dry-run</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-dry-run" title="Link to this definition"></a></dt>
-<dd><p>Build the packet and report what would be written; write nothing.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-y">
-<span id="cmdoption-scitex-live-paper-export-review-yes"></span><span class="sig-name descname"><span class="pre">-y</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--yes</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-y" title="Link to this definition"></a></dt>
-<dd><p>Overwrite an existing –out file without asking.</p>
-</dd></dl>
-
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-export-review-arg-BUNDLE_PATH">
-<span class="sig-name descname"><span class="pre">BUNDLE_PATH</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-export-review-arg-BUNDLE_PATH" title="Link to this definition"></a></dt>
-<dd><p>Optional argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} export-review –evidence-report report.json –out review.json  Packet from a provider’s report file.
-$ {prog} export-review bundle/ –evidence-root proj/ –format text      Plain-text packet from the installed provider.</p>
 </section>
 <section id="scitex-live-paper-hub-manifest">
-<h3>hub-manifest<a class="headerlink" href="#scitex-live-paper-hub-manifest" title="Link to this heading"></a></h3>
-<p>Print the scitex-hub workspace manifest as JSON.</p>
-<p>Hub-side wrapper apps (e.g. apps/workspace/live_paper_app/manifest.json) can regenerate the file via redirect. The output is the v2.0.0 hub workspace UI shape — derived from scitex_live_paper.HUB_APP_MANIFEST. Default formatting is indented + sort_keys=True so successive runs produce stable, review-friendly diffs.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>hub-manifest<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3>scitex-live-paper hub-manifest<a class="headerlink" href="#scitex-live-paper-hub-manifest" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Print the scitex-hub workspace manifest as JSON.
+
+Hub-side wrapper apps (e.g. apps/workspace/live_paper_app/manifest.json) can
+regenerate the file via redirect. The output is the v2.0.0 hub workspace UI
+shape — derived from scitex_live_paper.HUB_APP_MANIFEST. Default formatting is
+indented + sort_keys=True so successive runs produce stable, review-friendly
+diffs.
+
+Usage: scitex-live-paper hub-manifest [OPTIONS]
+
+Options:
+  --label TEXT           Override workspace tile title (default:
+                         HUB_APP_MANIFEST display_name).
+  --subtitle TEXT        Override short tagline (default: first sentence of
+                         description).
+  --schema-version TEXT  Hub manifest schema_version to declare.  [default:
+                         2.0.0]
+  --compact              Emit single-line JSON (default: indented + sorted for
+                         stable VCS diffs).
+  --help                 Show this message and exit.
+
+Examples:
+  $ scitex-live-paper hub-manifest &gt; manifest.json          Regenerate the wrapper manifest.
+  $ scitex-live-paper hub-manifest --compact | head -c 200  Single-line JSON for piping.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-hub-manifest-label">
-<span class="sig-name descname"><span class="pre">--label</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;label&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-hub-manifest-label" title="Link to this definition"></a></dt>
-<dd><p>Override workspace tile title (default: HUB_APP_MANIFEST display_name).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-hub-manifest-subtitle">
-<span class="sig-name descname"><span class="pre">--subtitle</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;subtitle&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-hub-manifest-subtitle" title="Link to this definition"></a></dt>
-<dd><p>Override short tagline (default: first sentence of description).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-hub-manifest-schema-version">
-<span class="sig-name descname"><span class="pre">--schema-version</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;schema_version&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-hub-manifest-schema-version" title="Link to this definition"></a></dt>
-<dd><p>Hub manifest schema_version to declare.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">'2.0.0'</span></code></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-hub-manifest-compact">
-<span class="sig-name descname"><span class="pre">--compact</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-hub-manifest-compact" title="Link to this definition"></a></dt>
-<dd><p>Emit single-line JSON (default: indented + sorted for stable VCS diffs).</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} hub-manifest &gt; manifest.json          Regenerate the wrapper manifest.
-$ {prog} hub-manifest –compact | head -c 200  Single-line JSON for piping.</p>
 </section>
 <section id="scitex-live-paper-info">
-<h3>info<a class="headerlink" href="#scitex-live-paper-info" title="Link to this heading"></a></h3>
-<p>Print a one-screen sanity summary of a bundle.</p>
-<p>Operator-facing pre-flight check: load the bundle (without rendering anything) and report claim count + status palette, paper_state stage + journal + DOI + pinned_commit, manuscript filename, whether the DAG is embedded, and the claims.json schema version. Pass –json for a stable machine-parseable summary.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>info<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>BUNDLE_PATH
+<h3>scitex-live-paper info<a class="headerlink" href="#scitex-live-paper-info" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Print a one-screen sanity summary of a bundle.
+
+Operator-facing pre-flight check: load the bundle (without rendering anything)
+and report claim count + status palette, paper_state stage + journal + DOI +
+pinned_commit, manuscript filename, whether the DAG is embedded, and the
+claims.json schema version. Pass --json for a stable machine-parseable
+summary.
+
+Usage: scitex-live-paper info [OPTIONS] BUNDLE_PATH
+
+Options:
+  --json  Emit a JSON object instead of the human-readable summary.
+  --help  Show this message and exit.
+
+Examples:
+  $ scitex-live-paper info bundle/                                 Human-readable sanity summary.
+  $ scitex-live-paper info bundle/ --json | jq .paper_state.stage  Machine-readable summary, staged field extraction.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-info-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-info-json" title="Link to this definition"></a></dt>
-<dd><p>Emit a JSON object instead of the human-readable summary.</p>
-</dd></dl>
-
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-info-arg-BUNDLE_PATH">
-<span class="sig-name descname"><span class="pre">BUNDLE_PATH</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-info-arg-BUNDLE_PATH" title="Link to this definition"></a></dt>
-<dd><p>Required argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} info bundle/                                 Human-readable sanity summary.
-$ {prog} info bundle/ –json | jq .paper_state.stage  Machine-readable summary, staged field extraction.</p>
 </section>
 <section id="scitex-live-paper-install-shell-completion">
-<h3>install-shell-completion<a class="headerlink" href="#scitex-live-paper-install-shell-completion" title="Link to this heading"></a></h3>
-<p>Install the static completion drop-in script.</p>
-<p>Writes the click-generated completion script once to ~/.scitex/live-paper/runtime/completion/ (cache-file pattern — no per-shell-start subprocess) and prints the installed path. Source that path from your shell rc to enable tab-completion. Idempotent — re-running never rewrites an identical script.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>install-shell-completion<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3>scitex-live-paper install-shell-completion<a class="headerlink" href="#scitex-live-paper-install-shell-completion" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Install the static completion drop-in script.
+
+Writes the click-generated completion script once to ~/.scitex/live-
+paper/runtime/completion/ (cache-file pattern — no per-shell-start subprocess)
+and prints the installed path. Source that path from your shell rc to enable
+tab-completion. Idempotent — re-running never rewrites an identical script.
+
+Usage: scitex-live-paper install-shell-completion [OPTIONS]
+
+Options:
+  --shell [bash|zsh|fish]  Target shell.  [default: bash]
+  --dry-run                Print the target path that would be written; change
+                           nothing.
+  -y, --yes                Proceed without confirmation (this command never
+                           prompts anyway).
+  --help                   Show this message and exit.
+
+Examples:
+  $ scitex-live-paper install-shell-completion --shell bash  Write the bash drop-in script and print its path.
+  $ scitex-live-paper install-shell-completion --dry-run     Print the target path without writing.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-install-shell-completion-shell">
-<span class="sig-name descname"><span class="pre">--shell</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;shell&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-install-shell-completion-shell" title="Link to this definition"></a></dt>
-<dd><p>Target shell.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">'bash'</span></code></p>
-</dd>
-<dt class="field-even">Options<span class="colon">:</span></dt>
-<dd class="field-even"><p>bash | zsh | fish</p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-install-shell-completion-dry-run">
-<span class="sig-name descname"><span class="pre">--dry-run</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-install-shell-completion-dry-run" title="Link to this definition"></a></dt>
-<dd><p>Print the target path that would be written; change nothing.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-install-shell-completion-y">
-<span id="cmdoption-scitex-live-paper-install-shell-completion-yes"></span><span class="sig-name descname"><span class="pre">-y</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--yes</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-install-shell-completion-y" title="Link to this definition"></a></dt>
-<dd><p>Proceed without confirmation (this command never prompts anyway).</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} install-shell-completion –shell bash  Write the bash drop-in script and print its path.
-$ {prog} install-shell-completion –dry-run     Print the target path without writing.</p>
 </section>
 <section id="scitex-live-paper-list-python-apis">
-<h3>list-python-apis<a class="headerlink" href="#scitex-live-paper-list-python-apis" title="Link to this heading"></a></h3>
-<p>List the public Python API (scitex_live_paper.__all__).</p>
-<p>Verbosity is additive: -v adds signatures, -vv adds docstring summaries, -vvv adds source paths.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>list-python-apis<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3>scitex-live-paper list-python-apis<a class="headerlink" href="#scitex-live-paper-list-python-apis" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>List the public Python API (scitex_live_paper.__all__).
+
+Verbosity is additive: -v adds signatures, -vv adds docstring summaries, -vvv
+adds source paths.
+
+Usage: scitex-live-paper list-python-apis [OPTIONS]
+
+Options:
+  -v, --verbose  Add detail (repeatable): -v signatures, -vv summaries, -vvv
+                 sources.
+  --json         Emit the API list as JSON (rich records, independent of -v).
+  --help         Show this message and exit.
+
+Examples:
+  $ scitex-live-paper list-python-apis -v      List with signatures.
+  $ scitex-live-paper list-python-apis --json  Full records as JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-list-python-apis-v">
-<span id="cmdoption-scitex-live-paper-list-python-apis-verbose"></span><span class="sig-name descname"><span class="pre">-v</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--verbose</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-list-python-apis-v" title="Link to this definition"></a></dt>
-<dd><p>Add detail (repeatable): -v signatures, -vv summaries, -vvv sources.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-list-python-apis-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-list-python-apis-json" title="Link to this definition"></a></dt>
-<dd><p>Emit the API list as JSON (rich records, independent of -v).</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} list-python-apis -v      List with signatures.
-$ {prog} list-python-apis –json  Full records as JSON.</p>
 </section>
 <section id="scitex-live-paper-mcp">
-<h3>mcp<a class="headerlink" href="#scitex-live-paper-mcp" title="Link to this heading"></a></h3>
-<p>Model Context Protocol server verbs.</p>
-<p>Serve the bundle-inspection tools to MCP clients (<code class="docutils literal notranslate"><span class="pre">start</span></code>) or enumerate them (<code class="docutils literal notranslate"><span class="pre">list-tools</span></code>). Requires the [mcp] extra.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>mcp<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>COMMAND<span class="w"> </span><span class="o">[</span>ARGS<span class="o">]</span>...
+<h3>scitex-live-paper mcp<a class="headerlink" href="#scitex-live-paper-mcp" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Model Context Protocol server verbs.
+
+Serve the bundle-inspection tools to MCP clients (``start``) or enumerate them
+(``list-tools``). Requires the [mcp] extra.
+
+Usage: scitex-live-paper mcp [OPTIONS] COMMAND [ARGS]...
+
+Options:
+  --help  Show this message and exit.
+
+Other:
+  list-tools  List the MCP tools registered by this package.
+  start       Launch the MCP server over stdio.
 </pre></div>
 </div>
 <section id="scitex-live-paper-mcp-list-tools">
-<h4>list-tools<a class="headerlink" href="#scitex-live-paper-mcp-list-tools" title="Link to this heading"></a></h4>
-<p>List the MCP tools registered by this package.</p>
-<p>Verbosity is additive: -v adds signatures, -vv adds docstring summaries, -vvv adds source paths + arg schemas.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>mcp<span class="w"> </span>list-tools<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h4>scitex-live-paper mcp list-tools<a class="headerlink" href="#scitex-live-paper-mcp-list-tools" title="Link to this heading"></a></h4>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>List the MCP tools registered by this package.
+
+Verbosity is additive: -v adds signatures, -vv adds docstring summaries, -vvv
+adds source paths + arg schemas.
+
+Usage: scitex-live-paper mcp list-tools [OPTIONS]
+
+Options:
+  -v, --verbose  Add detail (repeatable): -v signatures, -vv summaries, -vvv
+                 sources+schemas.
+  --json         Emit the tool list as JSON (rich records, independent of -v).
+  --help         Show this message and exit.
+
+Examples:
+  $ scitex-live-paper mcp list-tools -v      List with signatures.
+  $ scitex-live-paper mcp list-tools --json  Full records as JSON.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-mcp-list-tools-v">
-<span id="cmdoption-scitex-live-paper-mcp-list-tools-verbose"></span><span class="sig-name descname"><span class="pre">-v</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--verbose</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-mcp-list-tools-v" title="Link to this definition"></a></dt>
-<dd><p>Add detail (repeatable): -v signatures, -vv summaries, -vvv sources+schemas.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-mcp-list-tools-json">
-<span class="sig-name descname"><span class="pre">--json</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-mcp-list-tools-json" title="Link to this definition"></a></dt>
-<dd><p>Emit the tool list as JSON (rich records, independent of -v).</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} mcp list-tools -v      List with signatures.
-$ {prog} mcp list-tools –json  Full records as JSON.</p>
 </section>
 <section id="scitex-live-paper-mcp-start">
-<h4>start<a class="headerlink" href="#scitex-live-paper-mcp-start" title="Link to this heading"></a></h4>
-<p>Launch the MCP server over stdio.</p>
-<p>Serves the bundle-inspection tools to MCP clients. Requires the [mcp] extra.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>mcp<span class="w"> </span>start<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h4>scitex-live-paper mcp start<a class="headerlink" href="#scitex-live-paper-mcp-start" title="Link to this heading"></a></h4>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Launch the MCP server over stdio.
+
+Serves the bundle-inspection tools to MCP clients. Requires the [mcp] extra.
+
+Usage: scitex-live-paper mcp start [OPTIONS]
+
+Options:
+  --dry-run  Print what would happen (transport) and exit 0 without launching.
+  -y, --yes  Proceed without confirmation (this command never prompts anyway).
+  --help     Show this message and exit.
+
+Examples:
+  $ scitex-live-paper mcp start            Serve tools over stdio.
+  $ scitex-live-paper mcp start --dry-run  Print the launch plan without serving.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-mcp-start-dry-run">
-<span class="sig-name descname"><span class="pre">--dry-run</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-mcp-start-dry-run" title="Link to this definition"></a></dt>
-<dd><p>Print what would happen (transport) and exit 0 without launching.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-mcp-start-y">
-<span id="cmdoption-scitex-live-paper-mcp-start-yes"></span><span class="sig-name descname"><span class="pre">-y</span></span><span class="sig-prename descclassname"></span><span class="sig-prename descclassname"><span class="pre">,</span> </span><span class="sig-name descname"><span class="pre">--yes</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-mcp-start-y" title="Link to this definition"></a></dt>
-<dd><p>Proceed without confirmation (this command never prompts anyway).</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} mcp start            Serve tools over stdio.
-$ {prog} mcp start –dry-run  Print the launch plan without serving.</p>
 </section>
 </section>
 <section id="scitex-live-paper-print-shell-completion">
-<h3>print-shell-completion<a class="headerlink" href="#scitex-live-paper-print-shell-completion" title="Link to this heading"></a></h3>
-<p>Print the click-generated completion script to stdout.</p>
-<p>Emit the completion script for –shell (default: bash) so it can be eval’d or redirected into an rc file.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>print-shell-completion<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span>
+<h3>scitex-live-paper print-shell-completion<a class="headerlink" href="#scitex-live-paper-print-shell-completion" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Print the click-generated completion script to stdout.
+
+Emit the completion script for --shell (default: bash) so it can be eval'd or
+redirected into an rc file.
+
+Usage: scitex-live-paper print-shell-completion [OPTIONS]
+
+Options:
+  --shell [bash|zsh|fish]  Target shell.  [default: bash]
+  --help                   Show this message and exit.
+
+Examples:
+  $ scitex-live-paper print-shell-completion --shell bash            Print the bash script.
+  $ scitex-live-paper print-shell-completion --shell zsh             Print the zsh script.
+  $ eval "$(scitex-live-paper print-shell-completion --shell bash)"  Activate it in the current shell.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-print-shell-completion-shell">
-<span class="sig-name descname"><span class="pre">--shell</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;shell&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-print-shell-completion-shell" title="Link to this definition"></a></dt>
-<dd><p>Target shell.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">'bash'</span></code></p>
-</dd>
-<dt class="field-even">Options<span class="colon">:</span></dt>
-<dd class="field-even"><p>bash | zsh | fish</p>
-</dd>
-</dl>
-</dd></dl>
-
-<p>Examples:
-$ {prog} print-shell-completion –shell bash            Print the bash script.
-$ {prog} print-shell-completion –shell zsh             Print the zsh script.
-$ eval “$({prog} print-shell-completion –shell bash)”  Activate it in the current shell.</p>
 </section>
 <section id="scitex-live-paper-render">
-<h3>render<a class="headerlink" href="#scitex-live-paper-render" title="Link to this heading"></a></h3>
-<p>Render a bundle into a self-contained static site.</p>
-<p>Loads the accepted manuscript bundle and emits viewer + claims + DAG + landing page plus vendored assets under –out. Existing pages are overwritten — the render is idempotent.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>render<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>BUNDLE_PATH
+<h3>scitex-live-paper render<a class="headerlink" href="#scitex-live-paper-render" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Render a bundle into a self-contained static site.
+
+Loads the accepted manuscript bundle and emits viewer + claims + DAG + landing
+page plus vendored assets under --out. Existing pages are overwritten — the
+render is idempotent.
+
+Usage: scitex-live-paper render [OPTIONS] BUNDLE_PATH
+
+Options:
+  --out DIRECTORY            Output directory for the generated static site.
+                             [required]
+  --title TEXT               Optional shared page title (defaults to 'Live
+                             Paper').
+  --project-label TEXT       Optional project name shown as static text in the
+                             SDK header project slot (static export has no
+                             project provider).
+  --single-file FILE         Also write the annotated manuscript page as ONE
+                             self-contained html file (opens by double-click,
+                             offline). Needs the evidence options.
+  --single-file-viewer FILE  Also write the PDF viewer page as ONE self-
+                             contained html file with the PDF and PDF.js
+                             embedded (opens by double-click, offline). Opt-
+                             in: about the PDF's size plus 2 MB.
+  --evidence-report FILE     Evidence report JSON a provider produced
+                             (contract scitex-live-paper.evidence-report v1).
+  --evidence-provider TEXT   Installed evidence provider (entry-point name,
+                             port 'evidence'). Omit with --evidence-root to
+                             use the only installed one.
+  --evidence-root DIRECTORY  Project the evidence provider assesses, and where
+                             render reads the manuscript text (default: the
+                             bundle directory).
+  --help                     Show this message and exit.
+
+Examples:
+  $ scitex-live-paper render bundle/ --out site/                     Render into site/.
+  $ scitex-live-paper render bundle/ --out site/ --title 'My Paper'  Render with a shared page title.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-out">
-<span class="sig-name descname"><span class="pre">--out</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;out_dir&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-out" title="Link to this definition"></a></dt>
-<dd><p><strong>Required</strong> Output directory for the generated static site.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-title">
-<span class="sig-name descname"><span class="pre">--title</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;title&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-title" title="Link to this definition"></a></dt>
-<dd><p>Optional shared page title (defaults to ‘Live Paper’).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-project-label">
-<span class="sig-name descname"><span class="pre">--project-label</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;project_label&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-project-label" title="Link to this definition"></a></dt>
-<dd><p>Optional project name shown as static text in the SDK header project slot (static export has no project provider).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-single-file">
-<span class="sig-name descname"><span class="pre">--single-file</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;single_file&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-single-file" title="Link to this definition"></a></dt>
-<dd><p>Also write the annotated manuscript page as ONE self-contained html file (opens by double-click, offline). Needs the evidence options.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-single-file-viewer">
-<span class="sig-name descname"><span class="pre">--single-file-viewer</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;single_file_viewer&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-single-file-viewer" title="Link to this definition"></a></dt>
-<dd><p>Also write the PDF viewer page as ONE self-contained html file with the PDF and PDF.js embedded (opens by double-click, offline). Opt-in: about the PDF’s size plus 2 MB.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-evidence-report">
-<span class="sig-name descname"><span class="pre">--evidence-report</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_report&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-evidence-report" title="Link to this definition"></a></dt>
-<dd><p>Evidence report JSON a provider produced (contract scitex-live-paper.evidence-report v1).</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-evidence-provider">
-<span class="sig-name descname"><span class="pre">--evidence-provider</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_provider&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-evidence-provider" title="Link to this definition"></a></dt>
-<dd><p>Installed evidence provider (entry-point name, port ‘evidence’). Omit with –evidence-root to use the only installed one.</p>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-evidence-root">
-<span class="sig-name descname"><span class="pre">--evidence-root</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;evidence_root&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-evidence-root" title="Link to this definition"></a></dt>
-<dd><p>Project the evidence provider assesses, and where render reads the manuscript text (default: the bundle directory).</p>
-</dd></dl>
-
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-render-arg-BUNDLE_PATH">
-<span class="sig-name descname"><span class="pre">BUNDLE_PATH</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-render-arg-BUNDLE_PATH" title="Link to this definition"></a></dt>
-<dd><p>Required argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} render bundle/ –out site/                     Render into site/.
-$ {prog} render bundle/ –out site/ –title ‘My Paper’  Render with a shared page title.</p>
 </section>
 <section id="scitex-live-paper-serve">
-<h3>serve<a class="headerlink" href="#scitex-live-paper-serve" title="Link to this heading"></a></h3>
-<p>Run the standalone Django dev server pinned to a bundle.</p>
-<p>Requires the [server] extra. The viewer mounts at / and the catch-all API dispatcher mounts at /&lt;endpoint&gt; (e.g. /api/ping, /api/bundle-info).</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>serve<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>BUNDLE_PATH
+<h3>scitex-live-paper serve<a class="headerlink" href="#scitex-live-paper-serve" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Run the standalone Django dev server pinned to a bundle.
+
+Requires the [server] extra. The viewer mounts at / and the catch-all API
+dispatcher mounts at /&lt;endpoint&gt; (e.g. /api/ping, /api/bundle-info).
+
+Usage: scitex-live-paper serve [OPTIONS] BUNDLE_PATH
+
+Options:
+  --project-root DIRECTORY  The project the bundle lies in. Its result files,
+                            settings and AI reviews are then read, as on a
+                            host. Without it only the bundle is read.
+  --host TEXT               Interface to bind the dev server to.  [default:
+                            127.0.0.1]
+  --port INTEGER            Port to bind the dev server to.  [default: 8765]
+  --help                    Show this message and exit.
+
+Examples:
+  $ scitex-live-paper serve bundle/                                   Serve on 127.0.0.1:8765.
+  $ scitex-live-paper serve data/live_paper/bundle/ --project-root .  Show the page as a host with the whole project shows it.
+  $ scitex-live-paper serve bundle/ --host 0.0.0.0 --port 8000        Serve on all interfaces, port 8000.
 </pre></div>
 </div>
-<p class="rubric">Options</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-serve-host">
-<span class="sig-name descname"><span class="pre">--host</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;host&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-serve-host" title="Link to this definition"></a></dt>
-<dd><p>Interface to bind the dev server to.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">'127.0.0.1'</span></code></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-serve-port">
-<span class="sig-name descname"><span class="pre">--port</span></span><span class="sig-prename descclassname"> <span class="pre">&lt;port&gt;</span></span><a class="headerlink" href="#cmdoption-scitex-live-paper-serve-port" title="Link to this definition"></a></dt>
-<dd><p>Port to bind the dev server to.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Default<span class="colon">:</span></dt>
-<dd class="field-odd"><p><code class="docutils literal notranslate"><span class="pre">8765</span></code></p>
-</dd>
-</dl>
-</dd></dl>
-
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-serve-arg-BUNDLE_PATH">
-<span class="sig-name descname"><span class="pre">BUNDLE_PATH</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-serve-arg-BUNDLE_PATH" title="Link to this definition"></a></dt>
-<dd><p>Required argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} serve bundle/                             Serve on 127.0.0.1:8765.
-$ {prog} serve bundle/ –host 0.0.0.0 –port 8000  Serve on all interfaces, port 8000.</p>
 </section>
 <section id="scitex-live-paper-validate">
-<h3>validate<a class="headerlink" href="#scitex-live-paper-validate" title="Link to this heading"></a></h3>
-<p>Run a fuller pre-flight check than info.</p>
-<p>On top of bundle.load()’s syntactic checks, validate runs claim integrity (duplicate claim_ids, known lifecycle statuses, hex-shaped source_hashes, a figz/ image for every figure_id) and PaperState sanity (accepted/published stages need a pinned_commit), and checks the optional PDF anchors and citation-verification.json sidecars against the contract when present. Reports every issue as &lt;file&gt;: &lt;reason&gt;; exits 0 on clean, non-zero (issue count) otherwise.</p>
-<p class="rubric">Usage</p>
-<div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>scitex-live-paper<span class="w"> </span>validate<span class="w"> </span><span class="o">[</span>OPTIONS<span class="o">]</span><span class="w"> </span>BUNDLE_PATH
+<h3>scitex-live-paper validate<a class="headerlink" href="#scitex-live-paper-validate" title="Link to this heading"></a></h3>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>Run a fuller pre-flight check than info.
+
+On top of bundle.load()'s syntactic checks, validate runs claim integrity
+(duplicate claim_ids, known lifecycle statuses, hex-shaped source_hashes, a
+figz/ image for every figure_id) and PaperState sanity (accepted/published
+stages need a pinned_commit), and checks the optional PDF anchors and
+citation-verification.json sidecars against the contract when present. Reports
+every issue as &lt;file&gt;: &lt;reason&gt;; exits 0 on clean, non-zero (issue count)
+otherwise.
+
+Usage: scitex-live-paper validate [OPTIONS] BUNDLE_PATH
+
+Options:
+  --help  Show this message and exit.
+
+Examples:
+  $ scitex-live-paper validate bundle/           Check before render or serve.
+  $ scitex-live-paper validate bundle/; echo $?  Count issues via the exit code.
 </pre></div>
 </div>
-<p class="rubric">Arguments</p>
-<dl class="std option">
-<dt class="sig sig-object std" id="cmdoption-scitex-live-paper-validate-arg-BUNDLE_PATH">
-<span class="sig-name descname"><span class="pre">BUNDLE_PATH</span></span><span class="sig-prename descclassname"></span><a class="headerlink" href="#cmdoption-scitex-live-paper-validate-arg-BUNDLE_PATH" title="Link to this definition"></a></dt>
-<dd><p>Required argument</p>
-</dd></dl>
-
-<p>Examples:
-$ {prog} validate bundle/           Check before render or serve.
-$ {prog} validate bundle/; echo $?  Count issues via the exit code.</p>
 </section>
 </section>
 </section>
