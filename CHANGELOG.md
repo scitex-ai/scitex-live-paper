@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.6.3] - 2027-01-02
+
+### Fixed
+
+- Invited guests can follow a published result, such as a table of counts, through public steps to a claim. Private inputs stay hidden, and a claim with a private path that bypasses the published result stays inaccessible.
+- The evidence panel shows when a published result was checked at the time of recording and part of its evidence is private. The panel distinguishes that recorded check from a current check.
+
 ## [0.6.2] - 2027-01-02
 
 ### Fixed
