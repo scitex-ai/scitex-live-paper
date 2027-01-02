@@ -284,6 +284,13 @@ flowchart LR
 - **scitex-rich-pdf** is the PDF viewer (regions, comments, feed); live-paper supplies the claim-aware adapter. See [rich PDF provider](docs/rich-pdf-provider.md).
 - **scitex-hub** hosts the Django app and authentication; **scitex-sdk** supplies the shared App/UI contracts and PDF rendering.
 
+Hosted readers require SciTeX SDK 0.5.44 or later. Set the project root on the
+reader's `BundleContext.resource_root` and supply the host's project file rules.
+A host can register rules with the SDK or pass them as `BundleContext.file_places`.
+For guests, explicitly allow the paper's public files and keep members-only
+material restricted. Apply the same rules to copies that include material from
+a restricted file.
+
 ## Part of SciTeX
 
 `scitex-live-paper` is part of [**SciTeX**](https://scitex.ai).

@@ -26,6 +26,7 @@ from scitex_live_paper.evidence import (
 )
 from scitex_live_paper.evidence.citations import stream_sha256
 
+from .._files._project_access import checks_project_files, may_read_file, project_root
 from . import services
 from ._evidence_files import (
     DEFAULT_MAX_REPORT_BYTES,
@@ -87,10 +88,10 @@ def read_report(root, limit):
     return _read_report(root, limit)[1]
 
 
-def _read_report(root, limit):
+def _read_report(root, limit, name="evidence-report.json"):
     """``(identity, snapshot)`` of the bundle's report: see :func:`read_report`."""
     with ResourceReader(root) as reader:
-        with reader.open_regular_file("evidence-report.json") as stream:
+        with reader.open_regular_file(name) as stream:
             info = os.fstat(stream.fileno())
             if info.st_size > limit:
                 raise too_large(
@@ -129,6 +130,32 @@ _PACKETS: OrderedDict = OrderedDict()
 _MAX_PACKETS = 8
 
 
+def article_report(bundle, snapshot=None, *, name="evidence-report.json"):
+    """Load the prepared report only while its file is authorized."""
+    if not may_read_file(bundle.root / name):
+        return None
+    if snapshot is not None:
+        return snapshot
+    limit = getattr(settings, "SCITEX_LIVE_PAPER_MAX_REPORT_BYTES", DEFAULT_MAX_REPORT_BYTES)
+    try:
+        return _read_report(bundle.root, limit, name)[1]
+    except ResourceError as error:
+        if error.status != 404:
+            log.warning("article evidence report not loaded: %s", error)
+        return None
+
+
+def article_content(bundle, snapshot=None):
+    """Build the same hosted projection for the reader, REST and MCP."""
+    from ._article_content import ArticleContent
+
+    return ArticleContent(
+        bundle,
+        article_report(bundle, snapshot),
+        article_report(bundle, name="evidence-report.live.json"),
+    )
+
+
 def request_evidence(request):
     """Copy a host snapshot or read the canonical report inside its bundle.
 
@@ -138,6 +165,17 @@ def request_evidence(request):
     changes: callers read it and never modify it.
     """
     context = getattr(request, "live_paper_context", None)
+    if checks_project_files():
+        state = services.get_request_bundle_state(request)
+        article = state.article
+        if article.report is None:
+            raise ResourceError("Paper evidence report not found", 404)
+        root = project_root()
+        snapshot = article.visible_report(article.report)
+        if snapshot is None:
+            raise ResourceError("Invalid evidence report contract", 400)
+        proof = read_self_proof(root) if article.complete else None
+        return root, _build_packet(request, snapshot, proof)
     root = getattr(context, "resource_root", None)
     snapshot = getattr(context, "evidence_report", None)
     bundle = None
@@ -207,6 +245,11 @@ def _claim_files(request):
     context = getattr(request, "live_paper_context", None)
     root = getattr(context, "resource_root", None)
     snapshot = getattr(context, "evidence_report", None)
+    if checks_project_files():
+        state = services.get_request_bundle_state(request)
+        if state.article.report is None or not state.article.complete:
+            raise ResourceError("Paper evidence report not found", 404)
+        return project_root(), [claim.file_path for claim in state.bundle.claims]
     if snapshot is not None:
         claims = snapshot.get("claims") if isinstance(snapshot, Mapping) else None
         files = [

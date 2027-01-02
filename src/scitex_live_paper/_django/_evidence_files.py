@@ -8,6 +8,12 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
+from .._files._project_access import (
+    ProjectFileStream,
+    checks_project_files,
+    may_read_file,
+)
+
 #: A report carries each claim's graph and, from providers that pre-draw them,
 #: an SVG drawing of a few hundred kB per claim: 64 MiB holds a paper with a
 #: couple of hundred drawn claims.
@@ -53,7 +59,7 @@ def too_large(message: str, *, limit: int, size: int | None) -> ResourceError:
 
 
 def _filesystem_error(error: OSError) -> ResourceError:
-    if error.errno == errno.ENOENT:
+    if isinstance(error, FileNotFoundError) or error.errno == errno.ENOENT:
         return ResourceError("Paper resource not found", 404)
     if error.errno in {errno.ELOOP, errno.ENOTDIR, errno.EACCES, errno.EPERM}:
         return ResourceError("Paper resource is not accessible", 403)
@@ -96,11 +102,7 @@ class ResourceReader:
             os.close(self._fd)
             self._fd = None
 
-    def _open(
-        self,
-        name: str | Path,
-        last_flags: int = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
-    ):
+    def _relative_path(self, name: str | Path) -> Path:
         path = Path(name)
         if path.is_absolute():
             try:
@@ -111,6 +113,14 @@ class ResourceReader:
                 ) from None
         if not path.parts or any(part == ".." for part in path.parts):
             raise ResourceError("Paper resource path is invalid", 403)
+        return path
+
+    def _open(
+        self,
+        name: str | Path,
+        last_flags: int = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+    ):
+        path = self._relative_path(name)
         if self._fd is None:
             raise ResourceError("Paper resource reader is not open", 503)
         flags = getattr(os, "O_PATH", os.O_RDONLY) | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -142,7 +152,9 @@ class ResourceReader:
                     info = os.stat(name, dir_fd=descriptor, follow_symlinks=False)
                 except OSError:
                     continue
-                if stat.S_ISREG(info.st_mode):
+                if stat.S_ISREG(info.st_mode) and may_read_file(
+                    self.root / directory / name
+                ):
                     found.append(name)
             return sorted(found)
         except OSError as error:
@@ -152,6 +164,21 @@ class ResourceReader:
 
     def open_stream(self, name: str | Path):
         """The regular file *name*, open for reading; the caller closes it."""
+        if checks_project_files():
+            from scitex_sdk.host import AccessError, CapabilityUnavailable
+
+            if self._fd is None:
+                raise ResourceError("Paper resource reader is not open", 503)
+            try:
+                return ProjectFileStream(self.root / self._relative_path(name))
+            except CapabilityUnavailable as error:
+                raise ResourceError(str(error), 503) from None
+            except AccessError as error:
+                raise ResourceError(
+                    "Paper resource is not accessible", error.status
+                ) from None
+            except OSError as error:
+                raise _filesystem_error(error) from None
         stream = os.fdopen(self._open(name), "rb")
         if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
             stream.close()
@@ -178,10 +205,8 @@ class ResourceReader:
                 "Paper resource limits are not configured correctly", 503
             )
         try:
-            with os.fdopen(self._open(name), "rb") as stream:
+            with self.open_stream(name) as stream:
                 info = os.fstat(stream.fileno())
-                if not stat.S_ISREG(info.st_mode):
-                    raise ResourceError("Paper resource must be a regular file", 403)
                 if info.st_size > limit:
                     raise too_large(
                         "Paper resource exceeds its size limit",

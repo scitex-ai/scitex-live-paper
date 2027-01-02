@@ -5,8 +5,13 @@ from pathlib import Path
 import scitex_logging
 import yaml
 from scitex_config._ecosystem import local_state
-from scitex_sdk.host import AccessError, CapabilityUnavailable, project_access
+from scitex_sdk.host import (
+    AccessError,
+    CapabilityUnavailable,
+    project_access,
+)
 
+from .._files._project_access import open_article_file
 from .._types import RendererTheme
 
 _PACKAGE = "live-paper"
@@ -15,9 +20,10 @@ _THEMES = ("auto", "light", "dark")
 _log = scitex_logging.getLogger(__name__)
 
 
-def _read_theme(path: Path) -> RendererTheme | None:
+def _read_theme(path: Path, *, opener=None) -> RendererTheme | None:
     try:
-        config = yaml.safe_load(path.read_text(encoding="utf-8"))
+        with (opener() if opener is not None else path.open("rb")) as stream:
+            config = yaml.safe_load(stream.read())
     except FileNotFoundError:
         return None
     except (OSError, UnicodeError, yaml.YAMLError):
@@ -52,6 +58,8 @@ def hosted_theme(request, selection) -> RendererTheme:
         if project is None or project.parents[1] != access.root:
             return "auto"
         relative = (project / _CONFIG).relative_to(access.root)
-        return _read_theme(access.path(str(relative))) or "auto"
+        return _read_theme(
+            relative, opener=lambda: open_article_file(access.root / relative)
+        ) or "auto"
     except (AccessError, CapabilityUnavailable, OSError, RuntimeError):
         return "auto"

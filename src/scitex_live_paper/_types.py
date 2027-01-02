@@ -399,6 +399,9 @@ class BundleContext:
     live_url: str | None = None
     live_check_triggers: tuple[str, ...] | None = None
     live_check_levels: tuple[int, ...] | None = None
+    #: Optional SDK Place rules for files in this project. Hosts can also
+    #: register their rules with the SDK centrally.
+    file_places: tuple[Any, ...] = ()
 
     def __post_init__(self) -> None:
         if self.paper_version is not None and not isinstance(

@@ -22,8 +22,12 @@ from pathlib import Path
 from typing import Dict, Tuple
 
 import scitex_logging as slogging
+from scitex_sdk.host import AccessError
 
 from scitex_live_paper import bundle as bundle_module
+
+from .._files._project_access import checks_project_files
+from ._article_content import ArticleContent
 
 log = slogging.getLogger(__name__)
 
@@ -44,6 +48,7 @@ class BundleState:
     bundle_path: Path
     bundle: bundle_module.Bundle
     loaded_at: float
+    article: ArticleContent | None = None
 
     @property
     def claim_count(self) -> int:
@@ -117,9 +122,20 @@ def get_request_bundle_state(
     directly, so a single handler works under both mount modes
     without branching.
     """
+    if checks_project_files():
+        saved = getattr(request, "_live_paper_authorized_state", None)
+        if saved is not None:
+            return saved
     context = getattr(request, "live_paper_context", None)
     if context is not None:
         bundle = context.load_bundle()
+        if checks_project_files():
+            from ._evidence_request import article_content
+
+            article = article_content(bundle, context.evidence_report)
+            state = BundleState(bundle.root, article.bundle, time.time(), article)
+            request._live_paper_authorized_state = state
+            return state
         # The BundleContext owns the cache lever — we don't cache here.
         # The bundle's resolved root path stands in as ``bundle_path``
         # so the existing ``BundleState`` surface stays uniform
@@ -129,6 +145,8 @@ def get_request_bundle_state(
             bundle=bundle,
             loaded_at=time.time(),
         )
+    if checks_project_files():
+        raise AccessError("The host did not select a project for this paper", 403)
     return get_bundle_state(ttl_seconds=ttl_seconds)
 
 

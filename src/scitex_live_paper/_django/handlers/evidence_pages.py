@@ -179,6 +179,9 @@ def _page(request, kind):
                     paper_version=_paper_version(request),
                 )
             else:
+                article = services.get_request_bundle_state(request).article
+                if article is not None and not article.complete:
+                    raise ResourceError("Manuscript HTML is unavailable", 404)
                 limit = getattr(
                     settings, "SCITEX_LIVE_PAPER_MAX_TEXT_BYTES", DEFAULT_MAX_TEXT_BYTES
                 )

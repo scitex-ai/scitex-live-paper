@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.test import RequestFactory, override_settings
+from scitex_sdk.local import LocalProjectStorage
 from scitex_sdk.ui.project_scope import ProjectSelection
 
 from scitex_live_paper import BundleContext, BundleSource, RendererOptions
@@ -87,6 +88,11 @@ def test_standalone_reader_theme_preserves_manuscript_bytes(client, reader_works
     assert content == (bundle / "manuscript.pdf").read_bytes()
 
 
+class OwnerStorage(LocalProjectStorage):
+    def is_guest(self, request):
+        return False
+
+
 @pytest.fixture
 def mounted_reader(reader_workspace):
     project, bundle, project_file, user_file = reader_workspace
@@ -94,7 +100,7 @@ def mounted_reader(reader_workspace):
         SCITEX_APP_MODE="hub",
         SCITEX_LOCAL_PROJECT_ROOT=project.parent,
         SCITEX_PROJECT_PROVIDER="scitex_sdk.local.LocalProjectProvider",
-        SCITEX_PROJECT_STORAGE="scitex_sdk.local.LocalProjectStorage",
+        SCITEX_PROJECT_STORAGE=OwnerStorage,
     ):
         request = RequestFactory().get("/?project=paper")
         request.user = SimpleNamespace(is_authenticated=True, username="reader")

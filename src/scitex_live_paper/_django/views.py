@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +50,17 @@ from scitex_sdk.turns import PdfBusy, pdf_busy_body
 
 from scitex_live_paper.ports._registry import PortNotFound
 
-from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
+from .._files._project_access import (
+    GUEST_PAPER_UNAVAILABLE,
+    article_file_scope,
+    checks_project_files,
+    is_article_guest,
+)
+from .._paper_version import (
+    recorded_paper_version,
+    resolve_paper_version,
+    version_context,
+)
 from ..bundle import BundleMissingError, BundleOutsideProjectError
 from . import services
 from ._evidence_files import ResourceError
@@ -111,6 +122,25 @@ def _standalone_bundle(request, context) -> Path | None:
         return None
 
 
+def _article_file_access(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        with article_file_scope(request) as hosted:
+            if not hosted:
+                return view(request, *args, **kwargs)
+            try:
+                response = view(request, *args, **kwargs)
+            except AccessError as error:
+                response = JsonResponse({"error": str(error)}, status=error.status)
+            except CapabilityUnavailable as error:
+                response = JsonResponse({"error": str(error)}, status=503)
+            response["Cache-Control"] = "private, no-store"
+            return response
+
+    return wrapped
+
+
+@_article_file_access
 def viewer_page(request) -> HttpResponse:
     """Render the SPA shell.
 
@@ -146,6 +176,11 @@ def viewer_page(request) -> HttpResponse:
     if not getattr(request, "live_paper_empty_reason", None):
         attach_project_context(request)
     context = getattr(request, "live_paper_context", None)
+    if context is not None and is_article_guest():
+        try:
+            services.get_request_bundle_state(request)
+        except BundleMissingError:
+            return JsonResponse({"error": GUEST_PAPER_UNAVAILABLE}, status=404)
     embed = _is_embed_mode(request) or (
         context is not None and context.options.embed_mode
     )
@@ -212,29 +247,30 @@ def viewer_page(request) -> HttpResponse:
             "manuscript_url": manuscript_url(request, inline=True),
             "ai_reviews_url": ai_reviews_url(request),
             "project_tools_url": getattr(request, "live_paper_project_tools_url", ""),
-            "stage_notice": _stage_notice(context),
-            "stage_notice_at": _stage_notice_at(context),
-            "stage_tags": _stage_tags(context),
-            **_paper_version(context),
+            "stage_notice": _stage_notice(request),
+            "stage_notice_at": _stage_notice_at(request),
+            "stage_tags": _stage_tags(request),
+            **_paper_version(request),
         }),
         request=request,
     )
     return HttpResponse(html)
 
 
-def _stage_tags(context) -> list:
+def _stage_tags(request) -> list:
     """The paper's tags with their dates, newest first, for the list under the label."""
-    version = _shown_version(context)
+    version = _shown_version(request)
     return list(version.tags) if version is not None else []
 
 
-def _shown_version(context):
+def _shown_version(request):
     """The version record the host or the bundle states in full; ``None`` when neither does.
 
     The same one as in the header (:func:`_paper_version`), so that the lines of a
     page cannot name two versions.
     """
-    bundle = _loaded_bundle(context)
+    bundle = _loaded_bundle(request)
+    context = getattr(request, "live_paper_context", None)
     return recorded_paper_version(
         getattr(context, "paper_version", None),
         getattr(bundle, "paper_state", None),
@@ -242,7 +278,7 @@ def _shown_version(context):
     )
 
 
-def _stage_notice(context) -> str:
+def _stage_notice(request) -> str:
     """The paper's one version line, shown wherever the reader shows its stage.
 
     When the bundle states its version in full, or the host describes it from
@@ -256,26 +292,26 @@ def _stage_notice(context) -> str:
     an in-memory or directory bundle; a resolver-backed source is not
     loaded twice for this line.
     """
-    version = _shown_version(context)
+    version = _shown_version(request)
     if version is not None:
         return version.label()
-    bundle = _loaded_bundle(context)
+    bundle = _loaded_bundle(request)
     if bundle is None or not bundle.stage_stated:
         return ""
     return bundle.paper_state.reader_notice() or ""
 
 
-def _stage_notice_at(context) -> str:
+def _stage_notice_at(request) -> str:
     """The moment whose day :func:`_stage_notice` names, as recorded; "" for none or a day alone."""
-    version = _shown_version(context)
+    version = _shown_version(request)
     if version is not None:
         return version.moment_with_time()
-    bundle = _loaded_bundle(context)
+    bundle = _loaded_bundle(request)
     built_at = getattr(getattr(bundle, "paper_state", None), "built_at", None) or ""
     return built_at if len(built_at) > len("2026-12-24") else ""
 
 
-def _loaded_bundle(context):
+def _loaded_bundle(request):
     """The context's bundle when it is cheap to read (in-memory or directory).
 
     A resolver-backed source is not loaded twice for the page's version
@@ -283,26 +319,28 @@ def _loaded_bundle(context):
     Without a context (``scitex-live-paper serve``) it is the pinned bundle,
     as for the API.
     """
+    context = getattr(request, "live_paper_context", None)
     source = getattr(context, "source", None)
     if context is not None and (source is None or source.resolver is not None):
         return None
     try:
         if source is not None:
-            return context.load_bundle()
+            return services.get_request_bundle_state(request).bundle
         return services.get_bundle_state().bundle
     except Exception:  # noqa: BLE001 — the API reports bundle errors; the page stays up
         return None
 
 
-def _paper_version(context) -> dict:
+def _paper_version(request) -> dict:
     """The paper's own version for the header, the evidence pane and ``<meta>``.
 
     What the bundle states in full first, beside the host's record; else that
     record, the bundle's short ``version``, the commit its sources were at;
     "version unknown" when none states it (see :mod:`.._paper_version`).
     """
+    context = getattr(request, "live_paper_context", None)
     record = getattr(context, "paper_version", None)
-    bundle = _loaded_bundle(context)
+    bundle = _loaded_bundle(request)
     return version_context(
         resolve_paper_version(
             record, getattr(bundle, "paper_state", None), getattr(bundle, "root", None)
@@ -315,6 +353,7 @@ WRITING_ENDPOINTS = frozenset({"api/comments", "api/event-log"})
 
 
 @csrf_exempt
+@_article_file_access
 def api_dispatch(request, endpoint: str) -> HttpResponse:
     """Dispatch ``GET /<endpoint>`` (and POST) to the matching handler.
 
@@ -339,6 +378,10 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         port, target = parts
         try:
             return JsonResponse(handle_port(request, port, target))
+        except AccessError as exc:
+            return JsonResponse({"error": str(exc)}, status=exc.status)
+        except CapabilityUnavailable as exc:
+            return JsonResponse({"error": str(exc)}, status=503)
         except PortNotFound as exc:
             # PortNotFound is a KeyError: str(exc) would add an extra
             # layer of quotes around the message.
@@ -346,7 +389,7 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
             return JsonResponse({"error": message}, status=404)
         except Exception as exc:
             log.exception("[live-paper] port %s raised", endpoint)
-            return JsonResponse({"error": str(exc)}, status=500)
+            return JsonResponse({"error": "Article response failed" if checks_project_files() else str(exc)}, status=500)
 
     handler: HandlerFn | None = HANDLERS.get(endpoint)
     if handler is None:
@@ -394,9 +437,10 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         return JsonResponse({"error": str(exc)}, status=503)
     except Exception as exc:
         log.exception("[live-paper] handler %s raised", endpoint)
-        return JsonResponse({"error": str(exc)}, status=500)
+        return JsonResponse({"error": "Article response failed" if checks_project_files() else str(exc)}, status=500)
 
 
+@_article_file_access
 def doi_landing(request, doi: str) -> HttpResponse:
     """Render the viewer if the request's bundle is pinned to ``doi``.
 
@@ -433,7 +477,7 @@ def doi_landing(request, doi: str) -> HttpResponse:
     attach_project_context(request)
     try:
         state = services.get_request_bundle_state(request)
-    except (RuntimeError, BundleOutsideProjectError):
+    except (RuntimeError, BundleOutsideProjectError, AccessError, CapabilityUnavailable):
         # No env-pinned bundle and no mount context — give the same
         # 404 answer as a DOI mismatch. The operator-facing message
         # is intentionally the same so we don't leak whether ANY

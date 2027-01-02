@@ -24,6 +24,7 @@ import hashlib
 import os
 import re
 import threading
+from contextvars import Context, copy_context
 import time
 from collections import OrderedDict, deque
 from collections.abc import Iterable, Mapping
@@ -107,6 +108,7 @@ class _Job:
     root: Path
     name: str
     identity: tuple
+    context: Context
     event: threading.Event = field(default_factory=threading.Event)
     started: float | None = None
 
@@ -164,7 +166,7 @@ def _run() -> None:
             job = _QUEUE.popleft()
             job.started = time.time()
         try:
-            identity, digest = _digest(job)
+            identity, digest = job.context.run(_digest, job)
         except Exception:  # the thread must outlive any one file
             identity, digest = job.identity, None
         with _WORK:
@@ -186,7 +188,7 @@ def _submit(root: Path, name: str, identity: tuple, since: float) -> _Job:
         _QUEUE.clear()
     job = _WAITING.get(identity)
     if job is None or (job.started is not None and job.started < since):
-        job = _Job(root, name, identity)
+        job = _Job(root, name, identity, copy_context())
         _WAITING[identity] = job
         _QUEUE.append(job)
     if _worker is None or not _worker.is_alive():

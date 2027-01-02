@@ -32,6 +32,7 @@ except ImportError as exc:  # pragma: no cover - the [server] extra
 
 import scitex_logging as slogging
 
+from ..._files._project_access import project_root
 from ...evidence._file_state import MAX_FILE_BYTES, MAX_TOTAL_BYTES
 from ...evidence.live_check import check_claims, normalize_levels
 from .._evidence_files import DEFAULT_MAX_REPORT_BYTES, ResourceError, ResourceReader
@@ -103,12 +104,19 @@ def _since(request) -> float | None:
 def present_status(request, *, wait: float = 0.4, since: float | None = None) -> dict[str, Any]:
     """Every number's ONE present state (:mod:`...evidence._present`), for every view of this paper."""
     context = getattr(request, "live_paper_context", None)
-    bundle = get_request_bundle_state(request).bundle
+    state = get_request_bundle_state(request)
+    bundle = state.bundle
+    if state.article is None:
+        report = _report(context, bundle)
+        live = _live_report(bundle)
+    else:
+        report = state.article.visible_report(state.article.report)
+        live = state.article.visible_report(state.article.live_report)
     return check_claims(
         bundle,
-        project_root=getattr(context, "resource_root", None),
-        report=_report(context, bundle),
-        live=_live_report(bundle),
+        project_root=project_root() if state.article is not None else getattr(context, "resource_root", None),
+        report=report,
+        live=live,
         display_groups=read_claim_legend(bundle).get("display_groups"),
         since=since,
         wait=wait,
