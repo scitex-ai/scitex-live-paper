@@ -36,7 +36,7 @@ const FIELD_NAMES = { title: "Title", authors: "First author", year: "Year" };
  * registry's comparison of the entry with the resolved record, field by field.
  * `meanings` (state -> plain line) comes from the registry's legend.
  */
-export function citationSourceElement(item, meanings = {}) {
+export function citationSourceElement(item, meanings = {}, { compact = false } = {}) {
   const box = el("div", "lp-citation-source");
   const badge = el("p", "lp-citation-status");
   badge.dataset.status = item.status;
@@ -52,6 +52,7 @@ export function citationSourceElement(item, meanings = {}) {
     box.append(doi);
   }
   if (item.reason) box.append(el("p", "lp-citation-reason", item.reason));
+  if (compact) return box;
   if (item.fields?.length) {
     const table = el("table", "lp-citation-fields");
     table.setAttribute("aria-label", t("Entry compared with the resolved record"));

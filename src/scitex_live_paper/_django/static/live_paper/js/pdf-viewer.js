@@ -11,7 +11,9 @@ import { bindPressAreas } from "./press-areas.js";
 import { createBibliographyHighlights } from "./bibliography-highlights.js";
 import { paintClaimCoverage } from "./claim-coverage.js";
 import { postComment } from "./comments.js";
-import { renderEvidencePreview } from "./claim-details.js";
+import { renderEvidencePreview, renderNumberSource } from "./claim-details.js";
+import { claimKind } from "./claim-summary.js";
+import { citationSourceElement } from "./citation-source.js";
 import { bindScopedZoom } from "../../../../_renderer/assets/graph-controls.js";
 import { isNarrowReader } from "./reader-layout.js";
 import { t } from "./i18n.js";
@@ -147,7 +149,23 @@ export class PDFViewer {
     bindScopedZoom(navigation, (action) => zoomNavigation(navigation, action), signal);
     options.bindClaimFilters?.(this.provider.setFeedFilter);
     this.provider.renderer.setInteractive(false);
-    if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
+    if (options.evidencePane) {
+      this.stopEvidencePane = bindEvidencePane(this.container, (anchor) => {
+        const label = anchor.getAttribute("aria-label");
+        const key = anchor.dataset.citationKey;
+        if (key) {
+          const record = options.citationVerification;
+          const citation = record && Object.hasOwn(record, key) ? record[key] : null;
+          return { label, render: (panel) => {
+            const item = citation?.citation_claim ?? { ...citation, status: citation?.status ?? "unknown", reference: key };
+            panel.append(citationSourceElement(item, options.citationMeanings, { compact: true }));
+          } };
+        }
+        const claim = this.claims.find((item) => item.claim_id === anchor.dataset.overlayId);
+        if (!["value", "statistic"].includes(claimKind(claim))) return null;
+        return { label, render: (panel) => renderNumberSource(panel, claim) };
+      });
+    }
   }
   /** Show the claim's mark: in its document (switching to it first), then select it. */
   async goToClaim(overlay) {

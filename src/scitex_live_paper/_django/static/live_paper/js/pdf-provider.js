@@ -312,7 +312,7 @@ export async function renderPdfDiscussion(container, { title = "Comments", load,
   section.append(form);
 }
 
-function createOverlayPreview(container, port) {
+export function createOverlayPreview(container, port) {
   let active = null;
   let timer;
   let restoringFocus = false;
@@ -352,7 +352,7 @@ function createOverlayPreview(container, port) {
     close();
 
     const panel = document.createElement("section");
-    panel.className = "lp-rich-preview";
+    panel.className = port.compact ? "lp-rich-preview lp-compact-preview" : "lp-rich-preview";
     panel.setAttribute("popover", "manual");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", overlay.label || "PDF evidence");
@@ -376,6 +376,10 @@ function createOverlayPreview(container, port) {
     function place() {
       const rect = active?.anchor.getBoundingClientRect();
       if (!rect) return;
+      if (!active.anchor.isConnected || !rect.width || !rect.height) {
+        close();
+        return;
+      }
       const margin = 8;
       const horizontal = rect.right + panel.offsetWidth + margin <= innerWidth
         ? rect.right + margin : rect.left - panel.offsetWidth - margin;
@@ -390,7 +394,9 @@ function createOverlayPreview(container, port) {
     resize.observe(panel);
     signal.addEventListener("abort", () => resize.disconnect(), { once: true });
     panel.addEventListener("pointerenter", () => clearTimeout(timer));
-    panel.addEventListener("pointerleave", () => leave(active?.anchor));
+    panel.addEventListener("pointerleave", (event) => {
+      if (!active?.anchor.contains(event.relatedTarget)) leave(active?.anchor);
+    });
     panel.addEventListener("focusin", () => clearTimeout(timer));
     panel.addEventListener("focusout", (event) => {
       if (!panel.contains(event.relatedTarget) && event.relatedTarget !== active?.anchor) leave(active?.anchor);

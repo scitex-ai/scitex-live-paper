@@ -104,6 +104,17 @@
   background: var(--bg-primary, Canvas);
   box-shadow: 0 6px 24px #172b4340;
 }
+.lp-rich-preview.lp-compact-preview {
+  width: min(22rem, calc(100vw - 16px));
+  max-height: min(16rem, calc(100vh - 16px));
+  overflow-wrap: anywhere;
+  padding: 10px;
+}
+.lp-compact-preview .lp-evidence-preview-title {
+  margin-block: 0 0.4em;
+  font-size: 1em;
+}
+.lp-compact-preview p { margin-block: 0.35em; }
 .lp-rich-preview-close {
   float: inline-end;
   margin-inline-start: 8px;

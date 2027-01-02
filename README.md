@@ -88,6 +88,17 @@ scitex-live-paper render ./bundle/ --out ./site/
 
 ## Demo
 
+From a checkout of this repository, open the bundled MNIST example in the
+local viewer:
+
+```bash
+pip install "scitex-live-paper[server]"
+scitex-live-paper serve examples/example-project-mnist
+```
+
+Open [http://127.0.0.1:8765/](http://127.0.0.1:8765/) to read the PDF and
+browse the three registered claims. Stop the server with Ctrl+C.
+
 A runnable load-and-summarise demo lives in
 [`examples/example_live_paper.py`](examples/example_live_paper.py)
 (run every example with
@@ -115,9 +126,11 @@ uv pip install "scitex-live-paper[all]"
 | `django` | `django>=4.2` | standalone `serve` + `scitex-hub` mount |
 | `server` | `django>=4.2` + `scitex-sdk[gui]` | `serve` via the SDK workspace shell (superset of `django`) |
 | `mcp` | `fastmcp>=2.0` | MCP server for agents |
+| `pdf` | PyMuPDF | scan PDFs for claim coverage and preview PDF evidence inline |
+| `stats` | SciTeX Stats | preview statistical test results as a table |
 | `docs` | Sphinx, MyST, and documentation extensions | build the architecture and generated CLI reference |
-| `test` | `pytest>=8.0` | test suite |
-| `all` | everything above | the one install line operators need |
+| `test` | pytest, build, and schema validators | run the test suite |
+| `all` | all the extras above | install the listed features and tools together |
 
 </details>
 
