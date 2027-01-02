@@ -146,8 +146,7 @@ def test_hosted_archive_excludes_member_pdf_after_member_download(hosted_article
     )
 
 
-@pytest.fixture(params=["preloaded", "directory", "resolver"])
-def derived_article(hosted_article, request):
+def _derived_article(hosted_article, *, kind, graph_dependency=None):
     """The host may return a directory, cached bundle or report snapshot."""
 
     root, bundle = hosted_article
@@ -202,10 +201,11 @@ def derived_article(hosted_article, request):
             for row in rows
         ],
     }
+    if graph_dependency is not None:
+        graph_dependency(report)
     (bundle / "evidence-report.json").write_text(json.dumps(report))
     (bundle / "evidence-report.live.json").write_text(json.dumps(report))
     loaded = load(bundle, inside=root)
-    kind = request.param
 
     def make_request(username, endpoint, *, body=None, **query):
         factory = RequestFactory()
@@ -238,6 +238,79 @@ def derived_article(hosted_article, request):
         return req
 
     return make_request
+
+
+@pytest.fixture(params=["preloaded", "directory", "resolver"])
+def derived_article(hosted_article, request):
+    return _derived_article(hosted_article, kind=request.param)
+
+
+def _graph_only_dependency(report, representation, kind):
+    row = report["claims"][0]
+    row.pop("source")
+    graph = row["graph"]
+    node = graph["nodes"][0]
+    node["kind"] = kind
+    if kind == "process":
+        node["script"] = {"file": node.pop("label"), "hash": node.pop("hash")}
+        node["label"] = "Generate result"
+    elif kind == "script attachment":
+        node["kind"] = "other"
+        node["script"] = {"file": node.pop("label"), "hash": node.pop("hash")}
+        node["label"] = "Recorded procedure"
+    elif kind == "annotation":
+        node["kind"] = "other"
+        node.pop("hash")
+        node["label"] = "Explanatory note"
+    if representation == "shared":
+        report["graphs"] = {"upstream": graph}
+        row["graph"] = {"ref": "upstream"}
+    elif representation == "shadowed":
+        report["graphs"] = {"upstream": graph}
+        row["graph"] = {
+            "ref": "upstream",
+            "nodes": [{"id": "input", "kind": "other", "label": "Note"}],
+        }
+
+
+@_requires_guest_policy
+@pytest.mark.parametrize(
+    ("representation", "kind", "guest_sees_value"),
+    [
+        ("inline", "other", False),
+        ("shared", "other", False),
+        ("shadowed", "other", False),
+        ("inline", "input", False),
+        ("inline", "output", False),
+        ("inline", "process", False),
+        ("inline", "script attachment", False),
+        ("inline", "annotation", True),
+    ],
+)
+@pytest.mark.parametrize("endpoint", ["api/claims", "review.json"])
+def test_hosted_graph_dependencies_use_project_file_policy(
+    hosted_article, representation, kind, guest_sees_value, endpoint
+):
+    # Arrange
+    make_request = _derived_article(
+        hosted_article,
+        kind="preloaded",
+        graph_dependency=lambda report: _graph_only_dependency(
+            report, representation, kind
+        ),
+    )
+    guest = make_request("guest", endpoint)
+    member = make_request("member", endpoint)
+    # Act
+    guest_response = api_dispatch(guest, endpoint)
+    member_response = api_dispatch(member, endpoint)
+    # Assert
+    assert (
+        guest_response.status_code,
+        b"897654" in guest_response.content,
+        member_response.status_code,
+        b"897654" in member_response.content,
+    ) == (200, guest_sees_value, 200, True)
 
 
 @_requires_guest_policy

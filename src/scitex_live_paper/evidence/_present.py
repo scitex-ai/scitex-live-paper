@@ -50,6 +50,7 @@ __all__ = [
     "claim_paths",
     "path_files",
     "file_key",
+    "node_file_ref",
     "present_before",
     "present_states",
     "stored_group",
@@ -97,7 +98,7 @@ def _step(node: Mapping[str, Any]) -> bool:
     return node.get("kind") == "process" and "script" not in node
 
 
-def _node_ref(node: Mapping[str, Any]) -> FileRef | None:
+def node_file_ref(node: Mapping[str, Any]) -> FileRef | None:
     """The file a graph node stands for; None for a node that is no file.
 
     A process without the field ``script`` is a step of a program that keeps no
@@ -129,7 +130,7 @@ def _node_ref(node: Mapping[str, Any]) -> FileRef | None:
 
 def file_key(node: Mapping[str, Any]) -> str | None:
     """The key of a graph node's file in ``live-status`` ``files``; None for no file."""
-    ref = _node_ref(node)
+    ref = node_file_ref(node)
     return ref and ref.key
 
 
@@ -152,7 +153,7 @@ def claim_paths(report: Any) -> dict[str, tuple[tuple[FileRef, ...], tuple[str, 
         graph = claim.get("graph")
         nodes = _nodes(graph, shared) if isinstance(graph, Mapping) else []
         files = dict.fromkeys(
-            ref for node in nodes if (ref := _node_ref(node)) is not None
+            ref for node in nodes if (ref := node_file_ref(node)) is not None
         )
         # The claim's own node supports nothing: the others are what it rests on.
         held = _sources(graph, shared) if isinstance(graph, Mapping) else set()

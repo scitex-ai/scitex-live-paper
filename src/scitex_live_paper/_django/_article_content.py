@@ -8,6 +8,7 @@ from pathlib import Path
 from .._files._project_access import may_read_file, project_root
 from .._types import PaperState
 from ..bundle import SUPPLEMENTARY_ANCHOR, SUPPLEMENTARY_FILENAME, BundleMissingError
+from ..evidence._present import node_file_ref
 from ..project_bundle import DAG_NAVIGATION_FILENAME
 
 
@@ -38,12 +39,14 @@ def _report_dependencies(report, row):
     graph = _mapping(row.get("graph"))
     base = _mapping(_mapping(report.get("graphs")).get(graph.get("ref")))
     supports = set()
-    for node in (*base.get("nodes", []), *graph.get("nodes", [])):
+    # Offline exports can include the shared graph before inline overrides.
+    for node in (*(base.get("nodes") or ()), *(graph.get("nodes") or ())):
         node = _mapping(node)
-        if node.get("kind") in {"input", "output"}:
-            names.append(node.get("label"))
-        if node.get("kind") == "process":
-            names.append(_mapping(node.get("script")).get("file"))
+        ref = node_file_ref(node)
+        if ref is not None:
+            names.append(ref.path)
+        # The reader displays explicit script paths on any node kind.
+        names.append(_mapping(node.get("script")).get("file"))
         if node.get("kind") == "claim":
             supports.update(
                 text
