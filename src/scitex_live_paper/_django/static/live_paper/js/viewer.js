@@ -387,6 +387,7 @@ async function boot(rootEl) {
     showPdf,
     evidencePane: true,
     citationVerification: citationMarks,
+    citationMeanings,
     onCitationSelect(key, citation, goToReference) {
       const sidebar = ensureClaimsSidebar(rootEl);
       showEvidenceDrawer(rootEl);

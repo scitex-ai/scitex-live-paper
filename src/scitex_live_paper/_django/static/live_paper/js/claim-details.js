@@ -290,6 +290,22 @@ export function closeClaimDetail(sidebarEl) {
   sidebarEl.querySelector("#lp-all-claims-tab").click();
 }
 
+/** The source recorded for a number, without loading the full evidence pane. */
+export function renderNumberSource(panel, claim) {
+  const title = displayValue(claim.claim_value, claim.label) || claimText(claim) || claim.claim_id;
+  panel.append(el("h2", "lp-evidence-preview-title", title));
+  const sourcePage = sourcePageElement(panel.ownerDocument, claim.source_page);
+  if (sourcePage) panel.append(sourcePage);
+  const file = claim.source_file || claim.producing_script;
+  if (file) {
+    const line = el("p");
+    line.append(fileNameElement(panel.ownerDocument, file, claim.source_file ? claim.links?.source_file : undefined));
+    panel.append(line);
+  } else if (!sourcePage) {
+    panel.append(el("p", "", t("No provenance links.")));
+  }
+}
+
 export function renderEvidencePreview(panel, claim, apiBase, signal) {
   panel.append(el("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);

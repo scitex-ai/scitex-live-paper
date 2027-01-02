@@ -1478,7 +1478,7 @@ function createOverlayPreview(container, port) {
     if (active?.pinned && !pin) return;
     close();
     const panel = document.createElement("section");
-    panel.className = "lp-rich-preview";
+    panel.className = port.compact ? "lp-rich-preview lp-compact-preview" : "lp-rich-preview";
     panel.setAttribute("popover", "manual");
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", overlay.label || "PDF evidence");
@@ -1500,6 +1500,10 @@ function createOverlayPreview(container, port) {
     function place() {
       const rect = active?.anchor.getBoundingClientRect();
       if (!rect) return;
+      if (!active.anchor.isConnected || !rect.width || !rect.height) {
+        close();
+        return;
+      }
       const margin = 8;
       const horizontal = rect.right + panel.offsetWidth + margin <= innerWidth ? rect.right + margin : rect.left - panel.offsetWidth - margin;
       const hasSideRoom = horizontal >= margin && rect.width < innerWidth / 2;
@@ -1512,7 +1516,9 @@ function createOverlayPreview(container, port) {
     resize.observe(panel);
     signal.addEventListener("abort", () => resize.disconnect(), { once: true });
     panel.addEventListener("pointerenter", () => clearTimeout(timer));
-    panel.addEventListener("pointerleave", () => leave(active?.anchor));
+    panel.addEventListener("pointerleave", (event) => {
+      if (!active?.anchor.contains(event.relatedTarget)) leave(active?.anchor);
+    });
     panel.addEventListener("focusin", () => clearTimeout(timer));
     panel.addEventListener("focusout", (event) => {
       if (!panel.contains(event.relatedTarget) && event.relatedTarget !== active?.anchor) leave(active?.anchor);
@@ -2559,53 +2565,93 @@ function createPdfSearch({ host, scope, goTo }) {
 }
 
 // src/scitex_live_paper/_django/static/live_paper/js/pdf-evidence-pane.js
-function bindEvidencePane(container) {
+const CLAIM = ".lp-rich-overlay";
+const CITATION = '[data-stx-pdf-layer="links"] > a[data-citation-key]';
+const SOURCE_MARK = CLAIM + ", " + CITATION;
+const PREVIEW_DELAY = 250;
+
+function bindEvidencePane(container, evidenceFor) {
   const listeners = new AbortController();
   const { signal } = listeners;
+  const preview = createOverlayPreview(container, {
+    compact: true,
+    render: (content, evidence) => evidence.render(content),
+  });
   let lastScroll = -Infinity;
-  let hover;
-  function select(anchor, preview) {
-    if (!preview) {
-      for (const current of container.querySelectorAll('.lp-rich-overlay[aria-current="true"]')) {
-        current.removeAttribute("aria-current");
+  let timer;
+  let keyboardPreview = false;
+
+  function enter(anchor, fromKeyboard) {
+    if (container.closest("[data-pdf-pan]")) return;
+    const evidence = evidenceFor(anchor);
+    if (!evidence && (fromKeyboard || !anchor.matches(CLAIM))) return;
+    keyboardPreview = fromKeyboard;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (anchor.isConnected && anchor.matches(fromKeyboard ? ":focus-visible" : ":hover")) {
+        if (evidence) preview.show(anchor, evidence);
+        else selectClaim(anchor, true);
       }
-      anchor.setAttribute("aria-current", "true");
-    }
+    }, evidence ? PREVIEW_DELAY : 160);
+  }
+
+  function leave(anchor, relatedTarget) {
+    clearTimeout(timer);
+    if (!relatedTarget?.closest?.(".lp-compact-preview")) preview.leave(anchor);
+  }
+
+  function selectClaim(anchor, preview) {
     container.dispatchEvent(new CustomEvent("live-paper:claim", {
       bubbles: true,
-      detail: { id: anchor.dataset.overlayId, preview }
+      detail: { id: anchor.dataset.overlayId, preview },
     }));
   }
+
   container.ownerDocument.addEventListener("scroll", (event) => {
     if (!event.target.contains?.(container)) return;
     lastScroll = performance.now();
-    clearTimeout(hover);
+    if (!keyboardPreview) clearTimeout(timer);
   }, { capture: true, passive: true, signal });
   container.addEventListener("pointerenter", (event) => {
     const anchor = event.target;
-    if (!anchor.matches?.(".lp-rich-overlay") || container.closest("[data-pdf-pan]")) return;
-    event.stopImmediatePropagation();
-    if (event.pointerType === "touch" || performance.now() - lastScroll < 120) return;
-    clearTimeout(hover);
-    hover = setTimeout(() => {
-      if (anchor.isConnected) select(anchor, true);
-    }, 160);
+    if (anchor.matches?.(CLAIM)) event.stopImmediatePropagation();
+    if (event.pointerType === "mouse" && performance.now() - lastScroll >= 120
+        && anchor.matches?.(SOURCE_MARK)) enter(anchor, false);
   }, { capture: true, signal });
   container.addEventListener("pointerleave", (event) => {
-    if (event.target.matches?.(".lp-rich-overlay")) clearTimeout(hover);
+    if (event.target.matches?.(SOURCE_MARK)) leave(event.target, event.relatedTarget);
   }, { capture: true, signal });
   container.addEventListener("focus", (event) => {
-    if (event.target.matches?.(".lp-rich-overlay")) event.stopImmediatePropagation();
+    const anchor = event.target;
+    if (anchor.matches?.(CLAIM)) event.stopImmediatePropagation();
+    if (anchor.matches?.(SOURCE_MARK) && anchor.matches(":focus-visible")) enter(anchor, true);
+  }, { capture: true, signal });
+  container.addEventListener("blur", (event) => {
+    if (event.target.matches?.(SOURCE_MARK)) leave(event.target, event.relatedTarget);
   }, { capture: true, signal });
   container.addEventListener("click", (event) => {
-    const anchor = event.target.closest?.(".lp-rich-overlay");
+    const anchor = event.target.closest?.(SOURCE_MARK);
     if (!anchor) return;
+    clearTimeout(timer);
+    preview.close();
+    if (!anchor.matches(CLAIM)) return;
     event.stopImmediatePropagation();
-    clearTimeout(hover);
-    select(anchor, false);
+    for (const current of container.querySelectorAll(`${CLAIM}[aria-current="true"]`)) {
+      current.removeAttribute("aria-current");
+    }
+    anchor.setAttribute("aria-current", "true");
+    selectClaim(anchor, false);
   }, { capture: true, signal });
+  container.ownerDocument.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") clearTimeout(timer);
+  }, { signal });
+  container.addEventListener("live-paper:document", () => {
+    clearTimeout(timer);
+    preview.close();
+  }, { signal });
   return () => {
-    clearTimeout(hover);
+    clearTimeout(timer);
+    preview.close();
     listeners.abort();
   };
 }
@@ -5516,7 +5562,7 @@ function externalLink(href, text2, className) {
 }
 var MATCH_TEXT = { true: "match", false: "differs" };
 var FIELD_NAMES = { title: "Title", authors: "First author", year: "Year" };
-function citationSourceElement(item, meanings = {}) {
+function citationSourceElement(item, meanings = {}, { compact = false } = {}) {
   const box = el7("div", "lp-citation-source");
   const badge = el7("p", "lp-citation-status");
   badge.dataset.status = item.status;
@@ -5531,6 +5577,7 @@ function citationSourceElement(item, meanings = {}) {
     box.append(doi);
   }
   if (item.reason) box.append(el7("p", "lp-citation-reason", item.reason));
+  if (compact) return box;
   if (item.fields?.length) {
     const table = el7("table", "lp-citation-fields");
     table.setAttribute("aria-label", t("Entry compared with the resolved record"));
@@ -5870,6 +5917,21 @@ function closeClaimDetail(sidebarEl) {
   removeClaimDetail(sidebarEl);
   sidebarEl.querySelector("#lp-all-claims-tab").click();
 }
+function renderNumberSource(panel, claim) {
+  const title = displayValue(claim.claim_value, claim.label) || claimText(claim) || claim.claim_id;
+  panel.append(el8("h2", "lp-evidence-preview-title", title));
+  const sourcePage = sourcePageElement(panel.ownerDocument, claim.source_page);
+  if (sourcePage) panel.append(sourcePage);
+  const file = claim.source_file || claim.producing_script;
+  if (file) {
+    const line = el8("p");
+    line.append(fileNameElement(panel.ownerDocument, file, claim.source_file ? claim.links?.source_file : undefined));
+    panel.append(line);
+  } else if (!sourcePage) {
+    panel.append(el8("p", "", t("No provenance links.")));
+  }
+}
+
 function renderEvidencePreview(panel, claim, apiBase, signal) {
   panel.append(el8("h2", "lp-evidence-preview-title", claimText(claim) ?? claim.claim_id));
   renderEvidenceDetails(panel, claim, apiBase, signal);
@@ -6868,7 +6930,23 @@ var PDFViewer = class {
     bindScopedZoom(navigation2, (action) => zoomNavigation(navigation2, action), signal);
     options.bindClaimFilters?.(this.provider.setFeedFilter);
     this.provider.renderer.setInteractive(false);
-    if (options.evidencePane) this.stopEvidencePane = bindEvidencePane(this.container);
+    if (options.evidencePane) {
+      this.stopEvidencePane = bindEvidencePane(this.container, (anchor) => {
+        const label = anchor.getAttribute("aria-label");
+        const key = anchor.dataset.citationKey;
+        if (key) {
+          const record = options.citationVerification;
+          const citation = record && Object.hasOwn(record, key) ? record[key] : null;
+          return { label, render: (panel) => {
+            const item = citation?.citation_claim ?? { ...citation, status: citation?.status ?? "unknown", reference: key };
+            panel.append(citationSourceElement(item, options.citationMeanings, { compact: true }));
+          } };
+        }
+        const claim = this.claims.find((item) => item.claim_id === anchor.dataset.overlayId);
+        if (!["value", "statistic"].includes(claimKind(claim))) return null;
+        return { label, render: (panel) => renderNumberSource(panel, claim) };
+      });
+    }
   }
   /** Show the claim's mark: in its document (switching to it first), then select it. */
   async goToClaim(overlay) {
@@ -9156,6 +9234,7 @@ async function boot(rootEl) {
     showPdf,
     evidencePane: true,
     citationVerification: citationMarks,
+    citationMeanings,
     onCitationSelect(key, citation, goToReference) {
       const sidebar = ensureClaimsSidebar(rootEl);
       showEvidenceDrawer(rootEl);

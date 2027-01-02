@@ -16,6 +16,16 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.7.0] - 2027-01-02
+
+### Added
+
+- Hover over a marked number or citation in the PDF, or move to it with Tab, to see a short preview of its source. Move onto the preview to keep it open. Click or tap to open the full details.
+
+### Documentation
+
+- The README shows how to open the bundled MNIST example in the local viewer and explains which optional installs enable PDF and statistics previews.
+
 ## [0.6.3] - 2027-01-02
 
 ### Fixed

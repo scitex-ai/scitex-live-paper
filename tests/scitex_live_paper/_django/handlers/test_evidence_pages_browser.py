@@ -495,7 +495,7 @@ def test_reader_layout_keeps_pdf_and_claim_evidence_connected(
         page.wait_for_timeout(190)
         preview = inspector.get_by_role("region", name="Claim detail")
         hover_during_scroll = preview.count() > 0
-        overlay.hover()
+        overlay.click()
         preview.get_by_role("heading", name="Evidence graph", exact=True).wait_for()
         # The pane lists the claim's chain as text, one row per node; the
         # drawing is on the full graph page.

@@ -1477,7 +1477,7 @@
 }
 
 /* Keep the pointer target in place while a graph or file preview is loading. */
-.lp-rich-preview:has(.lp-evidence-preview-title) {
+.lp-rich-preview:not(.lp-compact-preview):has(.lp-evidence-preview-title) {
   block-size: min(35rem, calc(100vh - 16px));
 }
 
