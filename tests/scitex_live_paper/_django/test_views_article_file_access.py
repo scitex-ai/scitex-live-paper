@@ -155,7 +155,7 @@ def test_hosted_archive_excludes_member_pdf_after_member_download(hosted_article
     )
 
 
-def _derived_article(hosted_article, *, kind, graph_dependency=None):
+def _derived_article(hosted_article, *, kind, graph_dependency=None, project_source=None):
     """The host may return a directory, cached bundle or report snapshot."""
 
     root, bundle = hosted_article
@@ -174,7 +174,9 @@ def _derived_article(hosted_article, *, kind, graph_dependency=None):
     ]
     rows[0]["figure_id"] = "private"
     # The private record's source is known only to the evidence provider.
-    registry_rows = [{**rows[0], "source_file": None}, rows[1]]
+    registry_rows = [{**rows[0], "source_file": None}, rows[1].copy()]
+    if project_source is not None:
+        registry_rows[1]["project_source"] = project_source
     (bundle / "claims.json").write_text(json.dumps({"claims": registry_rows}))
     figures = bundle / "figz"
     figures.mkdir(exist_ok=True)
@@ -509,3 +511,215 @@ def test_context_grant_cannot_replace_registered_guest_places(hosted_article, en
     assert (response.status_code, b"registered by the host" in response.content) == (
         404, True
     )
+
+def _open_counts_graph(report, shared):
+    row = report["claims"][1]
+    table = "published/source.csv"
+    private = {
+        "id": table,
+        "kind": "input",
+        "label": table,
+        "hash": report["claims"][0]["graph"]["nodes"][0]["hash"],
+    }
+    output = {**row["graph"]["nodes"][0], "id": "counts", "kind": "output"}
+    graph = {
+        "nodes": [
+            private,
+            {"id": "process", "kind": "process", "label": f"Count {table}"},
+            output,
+            {"id": "claim", "kind": "claim", "label": "Published total"},
+        ],
+        "edges": [
+            {"source": table, "target": "process", "kind": f"Read {table}"},
+            {"source": "process", "target": "counts"},
+            {"source": "counts", "target": "claim", "kind": "supports"},
+        ],
+        "summary": f"Counts from {table}",
+    }
+    row.update(reason=f"Counted {table}", details=[table])
+    if shared:
+        report["graphs"] = {"upstream": graph}
+        row["graph"] = {"ref": "upstream"}
+    else:
+        row["graph"] = graph
+
+
+@pytest.fixture(params=[False, True], ids=["inline", "shared"])
+def public_counts_article(hosted_article, request):
+    return _derived_article(
+        hosted_article,
+        kind="preloaded",
+        graph_dependency=lambda report: _open_counts_graph(report, request.param),
+        project_source="published/source.csv",
+    )
+
+
+def _article_payload(make_request, endpoint, **query):
+    response = api_dispatch(make_request("guest", endpoint, **query), endpoint)
+    try:
+        payload = (
+            b"".join(response.streaming_content)
+            if response.streaming
+            else response.content
+        )
+        return response.status_code, payload
+    finally:
+        response.close()
+
+
+def _unpack_article(payload):
+    if payload.startswith(b"PK"):
+        with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+            return b"\n".join(
+                name.encode() + b"\n" + _unpack_article(archive.read(name))
+                for name in archive.namelist()
+            )
+    parts = re.findall(
+        rb'<script type="application/octet-stream" data-lp-embed="[^"]+"[^>]*>([A-Za-z0-9+/=]+)</script>',
+        payload,
+    )
+    return payload + b"".join(base64.b64decode(part) for part in parts)
+
+
+@_requires_guest_policy
+@pytest.mark.parametrize("endpoint", ["claim.json", "bundle.zip", "single-file.html"])
+def test_guest_artifacts_keep_public_counts_and_hide_private_table(
+    public_counts_article, endpoint
+):
+    # Arrange
+    forbidden = (
+        b"source.csv",
+        hashlib.sha256(b"value\n897654\n").hexdigest().encode(),
+        b"897654",
+    )
+    # Act
+    status, payload = _article_payload(
+        public_counts_article, endpoint, claim_id="public"
+    )
+    contents = _unpack_article(payload)
+    # Assert
+    assert (
+        status,
+        b"123456" in contents,
+        b"Not open to guests" in contents,
+        tuple(word for word in forbidden if word in contents),
+    ) == (200, True, True, ())
+
+
+@_requires_guest_policy
+def test_guest_can_preview_counts_but_not_redacted_nodes(public_counts_article):
+    # Arrange
+    _, data = _article_payload(public_counts_article, "claim.json", claim_id="public")
+    claim = json.loads(data)
+    graph = claim.get("claim", {}).get("graph") or {}
+    ids = {node["label"]: node["id"] for node in graph.get("nodes", ())}
+    # Act
+    public = _article_payload(
+        public_counts_article,
+        "preview.json",
+        claim_id="public",
+        node_id=ids.get("published/public.csv", "counts"),
+    )
+    refused = _article_payload(
+        public_counts_article,
+        "preview.json",
+        claim_id="public",
+        node_id=ids.get("Not open to guests", "published/source.csv"),
+    )
+    # Assert
+    assert (
+        public[0],
+        b"123456" in public[1],
+        refused[0],
+        b"source.csv" in refused[1],
+    ) == (
+        200,
+        True,
+        404,
+        False,
+    )
+
+
+@_requires_guest_policy
+def test_guest_uses_public_bundle_copy_without_linking_private_original(hosted_article):
+    # Arrange
+    root, bundle = hosted_article
+    make_request = _derived_article(hosted_article, kind="directory")
+    original = "closed/original-counts.csv"
+    (root / "closed").mkdir()
+    (root / original).write_text("value\n897654\n")
+    registry = bundle / "claims.json"
+    payload = json.loads(registry.read_text())
+    payload["claims"][1]["project_source"] = original
+    registry.write_text(json.dumps(payload))
+
+    def get(endpoint, **query):
+        request = make_request("guest", endpoint, **query)
+        request.live_paper_evidence_links = lambda path: {"file": f"/files/{path}"}
+        return api_dispatch(request, endpoint)
+
+    # Act
+    claims = get("api/claims")
+    detail = json.loads(get("claim.json", claim_id="public").content)
+    node_id = (
+        detail.get("claim", {})
+        .get("graph", {})
+        .get("nodes", [{}])[0]
+        .get("id", "input")
+    )
+    preview = get("preview.json", claim_id="public", node_id=node_id)
+    content = claims.content + preview.content
+
+    # Assert
+    assert (
+        claims.status_code,
+        preview.status_code,
+        b"123456" in preview.content,
+        b"/files/published/public.csv" in content,
+        original.encode() in content,
+        b"project_source" in claims.content,
+        b"897654" in content,
+    ) == (200, 200, True, True, False, False, False)
+
+
+@_requires_guest_policy
+def test_public_result_does_not_authorize_a_direct_private_input(hosted_article):
+    # Arrange
+    def add_direct_input(report):
+        _open_counts_graph(report, shared=False)
+        report["claims"][1]["graph"]["edges"].append(
+            {
+                "source": "published/source.csv",
+                "target": "c",
+                "kind": "supports",
+            }
+        )
+
+    request = _derived_article(
+        hosted_article,
+        kind="preloaded",
+        graph_dependency=add_direct_input,
+    )("guest", "claim.json", claim_id="public")
+
+    # Act
+    response = api_dispatch(request, "claim.json")
+
+    # Assert
+    assert (response.status_code, b"123456" in response.content) == (404, False)
+
+
+@_requires_guest_policy
+def test_owner_can_still_open_the_source_table(public_counts_article):
+    # Arrange
+    request = public_counts_article(
+        "owner",
+        "preview.json",
+        claim_id="public",
+        node_id="published/source.csv",
+    )
+
+    # Act
+    response = api_dispatch(request, "preview.json")
+
+    # Assert
+    assert (response.status_code, b"897654" in response.content) == (200, True)

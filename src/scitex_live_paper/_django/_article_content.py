@@ -3,9 +3,11 @@
 import json
 from collections.abc import Mapping
 from dataclasses import replace
+from functools import cache, partial
 from pathlib import Path
 
 from .._files._project_access import (
+    is_article_guest,
     manuscript_unavailable,
     may_read_bundle_member,
     may_read_file,
@@ -13,12 +15,10 @@ from .._files._project_access import (
 )
 from .._types import PaperState
 from ..bundle import SUPPLEMENTARY_ANCHOR, SUPPLEMENTARY_FILENAME, BundleMissingError
-from ..evidence._present import node_file_ref
+from .._renderer._figures import FIGURE_MEDIA_TYPES
 from ..project_bundle import DAG_NAVIGATION_FILENAME
-
-
-def _mapping(value):
-    return value if isinstance(value, Mapping) else {}
+from ._guest_evidence import graph_parts, guest_report, node_files
+from ._guest_evidence import mapping as _mapping
 
 
 def _allows_reference(bundle, name):
@@ -41,17 +41,12 @@ def _report_dependencies(report, row):
     source = _mapping(row.get("source"))
     update = _mapping(row.get("update"))
     names = [location.get("file"), source.get("file"), update.get("source")]
-    graph = _mapping(row.get("graph"))
-    base = _mapping(_mapping(report.get("graphs")).get(graph.get("ref")))
+    base, graph = graph_parts(report, row)
     supports = set()
     # Offline exports can include the shared graph before inline overrides.
     for node in (*(base.get("nodes") or ()), *(graph.get("nodes") or ())):
         node = _mapping(node)
-        ref = node_file_ref(node)
-        if ref is not None:
-            names.append(ref.path)
-        # The reader displays explicit script paths on any node kind.
-        names.append(_mapping(node.get("script")).get("file"))
+        names.extend(node_files(node))
         if node.get("kind") == "claim":
             supports.update(
                 text
@@ -107,6 +102,45 @@ def _blocked_claims(bundle, claims, reports, *, denied=()):
         blocked.update(dependent)
 
 
+def _limited_extras(bundle, extras):
+    safe = {
+        key: extras[key] for key in ("anchor", SUPPLEMENTARY_ANCHOR) if key in extras
+    }
+    figure = extras.get("figure_id")
+    if (
+        isinstance(figure, str)
+        and figure not in {"", ".", ".."}
+        and "/" not in figure
+        and chr(92) not in figure
+        and chr(0) not in figure
+        and any(
+            may_read_file(bundle.figz_dir / (figure + suffix))
+            for suffix in FIGURE_MEDIA_TYPES
+        )
+    ):
+        safe["figure_id"] = figure
+    return safe
+
+
+def _guest_registry(bundle, allows):
+    """Drop the private original only when a readable bundle copy exists."""
+    claims = []
+    copies = set()
+    for claim in bundle.claims:
+        original = claim.extras.get("project_source")
+        if original is not None and not allows(original) and allows(claim.source_file):
+            path = Path(claim.source_file)
+            candidates = (project_root() / path, bundle.root / path)
+            if any(p.is_relative_to(bundle.root) and p.is_file() for p in candidates):
+                extras = {
+                    k: v for k, v in claim.extras.items() if k != "project_source"
+                }
+                claim = replace(claim, extras=extras)
+                copies.add(claim.claim_id)
+        claims.append(claim)
+    return claims, copies
+
+
 class ArticleContent:
     """One request's projection of the bundle and prepared report."""
 
@@ -114,9 +148,23 @@ class ArticleContent:
         self.original = bundle
         self.report = report
         self.live_report = live
+        self.is_guest = is_article_guest()
+        self._allows = cache(partial(_allows_reference, bundle))
+        self.claim_ids = {claim.claim_id for claim in bundle.claims}
+        self.registry, self.limited = (
+            _guest_registry(bundle, self.allows)
+            if self.is_guest
+            else (bundle.claims, set())
+        )
+        reports = []
+        denied = set()
+        for snapshot in (report, live):
+            projected, limited, refused = self._guest_report(snapshot)
+            reports.append(projected)
+            self.limited.update(limited)
+            denied.update(refused)
         self.registry_allowed = may_read_bundle_member(bundle.root / "claims.json")
         self.report_allowed = may_read_file(bundle.root / "evidence-report.json")
-        denied = set()
         if not self.report_allowed and (bundle.root / "evidence-report.json").is_file():
             denied.update(claim.claim_id for claim in bundle.claims)
         self.provenance_allowed = may_read_file(bundle.root / "provenance.yaml")
@@ -124,10 +172,16 @@ class ArticleContent:
             denied.update(
                 claim.claim_id for claim in bundle.claims if claim.source_session
             )
-        self.blocked = _blocked_claims(
-            bundle, bundle.claims, (report, live), denied=denied
-        )
+        self.blocked = _blocked_claims(bundle, self.registry, reports, denied=denied)
         self.bundle = self._project_bundle()
+
+    def allows(self, name):
+        return isinstance(name, str) and self._allows(name)
+
+    def _guest_report(self, report):
+        if not self.is_guest:
+            return report, set(), set()
+        return guest_report(report, self.allows, self.limited, self.claim_ids)
 
     def _project_bundle(self):
         bundle = self.original
@@ -147,10 +201,20 @@ class ArticleContent:
         )
         claims = []
         if self.registry_allowed:
-            for claim in bundle.claims:
+            for claim in self.registry:
                 if claim.claim_id in self.blocked:
                     continue
                 extras = claim.extras.copy()
+                if claim.claim_id in self.limited:
+                    # Unstructured provider extras may also describe withheld nodes.
+                    extras = _limited_extras(bundle, extras)
+                    claim = replace(
+                        claim,
+                        source_session=None,
+                        source_hash=None,
+                        status="registered",
+                        verified_at=None,
+                    )
                 if anchors is not None and not has_anchors:
                     extras.pop("anchor", None)
                 if not has_supplement_anchors:
@@ -167,6 +231,7 @@ class ArticleContent:
         self.complete = (
             self.registry_allowed
             and not self.blocked
+            and not self.limited
             and supplement == bundle.supplementary_path
             and (supplement is not None or not supplement_on_disk.is_file())
         )
@@ -244,12 +309,13 @@ class ArticleContent:
             for row in report["claims"]
         ):
             return None
-        blocked = self.blocked
+        report, projected, refused = self._guest_report(report)
+        blocked = self.blocked | refused
         if live:
             blocked = _blocked_claims(
                 self.original,
-                self.original.claims,
-                (self.report, report),
+                self.registry,
+                (report,),
                 denied=blocked,
             )
         ids = {claim.claim_id for claim in self.bundle.claims}
@@ -257,6 +323,7 @@ class ArticleContent:
             row
             for row in report["claims"]
             if row["claim_id"] not in blocked
+            and (row["claim_id"] not in self.limited or row["claim_id"] in projected)
             and (
                 row["claim_id"] in ids
                 or self.registry_allowed
@@ -265,19 +332,22 @@ class ArticleContent:
         ]
         # Only carry graphs referenced by retained rows.
         refs = {_mapping(row.get("graph")).get("ref") for row in rows}
+        metadata = {
+            key: report[key]
+            for key in (
+                "schema",
+                "schema_version",
+                "provider",
+                "checked_at",
+                "project_name",
+            )
+            if key in report
+        }
+        if self.limited or projected:
+            metadata["provider"] = {"name": "Article evidence"}
+            metadata.pop("project_name", None)
         return {
-            **{
-                k: v
-                for k, v in report.items()
-                if k
-                in {
-                    "schema",
-                    "schema_version",
-                    "provider",
-                    "checked_at",
-                    "project_name",
-                }
-            },
+            **metadata,
             "claims": rows,
             "graphs": {
                 key: graph

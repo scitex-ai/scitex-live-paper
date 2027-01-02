@@ -16,6 +16,13 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.6.2] - 2027-01-02
+
+### Fixed
+
+- Invited guests can read claims and open published results such as count tables when private records are used only to produce those results. The evidence graph marks each restricted step as unavailable to guests and hides its file details and links.
+- When a claim cites a readable copy in the article bundle, guests can read the claim and open that copy. Links to a restricted original project file stay hidden.
+
 ## [0.6.1] - 2027-01-02
 
 ### Changed
