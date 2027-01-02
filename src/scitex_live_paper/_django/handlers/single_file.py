@@ -113,6 +113,13 @@ def single_file_bytes(request, bundle) -> bytes:
     paper_version = getattr(context, "paper_version", None)
     review = _evidence_packet(request)
     figures = _figures(request, bundle)
+    article = get_request_bundle_state(request).article if checks_project_files() else None
+
+    def copy(source, target):
+        if article is not None and source == bundle.root / "claims.json":
+            target.write_text(article.claims_json(), encoding="utf-8")
+        else:
+            copy_bundle_file(source, target)
 
     def build() -> bytes:
         with TemporaryDirectory(prefix="live-paper-single-") as temporary:
@@ -122,7 +129,7 @@ def single_file_bytes(request, bundle) -> bytes:
                 review=review,
                 figures=figures,
                 paper_version=paper_version,
-                copy=copy_bundle_file,
+                copy=copy,
             )
             packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
             return packed.path.read_bytes()

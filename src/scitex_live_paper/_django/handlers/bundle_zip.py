@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import os
 import shutil
 import time
@@ -51,6 +52,20 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
     """The zip for *request*'s paper (``None`` when the bundle has no files)."""
     root = Path(bundle.root)
     members = [member for member in _archive_members(root) if may_read_file(root / member)]
+    article = get_request_bundle_state(request).article if checks_project_files() else None
+    generated = {}
+    if article is not None:
+        if "claims.json" in members:
+            generated["claims.json"] = article.claims_json()
+        report = article.visible_report(article.report)
+        if report is not None and "evidence-report.json" in members:
+            generated["evidence-report.json"] = json.dumps(report)
+        # Opaque artifacts can embed content from claims the reader cannot see.
+        members = [
+            name for name in members
+            if name in generated
+            or (name != "evidence-report.json" and article.archive_member(name))
+        ]
     if not members:
         return None
     folder = snapshot_name(request, "zip", bundle=bundle)[: -len(".zip")]
@@ -75,6 +90,9 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
                 page.external_attr = 0o644 << 16
                 archive.writestr(page, reader)
             for member in members:
+                if member in generated:
+                    archive.writestr(f"{folder}/{member}", generated[member])
+                    continue
                 with open_bundle_file(root / member) as stream:
                     modified = time.localtime(os.fstat(stream.fileno()).st_mtime)
                     # A zip's dates begin in 1980.

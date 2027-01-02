@@ -15,7 +15,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
-from ._project_access import checks_project_files, may_read_file, open_article_file
+from ._project_access import checks_project_files, open_article_file
 
 
 def serves_users() -> bool:
@@ -94,8 +94,6 @@ class ProjectMemberFiles(MemberFiles):
         from scitex_sdk.host import AccessError
 
         if checks_project_files():
-            if not may_read_file(path):
-                return None
             try:
                 with open_article_file(path) as stream:
                     return use(stream)

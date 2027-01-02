@@ -93,7 +93,10 @@ def _merged(results):
 
 
 def handle_claim_coverage(request):
-    bundle = get_request_bundle_state(request).bundle
+    state = get_request_bundle_state(request)
+    bundle = state.bundle
+    if state.article is not None and not state.article.complete:
+        return JsonResponse({"state": "unavailable", "findings": []})
     result = _document_scan(bundle, "manuscript")
     if getattr(bundle, "supplementary_path", None) is not None:
         result = _merged(

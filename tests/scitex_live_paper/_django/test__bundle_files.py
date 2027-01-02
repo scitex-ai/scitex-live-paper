@@ -243,13 +243,20 @@ def test_a_file_linked_after_loading_is_not_served(project, outside):
 @pytest.mark.skipif(not hasattr(host, "may_open_project_file"), reason="requires SDK 0.5.44")
 def test_the_archive_holds_the_bundles_own_files(project, http):
     # Arrange
-    claims = (project / PLACE / "claims.json").read_bytes()
+    claims = json.loads((project / PLACE / "claims.json").read_bytes())["claims"]
+    for claim in claims:
+        for name in (claim["file_path"], claim["source_file"]):
+            if name:
+                target = project / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
     # Act
     body = b"".join(http.get("/bundle.zip", {"project": "project"}).streaming_content)
-    archive = zipfile.ZipFile(io.BytesIO(body))
-    name = next(n for n in archive.namelist() if n.endswith("/claims.json"))
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("/claims.json"))
+        exported = json.loads(archive.read(name))["claims"]
     # Assert
-    assert archive.read(name) == claims
+    assert [row["claim_id"] for row in exported] == [row["claim_id"] for row in claims]
 
 
 def test_the_registry_is_not_written_through_a_link(project, tmp_path):

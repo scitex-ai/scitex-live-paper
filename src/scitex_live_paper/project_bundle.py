@@ -84,8 +84,14 @@ def registered_bundles(root: str | Path) -> list[RegisteredBundle]:
     A missing or unreadable registry is an empty list (nothing registered).
     An entry whose path is not inside the project is left out.
     """
+    from ._files._project_access import checks_project_files, open_article_file
+
     try:
-        data = json.loads(read_below(Path(root).resolve(), REGISTRY_RELPATH))
+        if checks_project_files():
+            with open_article_file(Path(root).resolve() / REGISTRY_RELPATH) as stream:
+                data = json.load(stream)
+        else:
+            data = json.loads(read_below(Path(root).resolve(), REGISTRY_RELPATH))
     except (OSError, ValueError, AccessError):
         return []
     entries = data.get("bundles") if isinstance(data, dict) else None

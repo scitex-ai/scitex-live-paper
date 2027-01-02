@@ -53,8 +53,19 @@ def ai_reviews_url(request) -> str:
     """The page's address for the reader's link; empty when there is nothing to show."""
     if getattr(request, "live_paper_empty_reason", None):
         return ""
+    from ..._files._project_access import checks_project_files
+
+    if checks_project_files() and not _article_reviews_available(request):
+        return ""
     root = _root(request)
     return resource_url(request, AI_REVIEWS_ENDPOINT) if root is not None and shows_ai_reviews(root) else ""
+
+
+def _article_reviews_available(request):
+    try:
+        return services.get_request_bundle_state(request).article.complete
+    except (BundleMissingError, BundleOutsideProjectError):
+        return False
 
 
 def handle_ai_reviews(request):
@@ -63,7 +74,12 @@ def handle_ai_reviews(request):
         response["Allow"] = "GET, HEAD"
         return response
     root = _root(request)
-    records, problems = read_ai_reviews(root) if root is not None else ([], [])
+    from ..._files._project_access import checks_project_files
+
+    available = root is not None and (
+        not checks_project_files() or _article_reviews_available(request)
+    )
+    records, problems = read_ai_reviews(root) if available else ([], [])
     if getattr(settings, "SCITEX_APP_MODE", "hub") != "standalone":
         problems = []
     if not records and not problems:

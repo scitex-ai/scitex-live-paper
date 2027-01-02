@@ -34,6 +34,21 @@ resolver is the cache point. Importing `scitex_live_paper` alone never
 loads Django (lazy `MountResolver`); hosts that only need the library
 surface skip the `[django]` extra.
 
+### File access in a hosted reader
+
+Set `BundleContext.resource_root` to the authorized project directory. Pass
+additional audience rules in `BundleContext.file_places` or register them
+with the host's SciTeX SDK file policy. SDK 0.5.44 or later applies the same
+project-file decision to direct downloads, cached claims, and evidence reports.
+Claim locations and evidence sources should use project-relative paths. A
+claim that depends on a file the reader cannot open is omitted.
+
+Hosted adapters that return their own fragments must implement
+`project_files(bundle, target, options)` and return the project-relative
+paths of every file that contributed to the fragment. The reader checks those
+paths before invoking the adapter. Use the reader's ZIP or offline HTML export
+for claims filtered to the reader's permissions.
+
 ## 2. Inject adapters (two roads, same contract)
 
 Direct-passing (simplest; what the standalone server does):
