@@ -6,8 +6,10 @@ from collections.abc import Mapping
 
 from ..evidence._contract import inline_graph_refs
 from ..evidence._present import node_file_ref
+from ..evidence._states import NOT_CHECKABLE, STATES
 
 WITHHELD = "Not open to guests"
+_WITHHELD_REASON = "Some evidence steps are not open to guests."
 _DIGEST = re.compile(r"(?:sha256:)?(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{64})")
 _NUMERIC = re.compile(r"[+\-−]?[0-9][0-9., +\-−eE/%]*")
 
@@ -137,12 +139,15 @@ def _safe_graph(graph, withheld, claim_id, source, allows, claim_ids):
         }
         if len(terminal_claims) == 1:
             claim_nodes = terminal_claims
-    direct_results = {a for a, b, _ in links if a in output_ids and b in claim_nodes}
-    if withheld and (
-        not withheld <= _upstream(direct_results, links)
-        or withheld & _upstream(claim_nodes, links, stop=direct_results)
-    ):
-        return None
+    if withheld:
+        # The result must reach the claim through open steps. It must also
+        # separate every withheld dependency from the claim.
+        public_results = output_ids & _upstream(claim_nodes, links, stop=withheld)
+        if (
+            not withheld <= _upstream(public_results, links)
+            or withheld & _upstream(claim_nodes, links, stop=public_results)
+        ):
+            return None
     claim_ids = claim_ids | {claim_id}
     ids = {
         key: "c" if key == "c" and key not in withheld else f"step-{i}"
@@ -231,6 +236,18 @@ def guest_report(report, allows, limited_ids, claim_ids):
             continue
         limited.add(claim_id)
         location = mapping(row.get("location"))
+        state = row.get("state")
+        if not isinstance(state, str) or state not in STATES:
+            state = NOT_CHECKABLE
+        # Keep the report verdict without exposing its free-text reasons or
+        # declared step names.
+        reason = _WITHHELD_REASON if withheld else "Recorded in the evidence report."
+        declared = {}
+        if row.get("declared_exception"):
+            declaration = "A step was declared by hand and not re-run."
+            if withheld:
+                declaration = f"{declaration} {_WITHHELD_REASON}"
+            declared = {"declared_exception": {"reason": declaration}}
         rows.append(
             {
                 "claim_id": claim_id,
@@ -247,8 +264,10 @@ def guest_report(report, allows, limited_ids, claim_ids):
                     ),
                 },
                 "stated_value": _numeric(row.get("stated_value")),
-                "state": "not_checkable",
-                "reason": "Some evidence steps are not open to guests.",
+                "state": state,
+                "reason": reason,
+                **({"guest_withheld": True} if withheld else {}),
+                **declared,
                 "graph": graph,
             }
         )

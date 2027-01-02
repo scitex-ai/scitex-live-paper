@@ -333,6 +333,8 @@ def present_states(
             state = CHANGED
         elif status == "source_missing":
             reasons.add("missing")
+        if entries.get(name, {}).get("guest_withheld") is True:
+            reasons.add("not_published")
         if whole[name]:
             reasons.add(whole[name])
         if any(n not in ids for n in rests[name]):

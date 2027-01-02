@@ -709,6 +709,188 @@ def test_public_result_does_not_authorize_a_direct_private_input(hosted_article)
 
 
 @_requires_guest_policy
+@pytest.mark.parametrize(
+    ("edges", "expected"),
+    [
+        ((("counts", "read"), ("read", "claim")), (200, True, True)),
+        (
+            (("counts", "read"), ("read", "claim"), ("published/source.csv", "read")),
+            (404, False, False),
+        ),
+        (
+            (("counts", "read"), ("read", "format"), ("format", "claim")),
+            (200, True, True),
+        ),
+        (
+            (
+                ("counts", "read"),
+                ("read", "format"),
+                ("format", "read"),
+                ("format", "claim"),
+            ),
+            (200, True, True),
+        ),
+        (
+            (("counts", "read"), ("read", "format"), ("format", "read")),
+            (404, False, False),
+        ),
+        (
+            (
+                ("counts", "published/source.csv"),
+                ("published/source.csv", "read"),
+                ("read", "claim"),
+            ),
+            (404, False, False),
+        ),
+    ],
+    ids=[
+        "one-open-step",
+        "private-input-bypasses-counts",
+        "two-open-steps",
+        "open-cycle-reaches-claim",
+        "open-cycle-has-no-claim-path",
+        "result-reaches-claim-only-through-private-input",
+    ],
+)
+def test_guest_result_can_reach_claim_through_open_steps(
+    hosted_article, edges, expected
+):
+    # Arrange
+    def add_steps(report):
+        _open_counts_graph(report, shared=False)
+        graph = report["claims"][1]["graph"]
+        graph["nodes"].extend(
+            {"id": node, "kind": "process", "label": label}
+            for node, label in [
+                ("read", "Read the cell"),
+                ("format", "Format the value"),
+            ]
+        )
+        graph["edges"][-1:] = [
+            {"source": source, "target": target} for source, target in edges
+        ]
+
+    article = _derived_article(
+        hosted_article, kind="preloaded", graph_dependency=add_steps
+    )
+    private_hash = hashlib.sha256(b"value\n897654\n").hexdigest().encode()
+    # Act
+    status, payload = _article_payload(article, "claim.json", claim_id="public")
+    # Assert
+    assert (
+        status,
+        b"123456" in payload,
+        b"Not open to guests" in payload,
+        tuple(
+            secret
+            for secret in (b"source.csv", b"897654", private_hash)
+            if secret in payload
+        ),
+    ) == (*expected, ())
+
+
+def _counts_graph(report):
+    _open_counts_graph(report, shared=False)
+
+
+@_requires_guest_policy
+@pytest.mark.parametrize(
+    (
+        "configure_graph",
+        "private_steps",
+        "report_state",
+        "declared",
+        "expected_state",
+        "label",
+    ),
+    [
+        (
+            lambda report: None,
+            False,
+            "supported",
+            {},
+            "supported",
+            "Supported by evidence",
+        ),
+        (
+            _counts_graph,
+            True,
+            "supported",
+            {},
+            "supported",
+            "Checked, part of it private",
+        ),
+        (
+            _counts_graph,
+            True,
+            "not_checkable",
+            {},
+            "not_checkable",
+            "Registered, not checkable",
+        ),
+        (
+            _counts_graph,
+            True,
+            "supported",
+            {"declared_exception": {"reason": "Used published/source.csv"}},
+            "declared_exception",
+            "Declared by hand, not re-run",
+        ),
+    ],
+    ids=["bundle-copy", "private-steps", "unchecked", "declared"],
+)
+def test_guest_verdict_distinguishes_report_check_and_access(
+    hosted_article,
+    configure_graph,
+    private_steps,
+    report_state,
+    declared,
+    expected_state,
+    label,
+):
+    # Arrange
+    def set_verdict(report):
+        configure_graph(report)
+        report["claims"][1].update(
+            state=report_state, reason="Used published/source.csv", **declared
+        )
+
+    article = _derived_article(
+        hosted_article,
+        kind="preloaded",
+        graph_dependency=set_verdict,
+        project_source="published/source.csv",
+    )
+    # Act
+    status, payload = _article_payload(article, "claim.json", claim_id="public")
+    claim = json.loads(payload).get("claim", {})
+    # Assert
+    assert (
+        status,
+        claim.get("state"),
+        claim.get("label"),
+        b"Some evidence steps are not open to guests." in payload,
+        b"source.csv" in payload,
+    ) == (200, expected_state, label, private_steps, False)
+
+
+@_requires_guest_policy
+def test_private_steps_leave_guest_live_check_as_recorded(hosted_article):
+    # Arrange
+    article = _derived_article(
+        hosted_article, kind="preloaded", graph_dependency=_counts_graph
+    )
+    # Act
+    _, payload = _article_payload(article, "api/live-status")
+    claim = next(c for c in json.loads(payload)["claims"] if c["claim_id"] == "public")
+    # Assert
+    assert (claim["present"]["state"], b"source.csv" in payload) == (
+        "as_recorded",
+        False,
+    )
+
+
+@_requires_guest_policy
 def test_owner_can_still_open_the_source_table(public_counts_article):
     # Arrange
     request = public_counts_article(
