@@ -16,6 +16,17 @@ may change without a changelog entry.
 
 ## [Unreleased]
 
+## [0.6.1] - 2027-01-02
+
+### Changed
+
+- Requires SciTeX SDK 0.5.44 or later.
+
+### Fixed
+
+- Invited guests can open the article PDF, charts, and count tables that the host registers for guest access.
+- The hosted reader checks project file permissions before showing claim values, previews, search results, or downloads. Evidence from members-only files stays hidden from guests, including when the host has already loaded it.
+
 ## [0.6.0] - 2027-01-01
 
 ### Added
