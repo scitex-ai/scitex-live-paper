@@ -19,6 +19,7 @@ pytest.importorskip("django")
 
 from django.test import Client, override_settings
 from django.urls import include, path
+from scitex_sdk import host
 from scitex_sdk.host import AccessError
 from scitex_sdk.local import LocalProjectStorage
 
@@ -42,6 +43,9 @@ class Storage(LocalProjectStorage):
 
     def can_write(self, project_id, request):
         return WORKSPACE.writable
+
+    def is_guest(self, request):
+        return False
 
 
 class Gate:
@@ -162,12 +166,13 @@ def test_a_post_without_the_page_token_writes_nothing(project, endpoint, name):
     assert (response.status_code, (project / PLACE / name).exists()) == (403, False)
 
 
+@pytest.mark.skipif(not hasattr(host, "may_open_project_file"), reason="requires SDK 0.5.44")
 def test_a_reader_without_write_access_still_reads_the_paper(project, http):
     # Arrange
     WORKSPACE.writable = False
     # Act
     statuses = [
-        http.get(url).status_code
+        http.get(url, {"project": "project"}).status_code
         for url in ("/api/pdf", "/api/claims", "/api/comments", "/bundle.zip")
     ]
     # Assert
@@ -235,15 +240,23 @@ def test_a_file_linked_after_loading_is_not_served(project, outside):
         open_bundle_file(bundle.manuscript_path)
 
 
+@pytest.mark.skipif(not hasattr(host, "may_open_project_file"), reason="requires SDK 0.5.44")
 def test_the_archive_holds_the_bundles_own_files(project, http):
     # Arrange
-    claims = (project / PLACE / "claims.json").read_bytes()
+    claims = json.loads((project / PLACE / "claims.json").read_bytes())["claims"]
+    for claim in claims:
+        for name in (claim["file_path"], claim["source_file"]):
+            if name:
+                target = project / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.touch()
     # Act
-    body = b"".join(http.get("/bundle.zip").streaming_content)
-    archive = zipfile.ZipFile(io.BytesIO(body))
-    name = next(n for n in archive.namelist() if n.endswith("/claims.json"))
+    body = b"".join(http.get("/bundle.zip", {"project": "project"}).streaming_content)
+    with zipfile.ZipFile(io.BytesIO(body)) as archive:
+        name = next(n for n in archive.namelist() if n.endswith("/claims.json"))
+        exported = json.loads(archive.read(name))["claims"]
     # Assert
-    assert archive.read(name) == claims
+    assert [row["claim_id"] for row in exported] == [row["claim_id"] for row in claims]
 
 
 def test_the_registry_is_not_written_through_a_link(project, tmp_path):

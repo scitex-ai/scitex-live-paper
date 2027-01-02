@@ -33,7 +33,7 @@ from __future__ import annotations
 import json
 import os
 from collections.abc import Mapping, Sequence
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 import scitex_logging as slogging
 
@@ -134,20 +134,23 @@ def handle_reverify(request) -> HttpResponse:
             status=400,
         )
 
-    bundle = get_request_bundle_state(request).bundle
+    state = get_request_bundle_state(request)
+    bundle = state.bundle
     pinned_commit = _resolve_pinned_commit(body, bundle)
     if not pinned_commit:
         return _no_pinned_commit()
 
+    if state.article is not None and not any(c.claim_id == claim_id for c in bundle.claims):
+        return JsonResponse({"error": "Registered claim not found"}, status=404)
     try:
-        entries = _collect_entries(bundle, [claim_id])
+        entries = _collect_entries(state, [claim_id])
     except ProviderNotFound as exc:
         log.info("[re-verify] %s — claim %s left unassessed", exc, claim_id)
         return JsonResponse(_fallback(claim_id, exc))
     except Exception as exc:
         log.exception("[re-verify] evidence provider failed for %s", claim_id)
         return JsonResponse(
-            {"ok": False, "claim_id": claim_id, "error": str(exc)},
+            {"ok": False, "claim_id": claim_id, "error": "Verification failed" if state.article is not None else str(exc)},
             status=500,
         )
 
@@ -184,7 +187,7 @@ def _no_pinned_commit() -> HttpResponse:
     )
 
 
-def _collect_entries(bundle, claim_ids: Sequence[str]) -> dict[str, Mapping[str, Any]]:
+def _collect_entries(state, claim_ids: Sequence[str]) -> dict[str, Mapping[str, Any]]:
     """One validated report for *claim_ids*, keyed by claim_id.
 
     Raises :class:`ProviderNotFound` when no (or not the configured)
@@ -192,9 +195,15 @@ def _collect_entries(bundle, claim_ids: Sequence[str]) -> dict[str, Mapping[str,
     """
     name = os.environ.get(ENV_EVIDENCE_PROVIDER) or None
     _, adapter = find_provider(name)
-    project_root = os.environ.get(ENV_EVIDENCE_ROOT) or str(bundle.root)
-    report = collect_report(adapter, project_root, claim_ids=list(claim_ids))
-    return {entry["claim_id"]: entry for entry in report["claims"]}
+    root = os.environ.get(ENV_EVIDENCE_ROOT) or str(state.bundle.root)
+    if state.article is not None:
+        from ..._files._project_access import project_root
+
+        root = str(project_root())
+    report = collect_report(adapter, root, claim_ids=list(claim_ids))
+    if state.article is not None:
+        report = state.article.visible_report(report, live=True)
+    return {entry["claim_id"]: entry for entry in report["claims"]} if report else {}
 
 
 def _fallback(claim_id: str, exc: ProviderNotFound) -> dict[str, Any]:
@@ -315,7 +324,8 @@ def handle_reverify_all(request) -> HttpResponse:
             status=400,
         )
 
-    bundle = get_request_bundle_state(request).bundle
+    state = get_request_bundle_state(request)
+    bundle = state.bundle
     pinned_commit = _resolve_pinned_commit(body, bundle)
     if not pinned_commit:
         return _no_pinned_commit()
@@ -341,7 +351,7 @@ def handle_reverify_all(request) -> HttpResponse:
         for missing_id in missing
     ]
     if target_ids:
-        results.extend(_bulk_results(bundle, target_ids, pinned_commit))
+        results.extend(_bulk_results(state, target_ids, pinned_commit))
 
     return JsonResponse(
         {
@@ -367,11 +377,11 @@ def _split_targets(
 
 
 def _bulk_results(
-    bundle, target_ids: list[str], pinned_commit: str
+    state, target_ids: list[str], pinned_commit: str
 ) -> list[Mapping[str, Any]]:
     """Per-claim envelopes from ONE report covering every target id."""
     try:
-        entries = _collect_entries(bundle, target_ids)
+        entries = _collect_entries(state, target_ids)
     except ProviderNotFound as exc:
         log.info(
             "[re-verify-all] %s — %d claim(s) left unassessed", exc, len(target_ids)
@@ -379,5 +389,5 @@ def _bulk_results(
         return [_fallback(cid, exc) for cid in target_ids]
     except Exception as exc:
         log.exception("[re-verify-all] evidence provider failed")
-        return [{"ok": False, "claim_id": cid, "error": str(exc)} for cid in target_ids]
+        return [{"ok": False, "claim_id": cid, "error": "Verification failed" if state.article is not None else str(exc)} for cid in target_ids]
     return [_envelope(cid, pinned_commit, entries.get(cid)) for cid in target_ids]

@@ -105,6 +105,26 @@ def handle_port(request, port: str, target: str) -> Mapping[str, Any]:
         raise PortNotFound(f"adapter for port {port!r} has no {method_name}()")
     state = get_request_bundle_state(request)
     options = request.GET.dict()
+    article = state.article
+    if article is not None:
+        if type(adapter) is FigzFigureAdapter:
+            if not article.allows_figure(target):
+                raise PortNotFound("figure not found")
+        else:
+            # A host adapter can return arbitrary cached HTML. Require it to
+            # declare every project file contributing to this fragment first.
+            from pathlib import Path
+
+            from ..._files._project_access import may_read_file, project_root
+
+            sources = getattr(adapter, "project_files", None)
+            paths = tuple(sources(state.bundle, target, options)) if sources else ()
+            root = project_root()
+            if not article.complete or not paths or not all(
+                not Path(name).is_absolute() and may_read_file(root / name)
+                for name in paths
+            ):
+                raise PortNotFound("fragment not found")
     result = method(state.bundle, target, options)
     if not isinstance(result, Mapping):
         raise TypeError(

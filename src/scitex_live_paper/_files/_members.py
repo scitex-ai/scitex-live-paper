@@ -15,6 +15,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
+from ._project_access import checks_project_files, open_article_file
+
 
 def serves_users() -> bool:
     """Whether this process serves a host's users: a Django host that is not the
@@ -91,6 +93,13 @@ class ProjectMemberFiles(MemberFiles):
         from scitex_sdk.files_below import open_file_below
         from scitex_sdk.host import AccessError
 
+        if checks_project_files():
+            try:
+                with open_article_file(path) as stream:
+                    return use(stream)
+            except FileNotFoundError:
+                return None
+
         name = path.relative_to(self.project).as_posix()
         try:
             with open_file_below(self.project, name) as stream:
@@ -130,6 +139,10 @@ def open_figure(bundle, name: str) -> Iterator[BinaryIO]:
     from scitex_sdk.files_below import open_file_below
 
     figz = Path(bundle.figz_dir)
+    if checks_project_files():
+        with open_article_file(figz / name) as stream:
+            yield stream
+        return
     if not serves_users():
         figz = figz.resolve()
     with open_file_below(figz.parent, f"{figz.name}/{name}") as stream:

@@ -76,7 +76,10 @@ def _bundle_dir(request):
 
 
 def _read_sidecar(request) -> list[dict[str, Any]]:
-    return read_comments(_bundle_dir(request))
+    state = get_request_bundle_state(request)
+    if state.article is not None and not state.article.complete:
+        return []
+    return read_comments(state.bundle_path)
 
 
 def handle_comments(request) -> HttpResponse:

@@ -47,7 +47,6 @@ the claim registry that produces claims.json** — never invent fields here.
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -64,6 +63,11 @@ from ._documents import (
     _apply_supplementary_anchors,
     _load_dag_navigation,
     _resolve_supplementary,
+)
+from ._files._project_access import (
+    checks_project_files,
+    manuscript_unavailable,
+    may_read_bundle_member,
 )
 from ._files._members import LOCAL_FILES, MemberFiles, member_files
 from ._coverage._in_text import mark_in_text
@@ -341,11 +345,14 @@ class Bundle:
 def _resolve_manuscript(root: Path, files: MemberFiles = LOCAL_FILES) -> Path:
     """Locate ``manuscript.pdf`` (preferred) or ``manuscript.tex`` in *root*."""
     pdf = root / "manuscript.pdf"
-    if files.has(pdf):
+    can_read = may_read_bundle_member if checks_project_files() else files.has
+    if can_read(pdf):
         return pdf
     tex = root / "manuscript.tex"
-    if files.has(tex):
+    if can_read(tex):
         return tex
+    if checks_project_files():
+        raise BundleMissingError(manuscript_unavailable())
     raise BundleMissingError(
         f"no manuscript found in {root} (expected manuscript.pdf or manuscript.tex)"
     )
@@ -447,7 +454,11 @@ def load(path: str | Path, *, inside: str | Path | None = None) -> Bundle:
         raise BundleMissingError(f"bundle path is not a directory: {root}")
 
     manuscript_path = _resolve_manuscript(root, files)
-    claims, schema_version = _load_claims(root / "claims.json", files)
+    claims_path = root / "claims.json"
+    if checks_project_files() and not may_read_bundle_member(claims_path):
+        claims, schema_version = [], None
+    else:
+        claims, schema_version = _load_claims(claims_path, files)
     pdf_anchors_path, pdf_anchors, pdf_noclaim = _apply_pdf_anchors(
         root, manuscript_path, claims
     )

@@ -20,7 +20,8 @@ def request_figures(request) -> dict[str, dict[str, str]]:
     descriptor-rooted reader (no symbolic link is followed) and within
     :data:`MAX_FIGURE_BYTES`. A bundle without figures yields ``{}``.
     """
-    bundle = services.get_request_bundle_state(request).bundle
+    state = services.get_request_bundle_state(request)
+    bundle = state.bundle
     try:
         with os.scandir(Path(bundle.figz_dir)) as entries:
             names = [e.name for e in entries if e.is_file(follow_symlinks=False)]
@@ -31,6 +32,8 @@ def request_figures(request) -> dict[str, dict[str, str]]:
     with ResourceReader(Path(bundle.root)) as reader:
 
         def read(name: str) -> bytes | None:
+            if state.article is not None and not state.article.allows_figure(Path(name).stem):
+                return None
             try:
                 return reader.read(f"figz/{name}", limit=MAX_FIGURE_BYTES)
             except ResourceError:

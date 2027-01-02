@@ -30,6 +30,8 @@ from scitex_sdk.files_below import (
 )
 from scitex_sdk.host import AccessError
 
+from ._files._project_access import checks_project_files, open_article_file
+
 #: Pinned sidecar schema.
 COMMENTS_SCHEMA = "scitex-live-paper.comments/v1"
 #: Sidecar filename inside the bundle directory.
@@ -111,7 +113,12 @@ def read_comments(bundle_dir: Root) -> list[dict[str, Any]]:
     sidecar that is a link is never followed (``[]``).
     """
     try:
-        with open_file_below(bundle_dir, COMMENTS_FILENAME) as stream:
+        opener = (
+            open_article_file(sidecar_path(bundle_dir))
+            if checks_project_files() and isinstance(bundle_dir, (str, Path))
+            else open_file_below(bundle_dir, COMMENTS_FILENAME)
+        )
+        with opener as stream:
             data = stream.read(MAX_SIDECAR_BYTES + 1)
         if len(data) > MAX_SIDECAR_BYTES:
             return []

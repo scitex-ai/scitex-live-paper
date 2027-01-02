@@ -27,6 +27,7 @@ from scitex_live_paper._renderer._figure_claims import figure_name
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
+from ..._files._project_access import checks_project_files
 from .._bundle_files import copy_bundle_file
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
@@ -112,6 +113,13 @@ def single_file_bytes(request, bundle) -> bytes:
     paper_version = getattr(context, "paper_version", None)
     review = _evidence_packet(request)
     figures = _figures(request, bundle)
+    article = get_request_bundle_state(request).article if checks_project_files() else None
+
+    def copy(source, target):
+        if article is not None and source == bundle.root / "claims.json":
+            target.write_text(article.claims_json(), encoding="utf-8")
+        else:
+            copy_bundle_file(source, target)
 
     def build() -> bytes:
         with TemporaryDirectory(prefix="live-paper-single-") as temporary:
@@ -121,13 +129,15 @@ def single_file_bytes(request, bundle) -> bytes:
                 review=review,
                 figures=figures,
                 paper_version=paper_version,
-                copy=copy_bundle_file,
+                copy=copy,
             )
             packed = pack_viewer(viewer.viewer_html, Path(temporary) / "single.html")
             return packed.path.read_bytes()
 
     # The same paper version with the same evidence is the same file: render
     # it once (per bundle commit and content), then serve it from the cache.
+    if checks_project_files():
+        return build()
     return cached_bytes(
         [
             "single-file",

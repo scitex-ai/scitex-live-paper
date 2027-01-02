@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 from collections import Counter
+from functools import wraps
 from pathlib import Path
 
 from scitex_sdk.app.api_exec import ApiPage, ApiProblem
@@ -29,6 +30,13 @@ from .._comments import (
 )
 from .._coverage._in_text import claims_in_text
 from .._self_proof import SELF_PROOF_FILENAME
+from .._files._project_access import (
+    GUEST_PAPER_UNAVAILABLE,
+    article_file_scope,
+    checks_project_files,
+    may_read_file,
+    open_article_file,
+)
 from .._files._project_folder import open_project_folder
 from ..bundle import (
     SUPPLEMENTARY_ANCHOR,
@@ -82,7 +90,18 @@ def _outside(detail: str) -> ApiProblem:
     return ApiProblem(403, "live-paper.bundle_outside_project", detail)
 
 
-def _bundle(call) -> Bundle | None:
+def _project_files(handler):
+    """Use the SDK's authorized project for REST and MCP calls."""
+
+    @wraps(handler)
+    def scoped(call):
+        with article_file_scope(call.request, access=call.project):
+            return handler(call)
+
+    return scoped
+
+
+def _bundle_state(call):
     """The project's bundle, ``None`` when it has none. ``ApiProblem`` on a
     bundle that escapes the project or does not parse."""
     root = Path(call.project.root).resolve()
@@ -99,22 +118,33 @@ def _bundle(call) -> Bundle | None:
     if figures.is_dir() and any(p.is_symlink() for p in figures.rglob("*")):
         raise _outside("Bundle figures must not contain links")
     try:
-        return load(directory, inside=root)
+        bundle = load(directory, inside=root)
+        if checks_project_files():
+            from .._django._evidence_request import article_content
+
+            article = article_content(bundle)
+            return article.bundle, article
+        return bundle, None
     except BundleMissingError:
         return None
     except BundleError as exc:
         raise ApiProblem(422, "live-paper.invalid_bundle", str(exc)) from None
 
 
-def _required(call) -> Bundle:
-    bundle = _bundle(call)
-    if bundle is None:
+def _required_state(call):
+    state = _bundle_state(call)
+    if state is None:
         raise ApiProblem(
             404,
             "live-paper.paper_not_found",
-            "The project has no Live Paper bundle yet; compile its manuscript first",
+            GUEST_PAPER_UNAVAILABLE if call.project.is_guest
+            else "The project has no Live Paper bundle yet; compile its manuscript first",
         )
-    return bundle
+    return state
+
+
+def _required(call) -> Bundle:
+    return _required_state(call)[0]
 
 
 def _placement(claim) -> tuple[str | None, int | None]:
@@ -153,9 +183,15 @@ def _claim_row(claim) -> dict:
     }
 
 
-def _formats(bundle: Bundle) -> list:
+def _formats(bundle: Bundle, article=None) -> list:
     root = Path(bundle.root)
-    found = [f for f, (name, _t) in FILE_FORMATS.items() if (root / name).is_file()]
+    found = [
+        fmt
+        for fmt, (name, _kind) in FILE_FORMATS.items()
+        if (root / name).is_file()
+        and may_read_file(root / name)
+        and (fmt != "claims" or article is None)
+    ]
     return [*found, "bundle"]
 
 
@@ -166,7 +202,7 @@ def _legend(bundle: Bundle) -> dict:
     return read_claim_legend(bundle)
 
 
-def _paper_row(bundle: Bundle, root: Path) -> dict:
+def _paper_row(bundle: Bundle, root: Path, article=None) -> dict:
     state = bundle.paper_state
     proof = bundle.self_proof
     # Only what stands in this version of the paper is counted for it.
@@ -186,18 +222,20 @@ def _paper_row(bundle: Bundle, root: Path) -> dict:
         "dag_present": bool(bundle.dag.strip()),
         "self_proof": proof.to_dict() if proof is not None else None,
         "legend": _legend(bundle),
-        "formats": _formats(bundle),
+        "formats": _formats(bundle, article),
     }
 
 
+@_project_files
 def list_papers(call):
-    bundle = _bundle(call)
+    state = _bundle_state(call)
     root = Path(call.project.root).resolve()
-    rows = [] if bundle is None else [_paper_row(bundle, root)]
+    rows = [] if state is None else [_paper_row(state[0], root, state[1])]
     page = rows[call.offset : call.offset + call.limit]
     return ApiPage(page, has_more=call.offset + len(page) < len(rows), total=len(rows))
 
 
+@_project_files
 def list_claims(call):
     bundle = _required(call)
     status = (call.params.get("status") or "").strip()
@@ -221,7 +259,7 @@ def list_claims(call):
     )
 
 
-def _evidence(bundle: Bundle, claim_id: str) -> dict | None:
+def _evidence(bundle: Bundle, claim_id: str, article=None) -> dict | None:
     """The claim's entry of the bundle's review packet, or ``None``.
 
     The same packet the viewer's evidence pane reads: state, reason, the
@@ -230,13 +268,22 @@ def _evidence(bundle: Bundle, claim_id: str) -> dict | None:
     """
     from ..evidence import ContractError, build_review_packet, find_claim
 
-    path = Path(bundle.root) / EVIDENCE_REPORT
-    if path.is_symlink() or not path.is_file():
-        return None
     try:
-        if path.stat().st_size > MAX_REPORT_BYTES:
-            return None
-        report = json.loads(path.read_text(encoding="utf-8"))
+        if article is None:
+            path = Path(bundle.root) / EVIDENCE_REPORT
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or path.stat().st_size > MAX_REPORT_BYTES
+            ):
+                return None
+            report = json.loads(path.read_text(encoding="utf-8"))
+        else:
+            from copy import deepcopy
+
+            report = deepcopy(article.visible_report(article.report))
+            if report is None:
+                return None
         report["project_root"] = "."
         packet = build_review_packet(report)
     except (ContractError, KeyError, TypeError, ValueError, OSError):
@@ -249,8 +296,9 @@ def _evidence(bundle: Bundle, claim_id: str) -> dict | None:
     return entry
 
 
+@_project_files
 def get_claim(call):
-    bundle = _required(call)
+    bundle, article = _required_state(call)
     claim = next((c for c in bundle.claims if c.claim_id == call.id), None)
     if claim is None:
         raise ApiProblem(
@@ -271,7 +319,7 @@ def get_claim(call):
             else None
         ),
         "metadata": dict(metadata) if isinstance(metadata, dict) else None,
-        "evidence": _evidence(bundle, claim.claim_id),
+        "evidence": _evidence(bundle, claim.claim_id, article),
     }
 
 
@@ -280,7 +328,7 @@ def get_claim(call):
 
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
-    with path.open("rb") as stream:
+    with open_article_file(path) as stream:
         while chunk := stream.read(1_048_576):
             digest.update(chunk)
     return digest.hexdigest()
@@ -305,16 +353,29 @@ def _archive_name(project) -> str:
     return f"{stem or 'paper'}-live-paper.zip"
 
 
+@_project_files
 def download_paper(call):
     from scitex_sdk.host import download_link
 
-    bundle = _required(call)
+    bundle, article = _required_state(call)
     fmt = call.params.get("format") or "pdf"
     root = Path(call.project.root).resolve()
     directory = Path(bundle.root).resolve()
     prefix = directory.relative_to(root)
     if fmt == "bundle":
-        members = [(prefix / m).as_posix() for m in _archive_members(directory)]
+        members = [
+            (prefix / name).as_posix()
+            for name in _archive_members(directory)
+            if may_read_file(directory / name)
+            and (
+                article is None
+                or (
+                    name.startswith("figz/")
+                    or name in {"manuscript.pdf", "manuscript.tex", "supplementary.pdf"}
+                )
+                and article.archive_member(name)
+            )
+        ]
         filename = _archive_name(call.project)
         link = download_link(call.request, call.project, members, filename=filename)
         return {
@@ -330,7 +391,11 @@ def download_paper(call):
         }
     name, content_type = FILE_FORMATS[fmt]
     target = directory / name
-    if not target.is_file():
+    if (
+        not target.is_file()
+        or not may_read_file(target)
+        or (fmt == "claims" and article is not None)
+    ):
         raise ApiProblem(
             404,
             "live-paper.format_unavailable",
@@ -374,6 +439,7 @@ def _citation_rows(bundle) -> list:
     return [{"key": key, **entry} for key, entry in sorted(verified.items())]
 
 
+@_project_files
 def list_citations(call):
     bundle = _required(call)
     status = (call.params.get("status") or "").strip()
@@ -389,13 +455,18 @@ def list_citations(call):
 # --------------------------------------------------------------------- comments
 
 
+def _comments(bundle, article):
+    return read_comments(bundle.root) if article is None or article.complete else []
+
+
+@_project_files
 def list_comments(call):
-    bundle = _required(call)
+    bundle, article = _required_state(call)
     claim_id = (call.params.get("claim_id") or "").strip()
     page_no = call.params.get("page")
     rows = [
         c
-        for c in read_comments(bundle.root)
+        for c in _comments(bundle, article)
         if (not claim_id or (c.get("target") or {}).get("claim_id") == claim_id)
         and (page_no is None or (c.get("target") or {}).get("page") == page_no)
     ]
@@ -403,10 +474,11 @@ def list_comments(call):
     return ApiPage(page, has_more=call.offset + len(page) < len(rows), total=len(rows))
 
 
+@_project_files
 def get_comment(call):
-    bundle = _required(call)
+    bundle, article = _required_state(call)
     comment = next(
-        (c for c in read_comments(bundle.root) if c.get("id") == call.id), None
+        (c for c in _comments(bundle, article) if c.get("id") == call.id), None
     )
     if comment is None:
         raise ApiProblem(
@@ -421,6 +493,7 @@ def _author(call) -> str | None:
     return name() if callable(name) else None
 
 
+@_project_files
 def create_comment(call):
     from scitex_sdk.host import AccessError, require_storage_write
 

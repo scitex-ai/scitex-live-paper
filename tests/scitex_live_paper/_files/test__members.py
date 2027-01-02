@@ -20,6 +20,7 @@ pytest.importorskip("django")
 
 from django.test import Client, override_settings
 from django.urls import include, path
+from scitex_sdk.local import LocalProjectStorage
 from scitex_live_paper import BundleContext, BundleSource, mount
 
 FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "bundle-min"
@@ -30,7 +31,7 @@ HOST = SimpleNamespace(directory=None, project=None)
 #: Each file a reader opens, with content that a page would show.
 MEMBERS = {
     "claims.json": json.dumps(
-        [{"claim_id": MARK, "file_path": MARK, "claim_type": "value"}]
+        [{"claim_id": MARK, "file_path": f"{PLACE}/manuscript.pdf", "claim_type": "value"}]
     ),
     "dag.mmd": f"graph TD\n  a[{MARK}]\n",
     "provenance.yaml": f"sessions:\n  s:\n    script: {MARK}\n",
@@ -40,7 +41,18 @@ MEMBERS = {
     "supplementary.pdf": f"%PDF-1.4 {MARK}",
     "manuscript.pdf-anchors.json": json.dumps({"anchors": {MARK: {}}}),
     "dag-navigation.json": json.dumps({MARK: {"kind": "source"}}),
-    "evidence-report.json": json.dumps({"claims": [], "note": MARK}),
+    "evidence-report.json": json.dumps({
+        "schema": "scitex-live-paper.evidence-report",
+        "schema_version": "1.7.0",
+        "provider": {"name": "reader test"},
+        "claims": [{
+            "claim_id": "evidence",
+            "location": {"file": f"{PLACE}/manuscript.pdf"},
+            "stated_text": MARK,
+            "state": "not_checkable",
+            "reason": MARK,
+        }],
+    }),
     "source-version.json": json.dumps({"commit": MARK, "sentence": MARK}),
     "live-paper-comments.json": json.dumps(
         {"schema": "scitex-live-paper.comments/v1", "comments": [{"body": MARK}]}
@@ -81,6 +93,19 @@ ADDRESSES = [
 ]
 
 
+class OwnerStorage(LocalProjectStorage):
+    def is_guest(self, request):
+        return False
+
+
+def sign_in_owner(get_response):
+    def middleware(request):
+        request.user = SimpleNamespace(is_authenticated=True, username="owner")
+        return get_response(request)
+
+    return middleware
+
+
 def resolver(request, **_kwargs):
     return BundleContext(
         BundleSource.from_directory(HOST.directory), resource_root=HOST.project
@@ -94,8 +119,17 @@ urlpatterns = [path("", include(mount(resolver=resolver)))]
 def project(tmp_path):
     root = tmp_path.resolve() / "project"
     shutil.copytree(FIXTURE, root / PLACE)
-    HOST.directory, HOST.project = root / PLACE, root
-    with override_settings(ROOT_URLCONF=__name__, SCITEX_APP_MODE="hub", MIDDLEWARE=[]):
+    bundle = root / PLACE
+    (bundle / "claims.json").write_text(json.dumps({"claims": []}))
+    HOST.directory, HOST.project = bundle, root
+    with override_settings(
+        ROOT_URLCONF=__name__,
+        SCITEX_APP_MODE="hub",
+        SCITEX_LOCAL_PROJECT_ROOT=root.parent,
+        SCITEX_PROJECT_PROVIDER="scitex_sdk.local.LocalProjectProvider",
+        SCITEX_PROJECT_STORAGE=OwnerStorage,
+        MIDDLEWARE=[f"{__name__}.sign_in_owner"],
+    ):
         yield root
 
 
@@ -115,7 +149,8 @@ def answers() -> bytes:
     client = Client(raise_request_exception=False)
     told = []
     for address in ADDRESSES:
-        response = client.get(address)
+        separator = "&" if "?" in address else "?"
+        response = client.get(f"{address}{separator}project=project")
         body = b"".join(response) if response.streaming else response.content
         if zipfile.is_zipfile(io.BytesIO(body)):
             archive = zipfile.ZipFile(io.BytesIO(body))
@@ -192,16 +227,17 @@ def test_a_figure_of_the_project_itself_is_shown(project, outside):
     assert "figure" in told
 
 
-def test_a_paper_without_a_named_project_is_refused(project):
+def test_a_paper_without_a_named_project_is_refused(project, caplog):
     # Arrange
     HOST.project = None
     # Act
-    response = Client(raise_request_exception=False).get("/api/claims")
+    response = Client(raise_request_exception=False).get("/api/claims", {"project": "project"})
     # Assert
     assert (
         response.status_code,
-        "did not name the project" in response.json()["error"],
-    ) == (500, True)
+        response.json()["error"],
+        "did not name the project" in caplog.text,
+    ) == (500, "Article response failed", True)
 
 
 @pytest.mark.parametrize("member", ["claims.json", "manuscript.pdf"])
@@ -209,7 +245,7 @@ def test_a_linked_required_member_is_answered_with_403(project, outside, member)
     # Arrange
     put_link(project / PLACE / member, outside / member)
     # Act
-    response = Client(raise_request_exception=False).get("/api/claims")
+    response = Client(raise_request_exception=False).get("/api/claims", {"project": "project"})
     # Assert
     assert response.status_code == 403
 
@@ -223,7 +259,7 @@ def test_a_project_on_a_linked_disk_works(project, linked):
     HOST.directory = (through if linked != "project" else project) / PLACE
     HOST.project = through if linked != "directory" else project
     # Act
-    response = Client(raise_request_exception=False).get("/api/claims")
+    response = Client(raise_request_exception=False).get("/api/claims", {"project": "project"})
     # Assert
     assert response.status_code == 200
 

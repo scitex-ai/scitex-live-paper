@@ -154,6 +154,21 @@ def _placement(anchor: dict) -> dict[str, Any]:
 
 def _read_sidecar(path: Path) -> Any:
     """Parse *path* as JSON if it is a small regular file reached without links."""
+    from ._files._project_access import (
+        checks_project_files,
+        may_read_file,
+        open_article_file,
+    )
+
+    if checks_project_files():
+        if not may_read_file(path):
+            return None
+        try:
+            with open_article_file(path) as stream:
+                data = stream.read(MAX_SIDECAR_BYTES + 1)
+            return json.loads(data) if len(data) <= MAX_SIDECAR_BYTES else None
+        except (OSError, ValueError, RecursionError):
+            return None
     if path.is_symlink():
         return None
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
@@ -170,9 +185,11 @@ def _read_sidecar(path: Path) -> Any:
 
 
 def _sha256(path: Path) -> str | None:
+    from ._files._project_access import open_article_file
+
     digest = hashlib.sha256()
     try:
-        with path.open("rb") as stream:
+        with open_article_file(path) as stream:
             for chunk in iter(lambda: stream.read(131_072), b""):
                 digest.update(chunk)
     except OSError:
