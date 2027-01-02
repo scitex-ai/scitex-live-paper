@@ -50,7 +50,12 @@ from scitex_sdk.turns import PdfBusy, pdf_busy_body
 
 from scitex_live_paper.ports._registry import PortNotFound
 
-from .._files._project_access import article_file_scope, checks_project_files
+from .._files._project_access import (
+    GUEST_PAPER_UNAVAILABLE,
+    article_file_scope,
+    checks_project_files,
+    is_article_guest,
+)
 from .._paper_version import (
     recorded_paper_version,
     resolve_paper_version,
@@ -171,6 +176,11 @@ def viewer_page(request) -> HttpResponse:
     if not getattr(request, "live_paper_empty_reason", None):
         attach_project_context(request)
     context = getattr(request, "live_paper_context", None)
+    if context is not None and is_article_guest():
+        try:
+            services.get_request_bundle_state(request)
+        except BundleMissingError:
+            return JsonResponse({"error": GUEST_PAPER_UNAVAILABLE}, status=404)
     embed = _is_embed_mode(request) or (
         context is not None and context.options.embed_mode
     )

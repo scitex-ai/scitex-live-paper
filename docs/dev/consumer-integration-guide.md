@@ -36,10 +36,15 @@ surface skip the `[django]` extra.
 
 ### File access in a hosted reader
 
-Set `BundleContext.resource_root` to the authorized project directory. Pass
-additional audience rules in `BundleContext.file_places` or register them
-with the host's SciTeX SDK file policy. SDK 0.5.44 or later applies the same
-project-file decision to direct downloads, cached claims, and evidence reports.
+Set `BundleContext.resource_root` to the authorized project directory. At
+startup in every process, the host must call `scitex_sdk.grades.use_places`
+with a provider that returns the file audience rules for every installed
+plugin. Guests can read a published article only when a registered rule
+allows its files. The reader applies extra restrictions from
+`BundleContext.file_places`. An authenticated owner gets the SDK member
+policy. Live Paper uses the SDK 0.5.44 file opener for project contents,
+including direct downloads and evidence reports, and checks dependencies
+before returning cached claims.
 Claim locations and evidence sources should use project-relative paths. A
 claim that depends on a file the reader cannot open is omitted.
 

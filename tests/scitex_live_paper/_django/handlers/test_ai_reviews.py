@@ -3,15 +3,28 @@
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 from django.test import override_settings
+from scitex_sdk.local import LocalProjectStorage
 from scitex_live_paper._renderer._ai_reviews import FOLDER, WRITTEN_BY_AI
 
 from .test_evidence_pages import evidence_host, get  # noqa: F401 - shared real host fixture
 
 PAGE = "ai-reviews.html"
 RECORD = {"file": "round-1.md", "title": "Round <1>", "date": "2026-12-24", "model": "Model & A"}
+
+
+class OwnerStorage(LocalProjectStorage):
+    def is_guest(self, request):
+        return False
+
+
+def authenticate_alice(request):
+    if request.headers.get("Authorization") == "Bearer alice":
+        return SimpleNamespace(is_authenticated=True, username="alice")
+    return None
 
 
 def name_records(root, *entries):
@@ -74,9 +87,17 @@ def test_only_the_owners_own_server_says_which_record_is_missing(  # noqa: F811
     evidence_host, caplog, mode, status, said  # noqa: F811
 ):
     # Arrange
-    name_records(evidence_host.roots["alice"], {**RECORD, "file": "round-9.md"})
+    root = evidence_host.roots["alice"]
+    name_records(root, {**RECORD, "file": "round-9.md"})
+    (root / "claims.json").write_text('{"claims": []}')
     # Act
-    with override_settings(SCITEX_APP_MODE=mode):
+    with override_settings(
+        SCITEX_APP_MODE=mode,
+        SCITEX_LOCAL_PROJECT_ROOT=root.parent,
+        SCITEX_PROJECT_PROVIDER="scitex_sdk.local.LocalProjectProvider",
+        SCITEX_PROJECT_STORAGE=OwnerStorage,
+        SCITEX_API_AUTHENTICATOR=authenticate_alice,
+    ):
         response = get(evidence_host, PAGE)
     # Assert
     assert (response.status_code, b"round-9.md is not there" in response.content, "round-9.md is not there" in caplog.text) == (

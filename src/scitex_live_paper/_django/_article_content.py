@@ -5,7 +5,12 @@ from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
 
-from .._files._project_access import may_read_file, project_root
+from .._files._project_access import (
+    manuscript_unavailable,
+    may_read_bundle_member,
+    may_read_file,
+    project_root,
+)
 from .._types import PaperState
 from ..bundle import SUPPLEMENTARY_ANCHOR, SUPPLEMENTARY_FILENAME, BundleMissingError
 from ..evidence._present import node_file_ref
@@ -109,7 +114,7 @@ class ArticleContent:
         self.original = bundle
         self.report = report
         self.live_report = live
-        self.registry_allowed = may_read_file(bundle.root / "claims.json")
+        self.registry_allowed = may_read_bundle_member(bundle.root / "claims.json")
         self.report_allowed = may_read_file(bundle.root / "evidence-report.json")
         denied = set()
         if not self.report_allowed and (bundle.root / "evidence-report.json").is_file():
@@ -127,8 +132,8 @@ class ArticleContent:
     def _project_bundle(self):
         bundle = self.original
         root = bundle.root
-        if not may_read_file(bundle.manuscript_path):
-            raise BundleMissingError("Paper manuscript not found")
+        if not may_read_bundle_member(bundle.manuscript_path):
+            raise BundleMissingError(manuscript_unavailable())
         supplement = bundle.supplementary_path
         if supplement is not None and not may_read_file(supplement):
             supplement = None

@@ -59,7 +59,7 @@ def too_large(message: str, *, limit: int, size: int | None) -> ResourceError:
 
 
 def _filesystem_error(error: OSError) -> ResourceError:
-    if error.errno == errno.ENOENT:
+    if isinstance(error, FileNotFoundError) or error.errno == errno.ENOENT:
         return ResourceError("Paper resource not found", 404)
     if error.errno in {errno.ELOOP, errno.ENOTDIR, errno.EACCES, errno.EPERM}:
         return ResourceError("Paper resource is not accessible", 403)

@@ -5,6 +5,12 @@ from contextvars import ContextVar
 from pathlib import Path
 
 from scitex_sdk import host
+from scitex_sdk.files_below import exists_below
+
+GUEST_PAPER_UNAVAILABLE = (
+    "Paper manuscript unavailable. Guest access requires file permissions "
+    "registered by the host."
+)
 
 
 class _ArticleAccess:
@@ -32,7 +38,14 @@ class _ArticleAccess:
             ) from None
         if not relative.parts or ".." in relative.parts:
             raise host.AccessError("Paper resource path is invalid", 403)
-        return access, relative.as_posix(), getattr(context, "file_places", ())
+        places = getattr(context, "file_places", ())
+        if access.is_guest:
+            # Only the host's registered policy can grant guest access.
+            places = tuple(
+                place for place in places
+                if getattr(place, "members_only", None) is not False
+            )
+        return access, relative.as_posix(), places
 
 
 _scope = ContextVar("live_paper_article_access", default=None)
@@ -73,6 +86,31 @@ def may_read_file(path):
     return allows(access, relative, places=places) is True
 
 
+def may_read_bundle_member(path):
+    """Preserve the structural refusal for required files for project members."""
+    if may_read_file(path):
+        return True
+    access, relative, _ = _scope.get().resolve(path)
+    if access.audience_known and not access.is_guest:
+        # This only checks directory entries. Guest denials stay indistinguishable
+        # from absent files, and any read still goes through the SDK opener.
+        exists_below(access.root, relative)
+    return False
+
+
+def is_article_guest():
+    """Whether the active host request is an invited project guest."""
+    scope = _scope.get()
+    return scope is not None and scope.project().is_guest
+
+
+def manuscript_unavailable():
+    """A public reason for a manuscript that could not be opened."""
+    if is_article_guest():
+        return GUEST_PAPER_UNAVAILABLE
+    return "Paper manuscript not found"
+
+
 @contextmanager
 def open_article_file(path):
     """Yield the SDK-authorized stream for the actual project file."""
@@ -89,7 +127,11 @@ def open_article_file(path):
         raise host.CapabilityUnavailable(
             "Project file authorization requires SciTeX SDK 0.5.44"
         )
-    with opener(access, relative, places=places) as stream:
+    with ExitStack() as stack:
+        try:
+            stream = stack.enter_context(opener(access, relative, places=places))
+        except host.ProjectNotFound:
+            raise FileNotFoundError("Paper resource is not accessible") from None
         yield stream
 
 

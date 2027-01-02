@@ -8,6 +8,7 @@ import re
 import subprocess
 import zipfile
 from dataclasses import replace
+from functools import partial
 from shutil import copytree
 from types import SimpleNamespace
 
@@ -15,11 +16,11 @@ import pytest
 from django.middleware.csrf import get_token
 from django.test import RequestFactory, override_settings
 from scitex_sdk import host
-from scitex_sdk.grades import Place
+from scitex_sdk.grades import Place, use_places
 from scitex_sdk.local import LocalProjectStorage
 
 from scitex_live_paper import BundleContext, BundleSource
-from scitex_live_paper._django.views import api_dispatch
+from scitex_live_paper._django.views import api_dispatch, viewer_page
 from scitex_live_paper.bundle import load
 from scitex_live_paper.project_bundle import register_bundle
 
@@ -72,10 +73,7 @@ def _published_request(article, username, endpoint, **query):
     request.live_paper_context = BundleContext(
         BundleSource.from_directory(bundle),
         resource_root=root,
-        file_places=(
-            Place("published", "public", members_only=False),
-            Place("published/supplementary.pdf", "public", members_only=True),
-        ),
+        file_places=(Place("published", "public", members_only=False),),
     )
     return request
 
@@ -83,13 +81,24 @@ def _published_request(article, username, endpoint, **query):
 @pytest.fixture
 def hosted_article(article):
     root, _ = article
+    use_places(
+        lambda: (
+            Place("published", "public", members_only=False),
+            Place(".scitex/live-paper/bundles.json", "public", members_only=False),
+            Place("published/source.csv", "public", members_only=True),
+            Place("published/supplementary.pdf", "public", members_only=True),
+        )
+    )
     with override_settings(
         SCITEX_APP_MODE="hub",
         SCITEX_LOCAL_PROJECT_ROOT=root.parent,
         SCITEX_PROJECT_PROVIDER="scitex_sdk.local.LocalProjectProvider",
         SCITEX_PROJECT_STORAGE=ArticleStorage,
     ):
-        yield article
+        try:
+            yield article
+        finally:
+            use_places()
 
 
 @_requires_guest_policy
@@ -226,11 +235,6 @@ def _derived_article(hosted_article, *, kind, graph_dependency=None):
         ctx = BundleContext(
             source,
             resource_root=root,
-            file_places=(
-                Place("published", "public", members_only=False),
-                Place(".scitex/live-paper/bundles.json", "public", members_only=False),
-                Place("published/source.csv", "public", members_only=True),
-            ),
         )
         req.live_paper_context = (
             replace(ctx, evidence_report=report) if kind != "directory" else ctx
@@ -466,3 +470,42 @@ def test_guest_cannot_reverify_a_restricted_claim(
     response = api_dispatch(request, endpoint)
     # Assert
     assert (response.status_code, b"897654" in response.content) == (status, False)
+
+
+@_requires_guest_policy
+@pytest.mark.parametrize(("username", "table_status", "sees_value"), [
+    ("guest", 404, False),
+    ("owner", 200, True),
+])
+def test_published_article_and_closed_table(derived_article, username, table_status, sees_value):
+    # Arrange
+    pdf = derived_article(username, "api/pdf")
+    table = derived_article(username, "preview.json", claim_id="source", node_id="input")
+    # Act
+    paper = api_dispatch(pdf, "api/pdf")
+    try:
+        pdf_bytes = b"".join(paper.streaming_content)
+    finally:
+        paper.close()
+    preview = api_dispatch(table, "preview.json")
+    # Assert
+    assert (
+        pdf_bytes.startswith(b"%PDF-"), preview.status_code, b"897654" in preview.content
+    ) == (True, table_status, sees_value)
+
+
+@_requires_guest_policy
+@pytest.mark.parametrize(
+    ("endpoint", "view"),
+    [("api/pdf", partial(api_dispatch, endpoint="api/pdf")), ("viewer", viewer_page)],
+)
+def test_context_grant_cannot_replace_registered_guest_places(hosted_article, endpoint, view):
+    # Arrange
+    use_places()
+    request = _published_request(hosted_article, "guest", endpoint)
+    # Act
+    response = view(request)
+    # Assert
+    assert (response.status_code, b"registered by the host" in response.content) == (
+        404, True
+    )

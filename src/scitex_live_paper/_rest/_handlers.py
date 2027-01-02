@@ -31,6 +31,7 @@ from .._comments import (
 from .._coverage._in_text import claims_in_text
 from .._self_proof import SELF_PROOF_FILENAME
 from .._files._project_access import (
+    GUEST_PAPER_UNAVAILABLE,
     article_file_scope,
     checks_project_files,
     may_read_file,
@@ -136,7 +137,8 @@ def _required_state(call):
         raise ApiProblem(
             404,
             "live-paper.paper_not_found",
-            "The project has no Live Paper bundle yet; compile its manuscript first",
+            GUEST_PAPER_UNAVAILABLE if call.project.is_guest
+            else "The project has no Live Paper bundle yet; compile its manuscript first",
         )
     return state
 
