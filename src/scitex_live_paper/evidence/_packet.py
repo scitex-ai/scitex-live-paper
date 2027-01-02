@@ -87,6 +87,9 @@ def failing_nodes(graph: Mapping[str, Any] | None) -> list[dict[str, Any]]:
 def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str, Any]:
     declared = claim.get("declared_exception")
     state = DECLARED if declared and claim["state"] == SUPPORTED else claim["state"]
+    label = LABELS[state]
+    if state == SUPPORTED and claim.get("guest_withheld") is True:
+        label = "Checked, part of it private"
     loc = claim.get("location") or {}
     src = claim.get("source") or {}
     entry = {
@@ -101,7 +104,7 @@ def _entry(claim: Mapping[str, Any], graph_urls: Mapping[str, str]) -> dict[str,
         "stated_text": claim.get("stated_text"),
         "stated_value": claim.get("stated_value"),
         "state": state,
-        "label": LABELS[state],
+        "label": label,
         "symbol": SYMBOLS[state],
         # The declared step is what a reader must hear, in the author's words.
         "reason": declared["reason"] if state == DECLARED else claim["reason"],
