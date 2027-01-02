@@ -33,6 +33,7 @@ except ImportError as exc:
 
 from scitex_live_paper._rest._handlers import _archive_members
 
+from ..._files._project_access import checks_project_files, may_read_file
 from .._bundle_files import open_bundle_file
 from ..services import get_request_bundle_state
 from ._snapshot_cache import bundle_signature, cached_bytes, wants_measure
@@ -49,14 +50,17 @@ READER_NAME = "index.html"
 def bundle_zip_bytes(request, bundle) -> bytes | None:
     """The zip for *request*'s paper (``None`` when the bundle has no files)."""
     root = Path(bundle.root)
-    members = _archive_members(root)
+    members = [member for member in _archive_members(root) if may_read_file(root / member)]
     if not members:
         return None
     folder = snapshot_name(request, "zip", bundle=bundle)[: -len(".zip")]
     pdf = bundle.manuscript_path
     reader = (
         single_file_bytes(request, bundle)
-        if pdf is not None and Path(pdf).is_file()
+        if pdf is not None
+        and Path(pdf).is_file()
+        and may_read_file(pdf)
+        and may_read_file(root / "claims.json")
         else None
     )
 
@@ -83,6 +87,8 @@ def bundle_zip_bytes(request, bundle) -> bytes | None:
                         shutil.copyfileobj(stream, out)
         return body.getvalue()
 
+    if checks_project_files():
+        return build()
     return cached_bytes(
         [
             "bundle-zip",

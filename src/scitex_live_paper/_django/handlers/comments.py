@@ -59,6 +59,7 @@ from ..._comments import (
     read_comments,
     validate_comment,
 )
+from ..._files._project_access import may_read_file
 from .._bundle_files import bundle_folder_to_write
 from ..services import get_request_bundle_state
 
@@ -76,7 +77,8 @@ def _bundle_dir(request):
 
 
 def _read_sidecar(request) -> list[dict[str, Any]]:
-    return read_comments(_bundle_dir(request))
+    root = _bundle_dir(request)
+    return read_comments(root) if may_read_file(root / COMMENTS_FILENAME) else []
 
 
 def handle_comments(request) -> HttpResponse:

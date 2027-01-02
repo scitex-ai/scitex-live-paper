@@ -27,6 +27,7 @@ from scitex_live_paper._renderer._figure_claims import figure_name
 from scitex_live_paper._renderer.single_file import pack_viewer
 from scitex_live_paper._renderer.viewer import render_viewer
 
+from ..._files._project_access import checks_project_files
 from .._bundle_files import copy_bundle_file
 from .._evidence_files import ResourceError
 from .._evidence_request import request_evidence
@@ -128,6 +129,8 @@ def single_file_bytes(request, bundle) -> bytes:
 
     # The same paper version with the same evidence is the same file: render
     # it once (per bundle commit and content), then serve it from the cache.
+    if checks_project_files():
+        return build()
     return cached_bytes(
         [
             "single-file",

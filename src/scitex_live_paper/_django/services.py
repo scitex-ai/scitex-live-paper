@@ -22,8 +22,11 @@ from pathlib import Path
 from typing import Dict, Tuple
 
 import scitex_logging as slogging
+from scitex_sdk.host import AccessError
 
 from scitex_live_paper import bundle as bundle_module
+
+from .._files._project_access import checks_project_files
 
 log = slogging.getLogger(__name__)
 
@@ -129,6 +132,8 @@ def get_request_bundle_state(
             bundle=bundle,
             loaded_at=time.time(),
         )
+    if checks_project_files():
+        raise AccessError("The host did not select a project for this paper", 403)
     return get_bundle_state(ttl_seconds=ttl_seconds)
 
 

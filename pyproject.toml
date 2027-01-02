@@ -38,7 +38,7 @@ dependencies = [
     "scitex-dev>=0.11.7",
     "scitex-logging>=0.1.0",
     # Static exports use the SDK assets; standalone appearance uses system mode.
-    "scitex-sdk>=0.5.38",
+    "scitex-sdk>=0.5.44",
     "click>=8.0",
     "jinja2>=3.1",
     # The records of AI reviews are Markdown (_ai_reviews.py).
@@ -56,7 +56,7 @@ django = [
 # contracts and mount. Use the same qualified SDK runtime minimum as core.
 server = [
     "django>=4.2",
-    "scitex-sdk[gui]>=0.5.38",
+    "scitex-sdk[gui]>=0.5.44",
 ]
 mcp = [
     "fastmcp>=2.0",

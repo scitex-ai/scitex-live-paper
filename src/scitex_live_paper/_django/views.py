@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Mapping
+from functools import wraps
 from pathlib import Path
 from typing import Any
 
@@ -49,7 +50,12 @@ from scitex_sdk.turns import PdfBusy, pdf_busy_body
 
 from scitex_live_paper.ports._registry import PortNotFound
 
-from .._paper_version import recorded_paper_version, resolve_paper_version, version_context
+from .._files._project_access import article_file_scope
+from .._paper_version import (
+    recorded_paper_version,
+    resolve_paper_version,
+    version_context,
+)
 from ..bundle import BundleMissingError, BundleOutsideProjectError
 from . import services
 from ._evidence_files import ResourceError
@@ -111,6 +117,25 @@ def _standalone_bundle(request, context) -> Path | None:
         return None
 
 
+def _article_file_access(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        with article_file_scope(request) as hosted:
+            if not hosted:
+                return view(request, *args, **kwargs)
+            try:
+                response = view(request, *args, **kwargs)
+            except AccessError as error:
+                response = JsonResponse({"error": str(error)}, status=error.status)
+            except CapabilityUnavailable as error:
+                response = JsonResponse({"error": str(error)}, status=503)
+            response["Cache-Control"] = "private, no-store"
+            return response
+
+    return wrapped
+
+
+@_article_file_access
 def viewer_page(request) -> HttpResponse:
     """Render the SPA shell.
 
@@ -315,6 +340,7 @@ WRITING_ENDPOINTS = frozenset({"api/comments", "api/event-log"})
 
 
 @csrf_exempt
+@_article_file_access
 def api_dispatch(request, endpoint: str) -> HttpResponse:
     """Dispatch ``GET /<endpoint>`` (and POST) to the matching handler.
 
@@ -339,6 +365,10 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         port, target = parts
         try:
             return JsonResponse(handle_port(request, port, target))
+        except AccessError as exc:
+            return JsonResponse({"error": str(exc)}, status=exc.status)
+        except CapabilityUnavailable as exc:
+            return JsonResponse({"error": str(exc)}, status=503)
         except PortNotFound as exc:
             # PortNotFound is a KeyError: str(exc) would add an extra
             # layer of quotes around the message.
@@ -397,6 +427,7 @@ def api_dispatch(request, endpoint: str) -> HttpResponse:
         return JsonResponse({"error": str(exc)}, status=500)
 
 
+@_article_file_access
 def doi_landing(request, doi: str) -> HttpResponse:
     """Render the viewer if the request's bundle is pinned to ``doi``.
 
@@ -433,7 +464,7 @@ def doi_landing(request, doi: str) -> HttpResponse:
     attach_project_context(request)
     try:
         state = services.get_request_bundle_state(request)
-    except (RuntimeError, BundleOutsideProjectError):
+    except (RuntimeError, BundleOutsideProjectError, AccessError, CapabilityUnavailable):
         # No env-pinned bundle and no mount context — give the same
         # 404 answer as a DOI mismatch. The operator-facing message
         # is intentionally the same so we don't leak whether ANY
